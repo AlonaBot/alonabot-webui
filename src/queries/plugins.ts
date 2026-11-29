@@ -1,7 +1,7 @@
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { listInstances } from '../api/instances';
 import type { Package } from '../api/packages';
-import { getLatestRelease, getStatistics, getStore, type StatisticsRange, type StoreMirror, type StoreSort } from '../api/webui';
+import { getLatestRelease, getStatistics, getStore, type StatisticsRange, type StoreQueryInput } from '../api/webui';
 import { repository } from '../pages/versions';
 
 /** 小时统计；总览与插件卡片的活跃度共用，每分钟后台刷新一次。 */
@@ -38,16 +38,7 @@ const refreshed = new Set<string>();
  * refreshToken 每次进入商店或点刷新时更换，该令牌下对每个源的第一次请求读取远端。
  */
 export function useStore(
-  input: {
-    readonly source: string;
-    readonly mirror: StoreMirror;
-    readonly role: string;
-    readonly q: string;
-    readonly tags?: readonly string[];
-    readonly sort: StoreSort;
-    readonly offset: number;
-    readonly limit: number;
-  },
+  input: Omit<StoreQueryInput, 'refresh'>,
   refreshToken: number,
 ) {
   return useQuery({

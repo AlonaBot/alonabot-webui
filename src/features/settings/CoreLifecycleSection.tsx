@@ -127,9 +127,9 @@ export function CoreLifecycleSection({
   const updateStatusQuery = useQuery({
     queryKey: ['core-update-status'],
     queryFn: getCoreUpdateStatus,
-    enabled: lifecycleQuery.data !== null && !lifecycleQuery.isError && reconnect === null,
+    enabled: lifecycleQuery.data !== null && !lifecycleQuery.isError && reconnect?.mode !== 'restart',
     refetchInterval: query => {
-      if (reconnect !== null) return false;
+      if (reconnectTimedOut) return false;
       const state = query.state.data?.state;
       return updatePolling || updateTracker !== null || (state !== undefined && isCoreUpdateActive(state)) ? 1000 : false;
     },
@@ -170,6 +170,14 @@ export function CoreLifecycleSection({
 
   // 持续追踪自更新基线：即使错过瞬时 restarting（新进程已返回 idle 或重启窗口断连），也能可靠切入重连校验。
   useEffect(() => {
+    // 更新失败会保留旧进程；先退出重连，才能展示真实错误与重试入口。
+    if (updateStatus?.state === 'failed' && reconnect?.mode !== 'restart') {
+      setReconnect(null);
+      setReconnectTimedOut(false);
+      setUpdateTracker(null);
+      setUpdatePolling(false);
+      return;
+    }
     if (reconnect !== null) return;
 
     if (updateStatus && isCoreUpdateActive(updateStatus.state)) {
@@ -183,12 +191,6 @@ export function CoreLifecycleSection({
       } else if (resolvedTarget && resolvedTarget !== updateTracker.targetVersion) {
         setUpdateTracker({ ...updateTracker, targetVersion: resolvedTarget });
       }
-    }
-
-    if (updateStatus?.state === 'failed') {
-      setUpdateTracker(null);
-      setUpdatePolling(false);
-      return;
     }
 
     if (updateStatus?.state === 'restarting') {
@@ -275,6 +277,8 @@ export function CoreLifecycleSection({
 
           cancelled = true;
           window.clearTimeout(deadlineTimer);
+          // 清除旧进程的 restarting 缓存后再关闭蒙层，避免 effect 重复接纳同一次更新。
+          void queryClient.resetQueries({ queryKey: ['core-update-status'] });
           setReconnect(null);
           setReconnectTimedOut(false);
           setUpdateTracker(null);
