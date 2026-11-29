@@ -14,8 +14,8 @@ export type CoreInfo = {
 // ----------------------------------------------------------------------------
 
 /** 获取 Core 基本信息（版本、监听地址、Admin API 主版本号）。 */
-export async function getCore(): Promise<CoreInfo> {
-  return request<CoreInfo>('/api/v1/core');
+export async function getCore(options?: { readonly signal?: AbortSignal }): Promise<CoreInfo> {
+  return request<CoreInfo>('/api/v1/core', { signal: options?.signal });
 }
 
 export type Changelog = { locale: string; entries: { version: string; date?: string; markdown: string }[] };

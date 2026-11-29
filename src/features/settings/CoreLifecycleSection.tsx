@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type JSX, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUpCircle,
@@ -13,11 +13,13 @@ import {
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
+import { AdminAPIError } from '../../api/client';
 import { getCore, type CoreInfo } from '../../api/core';
 import {
   applyCoreUpdate,
-  buildHostUpgradeCommand,
+  buildHostUpgradeCommands,
   computeUpdateProgress,
+  evaluateCoreReconnect,
   getCoreLifecycle,
   getCoreUpdateStatus,
   isCoreUpdateActive,
@@ -26,6 +28,7 @@ import {
   shutdownCore,
   type CoreEnvironment,
   type CoreUpdateState,
+  type HostUpgradeCommand,
 } from '../../api/lifecycle';
 import type { LatestRelease } from '../../api/webui';
 import { useUI } from '../../i18n/UI';
@@ -45,21 +48,35 @@ export interface CoreLifecycleSectionProps {
   readonly onCoreRestored: () => Promise<void>;
 }
 
-interface ReconnectSession {
-  readonly mode: 'restart' | 'update';
+interface UpdateTracking {
   readonly previousStartedAt: string;
   readonly previousVersion: string;
   readonly targetVersion: string;
+}
+
+interface ReconnectSession extends UpdateTracking {
+  readonly mode: 'restart' | 'update';
   readonly startedWallMs: number;
 }
 
+interface VersionMismatchNotice {
+  readonly expected: string;
+  readonly actual: string;
+}
+
 const reconnectPollIntervalMs = 1500;
+const reconnectProbeTimeoutMs = 5000;
 const reconnectTimeoutMs = 60_000;
 
 function formatTransferBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function formatErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  return String(error);
 }
 
 function SettingRow({
@@ -102,13 +119,19 @@ export function CoreLifecycleSection({
   });
 
   const [updatePolling, setUpdatePolling] = useState(false);
+  const [updateTracker, setUpdateTracker] = useState<UpdateTracking | null>(null);
+  const [reconnect, setReconnect] = useState<ReconnectSession | null>(null);
+  const [reconnectTimedOut, setReconnectTimedOut] = useState(false);
+  const [versionMismatch, setVersionMismatch] = useState<VersionMismatchNotice | null>(null);
+
   const updateStatusQuery = useQuery({
     queryKey: ['core-update-status'],
     queryFn: getCoreUpdateStatus,
-    enabled: lifecycleQuery.data !== null,
+    enabled: lifecycleQuery.data !== null && !lifecycleQuery.isError && reconnect === null,
     refetchInterval: query => {
+      if (reconnect !== null) return false;
       const state = query.state.data?.state;
-      return updatePolling || (state !== undefined && isCoreUpdateActive(state)) ? 1000 : false;
+      return updatePolling || updateTracker !== null || (state !== undefined && isCoreUpdateActive(state)) ? 1000 : false;
     },
     retry: false,
   });
@@ -117,11 +140,8 @@ export function CoreLifecycleSection({
   const [shutdownConfirmOpen, setShutdownConfirmOpen] = useState(false);
   const [updateConfirmOpen, setUpdateConfirmOpen] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
-  const [copiedCommand, setCopiedCommand] = useState(false);
+  const [copiedCommandId, setCopiedCommandId] = useState<HostUpgradeCommand['id'] | null>(null);
   const [shutdownRequested, setShutdownRequested] = useState(false);
-  const [reconnect, setReconnect] = useState<ReconnectSession | null>(null);
-  const [reconnectTimedOut, setReconnectTimedOut] = useState(false);
-  const reconnectInFlight = useRef(false);
 
   const lifecycle = lifecycleQuery.data ?? null;
   const updateStatus = updateStatusQuery.data ?? null;
@@ -148,72 +168,181 @@ export function CoreLifecycleSection({
     return '';
   }, [updateStatus?.admin_api_major_warning, latestRelease, core, ui]);
 
-  // 监测自更新状态进入 restarting 时自动切换至重连等待蒙层。
+  // 持续追踪自更新基线：即使错过瞬时 restarting（新进程已返回 idle 或重启窗口断连），也能可靠切入重连校验。
   useEffect(() => {
-    if (updateStatus?.state === 'restarting' && !reconnect) {
+    if (reconnect !== null) return;
+
+    if (updateStatus && isCoreUpdateActive(updateStatus.state)) {
+      const resolvedTarget = (updateStatus.target_version || targetVersion).replace(/^v/, '');
+      if (updateTracker === null) {
+        setUpdateTracker({
+          previousStartedAt: core?.started_at ?? '',
+          previousVersion: currentVersion,
+          targetVersion: resolvedTarget,
+        });
+      } else if (resolvedTarget && resolvedTarget !== updateTracker.targetVersion) {
+        setUpdateTracker({ ...updateTracker, targetVersion: resolvedTarget });
+      }
+    }
+
+    if (updateStatus?.state === 'failed') {
+      setUpdateTracker(null);
+      setUpdatePolling(false);
+      return;
+    }
+
+    if (updateStatus?.state === 'restarting') {
       setReconnectTimedOut(false);
       setReconnect({
         mode: 'update',
-        previousStartedAt: core?.started_at ?? '',
-        previousVersion: currentVersion,
-        targetVersion: updateStatus.target_version || targetVersion,
+        previousStartedAt: updateTracker?.previousStartedAt ?? core?.started_at ?? '',
+        previousVersion: updateTracker?.previousVersion ?? currentVersion,
+        targetVersion: (updateStatus.target_version || updateTracker?.targetVersion || targetVersion).replace(/^v/, ''),
         startedWallMs: Date.now(),
       });
+      return;
     }
+
+    if (updateTracker !== null) {
+      // 错过 restarting 且新进程已回到 idle，或轮询阶段出现网络/5xx 断连（排除 401 会话过期）：转入重连等待与版本核对。
+      const isAuthExpired =
+        updateStatusQuery.error instanceof AdminAPIError && updateStatusQuery.error.status === 401;
+      if (updateStatus?.state === 'idle' || (updateStatusQuery.isError && !isAuthExpired)) {
+        setReconnectTimedOut(false);
+        setReconnect({
+          mode: 'update',
+          previousStartedAt: updateTracker.previousStartedAt,
+          previousVersion: updateTracker.previousVersion,
+          targetVersion: updateTracker.targetVersion,
+          startedWallMs: Date.now(),
+        });
+      }
+      return;
+    }
+
     if (updateStatus && !isCoreUpdateActive(updateStatus.state)) {
       setUpdatePolling(false);
     }
-  }, [updateStatus, reconnect, core?.started_at, currentVersion, targetVersion]);
+  }, [
+    updateStatus,
+    updateStatusQuery.isError,
+    updateStatusQuery.error,
+    updateTracker,
+    reconnect,
+    core?.started_at,
+    currentVersion,
+    targetVersion,
+  ]);
 
-  // 脉冲轮询 GET /api/v1/core 判定新进程上线（纯重启看 started_at 变更；更新额外核对版本）。
+  // 脉冲轮询 GET /api/v1/core 判定新进程上线；总等待期限独立计时，超时时主动中止在途请求。
   useEffect(() => {
     if (!reconnect || reconnectTimedOut) return;
 
-    const timer = window.setInterval(() => {
-      if (reconnectInFlight.current) return;
-      if (Date.now() - reconnect.startedWallMs > reconnectTimeoutMs) {
-        setReconnectTimedOut(true);
-        return;
-      }
-      reconnectInFlight.current = true;
-      void getCore()
-        .then(async nextCore => {
-          const startedChanged =
-            Boolean(nextCore.started_at) &&
-            nextCore.started_at !== reconnect.previousStartedAt;
-          const nextVersion = nextCore.version.replace(/^v/, '');
-          const versionChanged = nextVersion !== reconnect.previousVersion;
-          const ready =
-            reconnect.mode === 'update'
-              ? startedChanged && (reconnect.targetVersion === '' || nextVersion === reconnect.targetVersion || versionChanged)
-              : startedChanged;
-          if (!ready) return;
+    let cancelled = false;
+    let activeController: AbortController | null = null;
+    let probeTimerId: number | null = null;
+    let inFlight = false;
 
+    const clearProbeTimer = (): void => {
+      if (probeTimerId !== null) {
+        window.clearTimeout(probeTimerId);
+        probeTimerId = null;
+      }
+    };
+
+    const remainingMs = Math.max(0, reconnectTimeoutMs - (Date.now() - reconnect.startedWallMs));
+    const deadlineTimer = window.setTimeout(() => {
+      if (cancelled) return;
+      cancelled = true;
+      clearProbeTimer();
+      activeController?.abort();
+      activeController = null;
+      setReconnectTimedOut(true);
+    }, remainingMs);
+
+    const probe = (): void => {
+      if (cancelled || inFlight) return;
+      inFlight = true;
+      const controller = new AbortController();
+      activeController = controller;
+      probeTimerId = window.setTimeout(() => controller.abort(), reconnectProbeTimeoutMs);
+
+      void getCore({ signal: controller.signal })
+        .then(async nextCore => {
+          if (cancelled) return;
+          const outcome = evaluateCoreReconnect(reconnect, nextCore);
+          if (outcome.status === 'pending') return;
+
+          cancelled = true;
+          window.clearTimeout(deadlineTimer);
           setReconnect(null);
           setReconnectTimedOut(false);
+          setUpdateTracker(null);
           setUpdatePolling(false);
           await onCoreRestored();
+          void queryClient.invalidateQueries({ queryKey: ['core-lifecycle'] });
+          void queryClient.invalidateQueries({ queryKey: ['core-update-status'] });
+
+          if (outcome.status === 'version_mismatch') {
+            const expected = reconnect.targetVersion || reconnect.previousVersion;
+            setVersionMismatch({ expected, actual: outcome.nextVersion });
+            toast.error(
+              new Error(
+                ui.coreUpdateVersionMismatchDesc
+                  .replace('{target}', expected)
+                  .replace('{actual}', outcome.nextVersion),
+              ),
+            );
+            return;
+          }
+
+          setVersionMismatch(null);
           if (reconnect.mode === 'update') {
-            toast.success(ui.coreUpdateComplete.replace('{version}', nextVersion));
+            toast.success(ui.coreUpdateComplete.replace('{version}', outcome.nextVersion));
           } else {
             toast.success(ui.coreRestartComplete);
           }
         })
         .catch(() => {
-          // 重启窗口内连接拒绝或 503 属于预期，继续静默轮询等待恢复。
+          // 重启窗口内连接拒绝、503 或单次探测超时中止属于预期，继续轮询直至总期限。
         })
         .finally(() => {
-          reconnectInFlight.current = false;
+          clearProbeTimer();
+          if (activeController === controller) {
+            activeController = null;
+          }
+          inFlight = false;
         });
-    }, reconnectPollIntervalMs);
+    };
 
-    return () => window.clearInterval(timer);
-  }, [reconnect, reconnectTimedOut, onCoreRestored, ui]);
+    probe();
+    const pollTimer = window.setInterval(probe, reconnectPollIntervalMs);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(deadlineTimer);
+      window.clearInterval(pollTimer);
+      clearProbeTimer();
+      activeController?.abort();
+      activeController = null;
+    };
+  }, [reconnect, reconnectTimedOut, onCoreRestored, queryClient, ui]);
 
   const environmentMeta: Readonly<Record<CoreEnvironment, { readonly label: string; readonly icon: typeof Server }>> = {
     native: { label: ui.coreEnvNative, icon: Server },
     managed: { label: ui.coreEnvManaged, icon: ShieldCheck },
     container: { label: ui.coreEnvContainer, icon: Box },
+  };
+
+  const hostUpgradeLabel = (id: HostUpgradeCommand['id']): string => {
+    switch (id) {
+      case 'docker':
+        return ui.coreHostUpgradeDocker;
+      case 'linux':
+        return ui.coreHostUpgradeLinux;
+      case 'macos':
+        return ui.coreHostUpgradeMacOS;
+    }
   };
 
   const updateStateLabel = (state: CoreUpdateState): string => {
@@ -240,6 +369,7 @@ export function CoreLifecycleSection({
     try {
       const response = await restartCore();
       setRestartConfirmOpen(false);
+      setVersionMismatch(null);
       setReconnectTimedOut(false);
       setReconnect({
         mode: 'restart',
@@ -274,8 +404,14 @@ export function CoreLifecycleSection({
     try {
       const initial = await applyCoreUpdate(targetVersion || undefined);
       setUpdateConfirmOpen(false);
-      setUpdatePolling(true);
+      setVersionMismatch(null);
       queryClient.setQueryData(['core-update-status'], initial);
+      setUpdateTracker({
+        previousStartedAt: core?.started_at ?? '',
+        previousVersion: currentVersion,
+        targetVersion: (initial.target_version || targetVersion).replace(/^v/, ''),
+      });
+      setUpdatePolling(true);
       void queryClient.invalidateQueries({ queryKey: ['core-update-status'] });
     } catch (error: unknown) {
       toast.error(error);
@@ -284,23 +420,29 @@ export function CoreLifecycleSection({
     }
   };
 
-  const handleCopyCommand = async (command: string): Promise<void> => {
+  const handleCopyCommand = async (item: HostUpgradeCommand): Promise<void> => {
     try {
-      await navigator.clipboard.writeText(command);
-      setCopiedCommand(true);
+      await navigator.clipboard.writeText(item.command);
+      setCopiedCommandId(item.id);
       toast.success(ui.copied);
-      window.setTimeout(() => setCopiedCommand(false), 1800);
+      window.setTimeout(() => {
+        setCopiedCommandId(current => (current === item.id ? null : current));
+      }, 1800);
     } catch {
       toast.error(new Error(ui.copyFailed));
     }
   };
 
-  const hostUpgradeCommand = lifecycle ? buildHostUpgradeCommand(lifecycle.environment) : '';
+  const hostUpgradeCommands = lifecycle ? buildHostUpgradeCommands(lifecycle.environment) : [];
   const progressPercent = updateStatus
     ? computeUpdateProgress(updateStatus.downloaded_bytes, updateStatus.total_bytes)
     : null;
   const envInfo = lifecycle ? environmentMeta[lifecycle.environment] : null;
   const EnvIcon = envInfo?.icon ?? Server;
+
+  const showLifecycleError = lifecycleQuery.isError && !reconnect && !shutdownRequested;
+  const showUpdateStatusError =
+    updateStatusQuery.isError && !reconnect && !shutdownRequested && updateTracker === null;
 
   const dotTone = shutdownRequested
     ? 'off'
@@ -343,6 +485,62 @@ export function CoreLifecycleSection({
           </div>
         )}
 
+        {versionMismatch && (
+          <div className="mb-4">
+            <Alert
+              tone="warning"
+              title={ui.coreUpdateVersionMismatchTitle}
+              description={ui.coreUpdateVersionMismatchDesc
+                .replace('{target}', versionMismatch.expected)
+                .replace('{actual}', versionMismatch.actual)}
+            />
+          </div>
+        )}
+
+        {showLifecycleError && (
+          <div className="mb-4">
+            <Alert
+              tone="danger"
+              title={ui.coreLifecycleLoadFailed}
+              description={formatErrorMessage(lifecycleQuery.error)}
+              monoDescription
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<RefreshCw size={13} />}
+                  loading={lifecycleQuery.isFetching}
+                  onClick={() => void lifecycleQuery.refetch()}
+                >
+                  {ui.retry}
+                </Button>
+              }
+            />
+          </div>
+        )}
+
+        {showUpdateStatusError && (
+          <div className="mb-4">
+            <Alert
+              tone="danger"
+              title={ui.coreUpdateStatusLoadFailed}
+              description={formatErrorMessage(updateStatusQuery.error)}
+              monoDescription
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<RefreshCw size={13} />}
+                  loading={updateStatusQuery.isFetching}
+                  onClick={() => void updateStatusQuery.refetch()}
+                >
+                  {ui.retry}
+                </Button>
+              }
+            />
+          </div>
+        )}
+
         {/* 版本检查与在线自更新行 */}
         <SettingRow
           title={ui.coreVersionStatus}
@@ -373,7 +571,7 @@ export function CoreLifecycleSection({
               rel="noreferrer"
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-ink)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent-strong)]"
             >
-              <span>Release</span>
+              <span>{ui.coreReleaseNotesLink}</span>
               <ExternalLink size={12} aria-hidden="true" />
             </a>
           )}
@@ -445,7 +643,7 @@ export function CoreLifecycleSection({
           </div>
         )}
 
-        {/* 不可在线自更新时，清晰说明原因并给出只读宿主机升级命令 */}
+        {/* 不可在线自更新时，清晰说明原因并给出按平台区隔的只读宿主机升级命令 */}
         {lifecycle && !lifecycle.can_self_update && (
           <div className="my-3 flex flex-col gap-2.5">
             <Alert
@@ -454,22 +652,27 @@ export function CoreLifecycleSection({
               title={ui.coreSelfUpdateDisabledTitle}
               description={lifecycle.unavailable_reason || ui.coreSelfUpdateDisabledDesc}
             />
-            <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-console-bg)] px-3.5 py-2.5 text-[var(--color-console-text)]">
-              <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] text-[var(--color-console-dim)]">
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  <Terminal size={12} aria-hidden="true" />
-                  <span>{ui.coreHostUpgradeCommand}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyCommand(hostUpgradeCommand)}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-[var(--color-console-text)] transition-colors hover:bg-white/10"
-                >
-                  {copiedCommand ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-                  <span>{copiedCommand ? ui.copied : ui.copyCommand}</span>
-                </button>
+            <div className="flex flex-col gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-console-bg)] px-3.5 py-3 text-[var(--color-console-text)]">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-console-dim)]">
+                <Terminal size={12} aria-hidden="true" />
+                <span>{ui.coreHostUpgradeCommand}</span>
               </div>
-              <pre className="m-0 overflow-x-auto font-mono text-xs leading-relaxed">{hostUpgradeCommand}</pre>
+              {hostUpgradeCommands.map(item => (
+                <div key={item.id} className="flex flex-col gap-1 border-t border-white/10 pt-2 first:border-t-0 first:pt-0">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--color-console-dim)]">
+                    <span>{hostUpgradeLabel(item.id)}</span>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyCommand(item)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-[var(--color-console-text)] transition-colors hover:bg-white/10"
+                    >
+                      {copiedCommandId === item.id ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                      <span>{copiedCommandId === item.id ? ui.copied : ui.copyCommand}</span>
+                    </button>
+                  </div>
+                  <pre className="m-0 overflow-x-auto font-mono text-xs leading-relaxed">{item.command}</pre>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -484,6 +687,8 @@ export function CoreLifecycleSection({
               ) : (
                 `${ui.coreEnvironmentLabel}: ${envInfo?.label ?? lifecycle.environment}`
               )
+            ) : lifecycleQuery.isError ? (
+              ui.coreLifecycleLoadFailed
             ) : (
               ui.coreLifecyclePendingHint
             )
@@ -510,11 +715,11 @@ export function CoreLifecycleSection({
                 {ui.coreShutdownButton}
               </Button>
             </>
-          ) : (
+          ) : lifecycleQuery.isSuccess ? (
             <span className="rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 py-1 font-mono text-[11px] text-[var(--color-ink-muted)]">
               Admin API v1
             </span>
-          )}
+          ) : null}
         </SettingRow>
       </SpotlightCard>
 

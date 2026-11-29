@@ -115,10 +115,65 @@ export function computeUpdateProgress(downloadedBytes: number, totalBytes: numbe
   return Math.min(100, Math.round((downloadedBytes / totalBytes) * 100));
 }
 
-/** 按运行形态返回只读宿主机升级参考命令，用于无法在线自更新时的降级指引。 */
-export function buildHostUpgradeCommand(environment: CoreEnvironment): string {
+export interface HostUpgradeCommand {
+  readonly id: 'docker' | 'linux' | 'macos';
+  readonly command: string;
+}
+
+export interface ReconnectExpectation {
+  readonly mode: 'restart' | 'update';
+  readonly previousStartedAt: string;
+  readonly previousVersion: string;
+  readonly targetVersion: string;
+}
+
+export interface CoreReconnectOutcome {
+  readonly status: 'pending' | 'ready' | 'version_mismatch';
+  readonly nextVersion: string;
+}
+
+/** Core 官方安装与升级脚本地址（与 AlonaBot 主仓 deploy/install.sh 一致）。 */
+export const officialInstallScriptURL =
+  'https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/deploy/install.sh';
+
+/** 按运行形态返回只读宿主机升级参考命令，区分容器、Linux（root/sudo）与 macOS（普通登录用户）。 */
+export function buildHostUpgradeCommands(environment: CoreEnvironment): readonly HostUpgradeCommand[] {
   if (environment === 'container') {
-    return 'docker compose pull && docker compose up -d';
+    return [{ id: 'docker', command: 'docker compose pull && docker compose up -d' }];
   }
-  return 'curl -fsSL https://alonabot.github.io/install.sh | sudo sh';
+  return [
+    { id: 'linux', command: `curl -fsSL ${officialInstallScriptURL} | sudo sh` },
+    { id: 'macos', command: `curl -fsSL ${officialInstallScriptURL} | sh` },
+  ];
+}
+
+/**
+ * 判别重连探测返回的 Core 是否已完成目标重启或更新：
+ * - 纯重启要求 started_at 发生变化；
+ * - 自更新要求 started_at 发生变化，且已知 targetVersion 时必须严格匹配 targetVersion；
+ *   若新进程已启动但版本不符，返回 version_mismatch 避免误判为更新成功。
+ */
+export function evaluateCoreReconnect(
+  expectation: ReconnectExpectation,
+  nextCore: { readonly version: string; readonly started_at?: string },
+): CoreReconnectOutcome {
+  const nextVersion = nextCore.version.replace(/^v/, '');
+  const startedChanged =
+    Boolean(nextCore.started_at) &&
+    nextCore.started_at !== expectation.previousStartedAt;
+  if (!startedChanged) {
+    return { status: 'pending', nextVersion };
+  }
+  if (expectation.mode === 'restart') {
+    return { status: 'ready', nextVersion };
+  }
+  const normalizedTarget = expectation.targetVersion.replace(/^v/, '');
+  if (normalizedTarget !== '') {
+    return nextVersion === normalizedTarget
+      ? { status: 'ready', nextVersion }
+      : { status: 'version_mismatch', nextVersion };
+  }
+  return nextVersion !== expectation.previousVersion.replace(/^v/, '')
+    ? { status: 'ready', nextVersion }
+    : { status: 'version_mismatch', nextVersion };
 }

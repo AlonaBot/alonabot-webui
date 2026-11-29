@@ -37,7 +37,19 @@ const refreshed = new Set<string>();
  * 商店分页；切换筛选与翻页时保留上一页内容，避免整块换成加载文本。
  * refreshToken 每次进入商店或点刷新时更换，该令牌下对每个源的第一次请求读取远端。
  */
-export function useStore(input: { source: string; mirror: StoreMirror; role: string; q: string; sort: StoreSort; offset: number; limit: number }, refreshToken: number) {
+export function useStore(
+  input: {
+    readonly source: string;
+    readonly mirror: StoreMirror;
+    readonly role: string;
+    readonly q: string;
+    readonly tags?: readonly string[];
+    readonly sort: StoreSort;
+    readonly offset: number;
+    readonly limit: number;
+  },
+  refreshToken: number,
+) {
   return useQuery({
     queryKey: ['store', input, refreshToken],
     queryFn: () => {
