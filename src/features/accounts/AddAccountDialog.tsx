@@ -124,17 +124,33 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
             draftAction={settingsPage && ((draft, applyPatch) => <AccountSettingsPage id={choice.pkg!.ID} page={settingsPage}
               mode="create" instanceID={instanceID} schema={schema.data} draft={draft} applyPatch={applyPatch} />)}
             onSubmit={(patch, base) => void create(base ? applyMergePatch(base, patch) as Record<string, unknown> : patch)}
-            footer={<>
-              <label className={styles.field}>
-                <span>{ui.configProfile}</span>
-                <Select variant="filled" size="lg" value={profile} onValueChange={setProfile}
-                  options={(profiles.data ?? [{ id: 'default', name: ui.defaultProfile }]).map(item => ({ value: item.id, label: item.id === 'default' ? ui.defaultProfile : item.name }))} />
-              </label>
-              <div className={styles.footer}>
-                <Button onClick={onClose} disabled={pending}>{ui.cancel}</Button>
-                <Button type="submit" variant="primary" loading={pending} disabled={!instanceID}>{settingsPage ? ui.save : ui.add}</Button>
+            footer={
+              <div className="flex w-full flex-col gap-5 border-t border-[var(--color-line)]/70 pt-5">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.configProfile}</span>
+                  <Select
+                    variant="outline"
+                    size="md"
+                    className="h-10 w-full rounded-xl bg-[var(--color-surface-2)] px-3.5"
+                    aria-label={ui.configProfile}
+                    value={profile}
+                    onValueChange={setProfile}
+                    options={(profiles.data ?? [{ id: 'default', name: ui.defaultProfile }]).map(item => ({
+                      value: item.id,
+                      label: item.id === 'default' ? ui.defaultProfile : item.name,
+                    }))}
+                  />
+                </div>
+                <div className="flex items-center justify-end gap-2.5">
+                  <Button onClick={onClose} disabled={pending}>
+                    {ui.cancel}
+                  </Button>
+                  <Button type="submit" variant="primary" loading={pending} disabled={!instanceID}>
+                    {settingsPage ? ui.save : ui.add}
+                  </Button>
+                </div>
               </div>
-            </>} />
+            } />
         </fieldset>
       </div>}
 

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type JSX, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { AppWindow, Languages, Laptop, Moon, Puzzle, RotateCw, ScrollText, Sun, Wrench } from 'lucide-react';
 import { changePackage } from '../api/packages';
@@ -216,8 +216,22 @@ export function AppShell({
 
   const [left, setLeft] = useState<HTMLElement | null>(null);
   const [right, setRight] = useState<HTMLElement | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const slots = useMemo(() => ({ left, right }), [left, right]);
   const title = [...mainEntries, ...bottomEntries].find(entry => entry.active)?.label ?? '';
+
+  // 独立滚动容器在路由切换时回到顶部；若带 hash 锚点（如 #core-lifecycle）则定位到目标区块。
+  useEffect(() => {
+    const hash = window.location.hash.replace(/^#/, '');
+    if (hash) {
+      const target = document.getElementById(hash);
+      if (target) {
+        target.scrollIntoView({ behavior: 'auto', block: 'start' });
+        return;
+      }
+    }
+    contentRef.current?.scrollTo({ top: 0 });
+  }, [path]);
 
   const playEntrance = Boolean(entering && !reduced);
 
@@ -225,7 +239,7 @@ export function AppShell({
     <SearchContext.Provider value={searchContext}>
       <InspectorContext.Provider value={inspectorValue}>
         <PageHeaderSlots.Provider value={slots}>
-          <div className="relative flex min-h-dvh w-full">
+          <div className="relative flex h-dvh w-full overflow-hidden">
             {playEntrance && (
               <motion.div
                 aria-hidden="true"
@@ -240,7 +254,7 @@ export function AppShell({
               />
             )}
             <motion.div
-              className="flex shrink-0"
+              className="flex h-full shrink-0"
               initial={playEntrance ? { opacity: 0, x: -20 } : false}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: playEntrance ? 0.38 : 0.01, ease: [0.16, 1, 0.3, 1] }}
@@ -250,13 +264,13 @@ export function AppShell({
                 bottom={bottomEntries}
                 version={version}
                 coreStartedAt={coreStartedAt}
-                onLogout={onLogout}
                 coreUpdate={coreUpdate}
                 coreUpdateFailed={coreUpdateFailed}
               />
             </motion.div>
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div ref={contentRef} className="flex min-w-0 flex-1 flex-col overflow-y-auto">
               <motion.div
+                className="sticky top-0 z-[var(--z-header)] shrink-0"
                 initial={playEntrance ? { opacity: 0, y: -12 } : false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: playEntrance ? 0.34 : 0.01, delay: playEntrance ? 0.04 : 0, ease: [0.16, 1, 0.3, 1] }}
@@ -280,7 +294,7 @@ export function AppShell({
                         ? { opacity: 0, y: 14, scale: 0.985 }
                         : { opacity: 0 }
                   }
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  animate={playEntrance ? { opacity: 1, y: 0, scale: 1 } : { opacity: 1 }}
                   transition={
                     reduced
                       ? { duration: 0.01 }
