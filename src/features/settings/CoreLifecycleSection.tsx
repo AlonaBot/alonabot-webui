@@ -100,8 +100,9 @@ function SettingRow({
 }
 
 /**
- * Core 版本、生命周期控制与原子自更新区块：
- * 展示运行形态与自更新守卫、实时更新进度条、只读宿主机升级命令，以及安全重启重连与强二次确认停机。
+ * CoreLifecycleSection 展示 Core 运行状态，并持有本次页面中的更新和重连流程。
+ * updateTracker 固定更新前的进程与版本；查询缓存只提供状态，首次接管更新须等挂载后的新响应。
+ * reconnect 接管恢复探测和总期限，新进程通过基线与目标版本核对后清理旧状态，再刷新共享查询。
  */
 export function CoreLifecycleSection({
   core,
@@ -170,7 +171,7 @@ export function CoreLifecycleSection({
 
   // 持续追踪自更新基线：即使错过瞬时 restarting（新进程已返回 idle 或重启窗口断连），也能可靠切入重连校验。
   useEffect(() => {
-    // 更新失败会保留旧进程；先退出重连，才能展示真实错误与重试入口。
+    // 1. 更新失败会保留旧进程；先退出重连，才能展示真实错误与重试入口。
     if (updateStatus?.state === 'failed' && reconnect?.mode !== 'restart') {
       setReconnect(null);
       setReconnectTimedOut(false);
@@ -179,6 +180,9 @@ export function CoreLifecycleSection({
       return;
     }
     if (reconnect !== null) return;
+
+    // 2. 首次接管更新只使用新响应及有效进程基线，避免离开页面前的缓存触发假重连。
+    if (updateTracker === null && (!updateStatusQuery.isFetchedAfterMount || !core?.started_at)) return;
 
     if (updateStatus && isCoreUpdateActive(updateStatus.state)) {
       const resolvedTarget = (updateStatus.target_version || targetVersion).replace(/^v/, '');
@@ -193,6 +197,7 @@ export function CoreLifecycleSection({
       }
     }
 
+    // 3. 重启或断连后交给恢复探测；保留主动更新时固定的旧进程基线。
     if (updateStatus?.state === 'restarting') {
       setReconnectTimedOut(false);
       setReconnect({
@@ -229,6 +234,7 @@ export function CoreLifecycleSection({
     updateStatus,
     updateStatusQuery.isError,
     updateStatusQuery.error,
+    updateStatusQuery.isFetchedAfterMount,
     updateTracker,
     reconnect,
     core?.started_at,
@@ -240,6 +246,7 @@ export function CoreLifecycleSection({
   useEffect(() => {
     if (!reconnect || reconnectTimedOut) return;
 
+    // 1. 本 effect 独占计时器和在途请求，卸载或总期限结束时一起释放。
     let cancelled = false;
     let activeController: AbortController | null = null;
     let probeTimerId: number | null = null;
@@ -269,6 +276,7 @@ export function CoreLifecycleSection({
       activeController = controller;
       probeTimerId = window.setTimeout(() => controller.abort(), reconnectProbeTimeoutMs);
 
+      // 2. 只接受相对于旧基线的新进程；更新还须核对目标版本。
       void getCore({ signal: controller.signal })
         .then(async nextCore => {
           if (cancelled) return;
@@ -277,7 +285,7 @@ export function CoreLifecycleSection({
 
           cancelled = true;
           window.clearTimeout(deadlineTimer);
-          // 清除旧进程的 restarting 缓存后再关闭蒙层，避免 effect 重复接纳同一次更新。
+          // 3. 清除旧进程的 restarting 缓存后再关闭蒙层，再刷新共享的 Core 快照。
           void queryClient.resetQueries({ queryKey: ['core-update-status'] });
           setReconnect(null);
           setReconnectTimedOut(false);
@@ -734,6 +742,7 @@ export function CoreLifecycleSection({
         title={ui.coreRestartConfirmTitle}
         description={ui.coreRestartConfirmDesc}
         confirmLabel={ui.coreRestartButton}
+        pending={actionBusy}
         onConfirm={() => void handleRestart()}
       />
 
@@ -745,6 +754,7 @@ export function CoreLifecycleSection({
         title={ui.coreShutdownConfirmTitle}
         description={ui.coreShutdownConfirmDesc}
         confirmLabel={ui.coreShutdownConfirmAction}
+        pending={actionBusy}
         onConfirm={() => void handleShutdown()}
       >
         <Alert

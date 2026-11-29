@@ -16,14 +16,14 @@ import { navigate, usePath } from './shell/router';
 import { UISettingsContext, type UISettings } from './shell/settings';
 import { logout, restoreSession } from './api/auth';
 import { AdminAPIError, onSessionExpired, setClientLocale } from './api/client';
-import { getCore, type CoreInfo } from './api/core';
+import { getCore } from './api/core';
 import { LoginPage } from './features/auth/LoginPage';
 import { PluginDetailPage } from './pages/PluginDetailPage';
 import { getLatestRelease, type LatestRelease } from './api/webui';
 import { compareVersions } from './pages/versions';
 import { ChangelogDialog } from './components/ChangelogDialog';
 import { useTheme } from './theme/theme';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { queryClient } from './queries/client';
 import { Toaster } from './ui/Toaster';
 import { TooltipProvider } from './ui/Tooltip';
@@ -47,7 +47,10 @@ function AdminApp() {
   const currentPath = usePath();
 
   const [sessionState, setSessionState] = useState<'checking' | 'authenticated' | 'unauthenticated' | 'failed'>('checking');
-  const [coreInfo, setCoreInfo] = useState<CoreInfo | null>(null);
+  // 外壳和页面共用 Core 快照，重连刷新后同时更新版本、运行时间与更新提示。
+  const coreQuery = useQuery({ queryKey: ['core-info'], queryFn: getCore, enabled: sessionState === 'authenticated', retry: false });
+  const coreInfo = sessionState === 'authenticated' ? coreQuery.data : undefined;
+  const coreError = coreQuery.error instanceof Error ? coreQuery.error.message : coreQuery.error ? String(coreQuery.error) : null;
 
   const [coreUpdateFailed, setCoreUpdateFailed] = useState(false);
   const [latestCore, setLatestCore] = useState<LatestRelease | null>(null);
@@ -75,29 +78,15 @@ function AdminApp() {
     }
   };
 
-  const loadCore = async () => {
-    setAppError(null);
-    try {
-      const core = await getCore();
-      setCoreInfo(core);
-    } catch (error) {
-      setAppError(error instanceof Error ? error.message : String(error));
-    }
-  };
-
   useEffect(() => {
     const unsubscribe = onSessionExpired(() => {
-      setCoreInfo(null);
+      queryClient.removeQueries({ queryKey: ['core-info'] });
       setSessionState('unauthenticated');
       navigate('/login', { replace: true });
     });
     void restore();
     return unsubscribe;
   }, []);
-
-  useEffect(() => {
-    if (sessionState === 'authenticated') void loadCore();
-  }, [sessionState]);
 
   useEffect(() => {
     if (sessionState !== 'authenticated') return;
@@ -152,7 +141,7 @@ function AdminApp() {
   const handleLogout = useCallback(async () => {
     try {
       await logout();
-      setCoreInfo(null);
+      queryClient.removeQueries({ queryKey: ['core-info'] });
       setSessionState('unauthenticated');
       navigate('/login', { replace: true });
     } catch (error) {
@@ -162,7 +151,7 @@ function AdminApp() {
 
   const handleTokenRotated = useCallback((token: string) => {
     setRotatedToken(token);
-    setCoreInfo(null);
+    queryClient.removeQueries({ queryKey: ['core-info'] });
     setSessionState('unauthenticated');
   }, []);
 
@@ -218,10 +207,10 @@ function AdminApp() {
           coreUpdate={latestCore && coreInfo && compareVersions(latestCore.version, coreInfo.version) === 1 ? { version: latestCore.version, releaseURL: latestCore.release_url } : undefined}
         >
           {coreInfo && <ChangelogDialog component="core" version={coreInfo.version} open={showCoreContent} automatic onClose={() => setShowCoreContent(false)} />}
-          {appError && (
+          {(appError || coreError) && (
             <div className="plugins-error-banner" role="alert">
-              <span>{appError}</span>
-              <button type="button" onClick={() => void loadCore()}>{ui.refresh}</button>
+              <span>{appError || coreError}</span>
+              <button type="button" onClick={() => { setAppError(null); void coreQuery.refetch(); }}>{ui.refresh}</button>
             </div>
           )}
           {import.meta.env.DEV && matchedRoute?.id === 'dev-forms' ? (
