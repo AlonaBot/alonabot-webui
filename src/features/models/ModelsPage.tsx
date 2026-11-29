@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useState, type JSX } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Bot, Check, Download, ListChecks, MoreVertical, Pencil, Plus, Power, Trash2 } from 'lucide-react';
 import { getAgentModelUsage, testAgentModel } from '../../api/agent';
 import { getPluginConfig, type ConfigSnapshot } from '../../api/config';
@@ -42,8 +42,8 @@ export function ModelsPage(): JSX.Element {
   const packages = usePackages();
   const agent = installed(packages.data).find(item => item.Role === 'agent');
   const ready = !!agent?.Enabled;
-  const config = useQuery({ queryKey: ['plugin-config', agent?.ID], queryFn: () => getPluginConfig(agent!.ID), enabled: ready });
-  const usage = useQuery({ queryKey: ['model-usage', agent?.ID], queryFn: () => getAgentModelUsage(agent!.ID), enabled: ready && !!config.data, retry: false });
+  const config = useQuery({ queryKey: ['plugin-config', agent?.ID], queryFn: ready && agent ? () => getPluginConfig(agent.ID) : skipToken });
+  const usage = useQuery({ queryKey: ['model-usage', agent?.ID], queryFn: ready && agent && config.data ? () => getAgentModelUsage(agent.ID) : skipToken, retry: false });
   const snapshot = config.data;
   const hasRoutes = !(usage.error && isMissingModelRoute(usage.error));
   const [tests, setTests] = useState<Record<string, TestState>>({});

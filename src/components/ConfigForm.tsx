@@ -12,7 +12,7 @@ import { Disclosure } from '../ui/Disclosure';
 import { Checkbox } from '../ui/Checkbox';
 import { Switch } from '../ui/Switch';
 import { AdminAPIError } from '../api/client';
-import { type ConfigOption, type OptionsPage } from '../api/config';
+import type { ConfigOption, OptionsPage } from '../api/config';
 import { Spinner } from '../ui/EmptyState';
 import styles from './ConfigForm.module.css';
 
@@ -182,7 +182,7 @@ function submissionFields(value: Record<string, unknown>, fields: Field[], repla
 
 function submissionTemplate(value: Record<string, unknown>, field: Field, replacing: boolean, original = originalValues.get(value)): Record<string, unknown> {
   const result: Record<string, unknown> = Object.assign(Object.create(null), replacing ? original : value);
-  for (const template of field.templates!) {
+  for (const template of field.templates ?? []) {
     delete result[template.key];
     const previous = original && Object.hasOwn(original, template.key) ? original[template.key] : undefined;
     if (Object.hasOwn(value, template.key)) result[template.key] = submissionFields(value[template.key] as Record<string, unknown>, template.children, replacing, previous as Record<string, unknown> | undefined);
@@ -193,8 +193,8 @@ function submissionTemplate(value: Record<string, unknown>, field: Field, replac
 function submissionValue(value: unknown, field: Field, replacing: boolean, original: unknown): unknown {
   if (value === null || value === undefined || field.secret) return value;
   switch (field.type) {
-    case 'object': return submissionFields(value as Record<string, unknown>, field.children!, replacing, original as Record<string, unknown> | undefined);
-    case 'list': return field.children ? (value as Record<string, unknown>[]).map(row => submissionFields(row, field.children!, true)) : value;
+    case 'object': return submissionFields(value as Record<string, unknown>, field.children ?? [], replacing, original as Record<string, unknown> | undefined);
+    case 'list': return field.children ? (value as Record<string, unknown>[]).map(row => submissionFields(row, field.children ?? [], true)) : value;
     case 'template': return submissionTemplate(value as Record<string, unknown>, field, replacing, original as Record<string, unknown> | undefined);
     case 'template_list': return (value as Record<string, unknown>[]).map(row => submissionTemplate(row, field, true));
     default: return value;
@@ -329,7 +329,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
   const text = fieldText(messages, field);
   const missingValue = missing.includes(valuePath(path));
   const attributes = { id, 'aria-describedby': text.hint ? `${id}-hint` : undefined, 'aria-invalid': missingValue || undefined };
-  let control;
+  let control: ReactNode;
 
   const handleRevealInto = async () => {
     if (!formContext?.onReveal) return;
@@ -389,7 +389,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
         control = <DictControl value={value as Record<string, unknown>} onChange={onChange} id={id} required={field.required} />;
         break;
       case 'object':
-        control = <Fields fields={field.children!} value={value as Record<string, unknown>}
+        control = <Fields fields={field.children ?? []} value={value as Record<string, unknown>}
           original={original as Record<string, unknown>} path={path} messages={messages} missing={missing} onChange={onChange} />;
         break;
       case 'bool':
@@ -500,7 +500,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
 function Fields({ fields, value = {}, original, path, messages, missing, onChange }: {
   fields: Field[];
   value: Record<string, unknown>;
-  original: Record<string, unknown>;
+  original: Record<string, unknown> | undefined;
   path: string[];
   messages: Record<string, unknown>;
   missing: string[];
@@ -632,7 +632,7 @@ function FormEditor(props: ConfigFormProps) {
                   setExternal(undefined);
                   setError(null);
                   setResetVersion(version => version + 1);
-                  props.onDiscard!();
+                  props.onDiscard?.();
                 }}
               >
                 {ui.discard}
@@ -684,7 +684,7 @@ function StaticListControl(props: FieldProps & { id: string }) {
   return <div id={props.id} className="list-control">
     {values.map((value, index) => <div key={rows.current[index].id} className="collection-row">
       {props.field.children ? <Fields fields={props.field.children} value={value as Record<string, unknown>}
-        original={originalValues.get(value as object)!} path={[...props.path, String(index)]}
+        original={originalValues.get(value as object)} path={[...props.path, String(index)]}
         messages={props.messages} missing={props.missing} onChange={next => props.onChange(values.map((entry, at) => at === index ? next : entry))} />
         : <input aria-label={`${text.description} ${index + 1}`} value={value as string}
           onChange={(event: ChangeEvent<HTMLInputElement>) => { const next = event.currentTarget.value; props.onChange(values.map((entry, at) => at === index ? next : entry)); }} />}
@@ -778,7 +778,7 @@ export function schemaDefaults(schema: unknown): Record<string, unknown> {
 // 新行与新选模板预填声明过的默认值，读取的配置仍由 SDK 补齐。
 function templateDefaults(fields: Field[]): Record<string, unknown> {
   return Object.fromEntries(fields.flatMap(field => Object.hasOwn(field, 'defaultValue') ? [[field.key, structuredClone(field.defaultValue)]]
-    : field.type === 'object' ? [[field.key, templateDefaults(field.children!)]] : []));
+    : field.type === 'object' ? [[field.key, templateDefaults(field.children ?? [])]] : []));
 }
 
 function TemplateControl(props: FieldProps & { id: string }) {
@@ -788,28 +788,29 @@ function TemplateControl(props: FieldProps & { id: string }) {
   const serial = useRef(0);
   const rows = useRef(values.map(() => ({ id: serial.current++ })));
   function selection(value: Record<string, unknown> | undefined) {
-    return props.field.templates!.find(template => value && Object.hasOwn(value, template.key));
+    return (props.field.templates ?? []).find(template => value && Object.hasOwn(value, template.key));
   }
   function edit(index: number, next: unknown) {
     if (next !== null && typeof next === 'object') {
-      originalValues.set(next, originalValues.get(values[index]!));
+      const previous = values[index];
+      originalValues.set(next, previous && originalValues.get(previous));
     }
     props.onChange(many ? values.map((value, at) => at === index ? next : value) : next);
   }
-  function label(template: Template, value: Record<string, unknown>) {
+  function label(template: Template, value: Record<string, unknown> | undefined) {
     const text = templateText(props.messages, template);
     if (!template.displayItem) return text.name;
     const parts = template.displayItem.split('.');
-    let current = value[template.key] as Record<string, unknown> | undefined;
+    let current = value?.[template.key] as Record<string, unknown> | undefined;
     let children = template.children;
     let field: Field | undefined;
     for (const part of parts) {
-      field = children.find(child => child.key === part)!;
-      if (field.secret) return text.name;
+      field = children.find(child => child.key === part);
+      if (!field || field.secret) return text.name;
       current = current && Object.hasOwn(current, part) ? current[part] as Record<string, unknown> : undefined;
       children = field.children ?? [];
     }
-    return current ? `${text.name} · ${fieldText(props.messages, field!).description}: ${String(current)}` : text.name;
+    return current && field ? `${text.name} · ${fieldText(props.messages, field).description}: ${String(current)}` : text.name;
   }
   function editor(value: Record<string, unknown> | undefined, index: number) {
     const template = selection(value);
@@ -820,14 +821,14 @@ function TemplateControl(props: FieldProps & { id: string }) {
       <OptionSelect id={many ? undefined : props.id} aria-label={fieldText(props.messages, props.field).description}
         required={many || props.field.required} value={template?.key ?? ''}
         onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-          const chosen = props.field.templates!.find(candidate => candidate.key === event.currentTarget.value);
+          const chosen = (props.field.templates ?? []).find(candidate => candidate.key === event.currentTarget.value);
           edit(index, chosen ? { [chosen.key]: templateDefaults(chosen.children) } : null);
         }}>
         <option value="">{ui.chooseTemplate}</option>
-        {props.field.templates!.map(candidate => <option key={candidate.key} value={candidate.key}>{templateText(props.messages, candidate).name}</option>)}
+        {(props.field.templates ?? []).map(candidate => <option key={candidate.key} value={candidate.key}>{templateText(props.messages, candidate).name}</option>)}
       </OptionSelect>
       {text?.hint && <p className="field-hint">{text.hint}</p>}
-      {template && <Fields key={template.key} fields={template.children} value={value![template.key] as Record<string, unknown>}
+      {template && <Fields key={template.key} fields={template.children} value={value?.[template.key] as Record<string, unknown>}
         original={(original && Object.hasOwn(original, template.key) ? original[template.key] : undefined) as Record<string, unknown>}
         path={[...rowPath, template.key]} messages={props.messages} missing={props.missing}
         onChange={next => edit(index, { [template.key]: next })} />}
@@ -842,8 +843,8 @@ function TemplateControl(props: FieldProps & { id: string }) {
       return <div key={rows.current[index].id} className="collection-row">
         {/* 有缺失字段时换 key 重新挂载，使该行自动展开。 */}
         <Disclosure key={missingIn(index) ? 'missing' : 'ok'} defaultOpen={missingIn(index) || !template}
-          summary={template ? label(template, value!) : ui.chooseTemplate}
-          hint={text?.hint && !template!.hideHintInList ? text.hint : undefined}>
+          summary={template ? label(template, value) : ui.chooseTemplate}
+          hint={template && text?.hint && !template.hideHintInList ? text.hint : undefined}>
           {editor(value, index)}
         </Disclosure>
         <button type="button" onClick={() => { rows.current.splice(index, 1); props.onChange(values.filter((_, at) => at !== index)); }}>{ui.removeRow}</button>

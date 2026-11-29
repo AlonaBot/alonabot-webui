@@ -278,10 +278,10 @@ function checkDeclarations(fields: Field[], raw: Record<string, unknown>, root: 
       const field = children.find(entry => entry.key === parts[index]);
       if (!field || field.secret) return undefined;
       if (index === parts.length - 1) return ['string', 'text', 'int', 'float', 'bool'].includes(field.type) ? field : undefined;
-      if (field.type === 'object') children = field.children!;
+      if (field.type === 'object') children = field.children ?? [];
       else if (field.type === 'template') {
         if (parts[index + 1] === '$key' && index + 2 === parts.length) return { ...field, type: 'string', options: undefined };
-        const template = field.templates!.find(entry => entry.key === parts[++index]);
+        const template = (field.templates ?? []).find(entry => entry.key === parts[++index]);
         if (!template) return undefined;
         children = template.children;
       } else return undefined;

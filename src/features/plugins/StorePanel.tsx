@@ -410,6 +410,7 @@ function StoreCard({
 }: StoreCardProps): JSX.Element {
   const ui = useUI();
   const state = storeCardState(entry, [...packages]);
+  const { installed } = state;
   const official = entry.repo.split('/')[0].toLowerCase() === 'alonabot';
   const occupant = !state.installed && (entry.role === 'agent' || entry.role === 'webui') ? packages.find(item => item.Role === entry.role) : undefined;
   const roleBadge = entry.role === 'adapter' ? ui.filterRoleAdapter : entry.role === 'agent' ? ui.filterRoleAgent : entry.role === 'webui' ? ui.filterRoleWebUI : null;
@@ -498,15 +499,15 @@ function StoreCard({
             )}
           </span>
           <span className="flex-1" />
-          {state.canUpdate && state.installed ? (
-            <Button size="sm" variant="soft" icon={<ArrowUpCircle size={13} />} onClick={() => onUpdate(state.installed!)}>
+          {state.canUpdate && installed ? (
+            <Button size="sm" variant="soft" icon={<ArrowUpCircle size={13} />} onClick={() => onUpdate(installed)}>
               {ui.actionUpdate}
             </Button>
-          ) : state.installed ? (
+          ) : installed ? (
             <button
               type="button"
               className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-success)] hover:underline"
-              onClick={() => navigate(`/components/${encodeURIComponent(state.installed!.ID)}`)}
+              onClick={() => navigate(`/components/${encodeURIComponent(installed.ID)}`)}
             >
               <CircleCheck size={14} />
               {ui.installed}

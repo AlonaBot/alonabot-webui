@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent, type JSX } from 'react';
 import { Eye, EyeOff, Trash2 } from 'lucide-react';
-import { type ConfigSnapshot } from '../../api/config';
+import type { ConfigSnapshot } from '../../api/config';
 import { templateText } from '../../i18n/catalog';
 import { useUI } from '../../i18n/UI';
 import {

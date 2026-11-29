@@ -13,9 +13,10 @@ export function PluginPageFrame({ id, path, title, className = 'plugin-page-fram
   const localeRef = useRef(locale);
   localeRef.current = locale;
   useLayoutEffect(() => {
-    if (!active) return;
+    const frame = frameRef.current;
+    if (!active || !frame) return;
     // 在子页脚本运行前绑定，保留 hello 握手后收到的主题与语言订阅。
-    bridgeRef.current = bindPluginPage(frameRef.current!, { id, locale: localeRef.current, openSearch: open, config });
+    bridgeRef.current = bindPluginPage(frame, { id, locale: localeRef.current, openSearch: open, config });
     return () => { bridgeRef.current?.dispose(); bridgeRef.current = null; };
   }, [id, path, open, config, active]);
   useEffect(() => { bridgeRef.current?.setLocale(locale); }, [locale]);
