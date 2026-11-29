@@ -182,7 +182,7 @@ export function CoreLifecycleSection({
     if (reconnect !== null) return;
 
     // 2. 首次接管更新只使用新响应及有效进程基线，避免离开页面前的缓存触发假重连。
-    if (updateTracker === null && (!updateStatusQuery.isFetchedAfterMount || !core?.started_at)) return;
+    if (updateTracker === null && (!updateStatusQuery.isFetchedAfterMount || !updateStatusQuery.isSuccess || !core?.started_at)) return;
 
     if (updateStatus && isCoreUpdateActive(updateStatus.state)) {
       const resolvedTarget = (updateStatus.target_version || targetVersion).replace(/^v/, '');
@@ -235,6 +235,7 @@ export function CoreLifecycleSection({
     updateStatusQuery.isError,
     updateStatusQuery.error,
     updateStatusQuery.isFetchedAfterMount,
+    updateStatusQuery.isSuccess,
     updateTracker,
     reconnect,
     core?.started_at,
