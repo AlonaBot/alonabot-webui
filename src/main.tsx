@@ -48,7 +48,7 @@ function AdminApp() {
 
   const [sessionState, setSessionState] = useState<'checking' | 'authenticated' | 'unauthenticated' | 'failed'>('checking');
   // 外壳和页面共用 Core 快照，重连刷新后同时更新版本、运行时间与更新提示。
-  const coreQuery = useQuery({ queryKey: ['core-info'], queryFn: getCore, enabled: sessionState === 'authenticated', retry: false });
+  const coreQuery = useQuery({ queryKey: ['core-info'], queryFn: getCore, enabled: sessionState === 'authenticated', retry: false, throwOnError: false });
   const coreInfo = sessionState === 'authenticated' ? coreQuery.data : undefined;
   const coreError = coreQuery.error instanceof Error ? coreQuery.error.message : coreQuery.error ? String(coreQuery.error) : null;
 
