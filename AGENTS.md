@@ -9,7 +9,7 @@
 | 任务 | 先读 | 完成前检查 |
 | --- | --- | --- |
 | 实现、诊断或重构代码 | [开发技能](.agents/skills/alonabot-develop/SKILL.md)、[编码规范](docs/coding-standards.zh-CN.md)、[开发指南](docs/development.zh-CN.md) | 入口、调用者与必要相邻修改完整 |
-| 前端页面与界面文案 | [开发技能](.agents/skills/alonabot-develop/SKILL.md)、[开发指南](docs/development.zh-CN.md) | `npm run typecheck`、`npm run build` 通过，生成真实 `dist/index.html` |
+| 前端页面与界面文案 | [开发技能](.agents/skills/alonabot-develop/SKILL.md)、[编码规范](docs/coding-standards.zh-CN.md#本仓差异)、[开发指南](docs/development.zh-CN.md) | `npm run typecheck`、`npm run build` 通过，生成真实 `dist/index.html` |
 | 新增或修改代码注释 | [注释技能](.agents/skills/alonabot-code-commenting/SKILL.md) | 包文档、文档注释、字段与 step 注释符合现状 |
 | 选择测试或记录验证 | [测试技能](.agents/skills/alonabot-test/SKILL.md)、[开发指南](docs/development.zh-CN.md) | 只提交覆盖真实入口的集成测试；本地测试写在 `*_local_test.go` |
 | 审查分支、commit 或 PR | [审查技能](.agents/skills/alonabot-review/SKILL.md) | 行为与规范两轴，问题有位置、影响和修复方案 |
