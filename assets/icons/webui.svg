@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="webui-bg" x1="12" y1="6" x2="118" y2="124" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1F3050"/>
+      <stop offset="52%" stop-color="#131E34"/>
+      <stop offset="100%" stop-color="#0A111F"/>
+    </linearGradient>
+    <radialGradient id="webui-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(88 22) rotate(132) scale(94 86)">
+      <stop offset="0%" stop-color="#38D2E8" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#22B8CF" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#22B8CF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="webui-glass" x1="22" y1="22" x2="54" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2A4068" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#17253F" stop-opacity="0.9"/>
+    </linearGradient>
+    <linearGradient id="webui-glass-stroke" x1="22" y1="22" x2="106" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A5F0FA" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#38D2E8" stop-opacity="0.1"/>
+    </linearGradient>
+    <linearGradient id="webui-hero" x1="56" y1="22" x2="106" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4EE3F7"/>
+      <stop offset="52%" stop-color="#22B8CF"/>
+      <stop offset="100%" stop-color="#0E7F97"/>
+    </linearGradient>
+    <linearGradient id="webui-pulse-fill" x1="81" y1="33" x2="81" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="webui-pill" x1="28" y1="29" x2="42" y2="43" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#76EEFC"/>
+      <stop offset="100%" stop-color="#22B8CF"/>
+    </linearGradient>
+    <clipPath id="webui-hero-clip">
+      <rect x="56" y="22" width="50" height="46" rx="10"/>
+    </clipPath>
+  </defs>
+
+  <!-- 藏青清透控制舱底板 -->
+  <rect width="128" height="128" rx="28" fill="url(#webui-bg)"/>
+  <rect width="128" height="128" rx="28" fill="url(#webui-glow)"/>
+  <rect x="1" y="1" width="126" height="126" rx="27" stroke="#7ADFF0" stroke-opacity="0.15" stroke-width="2"/>
+
+  <!-- 左侧导航栏卡片 -->
+  <rect x="22" y="22" width="26" height="84" rx="9" fill="url(#webui-glass)" stroke="url(#webui-glass-stroke)" stroke-width="1.5"/>
+  <!-- 顶部品牌标识块（呼应侧栏 Alona A 发卡） -->
+  <rect x="28" y="29" width="14" height="14" rx="4.5" fill="url(#webui-pill)"/>
+  <path d="M31.6 39.6L34.7 32.8C34.95 32.25 35.2 32.25 35.45 32.8L38.15 38.6C38.6 39.55 38.35 39.9 37.3 39.6L33.5 37.9" stroke="#0B1322" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 导航条目线条 -->
+  <rect x="28.5" y="52.5" width="13" height="4" rx="2" fill="#B6D0EC" fill-opacity="0.88"/>
+  <rect x="28.5" y="62.5" width="9.5" height="4" rx="2" fill="#7D98BC" fill-opacity="0.65"/>
+  <rect x="28.5" y="72.5" width="13" height="4" rx="2" fill="#7D98BC" fill-opacity="0.5"/>
+  <!-- 底部在线健康指示灯 -->
+  <circle cx="35" cy="95" r="3.2" fill="#34D399"/>
+
+  <!-- 右上冰青实时遥测主卡 -->
+  <rect x="56" y="22" width="50" height="46" rx="10" fill="url(#webui-hero)"/>
+  <g clip-path="url(#webui-hero-clip)">
+    <path d="M61.5 56 L70 49 L77 53 L87 38 L94 42 L100 33 L100 68 L61.5 68 Z" fill="url(#webui-pulse-fill)"/>
+    <path d="M61.5 56 L70 49 L77 53 L87 38 L94 42 L100 33" stroke="#F8FCFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="100" cy="33" r="3.6" fill="#FFFFFF"/>
+  </g>
+  <rect x="56.75" y="22.75" width="48.5" height="44.5" rx="9.25" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="1.5"/>
+
+  <!-- 右下控制拨杆卡片 -->
+  <rect x="56" y="76" width="50" height="30" rx="9" fill="url(#webui-glass)" stroke="url(#webui-glass-stroke)" stroke-width="1.5"/>
+  <!-- 上行控制轨 -->
+  <rect x="64" y="84.5" width="34" height="4.5" rx="2.25" fill="#0F1A2D"/>
+  <rect x="64" y="84.5" width="21" height="4.5" rx="2.25" fill="#38D2E8"/>
+  <circle cx="85" cy="86.75" r="4.2" fill="#F4FAFF" stroke="#18A7BE" stroke-width="1.6"/>
+  <!-- 下行控制轨 -->
+  <rect x="64" y="95.5" width="34" height="4.5" rx="2.25" fill="#0F1A2D"/>
+  <rect x="64" y="95.5" width="12" height="4.5" rx="2.25" fill="#7C9AD4"/>
+  <circle cx="76" cy="97.75" r="3.8" fill="#DCE8F8"/>
+</svg>
