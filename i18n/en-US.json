@@ -338,7 +338,7 @@
     "saving": "Saving...",
     "reloadAfterSave": "Reload Config",
     "staleGenerationConflict": "The settings were changed elsewhere and the page now shows the latest version. Please edit again.",
-    "modelsConfigSaved": "Model configuration updated and reloaded.",
+    "modelsConfigSaved": "Model configuration applied.",
     "modelsPending": "Configuration changes are pending activation.",
     "modelsPendingBadge": "Pending",
     "addModels": "Add models",
@@ -1041,6 +1041,15 @@
     "status403Desc": "Your current admin session does not have permission to access this resource.",
     "backToOverview": "Back to overview",
     "goBack": "Go back",
-    "openCommandPalette": "Command palette"
+    "openCommandPalette": "Command palette",
+    "configApplyPending": "Saved changes are ready to apply.",
+    "configApplyConfirm": "Apply the saved configuration. Fields that require a restart will restart the component.",
+    "configAppliedHot": "Configuration applied without restarting.",
+    "configAppliedRestart": "Configuration applied and component restarted.",
+    "configUnchanged": "The effective configuration is unchanged.",
+    "configApplyFailed": "Configuration was not applied.",
+    "configApplyUnknown": "The application result needs to be checked.",
+    "configCheckStatus": "Check status",
+    "configAppliedWithError": "Configuration was applied with an error."
   }
 }

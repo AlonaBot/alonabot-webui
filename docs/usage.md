@@ -12,6 +12,8 @@ When an adapter provides a setup page, select **Account settings** while adding 
 
 Plugin details expose configuration, jobs, plugin pages, database tables, KV/file storage, export, and clearing. Agent entries include conversation summaries and clearing; its pages show conversation contents and memory. Confirm the target and retain needed backups before clearing data.
 
-Configuration forms edit `pending.config ?? active` and save with `active_generation`. A 409 response preserves the draft and allows explicitly adopting the latest configuration. Secret changes require reauthentication. The interface supports English and Simplified Chinese, themes, sidebar order and visibility, global search, and mobile navigation.
+Configuration forms edit `pending.config ?? active` and save with the current generation and configuration revision. A 409 response preserves the draft and allows explicitly adopting the latest configuration. Secret changes require reauthentication. The interface supports English and Simplified Chinese, themes, sidebar order and visibility, global search, and mobile navigation.
+
+For installed plugin configuration, select **Save changes**, then **Apply**. The component applies hot changes or restarts according to the effective differences, and the page shows the actual result. Models and development components apply after saving. Use **Check status** for an unresolved result, retaining the original operation identity. This feature requires the paired Core configuration apply and operation endpoints.
 
 The browser calls the Admin API with same-origin Cookie/CSRF authentication. The WebUI backend communicates with Core through the SDK and uses managed SQLite for statistics, user directories, store caches, and read-version state. Full backend verification needs both static assets and the Go process installed; see [development](development.md).

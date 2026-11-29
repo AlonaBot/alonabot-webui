@@ -1,5 +1,5 @@
 // 插件、实例与 Core 的配置快照、密钥与动态选项。
-import { request } from './client';
+import { AdminAPIError, request } from './client';
 
 export type ConfigOption = { value: string; label: string; description?: string };
 
@@ -9,16 +9,40 @@ export type Correction = { path: string; reason: 'converted' | 'reset' | 'remove
 
 export type ConfigDiagnostics = { corrections: Correction[]; unknown: string[] };
 
-export type PendingConfig = { base_generation: string; config: Record<string, unknown> };
+/** ConfigOperation 保留原操作身份、实际应用结果与可公开的错误。 */
+export interface ConfigOperation {
+  readonly operation_id: string;
+  readonly state: 'preparing' | 'prepared' | 'applying' | 'restarting' | 'applied' | 'failed' | 'unknown';
+  readonly mode: 'none' | 'hot' | 'restart' | '';
+  readonly revision: number;
+  readonly changed_paths: readonly string[];
+  readonly error_message?: string;
+}
 
-export type ConfigSnapshot = ConfigDiagnostics & {
+/** ConfigApplyError 携带已保存配置的自动应用结果。 */
+export class ConfigApplyError extends Error {
+  constructor(readonly operation: ConfigOperation) {
+    super(operation.error_message ?? operation.state);
+    this.name = 'ConfigApplyError';
+  }
+}
+
+export interface PendingConfig {
+  readonly base_generation: string;
+  readonly base_revision: number;
+  readonly config: Record<string, unknown>;
+  readonly operation?: ConfigOperation;
+}
+
+export interface ConfigSnapshot extends ConfigDiagnostics {
   active_generation: string;
+  active_revision: number;
   active: Record<string, unknown>;
   pending: PendingConfig | null;
   schema: unknown;
   i18n: Record<string, Record<string, unknown>>;
   messages: Record<string, Record<string, unknown>>;
-};
+}
 
 // ----------------------------------------------------------------------------
 // 插件配置与诊断 API
@@ -32,12 +56,41 @@ export async function patchPluginConfig(
   id: string,
   baseGeneration: string,
   patch: Record<string, unknown>,
+  baseRevision: number,
 ): Promise<PendingConfig> {
-  return request<PendingConfig>(`/api/v1/plugins/${encodeURIComponent(id)}/config/pending`, {
+  const saved = await request<PendingConfig>(`/api/v1/plugins/${encodeURIComponent(id)}/config/pending`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ base_generation: baseGeneration, patch }),
+    body: JSON.stringify({ base_generation: baseGeneration, base_revision: baseRevision, patch }),
   });
+  if (saved.operation && (saved.operation.state !== 'applied' || saved.operation.error_message)) throw new ConfigApplyError(saved.operation);
+  return saved;
+}
+
+export function getConfigOperation(id: string, operationID: string): Promise<ConfigOperation> {
+  return request<ConfigOperation>(`/api/v1/plugins/${encodeURIComponent(id)}/config/operations/${encodeURIComponent(operationID)}`);
+}
+
+/** 应用 Pending；连接中断时核对同一操作，避免重复执行组件回调。 */
+export async function applyPluginConfig(id: string, snapshot: ConfigSnapshot): Promise<ConfigOperation> {
+  const operationID = crypto.randomUUID();
+  try {
+    return await request<ConfigOperation>(`/api/v1/plugins/${encodeURIComponent(id)}/config/apply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ operation_id: operationID, base_generation: snapshot.active_generation, base_revision: snapshot.active_revision }),
+    });
+  } catch (error) {
+    if (error instanceof AdminAPIError) throw error;
+    try {
+      return await getConfigOperation(id, operationID);
+    } catch (statusError) {
+      throw new AggregateError(
+        [error, statusError],
+        `Could not confirm configuration operation ${operationID}: ${String(error)}; ${String(statusError)}`,
+      );
+    }
+  }
 }
 
 export async function discardPluginConfig(id: string): Promise<void> {
