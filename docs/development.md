@@ -22,15 +22,17 @@ Open the address printed by Vite. `/dev/forms` previews configuration forms and 
 
 ```fish
 npm run typecheck
+npm run lint
 npm run test
 npm run build
 ```
 
-Production assets go to `dist/`. WebUI also has a `New() *sdk.Plugin` backend using managed SQLite for statistics, user directories, store caches, and read-version state. Installation packages static assets and the process together. Run `npm ci`, `npm run typecheck`, and `npm run build` first, then verify that `dist/index.html` exists before Go and CLI checks:
+Production assets go to `dist/`. WebUI also has a `New() *sdk.Plugin` backend using managed SQLite for statistics, user directories, store caches, and read-version state. Installation packages static assets and the process together. Run `npm ci`, `npm run typecheck`, `npm run lint`, and `npm run build` first, then verify that `dist/index.html` exists before Go and CLI checks:
 
 ```fish
 gofmt -l (git ls-files '*.go')
 go vet ./...
+golangci-lint run
 go test -race ./...
 for target in linux/amd64 linux/arm64 windows/amd64 darwin/amd64 darwin/arm64
     set -l parts (string split / $target)

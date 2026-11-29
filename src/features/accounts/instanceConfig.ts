@@ -22,13 +22,13 @@ function redactField(value: unknown, field: Field): unknown {
   const redactTemplate = (entry: unknown) => {
     if (!isRecord(entry)) return entry;
     return Object.fromEntries(Object.entries(entry).map(([key, item]) => {
-      const template = field.templates!.find(candidate => candidate.key === key);
+      const template = (field.templates ?? []).find(candidate => candidate.key === key);
       return [key, template ? redactRecord(item, template.children) : item];
     }));
   };
   switch (field.type) {
-    case 'object': return redactRecord(value, field.children!);
-    case 'list': return Array.isArray(value) && field.children ? value.map(item => redactRecord(item, field.children!)) : value;
+    case 'object': return redactRecord(value, field.children ?? []);
+    case 'list': return Array.isArray(value) && field.children ? value.map(item => redactRecord(item, field.children ?? [])) : value;
     case 'template': return redactTemplate(value);
     case 'template_list': return Array.isArray(value) ? value.map(redactTemplate) : value;
     default: return value;
@@ -47,11 +47,11 @@ export function invalidInstancePatchField(patch: Record<string, unknown>, fields
   }
   function matches(value: unknown, field: Field): boolean {
     const template = (entry: unknown, merging: boolean) => isRecord(entry) && Object.entries(entry).every(([key, item]) => {
-      const candidate = field.templates!.find(variant => variant.key === key);
+      const candidate = (field.templates ?? []).find(variant => variant.key === key);
       return !candidate || (merging && item === null) || matchesRecord(item, candidate.children);
     });
     switch (field.type) {
-      case 'object': return matchesRecord(value, field.children!);
+      case 'object': return matchesRecord(value, field.children ?? []);
       case 'list': return Array.isArray(value) && value.every(item => field.children ? matchesRecord(item, field.children) : typeof item === 'string');
       case 'dict': return isRecord(value);
       case 'template': return template(value, true);

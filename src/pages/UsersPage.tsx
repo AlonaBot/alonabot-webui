@@ -13,7 +13,7 @@ import { Select } from '../ui/Select';
 import { SpotlightCard } from '../ui/SpotlightCard';
 import { TabBar } from '../ui/Tabs';
 import { PermissionsTabs } from './PermissionsTabs';
-import { loadUsers, mergeUsers } from './users';
+import { loadUsers, type mergeUsers } from './users';
 
 export function UsersPage(): JSX.Element {
   const ui = useUI();
