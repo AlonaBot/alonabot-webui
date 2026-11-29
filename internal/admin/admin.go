@@ -40,17 +40,17 @@ func Register(p *sdk.Plugin) {
 		return err
 	})
 	// 2. 入站观察点先于等待与命令截断；发送按实际回执记录。
-	p.PreEvent(sdk.MessageCreated).ID("observe.incoming").Handle(func(c *sdk.Context, payload *message.CreatedPayload) (*message.CreatedPayload, error) {
+	p.PreEvent(sdk.MessageCreated).ID("observe.incoming").Handle(func(c *sdk.PreEventContext, payload *message.CreatedPayload) (*message.CreatedPayload, error) {
 		err := recordIncoming(c, c.Event(), c.User())
 		if err != nil {
 			slog.ErrorContext(c, "record incoming statistics failed", "error", err)
 		}
 		return payload, nil
 	})
-	p.On(sdk.CommandInvoked).ID("observe.command").Handle(func(c *sdk.Context, payload *message.CommandInvokedPayload) error {
+	p.On(sdk.CommandInvoked).ID("observe.command").Handle(func(c *sdk.EventContext, payload *message.CommandInvokedPayload) error {
 		return recordCommand(c, c.Event(), payload)
 	})
-	p.AfterSend().ID("observe.outgoing").Handle(func(c *sdk.Context, to string, result *message.SendResult, sendErr error) error {
+	p.AfterSend().ID("observe.outgoing").Handle(func(c *sdk.AfterSendContext, to string, result *message.SendResult, sendErr error) error {
 		if c.Editing() != "" {
 			return nil
 		}
