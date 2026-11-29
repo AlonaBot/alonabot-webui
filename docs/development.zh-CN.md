@@ -58,6 +58,10 @@ alonabot enable alonabot-webui-admin --data-dir ./data
 
 插件详情提供详情页的数据库表格、KV/文件存储、导出与清空，以及 Agent 会话摘要与清除；Agent 页面提供会话正文。外壳保留配置、任务与插件页面入口，共用 `/permissions/users` 用户页。
 
+扩展页公共资源由 `public/page/` 维护：`page.js`、`page.css` 和 `qrcode.js` 在开发服务与发行包中分别通过 `/page/page.js`、`/page/page.css` 和 `/page/qrcode.js` 提供。Core 读取当前启用 WebUI 的静态资源；扩展页保留自己的 HTML、业务 JS/CSS 与数据接口。公共契约保留 `window.AlonaBot` API、`ab-*` 样式类、`--ab-*` 令牌及 `alonabot.plugin` 消息格式。第三方 WebUI 按相同地址与契约提供套件，升级旧扩展时将相对 `kit.js`、`kit.css` 引用改为上述绝对地址。
+
+修改套件后执行 `node --check public/page/page.js`、`node --check public/page/qrcode.js`、`npm run typecheck` 和 `npm run build`，确认 `dist/page/` 包含三个公共文件，再在实际 iframe 中检查请求、语言、主题与快捷键。
+
 父桥按 [插件页面指南](https://alonabot.github.io/docs/advanced/http#插件页面) 在每次 `translate` 请求时用当前语言和请求参数返回 `text`；`hello` 交付语言、主题与令牌，`locale` 事件交付语言。浏览器验证用沙箱 iframe 验证 showcase 首次翻译、切换语言后重新取词、主题与快捷键转发。
 
 配置文件的工具覆盖候选按现行 [`ToolPolicy` 定义](../src/api/policies.ts)的 `identities` 展开为独立工具与操作；同名两类分别编辑，仅有旧全局覆盖的空身份行没有新增候选。已保存的配置文件覆盖按原身份继续读写。配置与配置文件页面共用 `src/api/policies.ts` 的 `ToolPolicy.identities: ('tool' | 'operation')[]`。

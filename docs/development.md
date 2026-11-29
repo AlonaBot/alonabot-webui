@@ -66,6 +66,10 @@ Plugin details expose database tables, KV/file storage, export/clear, and Agent 
 
 ## Plugin bridge and configuration state
 
+Shared extension-page resources live in `public/page/`: `page.js`, `page.css`, and `qrcode.js` are served at `/page/page.js`, `/page/page.css`, and `/page/qrcode.js` in both development and release builds. Core reads the active WebUI's static files; extensions retain their HTML, business JS/CSS, and data endpoints. Preserve the `window.AlonaBot` API, `ab-*` CSS classes, `--ab-*` tokens, and `alonabot.plugin` message format. Third-party WebUIs provide the same paths and contract. Update older extensions' relative `kit.js` and `kit.css` references to these absolute URLs.
+
+After changing shared resources, run `node --check public/page/page.js`, `node --check public/page/qrcode.js`, `npm run typecheck`, and `npm run build`. Confirm all three public files exist in `dist/page/`, then check requests, language, theme, and shortcuts in a real iframe.
+
 Following the [plugin-page guide](https://alonabot.github.io/en/docs/advanced/http#plugin-pages), the parent bridge answers each `translate` request with `text` using current language and request arguments. `hello` supplies language, theme, and token; `locale` supplies language updates. Browser verification uses a sandbox iframe to check initial showcase translation, fresh translations after language changes, themes, and shortcut forwarding.
 
 Profile tool-override candidates expand `identities` from the current [`ToolPolicy` definition](../src/api/policies.ts) into separate tools and operations. Identically named entries of both types are edited separately. Empty-identity rows representing only legacy global overrides add no candidates; saved profile overrides continue reading/writing under their original identities. Configuration and profile pages share `src/api/policies.ts`'s `ToolPolicy.identities: ('tool' | 'operation')[]`.
