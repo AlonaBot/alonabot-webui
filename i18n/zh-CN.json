@@ -1,4 +1,8 @@
 {
+  "metadata": {
+    "name": "AlonaBot WebUI",
+    "description": "AlonaBot 官方控制舱，集中管理组件与商店、账号、模型、配置文件、权限、实时日志与资源遥测。"
+  },
   "messages": {
     "save": "保存修改",
     "restoreDefault": "恢复默认",

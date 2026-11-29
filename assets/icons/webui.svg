@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect width="128" height="128" rx="24" fill="#111111"/>
+  <!-- 极简控制舱外框 -->
+  <rect x="26" y="30" width="76" height="68" rx="12" stroke="#FFFFFF" stroke-width="7"/>
+  <!-- 顶栏与侧栏分割线 -->
+  <path d="M26 50H102M50 50V98" stroke="#FFFFFF" stroke-width="6.5"/>
+  <!-- 主画布极简焦点块 -->
+  <rect x="60" y="61" width="29" height="24" rx="4.5" fill="#FFFFFF"/>
+</svg>

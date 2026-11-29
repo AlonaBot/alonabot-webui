@@ -1,4 +1,8 @@
 {
+  "metadata": {
+    "name": "AlonaBot WebUI",
+    "description": "Official AlonaBot admin console for components, store, accounts, models, profiles, permissions, live logs, and telemetry."
+  },
   "messages": {
     "save": "Save changes",
     "restoreDefault": "Restore default",
