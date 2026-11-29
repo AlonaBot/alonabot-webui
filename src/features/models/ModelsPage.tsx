@@ -2,8 +2,8 @@ import { useContext, useEffect, useMemo, useState, type JSX } from 'react';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Bot, Check, Download, ListChecks, MoreVertical, Pencil, Plus, Power, Trash2 } from 'lucide-react';
 import { getAgentModelUsage, testAgentModel } from '../../api/agent';
-import { getPluginConfig, type ConfigSnapshot } from '../../api/config';
-import { changePackage } from '../../api/packages';
+import { applyPluginConfig, ConfigApplyError, getPluginConfig } from '../../api/config';
+import type { ConfigSnapshot } from '../../api/config';
 import english from '../../../i18n/en-US.json';
 import { ConfigForm } from '../../components/ConfigForm';
 import { useUI } from '../../i18n/UI';
@@ -80,15 +80,15 @@ export function ModelsPage(): JSX.Element {
 
   const closeDialogs = () => { setProviderDialog(null); setPicking(null); setEditing(null); setDeleting(null); };
 
-  /** 保存补丁：PATCH 成功即关闭表单（含明文的密钥不再留在页面上），随后重载使其生效。 */
-  const save = async (patch: Record<string, unknown>, addedProvider?: string) => {
+  /** 保存补丁后关闭含明文密钥的表单，再确认配置应用结果。 */
+  const save = async (patch: Record<string, unknown>, addedProvider?: string): Promise<void> => {
     if (!agent || !snapshot || Object.keys(patch).length === 0) return;
     setBusy(true);
     try {
       const next = await saveModelConfig(agent.ID, snapshot, patch, saved => {
         closeDialogs();
-        // 保存后马上重载生效，先按已生效显示，避免「待生效」提示条和徽标闪现一次。
-        client.setQueryData<ConfigSnapshot>(['plugin-config', agent.ID], previous => previous && { ...previous, active: saved.config, pending: null });
+        // 保存与生效分开记账，操作确认前保留 Pending。
+        client.setQueryData<ConfigSnapshot>(['plugin-config', agent.ID], previous => previous && { ...previous, pending: saved });
       });
       client.setQueryData(['plugin-config', agent.ID], next);
       setTests({});
@@ -97,6 +97,7 @@ export function ModelsPage(): JSX.Element {
       if (addedProvider) setPicking(addedProvider);
     } catch (error) {
       if (isGenerationConflict(error)) { closeDialogs(); toast.error(error, ui.staleGenerationConflict); }
+      else if (error instanceof ConfigApplyError) toast.error(`${error.operation.state === 'unknown' ? ui.configApplyUnknown : error.operation.state === 'applied' ? ui.configAppliedWithError : ui.configApplyFailed} (${error.operation.operation_id}): ${error.message}`);
       else toast.error(error);
     } finally {
       setBusy(false);
@@ -105,12 +106,19 @@ export function ModelsPage(): JSX.Element {
     }
   };
 
-  const apply = async () => {
-    if (!agent) return;
+  const apply = async (): Promise<void> => {
+    if (!agent || !snapshot) return;
     setBusy(true);
-    try { await changePackage('reload', agent.ID); toast.success(ui.modelsConfigSaved); }
-    catch (error) { toast.error(error); }
-    finally { setBusy(false); void client.invalidateQueries({ queryKey: ['plugin-config', agent.ID] }); }
+    try {
+      const operation = await applyPluginConfig(agent.ID, snapshot);
+      if (operation.state !== 'applied' || operation.error_message) throw new ConfigApplyError(operation);
+      toast.success(ui.modelsConfigSaved);
+    } catch (error) {
+      toast.error(error);
+    } finally {
+      setBusy(false);
+      void client.invalidateQueries({ queryKey: ['plugin-config', agent.ID] });
+    }
   };
 
   const test = async (model: ConfiguredModel) => {

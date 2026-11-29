@@ -4,7 +4,7 @@ go 1.27.1
 
 tool google.golang.org/protobuf/cmd/protoc-gen-go
 
-require github.com/AlonaBot/AlonaBot v0.4.1-0.20261129144622-4779131a9635
+require github.com/AlonaBot/AlonaBot v0.4.1-0.20261129153121-52f5c11a55cb
 
 require (
 	github.com/dustin/go-humanize v1.1.0 // indirect

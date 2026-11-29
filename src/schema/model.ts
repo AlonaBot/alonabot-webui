@@ -18,7 +18,7 @@ export type ReplyExample = {
 };
 
 /** Field 保留字段顺序、源文案与 schema 路径，供表单和补丁共同使用。 */
-export type Field = {
+export interface Field {
   key: string;
   schemaPath: string[];
   type: FieldType;
@@ -40,7 +40,8 @@ export type Field = {
   optionsFrom?: OptionsFrom;
   examples?: ReplyExample[];
   profile: boolean;
-};
+  readonly reload: 'hot' | 'restart';
+}
 
 /** Template 保留模板元数据与 items 中的字段。 */
 export type Template = {
@@ -53,7 +54,7 @@ export type Template = {
   children: Field[];
 };
 
-const commonKeys = ['type', 'description', 'hint', 'obvious_hint', 'invisible', 'condition', 'example', 'profile'];
+const commonKeys = ['type', 'description', 'hint', 'obvious_hint', 'invisible', 'condition', 'example', 'profile', 'reload'];
 const typeKeys: Record<FieldType, string[]> = {
   string: ['default', 'required', 'secret', 'options', 'labels', 'editor_mode', 'editor_language', 'options_from'],
   text: ['default', 'required', 'secret', 'editor_mode', 'editor_language'],
@@ -183,6 +184,8 @@ function parseField(key: string, value: unknown, path: string[]): Field {
   if (typeof raw.type !== 'string' || !Object.hasOwn(typeKeys, raw.type)) fail([...path, 'type'], 'unsupported field type');
   const type = raw.type as FieldType;
   knownKeys(raw, [...commonKeys, ...typeKeys[type]], path);
+  const reload = text(raw, 'reload', path) ?? 'restart';
+  if (reload !== 'hot' && reload !== 'restart') fail([...path, 'reload'], 'expected hot or restart');
   const field: Field = {
     key, schemaPath: path, type,
     description: text(raw, 'description', path), hint: text(raw, 'hint', path),
@@ -192,6 +195,7 @@ function parseField(key: string, value: unknown, path: string[]): Field {
     editorLanguage: text(raw, 'editor_language', path) ?? 'json',
     options: strings(raw, 'options', path), labels: strings(raw, 'labels', path),
     profile: flag(raw, 'profile', path),
+    reload,
   };
   if (Object.hasOwn(raw, 'default')) field.defaultValue = raw.default;
   if (field.secret && (Object.hasOwn(raw, 'default') || Object.hasOwn(raw, 'options'))) {

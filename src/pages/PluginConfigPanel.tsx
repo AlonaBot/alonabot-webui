@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'rea
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { AdminAPIError } from '../api/client';
 import {
+  applyPluginConfig,
+  ConfigApplyError,
+  getConfigOperation,
   discardPluginConfig,
   encodeSecretPath,
   getPluginConfig,
@@ -10,10 +13,10 @@ import {
   prunePluginConfig,
   resolveConfigOptions,
   revealPluginSecret,
-  type ConfigSnapshot,
 } from '../api/config';
+import type { ConfigOperation, ConfigSnapshot } from '../api/config';
 import { getDefaultPlatform } from '../api/core';
-import { changePackage, listPackages, pluginExampleURL, type Package } from '../api/packages';
+import { pluginExampleURL } from '../api/packages';
 import {
   getProfilePlugins,
   listProfiles,
@@ -105,10 +108,9 @@ export function ProfileConfigEditor({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [confirmation, setConfirmation] = useState<'prune' | 'discard' | 'reload' | null>(null);
+  const [confirmation, setConfirmation] = useState<'prune' | 'discard' | 'apply' | null>(null);
   const [profilePlugin, setProfilePlugin] = useState<ProfilePlugin | null>(null);
   const isDefault = profileID === 'default';
-  const [runtime, setRuntime] = useState<Package | null>(null);
   const [reauthOpen, setReauthOpen] = useState(false);
   const [reauthToken, setReauthToken] = useState('');
   const [reauthError, setReauthError] = useState<string | null>(null);
@@ -157,6 +159,7 @@ export function ProfileConfigEditor({
     setError(null);
     try {
       await action();
+      setOperation(null);
       await load();
       toast.success(ui.saveSuccess);
     } catch (err) {
@@ -173,12 +176,15 @@ export function ProfileConfigEditor({
     }
   };
 
-  const reload = async (): Promise<void> => {
+  const [operation, setOperation] = useState<ConfigOperation | null>(null);
+
+  const applyConfig = async (): Promise<void> => {
+    if (!snapshot) return;
     setBusy(true);
     setError(null);
     const errors: string[] = [];
     try {
-      await changePackage('reload', id);
+      setOperation(await applyPluginConfig(id, snapshot));
     } catch (err) {
       errors.push(err instanceof Error ? err.message : String(err));
     }
@@ -187,13 +193,21 @@ export function ProfileConfigEditor({
     } catch (err) {
       errors.push(err instanceof Error ? err.message : String(err));
     }
-    try {
-      setRuntime((await listPackages()).find(value => value.ID === id) ?? null);
-    } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err));
-    }
     if (errors.length) toast.error(errors.join('\n'));
     setBusy(false);
+  };
+
+  const checkConfigOperation = async (): Promise<void> => {
+    if (!operation) return;
+    setBusy(true);
+    try {
+      setOperation(await getConfigOperation(id, operation.operation_id));
+      await load();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const options = useMemo(
@@ -231,7 +245,8 @@ export function ProfileConfigEditor({
     setError(null);
     try {
       if (isDefault) {
-        await patchPluginConfig(id, snapshot.active_generation, patch);
+        const saved = await patchPluginConfig(id, snapshot.active_generation, patch, snapshot.active_revision);
+        setOperation(saved.operation ?? null);
       } else if (editablePaths) {
         await patchProfilePlugin(profileID, id, {
           overrides: extractProfileOverrides(
@@ -245,8 +260,9 @@ export function ProfileConfigEditor({
       toast.success(ui.saveSuccess);
       onChanged?.();
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      toast.error(message);
+      if (err instanceof ConfigApplyError) setOperation(err.operation);
+      const message = err instanceof ConfigApplyError ? `${ui.configApplyFailed} (${err.operation.operation_id})${err.message ? `: ${err.message}` : ''}` : err instanceof Error ? err.message : String(err);
+      if (!(err instanceof ConfigApplyError)) toast.error(message);
       if (isDefault && err instanceof AdminAPIError && err.status === 409 && err.code === 'FAILED_PRECONDITION') {
         try {
           setLatest(await getPluginConfig(id));
@@ -303,16 +319,6 @@ export function ProfileConfigEditor({
           {error}
         </p>
       )}
-      {runtime && (
-        <p
-          role="status"
-          className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3.5 py-2 text-xs text-[var(--color-ink-muted)]"
-        >
-          {runtime.State}
-          {runtime.Warnings?.length ? `: ${runtime.Warnings.join('; ')}` : ''}
-        </p>
-      )}
-
       {loading ? (
         <LoadingRows />
       ) : snapshot?.schema == null ? (
@@ -367,11 +373,24 @@ export function ProfileConfigEditor({
             </div>
           )}
 
+          {isDefault && operation && (
+            <div role={operation.state === 'failed' || operation.error_message ? 'alert' : 'status'} className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-4 py-3 text-sm">
+              <p>{operation.state === 'applied'
+                ? operation.error_message ? ui.configAppliedWithError : operation.mode === 'hot' ? ui.configAppliedHot : operation.mode === 'restart' ? ui.configAppliedRestart : ui.configUnchanged
+                : operation.state === 'failed' ? ui.configApplyFailed : ui.configApplyUnknown}</p>
+              {operation.error_message && <p>{operation.error_message}</p>}
+              {operation.state !== 'applied' && <code className="text-xs">{operation.operation_id}</code>}
+              {operation.state !== 'applied' && operation.state !== 'failed' && (
+                <Button size="sm" disabled={busy} onClick={() => void checkConfigOperation()}>{ui.configCheckStatus}</Button>
+              )}
+            </div>
+          )}
+
           {isDefault && snapshot.pending && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--color-accent)_35%,transparent)] bg-[var(--color-accent-soft)] px-4 py-3 text-xs text-[var(--color-accent-strong)]">
               <div className="flex flex-wrap items-center gap-2">
                 <strong className="font-semibold">{ui.pendingConfig}</strong>
-                <span>{ui.reloadToApply}</span>
+                <span>{ui.configApplyPending}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Button
@@ -379,9 +398,9 @@ export function ProfileConfigEditor({
                   variant="primary"
                   icon={<RefreshCw size={13} />}
                   disabled={busy}
-                  onClick={() => setConfirmation('reload')}
+                  onClick={() => setConfirmation('apply')}
                 >
-                  {ui.actionReload}
+                  {ui.applyChanges}
                 </Button>
                 <Button size="sm" variant="secondary" disabled={busy} onClick={() => setConfirmation('discard')}>
                   {ui.discardPending}
@@ -442,15 +461,15 @@ export function ProfileConfigEditor({
         }}
         size="sm"
         title={
-          confirmation === 'reload'
-            ? ui.actionReload
+          confirmation === 'apply'
+            ? ui.applyChanges
             : confirmation === 'prune'
               ? ui.pruneConfig
               : ui.discardPending
         }
         description={
-          confirmation === 'reload'
-            ? ui.profileReloadConfirm
+          confirmation === 'apply'
+            ? ui.configApplyConfirm
             : confirmation === 'prune'
               ? ui.prunePluginConfirm
               : ui.discardPendingConfirm
@@ -459,11 +478,11 @@ export function ProfileConfigEditor({
           <>
             <Button onClick={() => setConfirmation(null)}>{ui.cancel}</Button>
             <Button
-              variant={confirmation === 'reload' ? 'primary' : 'danger'}
+              variant={confirmation === 'apply' ? 'primary' : 'danger'}
               onClick={() => {
                 const action = confirmation;
                 setConfirmation(null);
-                if (action === 'reload') void reload();
+                if (action === 'apply') void applyConfig();
                 else if (action) {
                   void mutate(() => (action === 'prune' ? prunePluginConfig(id) : discardPluginConfig(id)));
                 }
@@ -474,7 +493,7 @@ export function ProfileConfigEditor({
           </>
         }
       >
-        {confirmation === 'reload' && (
+        {confirmation === 'apply' && (
           <ul className="list-disc pl-5 font-mono text-xs text-[var(--color-ink-muted)]">
             <li>{id}</li>
           </ul>
