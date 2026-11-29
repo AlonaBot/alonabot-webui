@@ -98,7 +98,7 @@ function replacementFields(value: Record<string, unknown>, fields: Field[]): Rec
 
 function replacementTemplate(value: Record<string, unknown>, field: Field): Record<string, unknown> {
   const result = { ...value };
-  for (const template of field.templates!) {
+  for (const template of field.templates ?? []) {
     if (Object.hasOwn(value, template.key)) result[template.key] = replacementFields(value[template.key] as Record<string, unknown>, template.children);
   }
   return result;
@@ -107,8 +107,8 @@ function replacementTemplate(value: Record<string, unknown>, field: Field): Reco
 function replacementValue(value: unknown, field: Field): unknown {
   if (value === undefined || field.secret) return value;
   switch (field.type) {
-    case 'object': return replacementFields(value as Record<string, unknown>, field.children!);
-    case 'list': return field.children ? (value as Record<string, unknown>[]).map(row => replacementFields(row, field.children!)) : value;
+    case 'object': return replacementFields(value as Record<string, unknown>, field.children ?? []);
+    case 'list': return field.children ? (value as Record<string, unknown>[]).map(row => replacementFields(row, field.children ?? [])) : value;
     case 'template': return replacementTemplate(value as Record<string, unknown>, field);
     case 'template_list': return (value as Record<string, unknown>[]).map(row => replacementTemplate(row, field));
     default: return value;
@@ -127,13 +127,13 @@ function fieldDiff(original: unknown, edited: unknown, field: Field, path: strin
     return diff(original, replacementValue(edited, field), path, missing);
   }
   if (field.type === 'object') {
-    return fieldsDiff(isObject(original) ? original : {}, edited as Record<string, unknown>, field.children!, path, missing);
+    return fieldsDiff(isObject(original) ? original : {}, edited as Record<string, unknown>, field.children ?? [], path, missing);
   }
   if (field.type === 'template') {
     const before = isObject(original) ? original : {};
     const after = edited as Record<string, unknown>;
     const entries: [string, unknown][] = [];
-    for (const template of field.templates!) {
+    for (const template of field.templates ?? []) {
       const key = template.key;
       if (Object.hasOwn(after, key)) {
         const previous = Object.hasOwn(before, key) && isObject(before[key]) ? before[key] : {};

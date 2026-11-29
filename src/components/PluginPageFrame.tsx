@@ -19,9 +19,9 @@ export function PluginPageFrame({ id, path, title, className = 'plugin-page-fram
   const current = page?.key === key ? page : undefined;
   localeRef.current = locale;
   useLayoutEffect(() => {
-    if (!active) return;
+    const frame = frameRef.current;
+    if (!active || !frame) return;
     let disposed = false;
-    const frame = frameRef.current!;
     // 在子页脚本运行前绑定，保留 hello 握手后收到的主题与语言订阅。
     bridgeRef.current = bindPluginPage(frame, { id, locale: localeRef.current, openSearch: open, config });
     const relative = path.replace(/^\//, '');

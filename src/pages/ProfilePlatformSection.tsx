@@ -109,10 +109,10 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
     try {
       await putProfilePlatform(profileID, payload);
       toast.success(ui.saveSuccess);
+      await loadData();
     } catch (err: unknown) {
       toast.error(err);
     } finally {
-      await loadData();
       setBusy(false);
     }
   };
@@ -129,6 +129,29 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
   const defQuote = defaultPlatform.reply.quote ?? false;
   const defPrefix = defaultPlatform.reply.prefix ?? '';
   const defThreshold = defaultPlatform.reply.forward_threshold ?? 0;
+
+  const prefixesEqual = (left: readonly string[] | null, right: readonly string[] | null): boolean => {
+    if (left === right) return true;
+    if (left === null || right === null || left.length !== right.length) return false;
+    return left.every((value, index) => value === right[index]);
+  };
+
+  const hasChanges =
+    !prefixesEqual(prefixes, currentPlatform.command_prefixes) ||
+    mentionSender !== currentPlatform.reply.mention_sender ||
+    quote !== currentPlatform.reply.quote ||
+    replyPrefix !== currentPlatform.reply.prefix ||
+    forwardThreshold !== currentPlatform.reply.forward_threshold;
+
+  const handleDiscard = (): void => {
+    setPrefixError(null);
+    setNewPrefix('');
+    setPrefixes(currentPlatform.command_prefixes);
+    setMentionSender(currentPlatform.reply.mention_sender);
+    setQuote(currentPlatform.reply.quote);
+    setReplyPrefix(currentPlatform.reply.prefix);
+    setForwardThreshold(currentPlatform.reply.forward_threshold);
+  };
 
   const inheritBadge = (overridden: boolean, onReset: () => void): JSX.Element | null => {
     if (profileID === 'default') return null;
@@ -311,13 +334,22 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
               />
             </div>
           </div>
-
-          <div className="mt-5 flex justify-end border-t border-[var(--color-line)]/70 pt-4">
-            <Button type="submit" variant="primary" loading={busy}>
-              {ui.save}
-            </Button>
-          </div>
         </SpotlightCard>
+
+        {/* 悬浮保存条：仅在存在未保存改动时出现，与其他配置表单保持一致 */}
+        {hasChanges && (
+          <div className="alona-glass-elevated sticky bottom-24 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 shadow-[var(--shadow-popover)] md:bottom-4">
+            <span className="text-xs font-medium text-[var(--color-ink-muted)]">{ui.unsavedChanges}</span>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="secondary" disabled={busy} onClick={handleDiscard}>
+                {ui.discard}
+              </Button>
+              <Button type="submit" size="sm" variant="primary" loading={busy}>
+                {ui.save}
+              </Button>
+            </div>
+          </div>
+        )}
       </fieldset>
     </form>
   );

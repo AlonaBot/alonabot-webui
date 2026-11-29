@@ -20,15 +20,17 @@ npm run dev
 
 ```fish
 npm run typecheck
+npm run lint
 npm run test
 npm run build
 ```
 
-生产静态文件输出到 `dist/`。官方 WebUI 还有 `New() *sdk.Plugin` 后台，使用受管 SQLite 保存统计、用户目录、商店缓存与已读版本；安装时静态资源和进程一起打包。先执行 `npm ci`、`npm run typecheck`、`npm run build`，确认真实 `dist/index.html` 后再运行 Go 与 CLI 检查：
+生产静态文件输出到 `dist/`。官方 WebUI 还有 `New() *sdk.Plugin` 后台，使用受管 SQLite 保存统计、用户目录、商店缓存与已读版本；安装时静态资源和进程一起打包。先执行 `npm ci`、`npm run typecheck`、`npm run lint`、`npm run build`，确认真实 `dist/index.html` 后再运行 Go 与 CLI 检查：
 
 ```fish
 gofmt -l (git ls-files '*.go')
 go vet ./...
+golangci-lint run
 go test -race ./...
 for target in linux/amd64 linux/arm64 windows/amd64 darwin/amd64 darwin/arm64
     set -l parts (string split / $target)
