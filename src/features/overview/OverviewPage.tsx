@@ -1,7 +1,7 @@
 import { useMemo, useState, type JSX } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
-import { Activity, AlertTriangle, ArrowRight, CheckCircle2, Cpu, HardDrive, HeartPulse, MessageSquare, Moon, Puzzle, RefreshCw, Sparkles, Terminal, Timer, Wrench } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowRight, BarChart3, Cpu, HardDrive, HeartPulse, MessageSquare, Moon, Puzzle, RefreshCw, Sparkles, Terminal, Timer, Wrench } from 'lucide-react';
 import { getAgentModelUsage } from '../../api/agent';
 import { getCore } from '../../api/core';
 import {
@@ -220,52 +220,38 @@ export function OverviewPage(): JSX.Element {
               </span>
               <span className="underline">{ui.quickInspect}</span>
             </button>
-          ) : (
-            <div className="inline-flex items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--color-success)_32%,transparent)] bg-[color-mix(in_srgb,var(--color-success)_10%,var(--color-surface))] px-3.5 py-1.5 text-xs font-medium text-[var(--color-success)]">
-              <PulseDot tone="running" size="sm" />
-              <CheckCircle2 size={14} aria-hidden="true" />
-              <span>{ui.runningNormal}</span>
-            </div>
-          )
-        }
-        right={
-          <TabBar
-            variant="pill"
-            value={range}
-            onValueChange={value => setRange(value as StatisticsRange)}
-            aria-label={ui.timeRange}
-            items={[
-              { value: '24h', label: ui.timeRange24h },
-              { value: '7d', label: ui.timeRange7d },
-              { value: '30d', label: ui.timeRange30d },
-            ]}
-          />
+          ) : undefined
         }
       />
 
-      {/* Core 生命体征 Hero 横幅 */}
+      {/* Core 状态横幅：极简版本与监听地址芯片，去除多余文字描述 */}
       <motion.div {...cardMotion} transition={{ duration: 0.24 }}>
-        <SpotlightCard className="p-5">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[color-mix(in_srgb,var(--color-accent)_35%,transparent)] bg-[linear-gradient(135deg,var(--color-accent-soft),transparent)] text-[var(--color-accent)]">
-                <Activity size={22} />
+        <SpotlightCard className="px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3.5">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[color-mix(in_srgb,var(--color-accent)_32%,transparent)] bg-[linear-gradient(145deg,color-mix(in_srgb,var(--color-cyan)_16%,var(--color-surface)),var(--color-surface))] text-[var(--color-accent)] shadow-[0_2px_10px_-4px_rgba(24,167,190,0.3)]">
+                <Activity size={19} aria-hidden="true" />
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-bold tracking-tight text-[var(--color-ink)]">AlonaBot Core</h2>
-                  <span className="tabular-nums rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--color-accent-strong)]">
-                    v{(coreQuery.data?.version ?? '—').replace(/^v/, '')}
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-bold tracking-tight text-[var(--color-ink)]">AlonaBot Core</h2>
+                <span className="tabular-nums rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--color-accent-strong)]">
+                  v{(coreQuery.data?.version ?? '—').replace(/^v/, '')}
+                </span>
+                {coreQuery.data?.listen && (
+                  <span
+                    title={ui.coreListening}
+                    aria-label={`${ui.coreListening}: ${coreQuery.data.listen}`}
+                    className="tabular-nums inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--color-accent)_26%,var(--color-line))] bg-[color-mix(in_srgb,var(--color-surface-2)_72%,var(--color-surface))] px-2.5 py-0.5 font-mono text-xs font-medium text-[var(--color-ink)]"
+                  >
+                    <PulseDot tone="running" size="sm" />
+                    <span>{coreQuery.data.listen}</span>
                   </span>
-                  {liveCoreUptime !== null && (
-                    <span className="tabular-nums inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--color-success)_12%,transparent)] px-2.5 py-0.5 font-mono text-xs font-medium text-[var(--color-success)]">
-                      <Timer size={12} aria-hidden="true" /> UP {formatUptime(liveCoreUptime)}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
-                  {coreQuery.data?.listen ? `${ui.coreListening}: ${coreQuery.data.listen}` : ui.overviewSubtitle}
-                </p>
+                )}
+                {liveCoreUptime !== null && (
+                  <span className="tabular-nums inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--color-success)_11%,transparent)] px-2.5 py-0.5 font-mono text-xs font-medium text-[var(--color-success)]">
+                    <Timer size={12} aria-hidden="true" /> UP {formatUptime(liveCoreUptime)}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -608,8 +594,26 @@ export function OverviewPage(): JSX.Element {
         </div>
       )}
 
-      {/* 第二排：业务图表 Bento 网格 */}
-      {statistics.isError ? (
+      {/* 第二排：业务图表 Bento 网格与时间范围切换 */}
+      <div className="flex flex-col gap-3.5 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
+            <BarChart3 size={14} className="text-[var(--color-accent)]" aria-hidden="true" />
+            <span>{ui.overviewBusinessStats}</span>
+          </div>
+          <TabBar
+            variant="pill"
+            value={range}
+            onValueChange={value => setRange(value as StatisticsRange)}
+            aria-label={ui.timeRange}
+            items={[
+              { value: '24h', label: ui.timeRange24h },
+              { value: '7d', label: ui.timeRange7d },
+              { value: '30d', label: ui.timeRange30d },
+            ]}
+          />
+        </div>
+        {statistics.isError ? (
         <SpotlightCard>
           <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.statisticsUnavailable} description={statistics.error.message} />
         </SpotlightCard>
@@ -784,6 +788,7 @@ export function OverviewPage(): JSX.Element {
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

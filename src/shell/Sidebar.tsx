@@ -7,7 +7,7 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from '@dnd-kit/utilities';
 import { motion, useReducedMotion } from 'motion/react';
 import type { LucideIcon } from 'lucide-react';
-import { ChevronDown, ChevronLeft, ChevronRight, EyeOff, GripVertical, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsUpDown, EyeOff, GripVertical, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil } from 'lucide-react';
 import { useUI } from '../i18n/UI';
 import { cn } from '../lib/cn';
 import { BrandMark } from '../ui/BrandMark';
@@ -51,7 +51,6 @@ export function Sidebar({
   coreStartedAt,
   coreUpdate,
   coreUpdateFailed,
-  onLogout,
 }: {
   entries: readonly NavEntry[];
   bottom: readonly NavEntry[];
@@ -59,7 +58,6 @@ export function Sidebar({
   coreStartedAt?: string;
   coreUpdate?: { version: string; releaseURL: string };
   coreUpdateFailed?: boolean;
-  onLogout?: () => void;
 }): JSX.Element {
   const ui = useUI();
   const [state, setState] = useState<SidebarState>(loadSidebar);
@@ -100,7 +98,7 @@ export function Sidebar({
     <aside
       data-collapsed={collapsed || undefined}
       className={cn(
-        'alona-glass sticky top-0 z-30 hidden h-dvh shrink-0 flex-col border-y-0 border-l-0 transition-[width] duration-200 ease-[var(--ease-out)] md:flex',
+        'alona-glass relative z-30 hidden h-full shrink-0 flex-col border-y-0 border-l-0 transition-[width] duration-200 ease-[var(--ease-out)] md:flex',
         collapsed ? 'w-[74px]' : 'w-[252px]',
       )}
     >
@@ -115,24 +113,28 @@ export function Sidebar({
         </button>
       </Tooltip>
 
-      <div className={cn('flex items-center px-3.5 pt-4 pb-3', collapsed && 'justify-center px-2')}>
+      <div className={cn('flex items-center px-3 pt-3.5 pb-2.5', collapsed && 'justify-center px-2')}>
         <Menu
           trigger={
             <button
               type="button"
               aria-label={ui.brandMenu}
               className={cn(
-                'group flex w-full items-center gap-2.5 rounded-[14px] p-1.5 text-left transition-colors hover:bg-[var(--color-surface-2)]/80',
-                collapsed && 'w-auto justify-center',
+                'group flex h-11 w-full items-center gap-2.5 rounded-xl px-2 text-left transition-colors hover:bg-[var(--color-surface-2)]/85',
+                collapsed && 'h-10 w-10 justify-center px-0',
               )}
             >
-              <BrandMark size={34} badge />
+              <BrandMark size={30} badge />
               {!collapsed && (
                 <>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[15px] font-bold tracking-tight text-[var(--color-ink)]">AlonaBot</div>
-                  </div>
-                  <ChevronDown size={15} className="shrink-0 text-[var(--color-ink-muted)] transition-transform group-hover:translate-y-0.5" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate text-[15px] font-bold tracking-[-0.025em] text-[var(--color-ink)]">
+                    AlonaBot
+                  </span>
+                  <ChevronsUpDown
+                    size={14}
+                    className="shrink-0 text-[var(--color-ink-muted)]/75 transition-colors group-hover:text-[var(--color-ink)]"
+                    aria-hidden="true"
+                  />
                 </>
               )}
             </button>
@@ -144,14 +146,6 @@ export function Sidebar({
           <MenuItem icon={collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />} shortcut={collapseShortcut} onSelect={toggle}>
             {collapsed ? ui.expandSidebar : ui.collapseSidebar}
           </MenuItem>
-          {onLogout && (
-            <>
-              <MenuSeparator />
-              <MenuItem icon={<LogOut size={15} />} tone="danger" onSelect={onLogout}>
-                {ui.logout}
-              </MenuItem>
-            </>
-          )}
         </Menu>
       </div>
 

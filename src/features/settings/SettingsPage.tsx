@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type JSX, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpCircle, ExternalLink, Globe, HardDrive, KeyRound, Laptop, LogOut, Moon, Palette, Shield, Sliders, Sun, Trash2, Wrench } from 'lucide-react';
+import { Globe, HardDrive, KeyRound, Laptop, LogOut, Moon, Palette, Shield, Sliders, Sun, Trash2, Wrench } from 'lucide-react';
 import { rotateAdminToken } from '../../api/auth';
 import {
   clearBuildEnvironment,
@@ -20,24 +20,21 @@ import {
   type DownloadSettings,
   type GitHubSettings,
 } from '../../api/core';
-import { getCoreLifecycle } from '../../api/lifecycle';
 import { getLogLevels, setGlobalLogLevel, type GlobalLogLevel } from '../../api/logs';
 import { getLatestRelease } from '../../api/webui';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
 import { useUI } from '../../i18n/UI';
-import { compareVersions } from '../../pages/versions';
-import { PageHeader } from '../../shell/PageHeader';
 import { Link } from '../../shell/router';
 import { useUISettings } from '../../shell/settings';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { Disclosure } from '../../ui/Disclosure';
 import { Skeleton } from '../../ui/EmptyState';
-import { PulseDot } from '../../ui/PulseDot';
 import { Select } from '../../ui/Select';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 import { TabBar } from '../../ui/Tabs';
 import { toast } from '../../ui/toast';
+import { CoreLifecycleSection } from './CoreLifecycleSection';
 
 const storeMirrorKey = 'alonabot.webui.storeMirror';
 const custom = '\u0000custom';
@@ -137,7 +134,6 @@ export function SettingsPage(): JSX.Element {
   const { locale, setLocale, theme, setTheme, logout, tokenRotated } = useUISettings();
 
   const core = useQuery({ queryKey: ['core-info'], queryFn: getCore });
-  const lifecycle = useQuery({ queryKey: ['core-lifecycle'], queryFn: getCoreLifecycle, retry: false });
   const latestRelease = useQuery({ queryKey: ['core-latest-release'], queryFn: () => getLatestRelease('AlonaBot/AlonaBot'), retry: false });
   const logs = useQuery({ queryKey: ['log-levels'], queryFn: getLogLevels });
   const coreLocale = useQuery({ queryKey: ['core-locale'], queryFn: getDefaultLocale });
@@ -173,10 +169,6 @@ export function SettingsPage(): JSX.Element {
   };
   const sleepValue = sleepDraft ?? sleep.data;
 
-  const hasUpdate = Boolean(
-    latestRelease.data && core.data && compareVersions(latestRelease.data.version, core.data.version) === 1,
-  );
-
   const anchors = [
     { id: 'general', label: ui.general, icon: Palette },
     { id: 'core-lifecycle', label: ui.coreLifecycleSection, icon: Wrench },
@@ -187,14 +179,6 @@ export function SettingsPage(): JSX.Element {
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-      <PageHeader
-        right={
-          <Button variant="danger" size="sm" icon={<LogOut size={15} />} onClick={() => void logout().catch(error => toast.error(error))}>
-            {ui.logout}
-          </Button>
-        }
-      />
-
       {/* 桌面端左侧锚点导航 */}
       <aside className="hidden w-52 shrink-0 lg:sticky lg:top-20 lg:block">
         <nav aria-label={ui.settings} className="alona-glass flex flex-col gap-1 rounded-[18px] p-2">
@@ -240,58 +224,15 @@ export function SettingsPage(): JSX.Element {
           </Row>
         </SpotlightCard>
 
-        {/* Core 生命周期与更新中心（阶段 C 入口位 + 阶段 A 完整版本/更新日志体验） */}
-        <SpotlightCard id="core-lifecycle" className="scroll-mt-20 p-5 sm:p-6" glowTone={hasUpdate ? 'accent' : 'success'}>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <h2 className="text-base font-bold tracking-tight text-[var(--color-ink)]">{ui.coreLifecycleSection}</h2>
-              <PulseDot tone="running" size="sm" />
-            </div>
-            {core.data && (
-              <span className="tabular-nums rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--color-accent-strong)]">
-                v{core.data.version.replace(/^v/, '')}
-              </span>
-            )}
-          </div>
-
-          <Row
-            title={ui.coreVersionStatus}
-            description={
-              hasUpdate && latestRelease.data
-                ? `${ui.newVersionAvailable}: v${latestRelease.data.version.replace(/^v/, '')}`
-                : ui.coreUpToDateHint
-            }
-          >
-            <Button size="sm" variant="secondary" onClick={() => setChangelogOpen(true)}>
-              {ui.viewChangelog}
-            </Button>
-            {hasUpdate && latestRelease.data && (
-              <a
-                href={latestRelease.data.release_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--color-accent)] px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[var(--color-accent-strong)] dark:text-[#0B1322]"
-              >
-                <ArrowUpCircle size={13} />
-                <span>v{latestRelease.data.version.replace(/^v/, '')}</span>
-                <ExternalLink size={12} />
-              </a>
-            )}
-          </Row>
-
-          <Row
-            title={ui.coreLifecycleControls}
-            description={
-              lifecycle.data
-                ? `${ui.coreEnvironmentLabel}: ${lifecycle.data.environment}${lifecycle.data.unavailable_reason ? ` · ${lifecycle.data.unavailable_reason}` : ''}`
-                : ui.coreLifecyclePendingHint
-            }
-          >
-            <span className="rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 py-1 font-mono text-[11px] text-[var(--color-ink-muted)]">
-              {lifecycle.data ? lifecycle.data.environment : 'Admin API v1'}
-            </span>
-          </Row>
-        </SpotlightCard>
+        {/* Core 生命周期与在线更新中心 */}
+        <CoreLifecycleSection
+          core={core.data}
+          latestRelease={latestRelease.data}
+          onOpenChangelog={() => setChangelogOpen(true)}
+          onCoreRestored={async () => {
+            await client.invalidateQueries();
+          }}
+        />
 
         <SpotlightCard id="security" className="scroll-mt-20 p-5 sm:p-6">
           <h2 className="mb-4 text-base font-bold tracking-tight text-[var(--color-ink)]">{ui.security}</h2>
@@ -304,6 +245,11 @@ export function SettingsPage(): JSX.Element {
             <Link to="/permissions/users" className="text-sm font-semibold text-[var(--color-accent)] hover:underline">
               {ui.manageUsers}
             </Link>
+          </Row>
+          <Row title={ui.currentSession} description={ui.currentSessionDesc}>
+            <Button variant="danger" size="sm" icon={<LogOut size={14} />} onClick={() => void logout().catch(error => toast.error(error))}>
+              {ui.logout}
+            </Button>
           </Row>
         </SpotlightCard>
 

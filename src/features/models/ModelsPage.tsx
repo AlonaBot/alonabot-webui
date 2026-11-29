@@ -14,6 +14,7 @@ import { saveModelConfig } from '../../pages/modelSave';
 import { installed, usePackages } from '../../queries/packages';
 import { PageHeader } from '../../shell/PageHeader';
 import { SearchContext, type SearchItem } from '../../shell/search';
+import { Alert } from '../../ui/Alert';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog } from '../../ui/Dialog';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
@@ -147,10 +148,20 @@ export function ModelsPage(): JSX.Element {
         <Button variant="primary" icon={<Plus size={16} />} disabled={busy || !schema.providers} onClick={() => setProviderDialog({})}>{ui.addProvider}</Button>
       </> : undefined} />
 
-    {snapshot.pending && <div className={styles.pending} role="status">
-      <span>{ui.modelsPending}</span>
-      <Button size="sm" variant="soft" loading={busy} onClick={() => void apply()}>{ui.applyChanges}</Button>
-    </div>}
+    {snapshot.pending && (
+      <div className="mb-4">
+        <Alert
+          compact
+          tone="warning"
+          title={ui.modelsPending}
+          action={
+            <Button size="sm" variant="soft" loading={busy} onClick={() => void apply()}>
+              {ui.applyChanges}
+            </Button>
+          }
+        />
+      </div>
+    )}
 
     {!hasRoutes ? <><p className={styles.hint}>{ui.noModelManagementRoute}</p>{configEditor}</>
       : sections.length === 0 ? <EmptyState icon={<Bot size={22} />} title={type !== 'all' ? ui.noMatchingModels : ui.noModelsConfigured}
