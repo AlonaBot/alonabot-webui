@@ -2,11 +2,11 @@
 
 ### Added
 
-- Component configuration now uses Save changes → Apply, applies hot changes or restarts according to effective field differences, and shows the actual result. Unresolved results can be checked using the original operation.
+- Component configuration now uses Save changes → Apply, applies hot changes or restarts according to effective field differences, and shows the actual result. Unresolved results can be checked using the original operation ([#29](https://github.com/AlonaBot/alonabot-webui/pull/29)).
 
 ### Fixed
 
-- Model and development configuration saves confirm application before reporting success and retain pending configuration on failure. Saving another draft clears the previous success message.
+- Model and development configuration saves confirm application before reporting success and retain pending configuration on failure. Saving another draft clears the previous success message ([#29](https://github.com/AlonaBot/alonabot-webui/pull/29)).
 
 ### Upgrade
 
