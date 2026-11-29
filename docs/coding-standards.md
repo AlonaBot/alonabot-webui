@@ -205,7 +205,7 @@ Commit only **integration tests** and **protocol-number checks**. Other tests st
 ## Apply and review
 
 - New files follow all rules. Existing edits complete touched comments; repository-wide cleanup is separate from feature work.
-- Tools check gofmt/build/generation. Reviewers check names/comments/test scope using these rules; passing CI alone does not establish them.
+- Tools check gofmt, [golangci-lint](../.golangci.yml), build and generation; golangci-lint only blocks issues new relative to `origin/main`. Reviewers check names/comments/test scope using these rules; passing CI alone does not establish them.
 - Comment-only edits need content/format/reference checks. Verify consumers when touching tool-readable go:generate/build tags.
 
 ## Repository differences
@@ -226,4 +226,5 @@ This repository is the official WebUI; it talks to Core through the SDK. These r
   - Use semantic elements with complete accessibility attributes (ARIA, `label` association, keyboard focus).
   - Style with Tailwind utilities (conditional classes through `src/lib/cn.ts`) and the design variables in `src/styles/theme.css`; keep CSS Modules where the directory already uses `*.module.css`; class names describe purpose, not appearance.
   - React component files use `UpperCamelCase`; other files follow their directory's naming.
+  - `npm run lint` (Biome, see [biome.json](../biome.json)) checks `any`, non-null assertions, `var`, `const` and `import type`; reviewers check the rest.
 - Commands are defined in [development](development.md).
