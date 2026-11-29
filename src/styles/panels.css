@@ -539,12 +539,20 @@
     border: 1px solid var(--color-line);
     border-radius: var(--radius-sm);
     background: var(--color-surface-2);
+    transition: border-color var(--dur-fast), background-color var(--dur-fast), box-shadow var(--dur-fast);
+  }
+
+  .options-input-row:focus-within {
+    border-color: var(--color-accent);
+    background: var(--color-surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent);
   }
 
   .options-input-row input {
     border: 0 !important;
     background: transparent !important;
     box-shadow: none !important;
+    outline: none !important;
   }
 
   .options-dropdown {
@@ -1006,17 +1014,27 @@
     align-items: center;
     min-width: 200px;
     height: 34px;
-    padding: 0 10px;
+    padding: 0 12px;
     border-radius: 999px;
     border: 1px solid var(--color-line);
     background: var(--color-surface);
     gap: 6px;
+    transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
+  }
+
+  .logs-search-wrapper:focus-within {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent);
   }
 
   .logs-search-input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
     border: 0 !important;
     background: transparent !important;
     box-shadow: none !important;
+    outline: none !important;
     min-height: 0 !important;
     padding: 0 !important;
     font-size: 12.5px !important;

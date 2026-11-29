@@ -76,13 +76,13 @@ jobs:
           fi
           while IFS= read -r -d '' path; do
             case "$path" in
-              *.go|go.mod|go.sum|internal/admin/schema.sql|.github/workflows/ci.yml) has_go=true ;;
+              *.go|go.mod|go.sum|.golangci.yml|internal/admin/schema.sql|.github/workflows/ci.yml) has_go=true ;;
             esac
             case "$path" in
               plugin.yaml|*schema*.json|i18n/*|changelog/*|CHANGELOG*|*.go|go.mod|go.sum|internal/admin/schema.sql|scripts/*|.github/workflows/*) has_component=true ;;
             esac
             case "$path" in
-              src/*|public/*|fixtures/*|i18n/*|package.json|package-lock.json|index.html|vite.config.*|tsconfig*.json|.github/workflows/ci.yml) has_frontend=true; has_component=true ;;
+              src/*|public/*|fixtures/*|i18n/*|package.json|package-lock.json|biome.json|index.html|vite.config.*|tsconfig*.json|.github/workflows/ci.yml) has_frontend=true; has_component=true ;;
             esac
           done < "$RUNNER_TEMP/changed-files"
           {
@@ -99,6 +99,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
         if: needs.repository.outputs.has_go == 'true' || needs.repository.outputs.has_component == 'true'
         with:
@@ -109,6 +110,7 @@ jobs:
           node-version-file: package.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm run build
       - name: 核对静态入口
         run: test -s dist/index.html
@@ -125,6 +127,11 @@ jobs:
       - name: 静态检查
         if: needs.repository.outputs.has_go == 'true'
         run: go vet ./...
+      - name: golangci-lint
+        if: needs.repository.outputs.has_go == 'true'
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
       - name: 测试并检查数据竞争
         if: needs.repository.outputs.has_go == 'true'
         env:

@@ -57,6 +57,7 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
   }, [adapters]);
   const [adapterID, setAdapterID] = useState(choices[0]?.adapterID ?? '');
   const choice = choices.find(item => item.adapterID === adapterID);
+  const pkg = choice?.pkg;
   const [name, setName] = useState('');
   const [profile, setProfile] = useState('default');
   const [pending, setPending] = useState(false);
@@ -105,7 +106,7 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
       options={choices.map(item => ({ value: item.adapterID, label: label(item.adapterID), icon: <AdapterIcon adapterID={item.adapterID} />, description: item.pkg ? undefined : ui.adapterNotInstalled }))} />
 
     {!choice ? <EmptyState title={ui.adapterRequired} />
-      : !choice.pkg ? <div className={styles.installPrompt}>
+      : !pkg ? <div className={styles.installPrompt}>
         <p>{ui.adapterInstallPrompt.replace('{name}', label(adapterID))}</p>
         <Button variant="primary" icon={<Download size={16} />} loading={installing} onClick={() => void install()}>{ui.installAdapter.replace('{name}', label(adapterID))}</Button>
       </div>
@@ -120,21 +121,37 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
         {adapterID === 'telegram' && <p className={styles.tip}>{ui.botTokenHint}</p>}
         <fieldset disabled={pending} className={styles.schema}>
           {/* 实例选项端点要求实例已存在，创建前沿用表单的普通文本输入。 */}
-          <ConfigForm key={choice.pkg.ID} schema={schema.data} value={initial} messages={messages} collapseOptional
-            draftAction={settingsPage && ((draft, applyPatch) => <AccountSettingsPage id={choice.pkg!.ID} page={settingsPage}
+          <ConfigForm key={pkg.ID} schema={schema.data} value={initial} messages={messages} collapseOptional
+            draftAction={settingsPage && ((draft, applyPatch) => <AccountSettingsPage id={pkg.ID} page={settingsPage}
               mode="create" instanceID={instanceID} schema={schema.data} draft={draft} applyPatch={applyPatch} />)}
             onSubmit={(patch, base) => void create(base ? applyMergePatch(base, patch) as Record<string, unknown> : patch)}
-            footer={<>
-              <label className={styles.field}>
-                <span>{ui.configProfile}</span>
-                <Select variant="filled" size="lg" value={profile} onValueChange={setProfile}
-                  options={(profiles.data ?? [{ id: 'default', name: ui.defaultProfile }]).map(item => ({ value: item.id, label: item.id === 'default' ? ui.defaultProfile : item.name }))} />
-              </label>
-              <div className={styles.footer}>
-                <Button onClick={onClose} disabled={pending}>{ui.cancel}</Button>
-                <Button type="submit" variant="primary" loading={pending} disabled={!instanceID}>{settingsPage ? ui.save : ui.add}</Button>
+            footer={
+              <div className="flex w-full flex-col gap-5 border-t border-[var(--color-line)]/70 pt-5">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.configProfile}</span>
+                  <Select
+                    variant="outline"
+                    size="md"
+                    className="h-10 w-full rounded-xl bg-[var(--color-surface-2)] px-3.5"
+                    aria-label={ui.configProfile}
+                    value={profile}
+                    onValueChange={setProfile}
+                    options={(profiles.data ?? [{ id: 'default', name: ui.defaultProfile }]).map(item => ({
+                      value: item.id,
+                      label: item.id === 'default' ? ui.defaultProfile : item.name,
+                    }))}
+                  />
+                </div>
+                <div className="flex items-center justify-end gap-2.5">
+                  <Button onClick={onClose} disabled={pending}>
+                    {ui.cancel}
+                  </Button>
+                  <Button type="submit" variant="primary" loading={pending} disabled={!instanceID}>
+                    {settingsPage ? ui.save : ui.add}
+                  </Button>
+                </div>
               </div>
-            </>} />
+            } />
         </fieldset>
       </div>}
 

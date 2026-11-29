@@ -565,7 +565,7 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
           title={ui.editValue}
           onClose={() => setEditing(null)}
           onConfirm={async () => {
-            let value;
+            let value: ReturnType<typeof kvInput>;
             try {
               value = kvInput(editing.value, editing.encoding);
             } catch {

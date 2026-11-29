@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useState, type JSX } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Bot, Check, Download, ListChecks, MoreVertical, Pencil, Plus, Power, Trash2 } from 'lucide-react';
 import { getAgentModelUsage, testAgentModel } from '../../api/agent';
 import { applyPluginConfig, ConfigApplyError, getPluginConfig } from '../../api/config';
@@ -14,6 +14,7 @@ import { saveModelConfig } from '../../pages/modelSave';
 import { installed, usePackages } from '../../queries/packages';
 import { PageHeader } from '../../shell/PageHeader';
 import { SearchContext, type SearchItem } from '../../shell/search';
+import { Alert } from '../../ui/Alert';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog } from '../../ui/Dialog';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
@@ -41,8 +42,8 @@ export function ModelsPage(): JSX.Element {
   const packages = usePackages();
   const agent = installed(packages.data).find(item => item.Role === 'agent');
   const ready = !!agent?.Enabled;
-  const config = useQuery({ queryKey: ['plugin-config', agent?.ID], queryFn: () => getPluginConfig(agent!.ID), enabled: ready });
-  const usage = useQuery({ queryKey: ['model-usage', agent?.ID], queryFn: () => getAgentModelUsage(agent!.ID), enabled: ready && !!config.data, retry: false });
+  const config = useQuery({ queryKey: ['plugin-config', agent?.ID], queryFn: ready && agent ? () => getPluginConfig(agent.ID) : skipToken });
+  const usage = useQuery({ queryKey: ['model-usage', agent?.ID], queryFn: ready && agent && config.data ? () => getAgentModelUsage(agent.ID) : skipToken, retry: false });
   const snapshot = config.data;
   const hasRoutes = !(usage.error && isMissingModelRoute(usage.error));
   const [tests, setTests] = useState<Record<string, TestState>>({});
@@ -155,10 +156,20 @@ export function ModelsPage(): JSX.Element {
         <Button variant="primary" icon={<Plus size={16} />} disabled={busy || !schema.providers} onClick={() => setProviderDialog({})}>{ui.addProvider}</Button>
       </> : undefined} />
 
-    {snapshot.pending && <div className={styles.pending} role="status">
-      <span>{ui.modelsPending}</span>
-      <Button size="sm" variant="soft" loading={busy} onClick={() => void apply()}>{ui.applyChanges}</Button>
-    </div>}
+    {snapshot.pending && (
+      <div className="mb-4">
+        <Alert
+          compact
+          tone="warning"
+          title={ui.modelsPending}
+          action={
+            <Button size="sm" variant="soft" loading={busy} onClick={() => void apply()}>
+              {ui.applyChanges}
+            </Button>
+          }
+        />
+      </div>
+    )}
 
     {!hasRoutes ? <><p className={styles.hint}>{ui.noModelManagementRoute}</p>{configEditor}</>
       : sections.length === 0 ? <EmptyState icon={<Bot size={22} />} title={type !== 'all' ? ui.noMatchingModels : ui.noModelsConfigured}

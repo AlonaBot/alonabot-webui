@@ -22,15 +22,17 @@ Open the address printed by Vite. `/dev/forms` previews configuration forms and 
 
 ```fish
 npm run typecheck
+npm run lint
 npm run test
 npm run build
 ```
 
-Production assets go to `dist/`. WebUI also has a `New() *sdk.Plugin` backend using managed SQLite for statistics, user directories, store caches, and read-version state. Installation packages static assets and the process together. Run `npm ci`, `npm run typecheck`, and `npm run build` first, then verify that `dist/index.html` exists before Go and CLI checks:
+Production assets go to `dist/`. WebUI also has a `New() *sdk.Plugin` backend using managed SQLite for statistics, user directories, store caches, and read-version state. Installation packages static assets and the process together. Run `npm ci`, `npm run typecheck`, `npm run lint`, and `npm run build` first, then verify that `dist/index.html` exists before Go and CLI checks:
 
 ```fish
 gofmt -l (git ls-files '*.go')
 go vet ./...
+golangci-lint run
 go test -race ./...
 for target in linux/amd64 linux/arm64 windows/amd64 darwin/amd64 darwin/arm64
     set -l parts (string split / $target)
@@ -65,6 +67,14 @@ Registered routes, installed component inspect/reload shortcuts, and theme/langu
 Plugin details expose database tables, KV/file storage, export/clear, and Agent conversation summaries/clearing. Agent pages show conversation contents. The shell retains configuration, job, and plugin-page entries and shares `/permissions/users`.
 
 ## Plugin bridge and configuration state
+
+The `PluginPageFrame` fetches extension HTML through the existing authenticated proxy and uses `src/bridge/pluginPageDocument.ts` to assemble the sandboxed iframe's `srcDoc`. Its `pageResources` defines the shared stylesheet and script lists; the WebUI can add or remove resources, change paths, or use generated filenames. The official implementation keeps its internal resources in `public/page/`. Extension HTML references its business JS/CSS and uses `window.AlonaBot` for shared APIs.
+
+Assembly inserts shared styles, then synchronous shared scripts in list order, before parsing the extension's original scripts. The `<base>` resolves against the original page URL, preserving relative business assets; pages read the effective page URL through `document.baseURI`. Page-load failures retain HTTP status and response body; pending results are discarded after switching pages or closing the account-configuration dialog. The sandbox continues to omit `allow-same-origin`; the parent bridge checks the current iframe window and opaque origin.
+
+Preserve the `window.AlonaBot` API, `ab-*` CSS classes, `--ab-*` tokens, and `alonabot.plugin` message format. Third-party WebUIs choose their own resource files and assembly implementation while retaining these page contracts. Update older extensions by removing shared-kit `<link>` and `<script>` references and replacing path reads using `location.pathname` with `new URL(document.baseURI).pathname`.
+
+After changing shared resources, run `node --check public/page/page.js`, `node --check public/page/qrcode.js`, `npm run typecheck`, and `npm run build`. Confirm all three public files exist in `dist/page/`, then check requests, language, theme, and shortcuts in a real iframe.
 
 Following the [plugin-page guide](https://alonabot.github.io/en/docs/advanced/http#plugin-pages), the parent bridge answers each `translate` request with `text` using current language and request arguments. `hello` supplies language, theme, and token; `locale` supplies language updates. Browser verification uses a sandbox iframe to check initial showcase translation, fresh translations after language changes, themes, and shortcut forwarding.
 

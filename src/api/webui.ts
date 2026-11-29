@@ -15,7 +15,36 @@ const root = '/plugins/alonabot-webui-admin';
 export function getStatistics(range: StatisticsRange): Promise<Statistics> { return adminRequest(`${root}/stats?${new URLSearchParams({ range })}`); }
 export function listSeenUsers(): Promise<SeenUser[]> { return adminRequest(`${root}/users`); }
 export type StoreMirror = 'auto' | 'github' | 'jsdelivr' | (string & {});
-export function getStore(input: { source: string; mirror: StoreMirror; role: string; q: string; sort: StoreSort; offset: number; limit: number; refresh: boolean }): Promise<StorePage> { return adminRequest(`${root}/store?${new URLSearchParams({ ...input, offset: String(input.offset), limit: String(input.limit), refresh: String(input.refresh) })}`); }
+
+/** 商店分页查询参数。 */
+export interface StoreQueryInput {
+  readonly source: string;
+  readonly mirror: StoreMirror;
+  readonly role: string;
+  readonly q: string;
+  readonly tags?: readonly string[];
+  readonly sort: StoreSort;
+  readonly offset: number;
+  readonly limit: number;
+  readonly refresh: boolean;
+}
+
+export function getStore(input: StoreQueryInput): Promise<StorePage> {
+  const params = new URLSearchParams({
+    source: input.source,
+    mirror: input.mirror,
+    role: input.role,
+    q: input.q,
+    sort: input.sort,
+    offset: String(input.offset),
+    limit: String(input.limit),
+    refresh: String(input.refresh),
+  });
+  for (const tag of input.tags ?? []) {
+    params.append('tag', tag);
+  }
+  return adminRequest(`${root}/store?${params}`);
+}
 export function checkStoreRepo(repo: string): Promise<StoreCheck> { return adminRequest(`${root}/store/check?${new URLSearchParams({ repo })}`); }
 export async function getLatestRelease(repo: string): Promise<LatestRelease | null> {
   try { return await adminRequest<LatestRelease>(`/api/v1/core/github/release?${new URLSearchParams({ source: repo })}`); }

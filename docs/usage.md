@@ -6,6 +6,10 @@ Install the official WebUI on Core v0.3.0 or later, open the Core address (defau
 
 The sidebar opens overview, plugins, accounts, models, profiles, conversations, logs, permissions, and system settings. Install components from the plugin store, configure adapter instances under accounts, manage providers and models under models, and use profiles to select conversation settings and tool policies.
 
+Open **System settings → Core version and lifecycle** to inspect the runtime environment and confirm a restart, shutdown, or online Core update. Available actions follow the capabilities returned by Core. Restart and update recovery detect a new process; updates also verify its target version. Failures show their original reason, and a recovery timeout offers continued waiting or a page refresh. After shutdown, start Core again through the host or service manager. Environments such as containers or read-only directories show host upgrade commands. Older Core versions without lifecycle endpoints show an explanation.
+
+Filter the plugin store by category and tags. The profile's **Platform and messages** section shows a save bar when edited, with actions to save or discard the draft.
+
 Logs display business summaries by default. Expand **Details** on a record to inspect its complete structured fields, Trace, source location and error. Live and historical records share source, level and search filters; search also matches detail fields and Trace. Legacy text logs retain their original precision.
 
 When an adapter provides a setup page, select **Account settings** while adding or editing an account to scan a QR code or authorize the account. Review the marked changes in the form, then select **Save**.

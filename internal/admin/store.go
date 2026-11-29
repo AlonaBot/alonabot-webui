@@ -456,8 +456,8 @@ func (c *catalog) storeHTTP(w http.ResponseWriter, r *http.Request) {
 		respond(w, nil, err)
 		return
 	}
-	// 1. 先按搜索词与角色过滤，计数与总数都取自这一份结果。
-	items, total, counts := selectStoreEntries(snapshot.Items, role, q.Get("q"), order)
+	// 1. 先按搜索词、标签与角色过滤，计数与总数都取自这一份结果。
+	items, total, counts := selectStoreEntries(snapshot.Items, role, q.Get("q"), normalizeStoreTags(q["tag"]), order)
 	if offset > total {
 		offset = total
 	}
@@ -472,13 +472,57 @@ func (c *catalog) storeHTTP(w http.ResponseWriter, r *http.Request) {
 	respond(w, value, nil)
 }
 
-// selectStoreEntries 按搜索词、角色与排序返回待分页的完整结果，以及过滤后的总数与角色计数。
-// 标签一并参与搜索，因此名称、描述、仓库、作者与标签共享同一子串匹配。
-func selectStoreEntries(entries []storeEntry, role, query, order string) ([]storeEntry, int, storeCounts) {
+// normalizeStoreTags 归一化商店标签筛选参数：去除首尾空白与前缀 #，统一小写并去重。
+func normalizeStoreTags(raw []string) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(raw))
+	tags := make([]string, 0, len(raw))
+	for _, value := range raw {
+		tag := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(value), "#"))
+		if tag == "" {
+			continue
+		}
+		if _, exists := seen[tag]; exists {
+			continue
+		}
+		seen[tag] = struct{}{}
+		tags = append(tags, tag)
+	}
+	return tags
+}
+
+// entryHasAllTags 判断条目标签是否包含全部已选筛选标签（大小写不敏感精确匹配）。
+func entryHasAllTags(entryTags, required []string) bool {
+	if len(required) == 0 {
+		return true
+	}
+	if len(entryTags) == 0 {
+		return false
+	}
+	available := make(map[string]struct{}, len(entryTags))
+	for _, tag := range entryTags {
+		available[strings.ToLower(strings.TrimSpace(tag))] = struct{}{}
+	}
+	for _, tag := range required {
+		if _, ok := available[tag]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// selectStoreEntries 按搜索词、标签、角色与排序返回待分页的完整结果，以及过滤后的总数与角色计数。
+// 标签既支持独立的精确多选筛选，也一并参与搜索词子串匹配。
+func selectStoreEntries(entries []storeEntry, role, query string, tags []string, order string) ([]storeEntry, int, storeCounts) {
 	search := strings.ToLower(query)
 	counts := storeCounts{}
 	items := []storeEntry{}
 	for _, entry := range entries {
+		if !entryHasAllTags(entry.Tags, tags) {
+			continue
+		}
 		fields := append([]string{entry.Name, entry.Description, entry.Repo, entry.Author}, entry.Tags...)
 		if !strings.Contains(strings.ToLower(strings.Join(fields, " ")), search) {
 			continue

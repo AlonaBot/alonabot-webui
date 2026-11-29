@@ -20,15 +20,17 @@ npm run dev
 
 ```fish
 npm run typecheck
+npm run lint
 npm run test
 npm run build
 ```
 
-生产静态文件输出到 `dist/`。官方 WebUI 还有 `New() *sdk.Plugin` 后台，使用受管 SQLite 保存统计、用户目录、商店缓存与已读版本；安装时静态资源和进程一起打包。先执行 `npm ci`、`npm run typecheck`、`npm run build`，确认真实 `dist/index.html` 后再运行 Go 与 CLI 检查：
+生产静态文件输出到 `dist/`。官方 WebUI 还有 `New() *sdk.Plugin` 后台，使用受管 SQLite 保存统计、用户目录、商店缓存与已读版本；安装时静态资源和进程一起打包。先执行 `npm ci`、`npm run typecheck`、`npm run lint`、`npm run build`，确认真实 `dist/index.html` 后再运行 Go 与 CLI 检查：
 
 ```fish
 gofmt -l (git ls-files '*.go')
 go vet ./...
+golangci-lint run
 go test -race ./...
 for target in linux/amd64 linux/arm64 windows/amd64 darwin/amd64 darwin/arm64
     set -l parts (string split / $target)
@@ -57,6 +59,14 @@ alonabot enable alonabot-webui-admin --data-dir ./data
 - `useTheme(): [ThemeChoice, (choice: ThemeChoice) => void]` 提供主题选择接口，顶栏与系统设置页均可切换。设计令牌统一定义在 `src/styles/theme.css`（Tailwind CSS v4 `@theme` 与亮/暗双主题），并保留 `src/bridge/pluginPage.ts` 读取的 17 项实色/标准 `--color-*` / `--radius*` / `--font-*` 变量，确保插件沙箱 iframe 主题透传一致。
 
 插件详情提供详情页的数据库表格、KV/文件存储、导出与清空，以及 Agent 会话摘要与清除；Agent 页面提供会话正文。外壳保留配置、任务与插件页面入口，共用 `/permissions/users` 用户页。
+
+扩展页由 `PluginPageFrame` 经现有鉴权代理读取 HTML，再调用 `src/bridge/pluginPageDocument.ts` 装配为沙箱 iframe 的 `srcDoc`。本模块的 `pageResources` 决定公共样式与脚本列表；可增删资源、更改路径或使用构建生成的文件名。官方实现的文件保存在 `public/page/`，作为 WebUI 内部资源提供。扩展 HTML 只引用自身业务 JS/CSS，通过 `window.AlonaBot` 使用公共 API。
+
+装配先放入公共样式，再按列表顺序插入同步公共脚本，随后解析扩展原有脚本。`<base>` 按原页面 URL 解析，相对业务资源保持原地址；页面通过 `document.baseURI` 读取有效页面地址。页面读取失败时保留 HTTP 状态与响应正文，切换页面或关闭账号配置对话框后丢弃在途读取结果。沙箱继续省略 `allow-same-origin`，父桥按当前 iframe 窗口与不透明来源识别消息。
+
+公共契约保留 `window.AlonaBot` API、`ab-*` 样式类、`--ab-*` 令牌及 `alonabot.plugin` 消息格式。第三方 WebUI 自行决定资源文件与装配实现，保留这些页面契约。升级旧扩展时移除公共套件的 `<link>`、`<script>` 引用，并将依赖 `location.pathname` 的页面路径读取改为 `new URL(document.baseURI).pathname`。
+
+修改套件后执行 `node --check public/page/page.js`、`node --check public/page/qrcode.js`、`npm run typecheck` 和 `npm run build`，确认 `dist/page/` 包含三个公共文件，再在实际 iframe 中检查请求、语言、主题与快捷键。
 
 父桥按 [插件页面指南](https://alonabot.github.io/docs/advanced/http#插件页面) 在每次 `translate` 请求时用当前语言和请求参数返回 `text`；`hello` 交付语言、主题与令牌，`locale` 事件交付语言。浏览器验证用沙箱 iframe 验证 showcase 首次翻译、切换语言后重新取词、主题与快捷键转发。
 

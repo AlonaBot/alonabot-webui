@@ -205,7 +205,7 @@ func (s *Session) Call(ctx context.Context, req Request) (Response, error) {
 ## 如何应用和审查
 
 - 新增文件完整遵守以上规则。修改已有文件时，补齐本次触及部分的注释；全库补齐是独立任务，不夹带在功能改动里。
-- `gofmt`、编译和生成一致性由工具检查；命名、注释和测试范围由审查者按本文件与 上文注释规则 检查。CI 通过不代表这些规则自动满足。
+- `gofmt`、[golangci-lint](../.golangci.yml)、编译和生成一致性由工具检查，golangci-lint 只拦截相对 `origin/main` 新增的问题；命名、注释和测试范围由审查者按本文件与 上文注释规则 检查。CI 通过不代表这些规则自动满足。
 - 只改注释时，检查内容、格式和引用即可。涉及 `go:generate`、build tag 等会被工具读取的注释时，验证实际的使用方。
 
 ## 本仓差异
@@ -218,4 +218,13 @@ func (s *Session) Call(ctx context.Context, req Request) (Response, error) {
 - 可调参数、协议与 SDK 接口由 Core 定义，本仓只使用，不另起别名或常量副本。
 - 公开入口是 `admin.go`，实现位于 `internal/admin/`，保留公共导入路径。`src/` 是 React 前端（路由在 `src/routes.tsx`，外壳与主题在 `src/shell/`、`src/theme/`）；`i18n/` 是界面文案；`internal/admin/schema.sql` 是后台受管 SQLite 的表结构。
 - 前端沿用现有 TypeScript 与组件结构；界面文案全部经 `i18n/` 提供，不在组件里写死中英文。纯函数测试写在 `*.local.test.ts`、`*.local.test.tsx`，CI 不跑前端测试。
+- 前端代码（`src/`、`fixtures/`、`index.html`、`vite.config.ts` 与 `.ts`/`.tsx`/`.css` 文件）遵循 [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html) 和 [Google HTML/CSS Style Guide](https://google.github.io/styleguide/htmlcssguide.html)，本文与其冲突时以本文为准：
+  - 保持 `tsconfig.json` 的 `strict` 与 `verbatimModuleSyntax`，类型导入写 `import type`。
+  - 用 `const`，需要重新赋值时用 `let`，不用 `var`。
+  - 不用 `any`，用 `unknown` 再收窄；不用非空断言 `!`。
+  - 对象形状用 `interface`，联合类型用 `type`；导出函数和公共 API 写明返回类型；优先命名导出，只读数据标 `readonly`。
+  - 用语义化标签，补齐无障碍属性（ARIA、`label` 关联、键盘焦点）。
+  - 样式沿用 Tailwind 工具类（条件类名经 `src/lib/cn.ts`）和 `src/styles/theme.css` 的设计变量；同目录已有 `*.module.css` 的沿用 CSS Modules；类名表达用途，不表达外观。
+  - React 组件文件用 `UpperCamelCase`，其他文件沿用所在目录的命名。
+  - `npm run lint`（Biome，见 [biome.json](../biome.json)）检查 `any`、非空断言、`var`、`const` 与 `import type`；其余条目由审查者检查。
 - 检查命令以[开发指南](development.zh-CN.md)为准。

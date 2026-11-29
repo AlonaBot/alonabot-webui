@@ -1,5 +1,5 @@
 import { useMemo, useState, type JSX } from 'react';
-import { AlertTriangle, ArrowRight, ArrowUpCircle, BadgeCheck, Check, ChevronDown, CircleCheck, Download, FileUp, GitBranch, Globe, Hammer, Plus, Repeat, Search, Star, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ArrowUpCircle, BadgeCheck, Check, ChevronDown, CircleCheck, Download, ExternalLink, FileUp, GitBranch, Globe, Hammer, Plus, Repeat, Search, Star, Tag, Trash2, Upload, X } from 'lucide-react';
 import { AdminAPIError } from '../../api/client';
 import type { Package } from '../../api/packages';
 import { checkStoreRepo, type StoreCheck, type StoreEntry, type StoreMirror, type StoreSort } from '../../api/webui';
@@ -47,6 +47,24 @@ function persist(key: string, value: string): void {
   }
 }
 
+/** 返回受信任的 GitHub 仓库地址；仓库名按 owner/repo 严格校验。 */
+export function repositoryURL(repo: string): string | null {
+  if (!validRepository(repo)) return null;
+  return `https://github.com/${repo}`;
+}
+
+/** 切换标签筛选条件（按大小写不敏感去重，已存在则移除，否则追加）。 */
+export function toggleStoreTag(current: readonly string[], tag: string): string[] {
+  const normalized = tag.trim().replace(/^#/, '');
+  if (!normalized) return [...current];
+  const lower = normalized.toLowerCase();
+  const exists = current.some(item => item.toLowerCase() === lower);
+  if (exists) {
+    return current.filter(item => item.toLowerCase() !== lower);
+  }
+  return [...current, normalized];
+}
+
 /** GitHub 收录申请地址；仓库名按 owner/repo 严格校验。 */
 export function issueURL(source: string, fields: [string, string][]): string | null {
   if (!validRepository(source)) return null;
@@ -55,7 +73,7 @@ export function issueURL(source: string, fields: [string, string][]): string | n
 }
 
 /** 插件商店面板。 */
-export function StorePanel({ packages }: { packages: readonly Package[] }): JSX.Element {
+export function StorePanel({ packages }: { readonly packages: readonly Package[] }): JSX.Element {
   const ui = useUI();
   const actions = usePackageActions();
   const [sources, setSources] = useState(loadSources);
@@ -63,6 +81,7 @@ export function StorePanel({ packages }: { packages: readonly Package[] }): JSX.
   const [mirror, setMirror] = useState<StoreMirror>(() => localStorage.getItem(mirrorKey) ?? 'auto');
   const [role, setRole] = useState('');
   const [query, setQuery] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
   const [sort, setSort] = useState<StoreSort>('stars');
   const [page, setPage] = useState(1);
   const [token, setToken] = useState(() => Date.now());
@@ -72,7 +91,8 @@ export function StorePanel({ packages }: { packages: readonly Package[] }): JSX.
   const [customMirror, setCustomMirror] = useState(false);
   const [updating, setUpdating] = useState<Package | null>(null);
 
-  const store = useStore({ source, mirror, role, q: query, sort, offset: (page - 1) * pageSize, limit: pageSize }, token);
+  const selectedTagSet = useMemo(() => new Set(tags.map(tag => tag.toLowerCase())), [tags]);
+  const store = useStore({ source, mirror, role, q: query, tags, sort, offset: (page - 1) * pageSize, limit: pageSize }, token);
   const data = store.data;
   const sourceLabel = (value: string): string => (value === officialSource ? ui.officialSource : value);
 
@@ -80,6 +100,15 @@ export function StorePanel({ packages }: { packages: readonly Package[] }): JSX.
     setSource(value);
     setPage(1);
     setQuery('');
+    setTags([]);
+  };
+  const toggleTag = (tag: string): void => {
+    setTags(current => toggleStoreTag(current, tag));
+    setPage(1);
+  };
+  const clearTags = (): void => {
+    setTags([]);
+    setPage(1);
   };
   const saveSources = (next: string[]): void => {
     setSources(next);
@@ -223,6 +252,34 @@ export function StorePanel({ packages }: { packages: readonly Package[] }): JSX.
         />
       </div>
 
+      {tags.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs" role="region" aria-label={ui.storeTagFilters}>
+          <span className="inline-flex items-center gap-1 font-medium text-[var(--color-ink-muted)]">
+            <Tag size={12} aria-hidden="true" />
+            {ui.storeTagFilters}
+          </span>
+          {tags.map(tag => (
+            <button
+              key={tag}
+              type="button"
+              onClick={() => toggleTag(tag)}
+              aria-label={ui.removeTagFilter.replace('{tag}', tag)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--color-accent)]/35 bg-[var(--color-accent-soft)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--color-accent-strong)] transition-colors hover:border-[var(--color-accent)] hover:bg-[var(--color-accent)]/15"
+            >
+              <span>#{tag}</span>
+              <X size={11} aria-hidden="true" />
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={clearTags}
+            className="cursor-pointer px-1.5 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-ink)] hover:underline"
+          >
+            {ui.clearTagFilters}
+          </button>
+        </div>
+      )}
+
       {!source ? (
         <div className="alona-glass rounded-[18px]">
           <EmptyState
@@ -267,7 +324,17 @@ export function StorePanel({ packages }: { packages: readonly Package[] }): JSX.
         </div>
       ) : data && data.items.length === 0 ? (
         <div className="alona-glass rounded-[18px]">
-          <EmptyState icon={<Search size={22} />} title={ui.noEntries} />
+          <EmptyState
+            icon={<Search size={22} />}
+            title={ui.noEntries}
+            action={
+              tags.length > 0 ? (
+                <Button size="sm" onClick={clearTags}>
+                  {ui.clearTagFilters}
+                </Button>
+              ) : undefined
+            }
+          />
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" data-refreshing={store.isPlaceholderData || undefined}>
@@ -277,6 +344,8 @@ export function StorePanel({ packages }: { packages: readonly Package[] }): JSX.
               entry={entry}
               packages={packages}
               busy={actions.busy.has(entry.repo)}
+              selectedTags={selectedTagSet}
+              onToggleTag={toggleTag}
               onInstall={replace => void actions.install({ Source: entry.repo, Replace: replace })}
               onUpdate={pkg => setUpdating(pkg)}
             />
@@ -320,24 +389,32 @@ export function StorePanel({ packages }: { packages: readonly Package[] }): JSX.
   );
 }
 
+interface StoreCardProps {
+  readonly entry: StoreEntry;
+  readonly packages: readonly Package[];
+  readonly busy: boolean;
+  readonly selectedTags: ReadonlySet<string>;
+  readonly onToggleTag: (tag: string) => void;
+  readonly onInstall: (replace: boolean) => void;
+  readonly onUpdate: (pkg: Package) => void;
+}
+
 function StoreCard({
   entry,
   packages,
   busy,
+  selectedTags,
+  onToggleTag,
   onInstall,
   onUpdate,
-}: {
-  entry: StoreEntry;
-  packages: readonly Package[];
-  busy: boolean;
-  onInstall: (replace: boolean) => void;
-  onUpdate: (pkg: Package) => void;
-}): JSX.Element {
+}: StoreCardProps): JSX.Element {
   const ui = useUI();
   const state = storeCardState(entry, [...packages]);
+  const { installed } = state;
   const official = entry.repo.split('/')[0].toLowerCase() === 'alonabot';
   const occupant = !state.installed && (entry.role === 'agent' || entry.role === 'webui') ? packages.find(item => item.Role === entry.role) : undefined;
   const roleBadge = entry.role === 'adapter' ? ui.filterRoleAdapter : entry.role === 'agent' ? ui.filterRoleAgent : entry.role === 'webui' ? ui.filterRoleWebUI : null;
+  const repoURL = repositoryURL(entry.repo);
 
   return (
     <SpotlightCard className="flex h-full flex-col p-4">
@@ -351,7 +428,24 @@ function StoreCard({
               <span className="truncate text-sm font-bold text-[var(--color-ink)]">{entry.name || entry.repo}</span>
               {official && <BadgeCheck size={15} className="shrink-0 text-[var(--color-accent)]" aria-label={ui.officialVerified} />}
             </div>
-            <span className="block truncate font-mono text-[11px] text-[var(--color-ink-muted)]">{entry.repo}</span>
+            {repoURL ? (
+              <a
+                href={repoURL}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={ui.openRepository.replace('{repo}', entry.repo)}
+                className="group/repo inline-flex max-w-full items-center gap-1 font-mono text-[11px] text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-accent)] hover:underline"
+              >
+                <span className="truncate">{entry.repo}</span>
+                <ExternalLink
+                  size={11}
+                  className="shrink-0 opacity-60 transition-opacity group-hover/repo:opacity-100 group-focus-visible/repo:opacity-100"
+                  aria-hidden="true"
+                />
+              </a>
+            ) : (
+              <span className="block truncate font-mono text-[11px] text-[var(--color-ink-muted)]">{entry.repo}</span>
+            )}
           </div>
           {roleBadge && (
             <span className="shrink-0 rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-accent-strong)]">
@@ -366,11 +460,25 @@ function StoreCard({
 
         {entry.tags.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {entry.tags.map(tag => (
-              <span key={tag} className="rounded-md bg-[var(--color-surface-2)] px-2 py-0.5 font-mono text-[10px] text-[var(--color-ink-muted)]">
-                #{tag}
-              </span>
-            ))}
+            {entry.tags.map(tag => {
+              const active = selectedTags.has(tag.toLowerCase());
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => onToggleTag(tag)}
+                  aria-pressed={active}
+                  title={active ? ui.removeTagFilter.replace('{tag}', tag) : ui.addTagFilter.replace('{tag}', tag)}
+                  className={`cursor-pointer rounded-md border px-2 py-0.5 font-mono text-[10px] transition-colors ${
+                    active
+                      ? 'border-[var(--color-accent)]/40 bg-[var(--color-accent-soft)] font-semibold text-[var(--color-accent-strong)]'
+                      : 'border-transparent bg-[var(--color-surface-2)] text-[var(--color-ink-muted)] hover:border-[var(--color-accent)]/35 hover:bg-[var(--color-accent-soft)]/70 hover:text-[var(--color-accent-strong)]'
+                  }`}
+                >
+                  #{tag}
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -391,15 +499,15 @@ function StoreCard({
             )}
           </span>
           <span className="flex-1" />
-          {state.canUpdate && state.installed ? (
-            <Button size="sm" variant="soft" icon={<ArrowUpCircle size={13} />} onClick={() => onUpdate(state.installed!)}>
+          {state.canUpdate && installed ? (
+            <Button size="sm" variant="soft" icon={<ArrowUpCircle size={13} />} onClick={() => onUpdate(installed)}>
               {ui.actionUpdate}
             </Button>
-          ) : state.installed ? (
+          ) : installed ? (
             <button
               type="button"
               className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-success)] hover:underline"
-              onClick={() => navigate(`/components/${encodeURIComponent(state.installed!.ID)}`)}
+              onClick={() => navigate(`/components/${encodeURIComponent(installed.ID)}`)}
             >
               <CircleCheck size={14} />
               {ui.installed}
