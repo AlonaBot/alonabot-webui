@@ -66,7 +66,11 @@ Plugin details expose database tables, KV/file storage, export/clear, and Agent 
 
 ## Plugin bridge and configuration state
 
-Shared extension-page resources live in `public/page/`: `page.js`, `page.css`, and `qrcode.js` are served at `/page/page.js`, `/page/page.css`, and `/page/qrcode.js` in both development and release builds. Core reads the active WebUI's static files; extensions retain their HTML, business JS/CSS, and data endpoints. Preserve the `window.AlonaBot` API, `ab-*` CSS classes, `--ab-*` tokens, and `alonabot.plugin` message format. Third-party WebUIs provide the same paths and contract. Update older extensions' relative `kit.js` and `kit.css` references to these absolute URLs.
+The `PluginPageFrame` fetches extension HTML through the existing authenticated proxy and uses `src/bridge/pluginPageDocument.ts` to assemble the sandboxed iframe's `srcDoc`. Its `pageResources` defines the shared stylesheet and script lists; the WebUI can add or remove resources, change paths, or use generated filenames. The official implementation keeps its internal resources in `public/page/`. Extension HTML references its business JS/CSS and uses `window.AlonaBot` for shared APIs.
+
+Assembly inserts shared styles, then synchronous shared scripts in list order, before parsing the extension's original scripts. The `<base>` resolves against the original page URL, preserving relative business assets; pages read the effective page URL through `document.baseURI`. Page-load failures retain HTTP status and response body; pending results are discarded after switching pages or closing the account-configuration dialog. The sandbox continues to omit `allow-same-origin`; the parent bridge checks the current iframe window and opaque origin.
+
+Preserve the `window.AlonaBot` API, `ab-*` CSS classes, `--ab-*` tokens, and `alonabot.plugin` message format. Third-party WebUIs choose their own resource files and assembly implementation while retaining these page contracts. Update older extensions by removing shared-kit `<link>` and `<script>` references and replacing path reads using `location.pathname` with `new URL(document.baseURI).pathname`.
 
 After changing shared resources, run `node --check public/page/page.js`, `node --check public/page/qrcode.js`, `npm run typecheck`, and `npm run build`. Confirm all three public files exist in `dist/page/`, then check requests, language, theme, and shortcuts in a real iframe.
 
