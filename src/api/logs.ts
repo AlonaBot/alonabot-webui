@@ -3,6 +3,22 @@ import { request } from './client';
 
 export type GlobalLogLevel = 'debug' | 'info' | 'warn' | 'error' | 'critical';
 
+export interface LogMessageContent {
+  readonly message_content: boolean;
+}
+
+export async function getLogMessageContent(): Promise<LogMessageContent> {
+  return request<LogMessageContent>('/api/v1/logs/message-content');
+}
+
+export async function setLogMessageContent(messageContent: boolean): Promise<LogMessageContent> {
+  return request<LogMessageContent>('/api/v1/logs/message-content', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message_content: messageContent }),
+  });
+}
+
 export type SourceLogLevel = 'debug' | 'info' | 'warn' | 'error' | 'critical' | 'off' | 'inherit';
 
 export type LogLevels = {

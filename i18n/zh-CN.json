@@ -567,6 +567,8 @@
     "themeSystem": "跟随系统",
     "globalLogLevel": "全局日志级别",
     "globalLogLevelDesc": "Core 运行时的默认最低日志输出级别",
+    "logMessageContent": "日志记录消息内容",
+    "logMessageContentDesc": "关闭后，Core 运行日志中的文字仅显示长度（[text N chars]），不记录文字内容；媒体始终只显示占位。保存即生效。",
     "rotateToken": "管理令牌",
     "rotateTokenDesc": "生成新的管理令牌，旧令牌及全部登录会话将立即失效",
     "rotateTokenButton": "更换令牌",

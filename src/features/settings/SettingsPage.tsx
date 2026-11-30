@@ -20,7 +20,8 @@ import {
   type DownloadSettings,
   type GitHubSettings,
 } from '../../api/core';
-import { getLogLevels, setGlobalLogLevel, type GlobalLogLevel } from '../../api/logs';
+import { getLogLevels, getLogMessageContent, setGlobalLogLevel, setLogMessageContent } from '../../api/logs';
+import type { GlobalLogLevel } from '../../api/logs';
 import { getLatestRelease } from '../../api/webui';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
 import { useUI } from '../../i18n/UI';
@@ -32,6 +33,7 @@ import { Disclosure } from '../../ui/Disclosure';
 import { Skeleton } from '../../ui/EmptyState';
 import { Select } from '../../ui/Select';
 import { SpotlightCard } from '../../ui/SpotlightCard';
+import { Switch } from '../../ui/Switch';
 import { TabBar } from '../../ui/Tabs';
 import { toast } from '../../ui/toast';
 import { CoreLifecycleSection } from './CoreLifecycleSection';
@@ -136,6 +138,7 @@ export function SettingsPage(): JSX.Element {
   const core = useQuery({ queryKey: ['core-info'], queryFn: getCore });
   const latestRelease = useQuery({ queryKey: ['core-latest-release'], queryFn: () => getLatestRelease('AlonaBot/AlonaBot'), retry: false });
   const logs = useQuery({ queryKey: ['log-levels'], queryFn: getLogLevels });
+  const messageContent = useQuery({ queryKey: ['log-message-content'], queryFn: getLogMessageContent });
   const coreLocale = useQuery({ queryKey: ['core-locale'], queryFn: getDefaultLocale });
   const diagnostics = useQuery({ queryKey: ['core-diagnostics'], queryFn: getCoreConfigDiagnostics });
   const sleep = useQuery({ queryKey: ['core-sleep'], queryFn: getCoreSleep });
@@ -148,6 +151,7 @@ export function SettingsPage(): JSX.Element {
   const [rotating, setRotating] = useState(false);
   const [pruning, setPruning] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [messageContentPending, setMessageContentPending] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
 
   const write = async (action: () => Promise<unknown>, keys: string[][], success = ui.saveSuccess): Promise<void> => {
@@ -379,6 +383,22 @@ export function SettingsPage(): JSX.Element {
                 label: ui[`log${level[0].toUpperCase()}${level.slice(1)}` as 'logDebug'],
               }))}
             />
+          </Row>
+          <Row title={ui.logMessageContent} description={ui.logMessageContentDesc}>
+            {messageContent.error && <span role="alert" className="text-sm text-[var(--color-danger)]">{messageContent.error.message}</span>}
+            {messageContent.data ? (
+              <Switch
+                aria-label={ui.logMessageContent}
+                checked={messageContent.data.message_content}
+                pending={messageContentPending}
+                onCheckedChange={checked => {
+                  setMessageContentPending(true);
+                  void write(() => setLogMessageContent(checked), [['log-message-content']])
+                    .catch(() => undefined)
+                    .finally(() => setMessageContentPending(false));
+                }}
+              />
+            ) : !messageContent.error && <Skeleton width={44} height={24} />}
           </Row>
           <Row title={ui.coreDefaultLocale} description={ui.coreDefaultLocaleDesc}>
             {(() => {
