@@ -534,7 +534,7 @@ export function LogsPage(): JSX.Element {
               {filteredLogs.map((record, index) => {
                 const { display: levelDisplay, colorClass } = formatLogLevel(record.level);
                 const sourceTag = getRecordSourceTag(record);
-                const location = parseSourceLocation(record.attrs);
+                const location = levelDisplay === 'INFO' || levelDisplay === 'DEBUG' ? null : parseSourceLocation(record.attrs);
                 const desktopTime = formatLogTimeDesktop(record.time);
                 const mobileTime = formatLogTimeMobile(record.time);
                 const message = record.message;
