@@ -95,7 +95,7 @@ alonabot install --source AlonaBot/alonabot-webui --yes
 alonabot enable alonabot-webui-admin
 ```
 
-Use Core v0.3.0 or later. Open the Core web address (default `http://127.0.0.1:7650`) and sign in with its management token. See [usage and configuration](docs/usage.md) for the full workflow.
+Use Core v0.5.0 or later. Open the Core web address (default `http://127.0.0.1:7650`) and sign in with its management token. See [usage and configuration](docs/usage.md) for the full workflow.
 
 ## Configuration
 
