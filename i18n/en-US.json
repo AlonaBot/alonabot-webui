@@ -567,6 +567,8 @@
     "themeSystem": "Follow system",
     "globalLogLevel": "Global log level",
     "globalLogLevelDesc": "Default minimum log output level across Core",
+    "logMessageContent": "Log message content",
+    "logMessageContentDesc": "When off, Core runtime logs show only text length ([text N chars]) without recording the text content. Media always appear as placeholders. Changes take effect immediately.",
     "rotateToken": "Admin token",
     "rotateTokenDesc": "Generate a new token; all existing sessions will be invalidated immediately",
     "rotateTokenButton": "Rotate token",
