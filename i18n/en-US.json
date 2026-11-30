@@ -703,6 +703,8 @@
     "memberSessions": "Independent member sessions",
     "memberSessionsDesc": "Each member has their own context, not sharing group history",
     "sectionTools": "Tools",
+    "toolSearch": "Tool search",
+    "toolSearchDesc": "Find and load tools as needed to send fewer tool definitions to the model. Turn off to provide every tool at once.",
     "overrideOtherTools": "Override other tools",
     "toolActionAllow": "Allow",
     "toolActionAsk": "Ask",

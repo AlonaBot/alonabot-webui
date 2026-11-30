@@ -6,6 +6,8 @@ Install the official WebUI on Core v0.3.0 or later, open the Core address (defau
 
 The sidebar opens overview, plugins, accounts, models, profiles, conversations, logs, permissions, and system settings. Install components from the plugin store, configure adapter instances under accounts, manage providers and models under models, and use profiles to select conversation settings and tool policies.
 
+In **Profiles → AI → Tools**, toggle tool search or select **Follow default** to restore inheritance. Agents declaring this field enable it by default. When enabled, the Agent searches keywords in tool names and descriptions and loads matching tools page by page. Turning it off provides every tool definition to the model at once. Each Profile can choose its own setting; tool permissions retain their separate save actions in the same section.
+
 Open **System settings → Core version and lifecycle** to inspect the runtime environment and confirm a restart, shutdown, or online Core update. Available actions follow the capabilities returned by Core. Restart and update recovery detect a new process; updates also verify its target version. Failures show their original reason, and a recovery timeout offers continued waiting or a page refresh. After shutdown, start Core again through the host or service manager. Environments such as containers or read-only directories show host upgrade commands. Older Core versions without lifecycle endpoints show an explanation.
 
 Filter the plugin store by category and tags. The profile's **Platform and messages** section shows a save bar when edited, with actions to save or discard the draft.

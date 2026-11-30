@@ -2,6 +2,7 @@
 
 ### Added
 
+- The Profile AI tools section provides a tool-search toggle with independent overrides and default inheritance, shown when declared by the Agent configuration.
 - System settings show Core runtime capabilities and provide restart, shutdown, and online update controls with recovery and version checks. Environments that require host upgrades show commands ([#27](https://github.com/AlonaBot/alonabot-webui/pull/27)).
 - Filter the component store by category and tags ([#27](https://github.com/AlonaBot/alonabot-webui/pull/27)).
 

@@ -16,7 +16,7 @@ import { parseModels } from './modelConfig';
 import { ProfileConfigEditor } from './PluginConfigPanel';
 import { ProfileToolsPanel } from './ProfileToolsPanel';
 
-const AI_FIELD_NAMES = ['chat_model', 'image_caption_model', 'default_persona', 'triggers', 'wake_words', 'member_sessions'];
+const AI_FIELD_NAMES = ['chat_model', 'image_caption_model', 'default_persona', 'triggers', 'wake_words', 'member_sessions', 'tool_search'];
 
 export function ProfileAISection({
   profileID,
@@ -47,15 +47,6 @@ export function ProfileAISection({
           />
         )}
       />
-      <SpotlightCard className="p-5">
-        <div className="mb-4 flex items-center gap-2.5">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-            <Wrench size={16} aria-hidden="true" />
-          </span>
-          <h3 className="text-base font-semibold text-[var(--color-ink)]">{ui.sectionTools}</h3>
-        </div>
-        <ProfileToolsPanel key={profileID} profileID={profileID} />
-      </SpotlightCard>
     </div>
   );
 }
@@ -111,11 +102,13 @@ function AIForm({
     triggers: ui.triggerModes,
     wake_words: ui.wakeWords,
     member_sessions: ui.memberSessions,
+    tool_search: ui.toolSearch,
   };
 
   const groups = [
-    { title: ui.sectionModel, icon: Bot, keys: ['chat_model', 'image_caption_model'] },
-    { title: ui.sectionChat, icon: MessageCircle, keys: ['default_persona', 'triggers', 'wake_words', 'member_sessions'] },
+    { key: 'model', title: ui.sectionModel, icon: Bot, keys: ['chat_model', 'image_caption_model'] },
+    { key: 'chat', title: ui.sectionChat, icon: MessageCircle, keys: ['default_persona', 'triggers', 'wake_words', 'member_sessions'] },
+    { key: 'tools', title: ui.sectionTools, icon: Wrench, keys: ['tool_search'] },
   ] as const;
 
   const addWakeWord = (): void => {
@@ -140,9 +133,9 @@ function AIForm({
         const visibleFields = fields
           .filter(field => (group.keys as readonly string[]).includes(field.key))
           .filter(field => field.key !== 'wake_words' || triggerValues.includes('wake_word'));
-        if (visibleFields.length === 0) return null;
+        if (visibleFields.length === 0 && group.key !== 'tools') return null;
         return (
-          <SpotlightCard key={group.title} className="p-5">
+          <SpotlightCard key={group.key} className="p-5">
             <div className="mb-4 flex items-center gap-2.5">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
                 <GroupIcon size={16} aria-hidden="true" />
@@ -179,6 +172,9 @@ function AIForm({
                       </div>
                       {field.key === 'member_sessions' && (
                         <p className="text-xs leading-relaxed text-[var(--color-ink-muted)]">{ui.memberSessionsDesc}</p>
+                      )}
+                      {field.key === 'tool_search' && (
+                        <p className="text-xs leading-relaxed text-[var(--color-ink-muted)]">{ui.toolSearchDesc}</p>
                       )}
                     </div>
 
@@ -326,9 +322,9 @@ function AIForm({
                         </div>
                       ) : (
                         <Switch
-                          aria-label={ui.memberSessions}
-                          checked={value('member_sessions') === true}
-                          onCheckedChange={checked => change('member_sessions', checked)}
+                          aria-label={titleByKey[field.key]}
+                          checked={value(field.key) === true}
+                          onCheckedChange={checked => change(field.key, checked)}
                         />
                       )}
                     </div>
@@ -336,6 +332,11 @@ function AIForm({
                 );
               })}
             </div>
+            {group.key === 'tools' && (
+              <div className={visibleFields.length > 0 ? 'mt-4' : undefined}>
+                <ProfileToolsPanel key={profileID} profileID={profileID} />
+              </div>
+            )}
           </SpotlightCard>
         );
       })}

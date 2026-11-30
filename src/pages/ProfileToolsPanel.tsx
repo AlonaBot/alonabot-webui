@@ -164,6 +164,9 @@ export function ProfileToolsPanel({ profileID }: { profileID: string }): JSX.Ele
                   placeholder={ui.searchTools}
                   value={filter}
                   onChange={event => setFilter(event.target.value)}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter') event.preventDefault();
+                  }}
                   className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
                 />
               </div>
