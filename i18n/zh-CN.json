@@ -705,6 +705,8 @@
     "memberSessions": "群成员各自独立对话",
     "memberSessionsDesc": "每人有自己的上下文，不共用群聊记录",
     "sectionTools": "工具",
+    "toolSearch": "工具搜索",
+    "toolSearchDesc": "按需搜索并加载工具，减少发送给模型的工具定义。关闭后一次提供全部工具。",
     "overrideOtherTools": "覆盖其他工具",
     "toolActionAllow": "允许",
     "toolActionAsk": "询问",

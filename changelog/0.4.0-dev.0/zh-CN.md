@@ -2,6 +2,7 @@
 
 ### Added
 
+- 配置文件的 AI 工具区域提供工具搜索开关，支持独立覆盖和跟随默认，按 Agent 声明的配置字段显示。
 - 系统设置展示 Core 运行能力，提供重启、停机和在线更新，恢复时核对新进程与版本；需在宿主机升级的环境显示操作命令 ([#27](https://github.com/AlonaBot/alonabot-webui/pull/27))。
 - 组件商店支持分类和标签筛选 ([#27](https://github.com/AlonaBot/alonabot-webui/pull/27))。
 
