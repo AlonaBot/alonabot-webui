@@ -5,6 +5,7 @@ import {
   buildUpdateModelPatch,
   editingConfig,
   MODEL_TYPES,
+  modelSchema,
   parseModels,
   parseProviders,
   type ConfiguredModel,
@@ -15,6 +16,7 @@ import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';
 import { Dialog } from '../../ui/Dialog';
 import { Select } from '../../ui/Select';
+import { fieldsFromSchema } from '../../schema/model';
 
 export interface ModelDialogProps {
   readonly model: ConfiguredModel;
@@ -37,6 +39,7 @@ export function ModelDialog({ model, snapshot, busy, error, onClose, onSave }: M
   const [type, setType] = useState(model.type);
   const [vision, setVision] = useState(model.image_input ?? false);
   const [maxTokens, setMaxTokens] = useState<number | undefined>(model.max_tokens);
+  const [contextWindow, setContextWindow] = useState(model.context_window ?? 0);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const labels: Readonly<Record<ModelType, string>> = {
@@ -48,12 +51,18 @@ export function ModelDialog({ model, snapshot, busy, error, onClose, onSave }: M
     decision: ui.tabDecision,
   };
   const config = editingConfig(snapshot);
+  const supportsContextWindow = fieldsFromSchema(modelSchema(snapshot.schema))
+    .some(field => field.key === 'models' && field.children?.some(child => child.key === 'context_window') === true);
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     setLocalError(null);
     if (!name.trim() || parseModels(config).some(entry => entry.name !== model.name && entry.name === name.trim())) {
       setLocalError(ui.duplicateModelName);
+      return;
+    }
+    if (type === 'chat' && supportsContextWindow && (!Number.isInteger(contextWindow) || contextWindow < 0 || contextWindow > 0 && contextWindow <= (maxTokens ?? 0))) {
+      setLocalError(ui.contextWindowInvalid);
       return;
     }
     try {
@@ -64,7 +73,7 @@ export function ModelDialog({ model, snapshot, busy, error, onClose, onSave }: M
           provider,
           type,
           ...(type === 'chat'
-            ? { image_input: vision, ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}) }
+            ? { image_input: vision, ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}), ...(supportsContextWindow ? { context_window: contextWindow } : {}) }
             : {}),
         }),
       );
@@ -165,6 +174,14 @@ export function ModelDialog({ model, snapshot, busy, error, onClose, onSave }: M
                   }
                 />
               </label>
+              {supportsContextWindow && (
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.contextWindow}</span>
+                  <input className={`${fieldInputClass} tabular-nums font-mono text-[13px]`} type="number" min={0} step={1} required value={contextWindow}
+                    onChange={event => setContextWindow(Number(event.target.value))} />
+                  <span className="text-xs text-[var(--color-ink-muted)]">{ui.contextWindowHint}</span>
+                </label>
+              )}
               <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/55 px-3.5 py-2.5">
                 <Checkbox checked={vision} onCheckedChange={setVision} label={ui.capabilitiesVision} />
               </div>

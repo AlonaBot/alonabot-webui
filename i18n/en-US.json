@@ -1113,6 +1113,22 @@
     "coreContinueWaiting": "Keep waiting",
     "coreReloadPage": "Reload page",
     "currentSession": "Current admin session",
-    "currentSessionDesc": "Sign out and revoke this browser's active admin session."
+    "currentSessionDesc": "Sign out and revoke this browser's active admin session.",
+    "contextWindow": "Context window (tokens)",
+    "contextWindowHint": "Set the capacity published by the model provider. Zero keeps the existing history-entry behavior.",
+    "contextWindowInvalid": "Context window must be zero or an integer greater than maximum output tokens.",
+    "contextWindowMissing": "Some chat models have no context capacity configured. Edit those models to enable budget-based compression.",
+    "sectionCompression": "Context compression",
+    "compressionMode": "Compression mode",
+    "compressionModel": "Compression model",
+    "compressionThreshold": "Trigger at input budget (%)",
+    "compressionPrompt": "Summary preservation priorities",
+    "compressionTruncate": "Trim old turns",
+    "compressionSummary": "Rolling summary",
+    "followChatModel": "Use current chat model",
+    "compressionDescription": "Automatically process older context as the input budget fills. Use /compact in a chat to process it manually.",
+    "compressionCapacityMissing": "The selected chat model has no context capacity. History still uses the entry limit until its capacity is configured.",
+    "compressionModelCapacityMissing": "Configure the selected compression model context capacity before generating summaries.",
+    "compressionReferencesBlocked": "Update these Profile compression model references before removing or renaming the model: {references}"
   }
 }

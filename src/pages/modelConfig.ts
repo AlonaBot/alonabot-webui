@@ -5,15 +5,16 @@ import { buildPatch } from '../schema/patch';
 
 export const MODEL_TYPES = ['chat', 'speech_to_text', 'text_to_speech', 'embedding', 'rerank', 'decision'] as const;
 export type ModelType = typeof MODEL_TYPES[number];
-export type ConfiguredModel = {
+export interface ConfiguredModel {
   name: string;
   provider: string;
   model: string;
   type: ModelType;
   max_tokens?: number;
+  context_window?: number;
   image_input?: boolean;
   isPending?: boolean;
-};
+}
 export type ConfiguredProvider = { name: string; protocol: string; base_url: string; api_key?: unknown };
 
 export function providerDefaults(template: Template): Record<string, unknown> {
@@ -28,11 +29,12 @@ export function buildUpdateModelPatch(snapshot: ConfigSnapshot, name: string, ch
   const original = editingConfig(snapshot);
   const patch = buildPatch(original, { models: parseModels(original).map(model => model.name === name ? { ...model, ...changes } : model) }, fieldsFromSchema(modelSchema(snapshot.schema)));
   if (changes.name && changes.name !== name) {
-    for (const key of ['chat_model', 'image_caption_model']) if (original[key] === name) patch[key] = changes.name;
+    for (const key of ['chat_model', 'image_caption_model', 'compression_model']) if (original[key] === name) patch[key] = changes.name;
     if ((original.fallback_chat_models as string[] | undefined)?.includes(name)) {
       patch.fallback_chat_models = (original.fallback_chat_models as string[]).map(entry => entry === name ? changes.name : entry);
     }
   }
+  if (original.compression_model === name && changes.type !== undefined && changes.type !== 'chat') patch.compression_model = '';
   return patch;
 }
 
@@ -85,10 +87,10 @@ export function groupModelsByProvider(models: ConfiguredModel[]): Map<string, Co
   return grouped;
 }
 
-/** 选用模型的全部引用位置：默认对话模型、识图模型与备用对话模型。 */
+/** 选用模型的全部引用位置：默认对话模型、识图模型、压缩模型与备用对话模型。 */
 export function checkModelReferences(name: string, config: Record<string, unknown>): string[] {
   const locations: string[] = [];
-  for (const key of ['chat_model', 'image_caption_model']) if (config[key] === name) locations.push(key);
+  for (const key of ['chat_model', 'image_caption_model', 'compression_model']) if (config[key] === name) locations.push(key);
   (config.fallback_chat_models as string[] | undefined)?.forEach((model, index) => {
     if (model === name) locations.push(`fallback_chat_models[${index}]`);
   });
@@ -107,7 +109,7 @@ export function buildReplaceModelsPatch(snapshot: ConfigSnapshot, models: readon
   const original = editingConfig(snapshot);
   const patch = buildPatch(original, { models, ...(providers ? { providers } : {}) }, fieldsFromSchema(modelSchema(snapshot.schema)));
   const kept = new Set(models.map(model => (model as ConfiguredModel).name));
-  for (const key of ['chat_model', 'image_caption_model']) {
+  for (const key of ['chat_model', 'image_caption_model', 'compression_model']) {
     if (typeof original[key] === 'string' && original[key] && !kept.has(original[key] as string)) patch[key] = '';
   }
   const fallback = original.fallback_chat_models as string[] | undefined;
