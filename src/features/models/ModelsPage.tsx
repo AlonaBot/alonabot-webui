@@ -6,11 +6,12 @@ import { applyPluginConfig, ConfigApplyError, getPluginConfig } from '../../api/
 import type { ConfigSnapshot } from '../../api/config';
 import english from '../../../i18n/en-US.json';
 import { ConfigForm } from '../../components/ConfigForm';
+import { fieldsFromSchema } from '../../schema/model';
 import { useUI } from '../../i18n/UI';
 import { pickLocale } from '../../i18n/catalog';
 import { buildDefaultModelPatch, buildDeleteModelPatch, checkModelReferences, editingConfig, filterModelsByType, groupModelsByProvider, isGenerationConflict, isMissingModelRoute, modelSchema, modelsForSnapshot, parseProviders, usageByModel, MODEL_TYPES, type ConfiguredModel, type ConfiguredProvider } from '../../pages/modelConfig';
 import { ModelPickerDialog } from './ModelPickerDialog';
-import { saveModelConfig } from '../../pages/modelSave';
+import { profileCompressionReferences, saveModelConfig } from '../../pages/modelSave';
 import { installed, usePackages } from '../../queries/packages';
 import { PageHeader } from '../../shell/PageHeader';
 import { SearchContext, type SearchItem } from '../../shell/search';
@@ -55,6 +56,7 @@ export function ModelsPage(): JSX.Element {
   const [busy, setBusy] = useState(false);
 
   const schema = useMemo(() => modelSchema(snapshot?.schema), [snapshot?.schema]);
+  const supportsContextWindow = useMemo(() => fieldsFromSchema(schema).some(field => field.key === 'models' && field.children?.some(child => child.key === 'context_window') === true), [schema]);
   const value = useMemo(() => snapshot ? editingConfig(snapshot) : {}, [snapshot]);
   const formValue = useMemo(() => Object.fromEntries(Object.keys(schema).map(key => [key, value[key]])), [schema, value]);
   const locale = ui === english.messages ? 'en-US' : 'zh-CN';
@@ -85,6 +87,11 @@ export function ModelsPage(): JSX.Element {
     if (!agent || !snapshot || Object.keys(patch).length === 0) return;
     setBusy(true);
     try {
+      const references = await profileCompressionReferences(agent.ID, snapshot, patch);
+      if (references.length > 0) {
+        toast.error(ui.compressionReferencesBlocked.replace('{references}', references.join(', ')));
+        return;
+      }
       const next = await saveModelConfig(agent.ID, snapshot, patch, saved => {
         closeDialogs();
         // 保存与生效分开记账，操作确认前保留 Pending。
@@ -169,6 +176,9 @@ export function ModelsPage(): JSX.Element {
           }
         />
       </div>
+    )}
+    {supportsContextWindow && models.some(model => model.type === 'chat' && !model.context_window) && (
+      <div className="mb-4"><Alert compact tone="warning" title={ui.contextWindowMissing} /></div>
     )}
 
     {!hasRoutes ? <><p className={styles.hint}>{ui.noModelManagementRoute}</p>{configEditor}</>

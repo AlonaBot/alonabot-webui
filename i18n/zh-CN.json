@@ -1113,6 +1113,22 @@
     "coreContinueWaiting": "继续等待",
     "coreReloadPage": "立即刷新",
     "currentSession": "当前管理会话",
-    "currentSessionDesc": "退出登录并撤销当前浏览器的管理会话 Cookie。"
+    "currentSessionDesc": "退出登录并撤销当前浏览器的管理会话 Cookie。",
+    "contextWindow": "上下文容量（token）",
+    "contextWindowHint": "填写模型提供商公布的上下文容量；0 沿用现有历史条数处理。",
+    "contextWindowInvalid": "上下文容量须为 0，或大于最大输出 token 数的整数。",
+    "contextWindowMissing": "部分对话模型尚未填写上下文容量。编辑模型后可启用按预算压缩。",
+    "sectionCompression": "上下文压缩",
+    "compressionMode": "压缩方式",
+    "compressionModel": "压缩模型",
+    "compressionThreshold": "输入预算触发比例（%）",
+    "compressionPrompt": "摘要保留重点",
+    "compressionTruncate": "裁剪旧轮次",
+    "compressionSummary": "滚动摘要",
+    "followChatModel": "沿用当前对话模型",
+    "compressionDescription": "接近输入预算时自动处理较早上下文，也可在聊天中发送 /compact 手动处理。",
+    "compressionCapacityMissing": "当前对话模型尚未填写上下文容量，现阶段继续按历史条数处理。",
+    "compressionModelCapacityMissing": "生成摘要前，请先填写所选压缩模型的上下文容量。",
+    "compressionReferencesBlocked": "请先调整这些 Profile 的压缩模型，再删除或重命名模型：{references}"
   }
 }

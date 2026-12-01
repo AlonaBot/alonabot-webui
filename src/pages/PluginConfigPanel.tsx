@@ -35,6 +35,7 @@ import { Dialog as SharedDialog } from '../ui/Dialog';
 import { LoadingRows } from '../ui/EmptyState';
 import { Select } from '../ui/Select';
 import { toast } from '../ui/toast';
+import { profileCompressionReferences } from './modelSave';
 import {
   applyMergePatch,
   applyProfileOverrides,
@@ -243,6 +244,18 @@ export function ProfileConfigEditor({
     if (!snapshot) return;
     setBusy(true);
     setError(null);
+    if (isDefault) {
+      try {
+        const references = await profileCompressionReferences(id, snapshot, patch);
+        if (references.length > 0) throw new Error(ui.compressionReferencesBlocked.replace('{references}', references.join(', ')));
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        setError(message);
+        toast.error(message);
+        setBusy(false);
+        return;
+      }
+    }
     try {
       if (isDefault) {
         const saved = await patchPluginConfig(id, snapshot.active_generation, patch, snapshot.active_revision);
