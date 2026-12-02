@@ -16,7 +16,7 @@ import { parseModels } from './modelConfig';
 import { ProfileConfigEditor } from './PluginConfigPanel';
 import { ProfileToolsPanel } from './ProfileToolsPanel';
 
-const AI_FIELD_NAMES = ['chat_model', 'image_caption_model', 'default_persona', 'triggers', 'wake_words', 'member_sessions', 'tool_search'];
+const AI_FIELD_NAMES = ['chat_model', 'image_caption_model', 'default_persona', 'triggers', 'wake_words', 'member_sessions', 'compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt', 'tool_search'];
 
 export function ProfileAISection({
   profileID,
@@ -87,7 +87,7 @@ function AIForm({
     if (stored && !candidates.some(option => option.value === stored)) {
       candidates.unshift({ value: stored, label: `${stored} · ${ui.optionNotFound}` });
     }
-    return [{ value: '', label: ui.none }, ...candidates];
+    return [{ value: '', label: name === 'compression_model' ? ui.followChatModel : ui.none }, ...candidates];
   };
 
   // 新装的 Agent 尚未写入 triggers，按空列表处理。
@@ -103,11 +103,16 @@ function AIForm({
     wake_words: ui.wakeWords,
     member_sessions: ui.memberSessions,
     tool_search: ui.toolSearch,
+    compression_mode: ui.compressionMode,
+    compression_model: ui.compressionModel,
+    compression_threshold: ui.compressionThreshold,
+    compression_prompt: ui.compressionPrompt,
   };
 
   const groups = [
     { key: 'model', title: ui.sectionModel, icon: Bot, keys: ['chat_model', 'image_caption_model'] },
     { key: 'chat', title: ui.sectionChat, icon: MessageCircle, keys: ['default_persona', 'triggers', 'wake_words', 'member_sessions'] },
+    { key: 'compression', title: ui.sectionCompression, icon: Sparkles, keys: ['compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt'] },
     { key: 'tools', title: ui.sectionTools, icon: Wrench, keys: ['tool_search'] },
   ] as const;
 
@@ -132,7 +137,8 @@ function AIForm({
         const GroupIcon = group.icon;
         const visibleFields = fields
           .filter(field => (group.keys as readonly string[]).includes(field.key))
-          .filter(field => field.key !== 'wake_words' || triggerValues.includes('wake_word'));
+          .filter(field => field.key !== 'wake_words' || triggerValues.includes('wake_word'))
+          .filter(field => !['compression_model', 'compression_prompt'].includes(field.key) || value('compression_mode') === 'summary');
         if (visibleFields.length === 0 && group.key !== 'tools') return null;
         return (
           <SpotlightCard key={group.key} className="p-5">
@@ -142,6 +148,17 @@ function AIForm({
               </span>
               <h3 className="text-base font-semibold text-[var(--color-ink)]">{group.title}</h3>
             </div>
+            {group.title === ui.sectionCompression && (
+              <div className="mb-4 space-y-2 text-sm text-[var(--color-ink-muted)]">
+                <p>{ui.compressionDescription}</p>
+                {models.some(model => model.name === value('chat_model') && !model.context_window) && (
+                  <p role="status" className="text-[var(--color-warning)]">{ui.compressionCapacityMissing}</p>
+                )}
+                {value('compression_mode') === 'summary' && models.some(model => model.name === value('compression_model') && !model.context_window) && (
+                  <p role="status" className="text-[var(--color-warning)]">{ui.compressionModelCapacityMissing}</p>
+                )}
+              </div>
+            )}
 
             <div className="divide-y divide-[var(--color-line)]/70">
               {visibleFields.map(field => {
@@ -179,7 +196,7 @@ function AIForm({
                     </div>
 
                     <div className="shrink-0 sm:max-w-[340px]">
-                      {field.key === 'chat_model' || field.key === 'image_caption_model' ? (
+                      {field.key === 'chat_model' || field.key === 'image_caption_model' || field.key === 'compression_model' ? (
                         <Select
                           variant="filled"
                           className="w-full min-w-[200px] sm:w-[240px]"
@@ -188,6 +205,19 @@ function AIForm({
                           options={modelOptions(field.key)}
                           onValueChange={next => change(field.key, next)}
                         />
+                      ) : field.key === 'compression_mode' ? (
+                        <Select variant="filled" className="w-full min-w-[200px] sm:w-[240px]" aria-label={ui.compressionMode}
+                          value={String(value(field.key) ?? '')}
+                          options={[{ value: 'truncate', label: ui.compressionTruncate }, { value: 'summary', label: ui.compressionSummary }]}
+                          onValueChange={next => change(field.key, next)} />
+                      ) : field.key === 'compression_threshold' ? (
+                        <input type="number" min={51} max={99} step={1} required aria-label={ui.compressionThreshold}
+                          value={Number(value(field.key))} onChange={event => change(field.key, Number(event.target.value))}
+                          className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 text-sm text-[var(--color-ink)] sm:w-[240px]" />
+                      ) : field.key === 'compression_prompt' ? (
+                        <textarea rows={3} aria-label={ui.compressionPrompt} value={String(value(field.key) ?? '')}
+                          onChange={event => change(field.key, event.target.value)}
+                          className="w-full min-w-[200px] rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] p-3 text-sm leading-relaxed text-[var(--color-ink)] sm:w-[320px]" />
                       ) : field.key === 'default_persona' ? (
                         <Popover.Root open={personaOpen} onOpenChange={setPersonaOpen}>
                           <Popover.Trigger asChild>
