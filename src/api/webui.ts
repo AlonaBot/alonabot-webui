@@ -14,6 +14,7 @@ export type LatestRelease = { repo: string; version: string; release_url: string
 const root = '/plugins/alonabot-webui-admin';
 export function getStatistics(range: StatisticsRange): Promise<Statistics> { return adminRequest(`${root}/stats?${new URLSearchParams({ range })}`); }
 export function listSeenUsers(): Promise<SeenUser[]> { return adminRequest(`${root}/users`); }
+export function deleteSeenUser(user: string): Promise<void> { return adminRequest(`${root}/users?${new URLSearchParams({ user })}`, { method: 'DELETE' }); }
 export type StoreMirror = 'auto' | 'github' | 'jsdelivr' | (string & {});
 
 /** 商店分页查询参数。 */

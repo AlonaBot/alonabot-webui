@@ -1,5 +1,5 @@
 // 会话列表与插件会话记录。
-import { request } from './client';
+import { jsonBody, request } from './client';
 
 export type Chat = {
   session: string;
@@ -35,5 +35,20 @@ export async function clearPluginConversation(id: string, key: string): Promise<
     {
       method: 'DELETE',
     },
+  );
+}
+
+/** deleteChat 删除 Core 聊天目录条目及该会话的单独 Profile 绑定。 */
+export async function deleteChat(session: string, instance?: string): Promise<void> {
+  const params = new URLSearchParams({ session });
+  if (instance) params.set('instance', instance);
+  await request<void>(`/api/v1/chats?${params}`, { method: 'DELETE' });
+}
+
+/** deleteAgentChatMemory 清除指定会话在 Agent 中的会话笔记（memory_record）。 */
+export async function deleteAgentChatMemory(agentID: string, scope: string, instance: string): Promise<void> {
+  await request<void>(
+    `/plugins/${encodeURIComponent(agentID)}/pages/api/memory`,
+    jsonBody({ target: 'memory', scope, instance }, 'DELETE'),
   );
 }
