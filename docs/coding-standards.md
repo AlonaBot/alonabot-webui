@@ -2,7 +2,7 @@
 
 [简体中文](coding-standards.zh-CN.md)
 
-Synced from the [Core coding standards](https://github.com/AlonaBot/AlonaBot/blob/main/docs/coding-standards.md); the rules match Core, and this copy is updated when Core changes them. Core-only rules and this repository's additions are listed under [Repository differences](#repository-differences). See [contributing](../CONTRIBUTING.md) for the workflow and [development](development.md) for commands.
+Synced from the [Core coding standards](https://github.com/AlonaBot/AlonaBot/blob/main/docs/en/standards/README.md); the rules match Core, and this copy is updated when Core changes them. Core-only rules and this repository's additions are listed under [Repository differences](#repository-differences). See [contributing](../CONTRIBUTING.md) for the workflow and [development](development.md) for commands.
 
 ## Style baseline
 
@@ -11,22 +11,9 @@ Synced from the [Core coding standards](https://github.com/AlonaBot/AlonaBot/blo
 - Write for engineers with basic Go: clarity before brevity, no clever tricks or abstractions for hypothetical needs.
 - Use the Go version in go.mod and gofmt.
 
-## Names and terms
+## Names
 
-Use the domain terms in the guides/protocol so readers can map code to the same concepts.
-
-| Term | Meaning |
-| --- | --- |
-| Core / Plugin | Host / component, normally a separate process; library mode shares the host |
-| Adapter / Instance | Platform adapter / one configured platform account |
-| Session | One authenticated connection between Core and a component |
-| Generation | One committed combination of component program, configuration and data |
-| Target / Actor | Send destination / event initiator; see sdk/message |
-| Route / Handler / Hook | Registered route / callback / interception before or after events/sends |
-| MessageChain / Segment | One logical send / its constituent segment |
-| MediaRef / IncomingMedia / Grant | Uploaded media reference / inbound media description / read permission issued to another Session |
-| Pending / Active | Configuration or generation awaiting activation / current generation |
-| Budget / Deadline | Admission byte budget / absolute cutoff |
+Domain concept names follow the Core [glossary](https://github.com/AlonaBot/AlonaBot/blob/main/docs/en/concepts/glossary.md) so readers can map code to the same concepts; code, comments and documents use its terms.
 
 - Name new concepts in the relevant guide/protocol before implementing them. Use one name per concept throughout the project.
 - Avoid vague generic names/suffixes: Kind, Type (universal discriminators), Info, Data, Item, Object, Manager, Helper, Util, Common, Misc, Impl. Prefer actual roles, e.g. Phase, Mode, Source, Status, Registry, Store.
@@ -196,7 +183,7 @@ Commit only **integration tests** and **protocol-number checks**. Other tests st
 - **Integration tests** drive real collaborators through public entry points: actual plugin processes, real Session peers, SQLite/filesystems/OS locks. Repository simulators may replace external platforms (memory Adapter/local Bot API), while repository components remain real.
 - **Protocol-number checks** are limited to contracts/wirespec_test.go, protecting field/enum numbers.
 - **SDK-bound tests stay local**: sdk/ has no committed tests; internal/core/supervisor retains only SDK-independent supervisor_test.go. Add no testdata plugins. Use *_local_test.go and record results in PR.
-- **Count**: default one main-path integration test per PR, covering required behavior/cross-process failures. Explain multiple tests in PR. Use local checks for other cases; record inputs/commands/platform/results per [development](https://github.com/AlonaBot/AlonaBot/blob/main/docs/development.md#verify-changes).
+- **Count**: default one main-path integration test per PR, covering required behavior/cross-process failures. Explain multiple tests in PR. Use local checks for other cases; record inputs/commands/platform/results per [development](https://github.com/AlonaBot/AlonaBot/blob/main/docs/en/development/verification.md#verify-changes).
 - Unit/boundary/regression/temporary tests use ignored *_local_test.go within packages. One-off scripts outside packages go in tmp/test/.
 - **Frontend**: Core CI does not run frontend tests, so committed frontend tests provide no gate. Pure Schema/patch/API-format checks use ignored .local.test.ts/.local.test.tsx, matched by vitest. npm run test uses vitest run --passWithNoTests, allowing checkouts without local tests.
 - Integration tests map to required behavior or V identifiers. Table-drive equivalent cases; avoid getter/constructor/obvious-branch tests.
