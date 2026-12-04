@@ -15,7 +15,7 @@ description: 实现、诊断、重构或设计 WebUI 官方组件的代码时使
 
 ## 在一个所有者内完成修改
 
-代码风格遵循 Google Go Style Guide（可用时加载 `go-google-style-guide`、`go-google-style-decisions`、`go-google-best-practices`），命名使用[编码规范](../../../docs/coding-standards.zh-CN.md#命名与术语)中的术语；只在信任边界做校验，不写防御性的重复检查。优先 SDK 已有能力、具体类型和标准库，类型、方法与常量按职责就近放置。本仓当前没有 `go:generate` 入口，直接维护对应资源。首次发布前改签名或语义时同步改全部调用方，不写兼容层（[编码规范](../../../docs/coding-standards.zh-CN.md#首次发布前不写兼容层)）。
+代码风格遵循 Google Go Style Guide（可用时加载 `go-google-style-guide`、`go-google-style-decisions`、`go-google-best-practices`），命名使用[编码规范](../../../docs/coding-standards.zh-CN.md#命名)中的术语；只在信任边界做校验，不写防御性的重复检查。优先 SDK 已有能力、具体类型和标准库，类型、方法与常量按职责就近放置。本仓当前没有 `go:generate` 入口，直接维护对应资源。首次发布前改签名或语义时同步改全部调用方，不写兼容层（[编码规范](../../../docs/coding-standards.zh-CN.md#首次发布前不写兼容层)）。
 
 前端沿用现有的路由、外壳、主题与组件结构，界面文案只经 `i18n/` 提供，中英两份同步；浏览器经同源 Cookie 与 CSRF 调用 Core 管理 API，后台经 SDK 与 Core 通信。改动前端后按开发指南运行 `npm run typecheck` 与 `npm run build`，并确认生成了真实的 `dist/index.html`。
 
