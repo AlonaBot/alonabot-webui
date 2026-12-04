@@ -20,6 +20,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/contracts/manifest"
 	"github.com/AlonaBot/AlonaBot/sdk"
+	eventapi "github.com/AlonaBot/AlonaBot/sdk/event"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
 )
@@ -39,15 +40,16 @@ func Register(p *sdk.Plugin) {
 		_, err = db.ExecContext(ctx, "INSERT OR IGNORE INTO observation(key,value) VALUES('observed_since',?)", time.Now().Format(time.RFC3339Nano))
 		return err
 	})
+
 	// 2. 入站观察点先于等待与命令截断；发送按实际回执记录。
-	p.PreEvent(sdk.MessageCreated).ID("observe.incoming").Handle(func(c *sdk.PreEventContext, payload *message.CreatedPayload) (*message.CreatedPayload, error) {
+	p.PreEvent(eventapi.MessageCreated).ID("observe.incoming").Handle(func(c *sdk.PreEventContext, payload *message.CreatedPayload) (*message.CreatedPayload, error) {
 		err := recordIncoming(c, c.Event(), c.User())
 		if err != nil {
 			slog.ErrorContext(c, "record incoming statistics failed", "error", err)
 		}
 		return payload, nil
 	})
-	p.On(sdk.CommandInvoked).ID("observe.command").Handle(func(c *sdk.EventContext, payload *message.CommandInvokedPayload) error {
+	p.On(eventapi.CommandInvoked).ID("observe.command").Handle(func(c *sdk.EventContext, payload *message.CommandInvokedPayload) error {
 		return recordCommand(c, c.Event(), payload)
 	})
 	p.AfterSend().ID("observe.outgoing").Handle(func(c *sdk.AfterSendContext, to string, result *message.SendResult, sendErr error) error {
@@ -56,6 +58,7 @@ func Register(p *sdk.Plugin) {
 		}
 		return recordSend(c, result, sendErr)
 	})
+
 	// 3. 管理路由沿用默认认证；抓取连接随插件停止释放。
 	p.Route("GET", "/stats").HandleFunc(statisticsHTTP)
 	p.Route("GET", "/users").HandleFunc(usersHTTP)

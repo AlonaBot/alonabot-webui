@@ -587,7 +587,7 @@ func (c *catalog) inspect(ctx context.Context, repo string) (storeCheck, error) 
 	if err != nil {
 		return value, err
 	}
-	value.Role = declaration.Manifest.Role
+	value.Role = string(declaration.Manifest.Role)
 	// 仓库名用已验证来源的规范大小写：安装请求带的 Source 会被 Core 精确比较。
 	value.Repo = strings.TrimPrefix(declaration.Manifest.Source, "github.com/")
 	value.ID = declaration.Manifest.ID
