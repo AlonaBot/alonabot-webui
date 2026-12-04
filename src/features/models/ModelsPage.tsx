@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useState, type JSX } from 'react';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Bot, Check, Download, ListChecks, MoreVertical, Pencil, Plus, Power, Trash2 } from 'lucide-react';
 import { getAgentModelUsage, testAgentModel } from '../../api/agent';
-import { applyPluginConfig, ConfigApplyError, getPluginConfig } from '../../api/config';
+import { applyPluginConfig, ConfigApplyError, discardPluginConfig, getPluginConfig } from '../../api/config';
 import type { ConfigSnapshot } from '../../api/config';
 import english from '../../../i18n/en-US.json';
 import { ConfigForm } from '../../components/ConfigForm';
@@ -53,6 +53,7 @@ export function ModelsPage(): JSX.Element {
   const [picking, setPicking] = useState<string | null>(null);
   const [editing, setEditing] = useState<ConfiguredModel | null>(null);
   const [deleting, setDeleting] = useState<ConfiguredModel | null>(null);
+  const [discardingPending, setDiscardingPending] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const schema = useMemo(() => modelSchema(snapshot?.schema), [snapshot?.schema]);
@@ -128,6 +129,21 @@ export function ModelsPage(): JSX.Element {
     }
   };
 
+  const discardPending = async (): Promise<void> => {
+    if (!agent) return;
+    setBusy(true);
+    try {
+      await discardPluginConfig(agent.ID);
+      toast.success(ui.pendingDiscarded);
+      setDiscardingPending(false);
+    } catch (error) {
+      toast.error(error);
+    } finally {
+      setBusy(false);
+      void client.invalidateQueries({ queryKey: ['plugin-config', agent.ID] });
+    }
+  };
+
   const test = async (model: ConfiguredModel) => {
     if (!agent) return;
     setTests(current => ({ ...current, [model.name]: { testing: true } }));
@@ -170,9 +186,14 @@ export function ModelsPage(): JSX.Element {
           tone="warning"
           title={ui.modelsPending}
           action={
-            <Button size="sm" variant="soft" loading={busy} onClick={() => void apply()}>
-              {ui.applyChanges}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => setDiscardingPending(true)}>
+                {ui.discardPending}
+              </Button>
+              <Button size="sm" variant="soft" loading={busy} onClick={() => void apply()}>
+                {ui.applyChanges}
+              </Button>
+            </div>
           }
         />
       </div>
@@ -244,6 +265,19 @@ export function ModelsPage(): JSX.Element {
         <ul>{checkModelReferences(deleting.name, value).map(location => <li key={location}><code>{location}</code></li>)}</ul>
       </div>}
     </ConfirmDialog>}
+    {discardingPending && (
+      <ConfirmDialog
+        open
+        tone="danger"
+        pending={busy}
+        title={ui.discardPending}
+        confirmLabel={ui.discardPending}
+        onOpenChange={open => { if (!open && !busy) setDiscardingPending(false); }}
+        onConfirm={() => void discardPending()}
+      >
+        <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">{ui.discardPendingConfirm}</p>
+      </ConfirmDialog>
+    )}
     {actions.dialogs}
   </>;
 }

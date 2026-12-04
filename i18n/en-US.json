@@ -1129,6 +1129,16 @@
     "compressionDescription": "Automatically process older context as the input budget fills. Use /compact in a chat to process it manually.",
     "compressionCapacityMissing": "The selected chat model has no context capacity. History still uses the entry limit until its capacity is configured.",
     "compressionModelCapacityMissing": "Configure the selected compression model context capacity before generating summaries.",
-    "compressionReferencesBlocked": "Update these Profile compression model references before removing or renaming the model: {references}"
+    "compressionReferencesBlocked": "Update these Profile compression model references before removing or renaming the model: {references}",
+    "deleteConversation": "Delete conversation",
+    "deleteConversationTitle": "Delete conversation",
+    "deleteConversationDesc": "Remove \"{name}\" from the chat directory, clear all associated conversation history, and remove its session-specific profile assignment. Access and deny rules are kept; the chat will reappear if new messages arrive.",
+    "deleteConversationClearMemory": "Also clear Agent chat notes for this conversation",
+    "conversationDeleted": "Conversation deleted",
+    "deleteUser": "Delete user",
+    "deleteUserTitle": "Delete user",
+    "deleteUserDesc": "Remove \"{name}\" from the user directory, and revoke any admin role or deny block currently assigned to them. The user will reappear if they send new messages.",
+    "userDeleted": "User deleted",
+    "pendingDiscarded": "Pending changes discarded"
   }
 }

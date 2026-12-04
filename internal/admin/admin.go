@@ -59,6 +59,7 @@ func Register(p *sdk.Plugin) {
 	// 3. 管理路由沿用默认认证；抓取连接随插件停止释放。
 	p.Route("GET", "/stats").HandleFunc(statisticsHTTP)
 	p.Route("GET", "/users").HandleFunc(usersHTTP)
+	p.Route("DELETE", "/users").HandleFunc(usersHTTP)
 	p.Route("GET", "/changelog/seen").HandleFunc(seenHTTP)
 	p.Route("PUT", "/changelog/seen").HandleFunc(seenHTTP)
 	client := &http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone()}

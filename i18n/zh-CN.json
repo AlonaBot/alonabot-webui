@@ -1129,6 +1129,16 @@
     "compressionDescription": "接近输入预算时自动处理较早上下文，也可在聊天中发送 /compact 手动处理。",
     "compressionCapacityMissing": "当前对话模型尚未填写上下文容量，现阶段继续按历史条数处理。",
     "compressionModelCapacityMissing": "生成摘要前，请先填写所选压缩模型的上下文容量。",
-    "compressionReferencesBlocked": "请先调整这些 Profile 的压缩模型，再删除或重命名模型：{references}"
+    "compressionReferencesBlocked": "请先调整这些 Profile 的压缩模型，再删除或重命名模型：{references}",
+    "deleteConversation": "删除会话",
+    "deleteConversationTitle": "删除会话",
+    "deleteConversationDesc": "删除「{name}」的聊天目录条目，同时清空其全部对话历史并移除该会话单独指定的配置文件。会话准入与黑名单规则保持不变；该会话后续若收到新消息会重新出现。",
+    "deleteConversationClearMemory": "同时清除该会话的 Agent 会话笔记",
+    "conversationDeleted": "已删除会话",
+    "deleteUser": "删除用户",
+    "deleteUserTitle": "删除用户",
+    "deleteUserDesc": "从用户目录移除「{name}」，若其为管理员或已被禁止将同步撤销对应身份与限制。该用户后续发送消息后会重新被收录。",
+    "userDeleted": "已删除用户",
+    "pendingDiscarded": "已放弃待生效配置"
   }
 }

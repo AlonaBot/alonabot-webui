@@ -11,7 +11,14 @@ import {
   User,
   Users,
 } from 'lucide-react';
-import { clearPluginConversation, listChats, listPluginConversations, type Chat } from '../../api/conversations';
+import {
+  clearPluginConversation,
+  deleteAgentChatMemory,
+  deleteChat,
+  listChats,
+  listPluginConversations,
+  type Chat,
+} from '../../api/conversations';
 import { getProfileAssignments, listProfiles } from '../../api/profiles';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
@@ -21,9 +28,10 @@ import { installed, usePackages } from '../../queries/packages';
 import { navigate } from '../../shell/router';
 import { useUISettings } from '../../shell/settings';
 import { Button } from '../../ui/Button';
+import { Checkbox } from '../../ui/Checkbox';
 import { ConfirmDialog } from '../../ui/Dialog';
 import { EmptyState, LoadingRows } from '../../ui/EmptyState';
-import { Menu, MenuItem } from '../../ui/Menu';
+import { Menu, MenuItem, MenuSeparator } from '../../ui/Menu';
 import { Pagination } from '../../ui/Pagination';
 import { Select } from '../../ui/Select';
 import { SpotlightCard } from '../../ui/SpotlightCard';
@@ -34,6 +42,7 @@ const PAGE_SIZE = 50;
 
 interface ConversationRow {
   readonly key: string;
+  readonly session?: string;
   readonly title: string;
   readonly type?: Chat['chat_type'];
   readonly instance: string;
@@ -80,6 +89,8 @@ export function ConversationsPage(): JSX.Element {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [clearing, setClearing] = useState<ConversationRow | null>(null);
+  const [deleting, setDeleting] = useState<ConversationRow | null>(null);
+  const [alsoClearMemory, setAlsoClearMemory] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const profileByID = useMemo(
@@ -101,6 +112,7 @@ export function ConversationsPage(): JSX.Element {
       const latest = [chat.last_active_at, ...own.map(entry => entry.updated_at)].sort().at(-1) ?? '';
       return {
         key,
+        session: chat.session,
         title: chat.title || chat.session,
         type: chat.chat_type,
         instance: chat.instance_id,
@@ -173,6 +185,33 @@ export function ConversationsPage(): JSX.Element {
     }
   };
 
+  const remove = async (): Promise<void> => {
+    if (!deleting) return;
+    setBusy(true);
+    try {
+      if (agent) {
+        for (const key of deleting.records) await clearPluginConversation(agent.ID, key);
+        if (alsoClearMemory && deleting.instance) {
+          await deleteAgentChatMemory(agent.ID, deleting.key, deleting.instance);
+        }
+      }
+      if (deleting.session) {
+        await deleteChat(deleting.session, deleting.instance || undefined);
+      }
+      toast.success(ui.conversationDeleted);
+      setDeleting(null);
+      setAlsoClearMemory(false);
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setBusy(false);
+      void client.invalidateQueries({ queryKey: ['chats'] });
+      void client.invalidateQueries({ queryKey: ['profile-assignments'] });
+      void client.invalidateQueries({ queryKey: ['profiles'] });
+      if (agent) void client.invalidateQueries({ queryKey: ['conversations', agent.ID] });
+    }
+  };
+
   const error = chats.error ?? assignments.error ?? records.error;
   const loading = chats.isPending || assignments.isPending || packages.isPending || (!!agent && records.isPending);
 
@@ -212,6 +251,18 @@ export function ConversationsPage(): JSX.Element {
         onSelect={() => setClearing(row)}
       >
         {ui.clearConversation}
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem
+        icon={<Trash2 size={15} />}
+        tone="danger"
+        disabled={!row.session && (!agent || row.entries === 0)}
+        onSelect={() => {
+          setAlsoClearMemory(false);
+          setDeleting(row);
+        }}
+      >
+        {ui.deleteConversation}
       </MenuItem>
     </Menu>
   );
@@ -494,6 +545,38 @@ export function ConversationsPage(): JSX.Element {
               .replace('{name}', clearing.title)
               .replace('{count}', number.format(clearing.entries))}
           </p>
+        </ConfirmDialog>
+      )}
+
+      {deleting && (
+        <ConfirmDialog
+          open
+          tone="danger"
+          pending={busy}
+          title={ui.deleteConversationTitle}
+          confirmLabel={ui.deleteConversation}
+          onOpenChange={open => {
+            if (!open && !busy) {
+              setDeleting(null);
+              setAlsoClearMemory(false);
+            }
+          }}
+          onConfirm={() => void remove()}
+        >
+          <div className="space-y-3">
+            <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">
+              {ui.deleteConversationDesc.replace('{name}', deleting.title)}
+            </p>
+            {agent && deleting.instance && (
+              <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/60 px-3.5 py-2.5">
+                <Checkbox
+                  checked={alsoClearMemory}
+                  onCheckedChange={setAlsoClearMemory}
+                  label={ui.deleteConversationClearMemory}
+                />
+              </div>
+            )}
+          </div>
         </ConfirmDialog>
       )}
     </div>

@@ -1,17 +1,20 @@
 import { useContext, useEffect, useState, type JSX } from 'react';
-import { MoreHorizontal, Plus, RefreshCw, Search, ShieldCheck, ShieldOff, UserCheck, Users } from 'lucide-react';
+import { MoreHorizontal, Plus, RefreshCw, Search, ShieldCheck, ShieldOff, Trash2, UserCheck, Users } from 'lucide-react';
 import { changeCoreAdmin, getCoreDenies, setCoreDenies } from '../api/policies';
+import { deleteSeenUser } from '../api/webui';
 import { ActionDialog } from '../components/ActionDialog';
 import { useUI } from '../i18n/UI';
 import { cn } from '../lib/cn';
 import { SearchContext } from '../shell/search';
 import { Button } from '../ui/Button';
+import { ConfirmDialog } from '../ui/Dialog';
 import { EmptyState, Skeleton } from '../ui/EmptyState';
-import { Menu, MenuItem } from '../ui/Menu';
+import { Menu, MenuItem, MenuSeparator } from '../ui/Menu';
 import { Pagination } from '../ui/Pagination';
 import { Select } from '../ui/Select';
 import { SpotlightCard } from '../ui/SpotlightCard';
 import { TabBar } from '../ui/Tabs';
+import { toast } from '../ui/toast';
 import { PermissionsTabs } from './PermissionsTabs';
 import { loadUsers, type mergeUsers } from './users';
 
@@ -29,6 +32,7 @@ export function UsersPage(): JSX.Element {
   const [adding, setAdding] = useState(false);
   const [newUser, setNewUser] = useState('');
   const [newAction, setNewAction] = useState<'admin' | 'deny'>('admin');
+  const [deletingUser, setDeletingUser] = useState<(typeof users)[number] | null>(null);
 
   async function load(): Promise<void> {
     try {
@@ -78,6 +82,32 @@ export function UsersPage(): JSX.Element {
     }
   }
 
+  async function removeUser(target: (typeof users)[number]): Promise<void> {
+    setBusy(true);
+    setError('');
+    try {
+      if (target.admin) {
+        await changeCoreAdmin('remove', target.user);
+      }
+      if (target.denied) {
+        const current = await getCoreDenies();
+        await setCoreDenies({
+          chats: current.chats,
+          users: current.users.filter(value => value !== target.user),
+        });
+      }
+      await deleteSeenUser(target.user);
+      toast.success(ui.userDeleted);
+      setDeletingUser(null);
+    } catch (err) {
+      setError(String(err));
+      toast.error(err);
+    } finally {
+      await load();
+      setBusy(false);
+    }
+  }
+
   const adapters = [...new Set(users.map(user => user.adapter).filter(Boolean))];
   const filtered = users.filter(
     user =>
@@ -118,6 +148,15 @@ export function UsersPage(): JSX.Element {
         }}
       >
         {user.denied ? ui.allowUser : ui.denyUser}
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem
+        icon={<Trash2 size={15} />}
+        tone="danger"
+        disabled={busy}
+        onSelect={() => setDeletingUser(user)}
+      >
+        {ui.deleteUser}
       </MenuItem>
     </Menu>
   );
@@ -380,6 +419,24 @@ export function UsersPage(): JSX.Element {
             </div>
           </div>
         </ActionDialog>
+      )}
+
+      {deletingUser && (
+        <ConfirmDialog
+          open
+          tone="danger"
+          pending={busy}
+          title={ui.deleteUserTitle}
+          confirmLabel={ui.deleteUser}
+          onOpenChange={open => {
+            if (!open && !busy) setDeletingUser(null);
+          }}
+          onConfirm={() => void removeUser(deletingUser)}
+        >
+          <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">
+            {ui.deleteUserDesc.replace('{name}', deletingUser.display_name || deletingUser.user)}
+          </p>
+        </ConfirmDialog>
       )}
     </div>
   );

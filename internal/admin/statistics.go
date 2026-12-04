@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/AlonaBot/AlonaBot/sdk/message"
@@ -217,12 +218,26 @@ func readStatistics(ctx context.Context, now time.Time, span time.Duration) (sta
 }
 
 func usersHTTP(w http.ResponseWriter, r *http.Request) {
-	users := []seenUser{}
 	db, err := sqlitedb.Open(r.Context())
 	if err != nil {
 		respond(w, nil, err)
 		return
 	}
+	serveUsers(w, r, db)
+}
+
+func serveUsers(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+	if r.Method == http.MethodDelete {
+		user := strings.TrimSpace(r.URL.Query().Get("user"))
+		if user == "" {
+			invalid(w, errors.New("user is required"))
+			return
+		}
+		_, err := db.ExecContext(r.Context(), "DELETE FROM seen_user WHERE user=?", user)
+		respond(w, struct{}{}, err)
+		return
+	}
+	users := []seenUser{}
 	rows, err := db.QueryContext(r.Context(), "SELECT user,display_name,first_seen_at,last_seen_at FROM seen_user ORDER BY user")
 	if err != nil {
 		respond(w, nil, err)
