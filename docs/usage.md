@@ -2,7 +2,7 @@
 
 [简体中文](usage.zh-CN.md)
 
-Install the official WebUI on Core v0.5.0 or later, open the Core address (default `http://127.0.0.1:7650`), and sign in with its management token. See [settings documentation](https://alonabot.github.io/en/docs/usage/settings) for authentication, listen addresses, proxies, and deployment settings.
+For WebUI built from this source tree, use Core v0.6.0-dev.0 with component protocol 2. Open the Core address (default `http://127.0.0.1:7650`), and sign in with its management token. See [settings documentation](https://alonabot.github.io/en/docs/usage/settings) for authentication, listen addresses, proxies, and deployment settings.
 
 The sidebar opens overview, plugins, accounts, models, profiles, conversations, logs, permissions, and system settings. Install components from the plugin store, configure adapter instances under accounts, manage providers and models under models, and use profiles to select conversation settings and tool policies.
 

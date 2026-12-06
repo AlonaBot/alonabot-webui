@@ -23,6 +23,7 @@ import (
 	eventapi "github.com/AlonaBot/AlonaBot/sdk/event"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
+	"github.com/AlonaBot/AlonaBot/sdk/web"
 )
 
 //go:embed schema.sql
@@ -60,16 +61,16 @@ func Register(p *sdk.Plugin) {
 	})
 
 	// 3. 登记统计、用户、已读版本和商店的管理路由；停止时关闭商店的空闲连接。
-	p.Route("GET", "/stats").HandleFunc(statisticsHTTP)
-	p.Route("GET", "/users").HandleFunc(usersHTTP)
-	p.Route("DELETE", "/users").HandleFunc(usersHTTP)
-	p.Route("GET", "/changelog/seen").HandleFunc(seenHTTP)
-	p.Route("PUT", "/changelog/seen").HandleFunc(seenHTTP)
+	web.Register(p, web.Route{Method: http.MethodGet, Path: "/stats", Handler: http.HandlerFunc(statisticsHTTP)})
+	web.Register(p, web.Route{Method: http.MethodGet, Path: "/users", Handler: http.HandlerFunc(usersHTTP)})
+	web.Register(p, web.Route{Method: http.MethodDelete, Path: "/users", Handler: http.HandlerFunc(usersHTTP)})
+	web.Register(p, web.Route{Method: http.MethodGet, Path: "/changelog/seen", Handler: http.HandlerFunc(seenHTTP)})
+	web.Register(p, web.Route{Method: http.MethodPut, Path: "/changelog/seen", Handler: http.HandlerFunc(seenHTTP)})
 	client := &http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone()}
 	p.OnStop(func(context.Context) error { client.CloseIdleConnections(); return nil })
 	store := &catalog{client: client}
-	p.Route("GET", "/store").HandleFunc(store.storeHTTP)
-	p.Route("GET", "/store/check").HandleFunc(store.checkHTTP)
+	web.Register(p, web.Route{Method: http.MethodGet, Path: "/store", Handler: http.HandlerFunc(store.storeHTTP)})
+	web.Register(p, web.Route{Method: http.MethodGet, Path: "/store/check", Handler: http.HandlerFunc(store.checkHTTP)})
 }
 
 func transaction(ctx context.Context, fn func(*sql.Tx) error) (err error) {
