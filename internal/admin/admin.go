@@ -28,9 +28,9 @@ import (
 //go:embed schema.sql
 var schema string
 
-// Register 登记组件的业务路由、存储和生命周期。
+// Register 登记组件的受管存储、统计观察与管理路由，路由沿用 SDK 默认管理认证。
 func Register(p *sdk.Plugin) {
-	// 1. 先登记受管迁移，首次就绪时保存实际开始采集的时间。
+	// 1. 登记受管数据库迁移；就绪后保存实际开始采集的时间，保留已有采集起点。
 	sqlitedb.Migrations(p, []sqlitedb.Migration{{ID: 1, Up: func(ctx context.Context, tx *sql.Tx) error { _, err := tx.ExecContext(ctx, schema); return err }}})
 	p.OnReady(func(ctx context.Context) error {
 		db, err := sqlitedb.Open(ctx)
@@ -41,7 +41,7 @@ func Register(p *sdk.Plugin) {
 		return err
 	})
 
-	// 2. 入站观察点先于等待与命令截断；发送按实际回执记录。
+	// 2. 在等待与命令截断前观察入站事件，并观察命令结果及出站回执；编辑不计入新增发送。
 	p.PreEvent(eventapi.MessageCreated).ID("observe.incoming").Handle(func(c *sdk.PreEventContext, payload *message.CreatedPayload) (*message.CreatedPayload, error) {
 		err := recordIncoming(c, c.Event(), c.User())
 		if err != nil {
@@ -59,7 +59,7 @@ func Register(p *sdk.Plugin) {
 		return recordSend(c, result, sendErr)
 	})
 
-	// 3. 管理路由沿用默认认证；抓取连接随插件停止释放。
+	// 3. 登记统计、用户、已读版本和商店的管理路由；停止时关闭商店的空闲连接。
 	p.Route("GET", "/stats").HandleFunc(statisticsHTTP)
 	p.Route("GET", "/users").HandleFunc(usersHTTP)
 	p.Route("DELETE", "/users").HandleFunc(usersHTTP)

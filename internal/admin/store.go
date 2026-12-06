@@ -283,7 +283,10 @@ func (c *catalog) refreshStore(ctx context.Context, source, mirror string) ([]by
 	return nil, errors.Join(errs...)
 }
 
+// fetchSnapshot 读取一个镜像的商店快照，返回过滤后的版本 1 JSON。
+// 请求随 ctx 取消，网络、HTTP 和解析错误均返回调用方。
 func (c *catalog) fetchSnapshot(ctx context.Context, address string) ([]byte, error) {
+	// 1. 在调用期限内读取镜像响应；只有 HTTP 200 进入快照解析。
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, err
@@ -301,7 +304,8 @@ func (c *catalog) fetchSnapshot(ctx context.Context, address string) ([]byte, er
 	if response.StatusCode != http.StatusOK {
 		return nil, &upstreamError{address: address, status: response.StatusCode, body: string(raw)}
 	}
-	// 1. 远端内容不可信：只保留格式正确、仓库与角色合法的条目。
+
+	// 2. 核对快照版本，只保留格式正确、仓库与角色合法的条目。
 	var snapshot storeSnapshot
 	if err := json.Unmarshal(raw, &snapshot); err != nil {
 		return nil, fmt.Errorf("GET %s: parse store.json: %w", address, err)
@@ -365,7 +369,11 @@ func (c *catalog) publication(ctx context.Context, repo string) (githubRelease, 
 	return result, nil
 }
 
+// storeHTTP 按请求的刷新、搜索、角色和分页参数返回商店快照及缓存时间。
+// 刷新失败且成功读取旧快照时返回旧快照并附带刷新错误；没有旧快照时返回刷新错误。
+// 缓存读取发生其他错误时返回刷新与读取的合并错误。
 func (c *catalog) storeHTTP(w http.ResponseWriter, r *http.Request) {
+	// 1. 校验来源、镜像、角色、排序和分页参数。
 	q := r.URL.Query()
 	source := q.Get("source")
 	if !validRepo(source) {
@@ -402,6 +410,8 @@ func (c *catalog) storeHTTP(w http.ResponseWriter, r *http.Request) {
 		invalid(w, errors.New("sort must be stars or name"))
 		return
 	}
+
+	// 2. 按 refresh 参数选择缓存或抓取快照，并保留刷新错误。
 	// refresh 只接受字面量 true/false；省略等价于 true，空串是非法值。
 	// refresh=false 有成功快照时直接在该快照上筛选，不发远端请求。
 	key := "store:" + strings.ToLower(source)
@@ -456,7 +466,8 @@ func (c *catalog) storeHTTP(w http.ResponseWriter, r *http.Request) {
 		respond(w, nil, err)
 		return
 	}
-	// 1. 先按搜索词、标签与角色过滤，计数与总数都取自这一份结果。
+
+	// 3. 先按搜索词、标签与角色过滤，再对同一结果计算总数与分页响应。
 	items, total, counts := selectStoreEntries(snapshot.Items, role, q.Get("q"), normalizeStoreTags(q["tag"]), order)
 	if offset > total {
 		offset = total
@@ -579,14 +590,17 @@ func (c *catalog) checkHTTP(w http.ResponseWriter, r *http.Request) {
 	respond(w, value, nil)
 }
 
-// inspect 返回发布前检查所需的展示身份；只读取最新 Release 与包内声明。
-// 安装前的平台、入口与受控解压检查由 Core 执行。
+// inspect 从最新 Release 的包内声明返回发布前检查所需的展示身份。
+// 读取或校验失败时返回原始仓库名和错误；安装前的检查由 Core 执行。
 func (c *catalog) inspect(ctx context.Context, repo string) (storeCheck, error) {
+	// 1. 读取并核对最新发布及其中的组件声明。
 	value := storeCheck{Repo: repo, Warnings: []string{}}
 	publication, declaration, _, err := c.packageArchive(ctx, repo)
 	if err != nil {
 		return value, err
 	}
+
+	// 2. 将包内身份和发布地址转换为商店检查响应。
 	value.Role = string(declaration.Manifest.Role)
 	// 仓库名用已验证来源的规范大小写：安装请求带的 Source 会被 Core 精确比较。
 	value.Repo = strings.TrimPrefix(declaration.Manifest.Source, "github.com/")

@@ -100,7 +100,11 @@ func recordCommand(ctx context.Context, event *message.Event, payload *message.C
 	})
 }
 
+// recordSend 按逻辑发送累计统计：整体接受或存在已接受的物理操作时记一次发出。
+// 部分成功伴随错误时同时累计发出与发送失败；数据库写入失败时返回事务错误。
 func recordSend(ctx context.Context, result *message.SendResult, sendErr error) error {
+	// 1. 根据整体状态及物理操作回执确定发出计数，取结果中的账号；无结果时账号为空。
+	// 时间默认使用当前时间，存在非零平台接受时间时改用该时间。
 	outgoing, failed := 0, 0
 	instance := ""
 	at := time.Now()
@@ -118,12 +122,15 @@ func recordSend(ctx context.Context, result *message.SendResult, sendErr error) 
 			}
 		}
 	}
+
+	// 2. 独立累计发送失败，有发出或失败时在同一事务内写入统计。
 	if sendErr != nil {
 		failed = 1
 	}
 	if outgoing+failed == 0 {
 		return nil
 	}
+
 	return transaction(ctx, func(tx *sql.Tx) error {
 		return increment(ctx, tx, hourStart(at.In(time.Local)).Unix(), instance, 0, outgoing, failed)
 	})
@@ -140,6 +147,8 @@ func statisticsHTTP(w http.ResponseWriter, r *http.Request) {
 	respond(w, value, err)
 }
 
+// readStatistics 在同一数据库事务中读取观测区间内的小时、账号和命令统计。
+// 读取失败时返回已读取的统计和事务错误；调用方只在完整读取成功时展示统计。
 func readStatistics(ctx context.Context, now time.Time, span time.Duration) (statistics, error) {
 	value := statistics{Timezone: time.Local.String(), Buckets: []hourBucket{}}
 	err := transaction(ctx, func(tx *sql.Tx) error {
@@ -161,6 +170,7 @@ func readStatistics(ctx context.Context, now time.Time, span time.Duration) (sta
 			positions[at.Unix()] = len(value.Buckets)
 			value.Buckets = append(value.Buckets, hourBucket{Hour: at.In(time.Local).Format(time.RFC3339), Accounts: []accountBucket{}, Commands: []commandBucket{}})
 		}
+
 		// 2. 在同一快照内依次填充总量、账号与命令，空小时保留真实零值。
 		rows, err := tx.QueryContext(ctx, "SELECT hour,incoming,outgoing,send_errors FROM hour_bucket WHERE hour>=? AND hour<=? ORDER BY hour", start.Unix(), end.Unix())
 		if err != nil {
