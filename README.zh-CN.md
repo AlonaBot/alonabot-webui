@@ -95,7 +95,7 @@ alonabot install --source AlonaBot/alonabot-webui --yes
 alonabot enable alonabot-webui-admin
 ```
 
-使用 Core v0.5.0 或更高版本。打开 Core 网页地址（默认 `http://127.0.0.1:7650`），使用管理 token 登录。完整操作见[使用与配置](docs/usage.zh-CN.md)。
+从本仓源码构建 WebUI 时，使用支持组件协议 2 的 Core v0.6.0-dev.0。打开 Core 网页地址（默认 `http://127.0.0.1:7650`），使用管理 token 登录。完整操作见[使用与配置](docs/usage.zh-CN.md)。
 
 ## 配置
 

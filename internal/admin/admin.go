@@ -20,16 +20,18 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/contracts/manifest"
 	"github.com/AlonaBot/AlonaBot/sdk"
+	eventapi "github.com/AlonaBot/AlonaBot/sdk/event"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
+	"github.com/AlonaBot/AlonaBot/sdk/web"
 )
 
 //go:embed schema.sql
 var schema string
 
-// Register 登记组件的业务路由、存储和生命周期。
+// Register 登记组件的受管存储、统计观察与管理路由，路由沿用 SDK 默认管理认证。
 func Register(p *sdk.Plugin) {
-	// 1. 先登记受管迁移，首次就绪时保存实际开始采集的时间。
+	// 1. 登记受管数据库迁移；就绪后保存实际开始采集的时间，保留已有采集起点。
 	sqlitedb.Migrations(p, []sqlitedb.Migration{{ID: 1, Up: func(ctx context.Context, tx *sql.Tx) error { _, err := tx.ExecContext(ctx, schema); return err }}})
 	p.OnReady(func(ctx context.Context) error {
 		db, err := sqlitedb.Open(ctx)
@@ -39,15 +41,16 @@ func Register(p *sdk.Plugin) {
 		_, err = db.ExecContext(ctx, "INSERT OR IGNORE INTO observation(key,value) VALUES('observed_since',?)", time.Now().Format(time.RFC3339Nano))
 		return err
 	})
-	// 2. 入站观察点先于等待与命令截断；发送按实际回执记录。
-	p.PreEvent(sdk.MessageCreated).ID("observe.incoming").Handle(func(c *sdk.PreEventContext, payload *message.CreatedPayload) (*message.CreatedPayload, error) {
+
+	// 2. 在等待与命令截断前观察入站事件，并观察命令结果及出站回执；编辑不计入新增发送。
+	p.PreEvent(eventapi.MessageCreated).ID("observe.incoming").Handle(func(c *sdk.PreEventContext, payload *message.CreatedPayload) (*message.CreatedPayload, error) {
 		err := recordIncoming(c, c.Event(), c.User())
 		if err != nil {
 			slog.ErrorContext(c, "record incoming statistics failed", "error", err)
 		}
 		return payload, nil
 	})
-	p.On(sdk.CommandInvoked).ID("observe.command").Handle(func(c *sdk.EventContext, payload *message.CommandInvokedPayload) error {
+	p.On(eventapi.CommandInvoked).ID("observe.command").Handle(func(c *sdk.EventContext, payload *message.CommandInvokedPayload) error {
 		return recordCommand(c, c.Event(), payload)
 	})
 	p.AfterSend().ID("observe.outgoing").Handle(func(c *sdk.AfterSendContext, to string, result *message.SendResult, sendErr error) error {
@@ -56,17 +59,18 @@ func Register(p *sdk.Plugin) {
 		}
 		return recordSend(c, result, sendErr)
 	})
-	// 3. 管理路由沿用默认认证；抓取连接随插件停止释放。
-	p.Route("GET", "/stats").HandleFunc(statisticsHTTP)
-	p.Route("GET", "/users").HandleFunc(usersHTTP)
-	p.Route("DELETE", "/users").HandleFunc(usersHTTP)
-	p.Route("GET", "/changelog/seen").HandleFunc(seenHTTP)
-	p.Route("PUT", "/changelog/seen").HandleFunc(seenHTTP)
+
+	// 3. 登记统计、用户、已读版本和商店的管理路由；停止时关闭商店的空闲连接。
+	web.Register(p, web.Route{Method: http.MethodGet, Path: "/stats", Handler: http.HandlerFunc(statisticsHTTP)})
+	web.Register(p, web.Route{Method: http.MethodGet, Path: "/users", Handler: http.HandlerFunc(usersHTTP)})
+	web.Register(p, web.Route{Method: http.MethodDelete, Path: "/users", Handler: http.HandlerFunc(usersHTTP)})
+	web.Register(p, web.Route{Method: http.MethodGet, Path: "/changelog/seen", Handler: http.HandlerFunc(seenHTTP)})
+	web.Register(p, web.Route{Method: http.MethodPut, Path: "/changelog/seen", Handler: http.HandlerFunc(seenHTTP)})
 	client := &http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone()}
 	p.OnStop(func(context.Context) error { client.CloseIdleConnections(); return nil })
 	store := &catalog{client: client}
-	p.Route("GET", "/store").HandleFunc(store.storeHTTP)
-	p.Route("GET", "/store/check").HandleFunc(store.checkHTTP)
+	web.Register(p, web.Route{Method: http.MethodGet, Path: "/store", Handler: http.HandlerFunc(store.storeHTTP)})
+	web.Register(p, web.Route{Method: http.MethodGet, Path: "/store/check", Handler: http.HandlerFunc(store.checkHTTP)})
 }
 
 func transaction(ctx context.Context, fn func(*sql.Tx) error) (err error) {
