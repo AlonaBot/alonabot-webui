@@ -6,6 +6,7 @@ export class AdminAPIError extends Error {
   affected?: string[];
   responseBody?: string;
   description?: string;
+  committed?: boolean;
 
   constructor(status: number, message: string, code?: string, affected?: string[], description?: string) {
     super(message);
@@ -56,7 +57,7 @@ type PackagesChangedHandler = () => void;
 
 const packagesChangedHandlers = new Set<PackagesChangedHandler>();
 
-/** 订阅组件安装、更新或卸载成功事件，返回取消订阅函数。 */
+/** 订阅组件安装、更新、启停或卸载成功事件，返回取消订阅函数。 */
 export function onPackagesChanged(handler: PackagesChangedHandler): () => void {
   packagesChangedHandlers.add(handler);
   return () => {
@@ -94,6 +95,7 @@ async function parseErrorResponse(response: Response): Promise<AdminAPIError> {
         : (description ?? text);
       const result = new AdminAPIError(response.status, message, code, affected, description);
       result.responseBody = text;
+      if (error.committed === true) result.committed = true;
       return result;
     }
   }

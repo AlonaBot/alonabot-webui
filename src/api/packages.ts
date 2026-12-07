@@ -127,6 +127,7 @@ export async function changePackage(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+  if (action === 'enable' || action === 'disable') notifyPackagesChanged();
 }
 
 /** 卸载组件。purge: 0 保留数据和配置，1 清除数据，2 清除数据和配置。 */

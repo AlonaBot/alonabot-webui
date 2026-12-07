@@ -1,4 +1,19 @@
-import type { CommandScope, CommandOverride, CommandPolicy } from '../api/policies';
+import type { CommandOverride, CommandPolicy, CommandScope, PluginPolicies } from '../api/policies';
+
+/** commandTriggers 保留路径别名及每条文本匹配模式的边界。 */
+export function commandTriggers(command: CommandPolicy): string[] {
+  if (command.match === 'regex') return [command.regex ?? '""'];
+  return command.patterns ?? command.effective_names.map(path => path.join(' '));
+}
+
+/** hasCommandPolicyDiagnostics 判断隐藏组件是否仍保留历史覆盖或命令名冲突诊断。 */
+export function hasCommandPolicyDiagnostics(policy: PluginPolicies): boolean {
+  return (
+    policy.shadows.length > 0 ||
+    policy.invalid_names.length > 0 ||
+    policy.overrides.some(entry => entry.enabled !== null || entry.permissions !== null)
+  );
+}
 
 /** commandOverride 修改一项显式覆盖时保留同作用域的另一项。 */
 export function commandOverride(overrides: CommandOverride[], scope: CommandScope, change: Partial<Pick<CommandOverride, 'permissions' | 'enabled'>>): CommandOverride {
@@ -27,8 +42,11 @@ export function permissionParent(overrides: CommandOverride[], scope: CommandSco
     .sort((a, b) => (b.scope.kind === 'group' ? b.scope.group.length : 0) - (a.scope.kind === 'group' ? a.scope.group.length : 0))[0];
 }
 export function matchesCommand(command: CommandPolicy, query: string, permission: string): boolean {
-  return (!permission || permissionPreset(command.permissions ?? []) === permission)
-    && [...command.effective_names.map(path => path.join(' ')), command.route_id].some(name => name.toLowerCase().includes(query.toLowerCase()));
+  const term = query.trim().toLowerCase();
+  return (
+    (!permission || permissionPreset(command.permissions ?? []) === permission) &&
+    [command.route_id, ...commandTriggers(command)].some(name => name.toLowerCase().includes(term))
+  );
 }
 /** scopeEnabled 沿插件与组的父链计算开关状态，父级禁用持续生效。 */
 export function scopeEnabled(overrides: CommandOverride[], scope: CommandScope): boolean {

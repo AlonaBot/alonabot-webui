@@ -37,6 +37,6 @@ export const queryClient = new QueryClient({
   }),
 });
 
-// 安装、更新、卸载会改变组件列表及其派生数据；会话过期后丢弃全部缓存。
+// 安装、更新、启停和卸载会改变组件列表及其派生数据；会话过期后丢弃全部缓存。
 onPackagesChanged(() => { void queryClient.invalidateQueries(); });
 onSessionExpired(() => { queryClient.clear(); });

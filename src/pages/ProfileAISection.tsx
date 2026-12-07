@@ -22,11 +22,15 @@ export function ProfileAISection({
   profileID,
   agent,
   plugin,
+  packages,
+  plugins,
   onChanged,
 }: {
   profileID: string;
   agent: Package;
   plugin: ProfilePlugin;
+  packages: readonly Package[];
+  plugins: readonly ProfilePlugin[];
   onChanged: () => void;
 }): JSX.Element {
   const ui = useUI();
@@ -44,6 +48,7 @@ export function ProfileAISection({
             snapshot={snapshot}
             profileID={profileID}
             plugin={plugin}
+            toolPolicies={<ProfileToolsPanel profileID={profileID} packages={packages} plugins={plugins} />}
           />
         )}
       />
@@ -56,11 +61,13 @@ function AIForm({
   snapshot,
   profileID,
   plugin,
+  toolPolicies,
 }: {
   form: ConfigFormProps;
   snapshot: ConfigSnapshot;
   profileID: string;
   plugin: ProfilePlugin;
+  toolPolicies: JSX.Element;
 }): JSX.Element {
   const ui = useUI();
   const [patch, setPatch] = useState<Record<string, unknown>>({});
@@ -364,7 +371,7 @@ function AIForm({
             </div>
             {group.key === 'tools' && (
               <div className={visibleFields.length > 0 ? 'mt-4' : undefined}>
-                <ProfileToolsPanel key={profileID} profileID={profileID} />
+                {toolPolicies}
               </div>
             )}
           </SpotlightCard>
