@@ -633,6 +633,8 @@ export function ProfilesPage(): JSX.Element {
               profileID={currentProfile.id}
               agent={agentPackage}
               plugin={agentProfilePlugin}
+              packages={packages}
+              plugins={profilePlugins}
               onChanged={loadData}
             />
           )}

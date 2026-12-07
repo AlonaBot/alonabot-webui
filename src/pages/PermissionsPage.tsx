@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ChevronDown,
@@ -14,7 +15,6 @@ import {
 import { listPackages, packageIconURL, type Package } from '../api/packages';
 import {
   getPluginPolicies,
-  getToolPolicies,
   resetCommandNames,
   setCommandNames,
   setPluginPolicy,
@@ -28,6 +28,8 @@ import {
 } from '../api/policies';
 import { useUI } from '../i18n/UI';
 import { cn } from '../lib/cn';
+import { usePackages } from '../queries/packages';
+import { toolPoliciesKey, useToolPolicies } from '../queries/toolPolicies';
 import { useUISettings } from '../shell/settings';
 import { Button } from '../ui/Button';
 import { Checkbox } from '../ui/Checkbox';
@@ -35,19 +37,22 @@ import { Dialog as SharedDialog } from '../ui/Dialog';
 import { EmptyState, LoadingRows } from '../ui/EmptyState';
 import { Select } from '../ui/Select';
 import { SpotlightCard } from '../ui/SpotlightCard';
-import { toast } from '../ui/toast';
+import { errorMessage, toast } from '../ui/toast';
 import { CommandNamesDialog, type NamesDraft } from './CommandNamesDialog';
 import { CommandPolicyControls } from './CommandPolicyControls';
 import { PermissionsTabs } from './PermissionsTabs';
 import {
   commandDescription,
+  commandTriggers,
   commandOverride,
   commandTree,
   matchesCommand,
   scopeEnabled,
   scopeKey,
+  hasCommandPolicyDiagnostics,
   type CommandTree,
 } from './permissionState';
+import { canWriteToolPolicy, matchesToolPolicy, toolPolicyState } from './profileTools';
 
 const POLICY_VALUES: readonly ToolPolicyValue[] = ['inherit', 'allow', 'confirm', 'deny'];
 const toolKey = (tool: ToolPolicy): string => JSON.stringify([tool.plugin_id, tool.service]);
@@ -84,13 +89,16 @@ function effectBadgeClass(effect: ToolPolicy['effect']): string {
 export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tools' }): JSX.Element {
   const ui = useUI();
   const { locale } = useUISettings();
+  const client = useQueryClient();
+  const directory = useToolPolicies(tab === 'tools');
+  const toolPackages = usePackages({ throwOnError: false });
   const [packages, setPackages] = useState<Package[]>([]);
   const [policies, setPolicies] = useState<Record<string, PluginPolicies>>({});
-  const [tools, setTools] = useState<ToolPolicy[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const writing = useRef(false);
+  const inFlight = useRef(false);
+  const [stalePolicies, setStalePolicies] = useState<ReadonlySet<string>>(new Set());
   const [plugin, setPlugin] = useState('');
   const [query, setQuery] = useState('');
   const [permission, setPermission] = useState('');
@@ -115,76 +123,86 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
     destructive: ui.catDestructive,
     unspecified: ui.catUnspecified,
   };
+  const identityLabels = { tool: ui.profileToolIdentity, operation: ui.profileOperationIdentity };
 
-  const load = async (): Promise<void> => {
+  const load = async (refresh = false): Promise<void> => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setError(null);
+    setLoading(true);
     try {
-      const [all, directory] = await Promise.all([listPackages(), getToolPolicies()]);
+      if (tab === 'tools') {
+        if (refresh) await Promise.all([directory.refetch(), toolPackages.refetch()]);
+        return;
+      }
+      const all = await listPackages();
       const installed = all.filter(value => !value.Uninstalled && value.Role !== 'webui');
       setPackages(installed);
-      setTools(directory.policies);
       const results = await Promise.allSettled(
-        installed.map(async value => [value.ID, await getPluginPolicies(value.ID)] as const),
+        installed.map(value => getPluginPolicies(value.ID)),
       );
       const next: Record<string, PluginPolicies> = {};
+      const failed = new Set<string>();
       const errors: string[] = [];
-      for (const result of results) {
-        if (result.status === 'fulfilled') next[result.value[0]] = result.value[1];
-        else errors.push(result.reason instanceof Error ? result.reason.message : String(result.reason));
+      for (const [index, result] of results.entries()) {
+        const id = installed[index].ID;
+        if (result.status === 'fulfilled') {
+          next[id] = result.value;
+        } else {
+          if (policies[id]) next[id] = policies[id];
+          failed.add(id);
+          errors.push(errorMessage(result.reason));
+        }
       }
       setPolicies(next);
+      setStalePolicies(failed);
       if (errors.length) setError(errors.join('\n'));
     } catch (err) {
-      setTools(null);
-      setPolicies({});
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
+      inFlight.current = false;
     }
   };
 
   useEffect(() => {
-    void load();
-  }, []);
-
-  useEffect(() => {
+    setPlugin('');
     setQuery('');
     setSelected(new Set());
+    void load();
   }, [tab]);
 
   const mutate = async (action: () => Promise<void>, pluginID?: string): Promise<boolean> => {
-    if (writing.current) return false;
-    writing.current = true;
+    if (inFlight.current || (pluginID && stalePolicies.has(pluginID))) return false;
+    inFlight.current = true;
     setBusy(true);
     setDialogError(null);
-    const errors: string[] = [];
     try {
       await action();
-    } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err));
-    }
-    try {
       if (pluginID) {
-        const next = await getPluginPolicies(pluginID);
-        setPolicies(previous => ({ ...previous, [pluginID]: next }));
+        try {
+          const next = await getPluginPolicies(pluginID);
+          setPolicies(previous => ({ ...previous, [pluginID]: next }));
+        } catch (err) {
+          setStalePolicies(previous => new Set(previous).add(pluginID));
+          toast.error(err);
+        }
       } else {
-        setTools((await getToolPolicies()).policies);
+        await client.invalidateQueries({ queryKey: toolPoliciesKey });
+        setSelected(new Set());
       }
+      return true;
     } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err));
-      if (pluginID) {
-        setPolicies(previous => Object.fromEntries(Object.entries(previous).filter(([id]) => id !== pluginID)));
-      } else {
-        setTools(null);
-      }
+      toast.error(err);
+      setDialogError(errorMessage(err));
+      return false;
+    } finally {
+      setBusy(false);
+      inFlight.current = false;
     }
-    const message = errors.length ? errors.join('\n') : null;
-    if (message) toast.error(message);
-    setDialogError(message);
-    setBusy(false);
-    writing.current = false;
-    return errors.length === 0;
   };
+
+  const commandBusy = (pluginID: string): boolean => busy || loading || stalePolicies.has(pluginID);
 
   const controls = (
     pluginID: string,
@@ -197,7 +215,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
       overrides={policies[pluginID].overrides}
       scope={scope}
       label={label}
-      busy={busy}
+      busy={commandBusy(pluginID)}
       path={command?.declared_names[0]}
       enabledOnly={enabledOnly}
       enabled={command?.enabled ?? scopeEnabled(policies[pluginID].overrides, scope)}
@@ -225,10 +243,32 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
 
   const matches = (command: CommandPolicy): boolean => matchesCommand(command, query, permission);
 
+  const matchLabel = (match: CommandPolicy['match']): string | null => {
+    switch (match) {
+      case 'regex':
+        return ui.commandMatchRegex;
+      case 'keyword':
+        return ui.commandMatchKeyword;
+      case 'startswith':
+        return ui.commandMatchStartsWith;
+      case 'endswith':
+        return ui.commandMatchEndsWith;
+      case 'fullmatch':
+        return ui.commandMatchFullMatch;
+      case 'raw':
+        return ui.commandMatchRaw;
+      default:
+        return null;
+    }
+  };
+
   const renderCommand = (pluginID: string, command: CommandPolicy): JSX.Element | null => {
     if (!matches(command)) return null;
     const paths = command.effective_names.map(path => path.join(' '));
-    const display = paths[0] || command.route_id;
+    const triggers = commandTriggers(command);
+    const display = triggers[0] ?? command.route_id;
+    const kindBadge = matchLabel(command.match);
+    const showRouteID = kindBadge !== null && display !== command.route_id;
     const description = commandDescription(command, locale, policies[pluginID].default_locale);
     const shadows = policies[pluginID].shadows.filter(
       shadow =>
@@ -243,15 +283,32 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
       >
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <code className="font-mono text-sm font-semibold text-[var(--color-ink)]">{display}</code>
-            {paths.slice(1).map(path => (
+            {kindBadge && (
+              <span className="rounded-md bg-[var(--color-accent-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-accent-strong)]">
+                {kindBadge}
+              </span>
+            )}
+            <code className="break-all whitespace-pre-wrap font-mono text-sm font-semibold text-[var(--color-ink)]">
+              {display}
+            </code>
+            {command.ignore_case && (
+              <span className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 text-[11px] text-[var(--color-ink-muted)]">
+                {ui.commandIgnoreCase}
+              </span>
+            )}
+            {triggers.slice(1).map((trigger, index) => (
               <span
-                key={path}
-                className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--color-ink-muted)]"
+                key={index}
+                className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[11px] break-all whitespace-pre-wrap text-[var(--color-ink-muted)]"
               >
-                {path}
+                {trigger}
               </span>
             ))}
+            {showRouteID && (
+              <span className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--color-ink-muted)]">
+                {command.route_id}
+              </span>
+            )}
             {command.has_names_override && (
               <span className="rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-accent-strong)]">
                 {ui.renamedBadge}
@@ -284,6 +341,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
               variant="ghost"
               iconOnly
               aria-label={`${ui.editNames} ${display}`}
+              disabled={commandBusy(pluginID)}
               title={ui.editNames}
               onClick={() => {
                 setDialogError(null);
@@ -293,7 +351,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
               <Edit2 size={14} />
             </Button>
           )}
-          {controls(pluginID, { kind: 'route', route_id: command.route_id }, display, command)}
+          {controls(pluginID, { kind: 'route', route_id: command.route_id }, command.route_id, command)}
         </div>
       </div>
     );
@@ -306,7 +364,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
     <div className={cn('space-y-1', depth > 0 && 'ml-3 border-l border-[var(--color-line)]/80 pl-3 sm:ml-4 sm:pl-4')}>
       {node.commands.map(command => renderCommand(pluginID, command))}
       {node.children
-        .filter(child => (!query && !permission) || groupMatches(child))
+        .filter(child => (!query.trim() && !permission) || groupMatches(child))
         .map(child => {
           const scope: CommandScope = { kind: 'group', group: child.path };
           const key = JSON.stringify([pluginID, scopeKey(scope)]);
@@ -332,18 +390,34 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
     </div>
   );
 
-  const visibleTools = (tools ?? []).filter(
-    tool =>
+  const packageByID = new Map((toolPackages.data ?? []).map(value => [value.ID, value]));
+  const visibleTools = (directory.data?.policies ?? [])
+    .map(tool => {
+      const component = packageByID.get(tool.plugin_id);
+      return {
+        tool,
+        writable: canWriteToolPolicy(component, tool.service),
+        state: toolPolicyState(component, true, tool.override, tool.default, tool.identities.length > 1),
+      };
+    })
+    .filter(({ tool, state }) =>
       (!plugin || tool.plugin_id === plugin) &&
       (!category || tool.effect === category) &&
-      (!toolPolicy || (tool.override === 'inherit' ? tool.default : tool.override) === toolPolicy) &&
+      (toolPolicy === 'inherit' ? tool.override === 'inherit' : matchesToolPolicy(state, toolPolicy)) &&
       `${tool.plugin_id} ${tool.service}`.toLowerCase().includes(query.trim().toLowerCase()),
+    );
+  const selectableTools = visibleTools.filter(({ tool, writable }) => writable && !collapsed.has(tool.plugin_id));
+  const selectablePicked = selectableTools.filter(({ tool }) => selected.has(toolKey(tool))).length;
+  const pickedTools = visibleTools.filter(({ tool, writable }) => writable && selected.has(toolKey(tool)));
+  const toolPlugins = [...new Set(visibleTools.map(({ tool }) => tool.plugin_id))];
+  const visibleCommandPackages = packages.filter(value => {
+    const policy = policies[value.ID];
+    return policy && (policy.commands.length > 0 || hasCommandPolicyDiagnostics(policy));
+  });
+  const commandPackages = visibleCommandPackages.filter(
+    value => (!plugin || value.ID === plugin) && ((!query.trim() && !permission) || policies[value.ID].commands.some(matches)),
   );
-  const pickedTools = visibleTools.filter(tool => selected.has(toolKey(tool)));
-  const toolPlugins = [...new Set(visibleTools.map(tool => tool.plugin_id))];
-  const commandPackages = packages.filter(
-    value => (!plugin || value.ID === plugin) && ((!query && !permission) || policies[value.ID]?.commands.some(matches)),
-  );
+  const filterPackages = tab === 'commands' ? visibleCommandPackages : (toolPackages.data ?? []).filter(value => !value.Uninstalled);
 
   const visibleKeys =
     tab === 'commands'
@@ -355,7 +429,9 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
               collect(child);
             }
           };
-          if (policies[value.ID]) collect(commandTree(policies[value.ID].commands, policies[value.ID].overrides));
+          if (policies[value.ID]) {
+            collect(commandTree(policies[value.ID].commands, policies[value.ID].overrides));
+          }
           return keys;
         })
       : toolPlugins;
@@ -397,7 +473,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
             }}
             options={[
               { value: '', label: ui.allPlugins },
-              ...packages.map(value => ({ value: value.ID, label: value.Name || value.ID })),
+              ...filterPackages.map(value => ({ value: value.ID, label: value.Name || value.ID })),
             ]}
           />
 
@@ -420,7 +496,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
             <Select
               size="sm"
               variant="filled"
-              aria-label={ui.allPolicies}
+              aria-label={ui.toolPolicyFilter}
               value={toolPolicy}
               onValueChange={next => {
                 setToolPolicyFilter(next);
@@ -429,6 +505,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
               options={[
                 { value: '', label: ui.allPolicies },
                 ...POLICY_VALUES.map(value => ({ value, label: labels[value] })),
+                { value: 'unavailable', label: ui.toolUnavailable },
               ]}
             />
           )}
@@ -456,10 +533,10 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
             size="sm"
             variant="secondary"
             iconOnly
-            disabled={busy || loading}
+            disabled={busy || loading || (tab === 'tools' && directory.isFetching)}
             aria-label={ui.refresh}
             title={ui.refresh}
-            onClick={() => void load()}
+            onClick={() => void load(true)}
           >
             <RefreshCw size={14} />
           </Button>
@@ -490,7 +567,11 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
         </p>
       )}
 
-      {loading && (
+      {tab === 'tools' && (directory.error || toolPackages.error) && (
+        <p className="plugins-error-banner" role="alert">{errorMessage(directory.error ?? toolPackages.error)}</p>
+      )}
+
+      {(loading || (tab === 'tools' && (directory.isLoading || toolPackages.isLoading))) && (
         <SpotlightCard className="p-5">
           <LoadingRows />
         </SpotlightCard>
@@ -501,11 +582,13 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
         <div className="space-y-3.5">
           {commandPackages.length === 0 ? (
             <SpotlightCard className="p-6">
-              <EmptyState icon={<Shield size={22} />} title={ui.noCommands} />
+              <EmptyState icon={<Shield size={22} />} title={ui.noRegisteredCommands} />
             </SpotlightCard>
           ) : (
             commandPackages.map(value => {
               const policy = policies[value.ID];
+              const rawCommands = policy.commands.filter(command => command.match === 'raw' && matches(command));
+              const commands = policy.commands.filter(command => command.match !== 'raw');
               const open = !collapsed.has(value.ID);
               const conflicts = (policy?.shadows.length ?? 0) + (policy?.invalid_names.length ?? 0);
               return (
@@ -525,7 +608,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
                         {value.Name || value.ID}
                       </span>
                       <span className="tabular-nums shrink-0 rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
-                        {policy?.commands.length ?? 0} {ui.commandsCount}
+                        {policy.commands.length} {ui.commandsCount}
                       </span>
                       {conflicts > 0 && (
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--color-warning)_16%,transparent)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-warning-ink)]">
@@ -537,11 +620,27 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
                     {policy && controls(value.ID, { kind: 'plugin' }, value.ID, undefined, !open)}
                   </div>
 
+                  {stalePolicies.has(value.ID) && (
+                    <p className="px-4 pb-3 text-xs text-[var(--color-warning-ink)]" role="alert">
+                      {ui.commandReadbackFailed}
+                    </p>
+                  )}
+
                   {open && policy && (
                     <div className="space-y-2 border-t border-[var(--color-line)]/70 px-3 py-3 sm:px-4">
-                      {renderGroup(value.ID, commandTree(policy.commands, policy.overrides))}
+                      {renderGroup(value.ID, commandTree(commands, policy.overrides))}
+                      {rawCommands.length > 0 && (
+                        <details open={Boolean(query.trim() || permission) || undefined}>
+                          <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
+                            {ui.commandMatchRaw} ({rawCommands.length})
+                          </summary>
+                          {rawCommands.map(command => renderCommand(value.ID, command))}
+                        </details>
+                      )}
                       {policy.commands.length === 0 && (
-                        <p className="py-4 text-center text-xs text-[var(--color-ink-muted)]">{ui.noCommands}</p>
+                        <p className="py-4 text-center text-xs text-[var(--color-ink-muted)]">
+                          {ui.noRegisteredCommands}
+                        </p>
                       )}
                       {policy.overrides
                         .filter(
@@ -601,7 +700,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
                               <Button
                                 size="sm"
                                 variant="danger"
-                                disabled={busy}
+                                disabled={commandBusy(value.ID)}
                                 onClick={() => void mutate(() => resetCommandNames(value.ID, entry.route_id), value.ID)}
                               >
                                 {ui.resetNames}
@@ -620,7 +719,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
       )}
 
       {/* 工具策略视图 */}
-      {!loading && tab === 'tools' && (
+      {!loading && !directory.isLoading && !toolPackages.isLoading && tab === 'tools' && (
         <div className="space-y-3.5">
           <SpotlightCard className="p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -641,10 +740,17 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
                 />
                 <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--color-ink)]">
                   <Checkbox
-                    checked={visibleTools.length > 0 && pickedTools.length === visibleTools.length}
-                    onCheckedChange={checked =>
-                      setSelected(checked ? new Set(visibleTools.map(toolKey)) : new Set())
-                    }
+                    aria-label={ui.selectAll}
+                    disabled={busy || selectableTools.length === 0}
+                    checked={selectablePicked > 0 && (selectablePicked === selectableTools.length || 'indeterminate')}
+                    onCheckedChange={checked => setSelected(previous => {
+                      const next = new Set(previous);
+                      for (const { tool } of selectableTools) {
+                        if (checked) next.add(toolKey(tool));
+                        else next.delete(toolKey(tool));
+                      }
+                      return next;
+                    })}
                   />
                   <span>{ui.selectAll}</span>
                 </label>
@@ -662,11 +768,11 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
                 <Button
                   size="sm"
                   variant="primary"
-                  disabled={busy || pickedTools.length === 0 || tools === null}
+                  disabled={busy || pickedTools.length === 0}
                   onClick={() =>
                     void mutate(() =>
                       setToolPolicies(
-                        pickedTools.map(tool => ({
+                        pickedTools.map(({ tool }) => ({
                           plugin_id: tool.plugin_id,
                           service: tool.service,
                           policy: batchPolicy,
@@ -688,7 +794,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
           ) : (
             toolPlugins.map(id => {
               const open = !collapsed.has(id);
-              const rows = visibleTools.filter(tool => tool.plugin_id === id);
+              const rows = visibleTools.filter(({ tool }) => tool.plugin_id === id);
               return (
                 <SpotlightCard key={id} className="overflow-hidden">
                   <div className="px-4 py-3.5 sm:px-5">
@@ -703,7 +809,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
                       </span>
                       {renderPluginIcon(id)}
                       <span className="truncate text-sm font-semibold text-[var(--color-ink)]">
-                        {packages.find(value => value.ID === id)?.Name || id}
+                        {packageByID.get(id)?.Name || id}
                       </span>
                       <span className="tabular-nums shrink-0 rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
                         {rows.length} {ui.toolsCount}
@@ -713,8 +819,10 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
 
                   {open && (
                     <div className="divide-y divide-[var(--color-line)]/70 border-t border-[var(--color-line)]/70 px-4 py-1 sm:px-5">
-                      {rows.map(tool => {
+                      {rows.map(({ tool, writable, state }) => {
                         const key = toolKey(tool);
+                        const identity = tool.identities.map(value => identityLabels[value]).join(' / ');
+                        const rowLabel = [tool.service, identity, id].filter(Boolean).join(' · ');
                         return (
                           <div
                             key={tool.service}
@@ -722,7 +830,9 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
                           >
                             <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
                               <Checkbox
-                                checked={selected.has(key)}
+                                aria-label={rowLabel}
+                                disabled={busy || !writable}
+                                checked={writable && selected.has(key)}
                                 onCheckedChange={checked => {
                                   const next = new Set(selected);
                                   if (checked) next.add(key);
@@ -730,8 +840,8 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
                                   setSelected(next);
                                 }}
                               />
-                              <div className="min-w-0 flex-1 space-y-1">
-                                <div className="flex flex-wrap items-center gap-2">
+                              <span className="block min-w-0 flex-1 space-y-1">
+                                <span className="flex flex-wrap items-center gap-2">
                                   <code className="truncate font-mono text-sm font-semibold text-[var(--color-ink)]">
                                     {tool.service}
                                   </code>
@@ -743,17 +853,24 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
                                   >
                                     {effects[tool.effect]}
                                   </span>
-                                </div>
-                                <p className="text-xs text-[var(--color-ink-muted)]">
-                                  {ui.toolDefault}: {labels[tool.default]}
-                                </p>
-                              </div>
+                                  {identity && (
+                                    <span className="text-xs text-[var(--color-ink-muted)]">{identity}</span>
+                                  )}
+                                </span>
+                                <span className="block text-xs text-[var(--color-ink-muted)]">
+                                  {ui.toolDefault}{tool.identities.length > 1 && ` (${ui.profileToolIdentity})`}:{' '}
+                                  {tool.default === 'inherit' ? ui.unknownMetadata : labels[tool.default]}
+                                  {tool.identities.length > 1 && ` · ${ui.toolOperationDefaultMayDiffer}`}
+                                  {state === 'unavailable' && ` · ${ui.toolUnavailable}`}
+                                  {!writable && ` · ${ui.toolPolicyReadOnly}`}
+                                </span>
+                              </span>
                             </label>
 
                             <div
                               className="inline-flex shrink-0 items-center self-end rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] p-0.5 sm:self-center"
                               role="group"
-                              aria-label={`${ui.toolOverride} ${tool.service}`}
+                              aria-label={`${ui.toolOverride} ${rowLabel}`}
                             >
                               {POLICY_VALUES.map(policy => (
                                 <button
@@ -762,7 +879,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
                                   aria-pressed={tool.override === policy}
                                   aria-label={labels[policy]}
                                   title={labels[policy]}
-                                  disabled={busy}
+                                  disabled={busy || !writable}
                                   onClick={() =>
                                     void mutate(() =>
                                       setToolPolicy({ plugin_id: tool.plugin_id, service: tool.service, policy }),
@@ -792,7 +909,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
       <CommandNamesDialog
         draft={names}
         setDraft={setNames}
-        busy={busy}
+        busy={busy || (names !== null && commandBusy(names.plugin))}
         error={dialogError}
         onSave={() => {
           if (!names) return;
@@ -834,7 +951,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
               form="custom-permissions-form"
               variant="primary"
               loading={busy}
-              disabled={!custom || !policies[custom.plugin]}
+              disabled={!custom || !policies[custom.plugin] || commandBusy(custom.plugin)}
             >
               {ui.save}
             </Button>

@@ -1,5 +1,6 @@
 // 配置文件及其插件、平台与工具设置。
 import { jsonBody, request } from './client';
+import type { ToolPolicyValue } from './policies';
 
 export type Profile = { id: string; name: string; color: string; sessions: number };
 
@@ -96,8 +97,8 @@ export async function putProfilePlatform(id: string, platform: ProfilePlatform):
 }
 
 export type ProfileToolPolicy =
-  | { tool: string; operation?: never; policy: 'allow' | 'confirm' | 'deny' | 'inherit' }
-  | { operation: { plugin_id: string; name: string }; tool?: never; policy: 'allow' | 'confirm' | 'deny' | 'inherit' };
+  | { tool: string; operation?: never; policy: ToolPolicyValue }
+  | { operation: { plugin_id: string; name: string }; tool?: never; policy: ToolPolicyValue };
 
 /** getProfileTools 读取指定配置文件覆盖的工具策略。 */
 export function getProfileTools(id: string): Promise<{ items: ProfileToolPolicy[] }> {

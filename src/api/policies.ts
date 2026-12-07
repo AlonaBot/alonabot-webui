@@ -7,8 +7,14 @@ export type CommandOverride = { scope: CommandScope; permissions: string[] | nul
 
 export type InvalidCommandName = { route_id: string; name: string[] | null; reason: 'declared' | 'unregistered' };
 
-export type CommandPolicy = {
+export type CommandMatch = 'path' | 'regex' | 'keyword' | 'startswith' | 'endswith' | 'fullmatch' | 'raw';
+
+export interface CommandPolicy {
   route_id: string;
+  match: CommandMatch;
+  regex?: string;
+  patterns?: string[];
+  ignore_case?: boolean;
   descriptions?: Record<string, string>;
   enabled: boolean;
   permissions: string[] | null;
@@ -16,7 +22,7 @@ export type CommandPolicy = {
   effective_names: string[][];
   has_names_override: boolean;
   invalid_names: InvalidCommandName[];
-};
+}
 
 export type CommandReference = { plugin_id: string; route_id: string };
 
@@ -30,14 +36,16 @@ export type PluginPolicies = {
 
 export type ToolPolicyValue = 'allow' | 'confirm' | 'deny' | 'inherit';
 
-export type ToolPolicy = {
+export type ToolIdentity = 'tool' | 'operation';
+
+export interface ToolPolicy {
   plugin_id: string;
   service: string;
-  identities: ('tool' | 'operation')[];
+  identities: ToolIdentity[];
   default: ToolPolicyValue;
   override: ToolPolicyValue;
   effect: 'read_only' | 'write' | 'destructive' | 'unspecified';
-};
+}
 
 export type ToolPolicyUpdate = { plugin_id: string; service: string; policy: ToolPolicyValue };
 
