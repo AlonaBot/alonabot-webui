@@ -8,5 +8,5 @@ description: Official AlonaBot admin console for components, store, accounts, mo
 source: github.com/AlonaBot/alonabot-webui
 icon: assets/icons/webui.svg
 assets: dist
-admin_api_min_major: 1
-admin_api_max_major: 1
+admin_api_min_major: 2
+admin_api_max_major: 2

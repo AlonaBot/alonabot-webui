@@ -74,7 +74,7 @@ export type TelemetryWindow = '5m' | '15m' | '30m';
 /** 拉取 Core 与组件资源遥测；Core 返回 404 时返回 null，调用方展示业务统计。 */
 export async function getCoreTelemetry(windowSize: TelemetryWindow = '30m'): Promise<CoreTelemetry | null> {
   try {
-    return await request<CoreTelemetry>(`/api/v1/core/telemetry?window=${encodeURIComponent(windowSize)}`);
+    return await request<CoreTelemetry>(`/api/v2/core/telemetry?window=${encodeURIComponent(windowSize)}`);
   } catch (error: unknown) {
     if (error instanceof AdminAPIError && error.status === 404) {
       return null;

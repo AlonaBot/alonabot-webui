@@ -54,23 +54,23 @@ func Register(p *sdk.Plugin) {
 		return recordCommand(c, c.Event(), payload)
 	})
 	p.AfterSend().ID("observe.outgoing").Handle(func(c *sdk.AfterSendContext, to string, result *message.SendResult, sendErr error) error {
-		if c.Editing() != "" {
+		if c.EditingRef() != "" {
 			return nil
 		}
 		return recordSend(c, result, sendErr)
 	})
 
 	// 3. 登记统计、用户、已读版本和商店的管理路由；停止时关闭商店的空闲连接。
-	web.Register(p, web.Route{Method: http.MethodGet, Path: "/stats", Handler: http.HandlerFunc(statisticsHTTP)})
-	web.Register(p, web.Route{Method: http.MethodGet, Path: "/users", Handler: http.HandlerFunc(usersHTTP)})
-	web.Register(p, web.Route{Method: http.MethodDelete, Path: "/users", Handler: http.HandlerFunc(usersHTTP)})
-	web.Register(p, web.Route{Method: http.MethodGet, Path: "/changelog/seen", Handler: http.HandlerFunc(seenHTTP)})
-	web.Register(p, web.Route{Method: http.MethodPut, Path: "/changelog/seen", Handler: http.HandlerFunc(seenHTTP)})
+	p.HTTP(web.Route{Method: http.MethodGet, Path: "/stats", Handler: http.HandlerFunc(statisticsHTTP)})
+	p.HTTP(web.Route{Method: http.MethodGet, Path: "/users", Handler: http.HandlerFunc(usersHTTP)})
+	p.HTTP(web.Route{Method: http.MethodDelete, Path: "/users", Handler: http.HandlerFunc(usersHTTP)})
+	p.HTTP(web.Route{Method: http.MethodGet, Path: "/changelog/seen", Handler: http.HandlerFunc(seenHTTP)})
+	p.HTTP(web.Route{Method: http.MethodPut, Path: "/changelog/seen", Handler: http.HandlerFunc(seenHTTP)})
 	client := &http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone()}
 	p.OnStop(func(context.Context) error { client.CloseIdleConnections(); return nil })
 	store := &catalog{client: client}
-	web.Register(p, web.Route{Method: http.MethodGet, Path: "/store", Handler: http.HandlerFunc(store.storeHTTP)})
-	web.Register(p, web.Route{Method: http.MethodGet, Path: "/store/check", Handler: http.HandlerFunc(store.checkHTTP)})
+	p.HTTP(web.Route{Method: http.MethodGet, Path: "/store", Handler: http.HandlerFunc(store.storeHTTP)})
+	p.HTTP(web.Route{Method: http.MethodGet, Path: "/store/check", Handler: http.HandlerFunc(store.checkHTTP)})
 }
 
 func transaction(ctx context.Context, fn func(*sql.Tx) error) (err error) {

@@ -243,7 +243,7 @@ export function CoreLifecycleSection({
     targetVersion,
   ]);
 
-  // 脉冲轮询 GET /api/v1/core 判定新进程上线；总等待期限独立计时，超时时主动中止在途请求。
+  // 脉冲轮询 GET /api/v2/core 判定新进程上线；总等待期限独立计时，超时时主动中止在途请求。
   useEffect(() => {
     if (!reconnect || reconnectTimedOut) return;
 

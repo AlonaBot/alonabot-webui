@@ -70,7 +70,9 @@ alonabot enable alonabot-webui-admin --data-dir ./data
 
 父桥按 [插件页面指南](https://alonabot.github.io/docs/advanced/http#插件页面) 在每次 `translate` 请求时用当前语言和请求参数返回 `text`；`hello` 交付语言、主题与令牌，`locale` 事件交付语言。浏览器验证用沙箱 iframe 验证 showcase 首次翻译、切换语言后重新取词、主题与快捷键转发。
 
-全局工具策略页和默认配置文件共用 `GET /api/v1/tools/policies` 的缓存，保存全局覆盖成功后使该目录失效。目录的 [`ToolPolicy.identities`](../src/api/policies.ts) 区分工具和操作。全局及默认配置文件按 `plugin_id/service` 更新选中的键，同名工具与操作共用一条覆盖。普通配置文件按 `tool` 或 `operation` 独立更新选中的条目，已保存的历史覆盖按原身份继续编辑。
+Core 管理请求从 `/api/v1/` 迁到 `/api/v2/`，认证继续使用 `/api/auth/`。配置文件的会话指派从 `{instance, session, profile}` 改为 `{session, profile}`，会话黑白名单从实例和会话对象数组改为 `sessions: string[]`。删除目录会话时仅提交经过 URL 编码的 `session` 查询参数。清除 Agent 历史时仍传回完整的记录键。
+
+全局工具策略页和默认配置文件共用 `GET /api/v2/tools/policies` 的缓存，保存全局覆盖成功后使该目录失效。目录的 [`ToolPolicy.identities`](../src/api/policies.ts) 区分工具和操作。全局及默认配置文件按 `plugin_id/service` 更新选中的键，同名工具与操作共用一条覆盖。普通配置文件按 `tool` 或 `operation` 独立更新选中的条目，已保存的历史覆盖按原身份继续编辑。
 
 配置页面使用 `PluginConfigPanel({id})` 与共享 `ConfigForm`：编辑基线为 `pending.config ?? active`，保存使用 `active_generation`，409 保留草稿并允许显式采用最新配置；secret 再认证、动态选项、回复示例及双语字段沿用同一表单。插件详情标签单行横滚，Agent 页面入口为 `pages/memory`（记忆），Core 数据标签保留。父桥在 layout effect 提前绑定，保留首次 hello 的主题与语言订阅。
 

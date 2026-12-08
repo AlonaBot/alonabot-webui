@@ -178,6 +178,6 @@ export function adminRequest<T>(path: string, options?: { method?: string; heade
   return request<T>(path, options);
 }
 
-export const pluginPath = (id: string) => `/api/v1/plugins/${encodeURIComponent(id)}`;
+export const pluginPath = (id: string) => `/api/v2/plugins/${encodeURIComponent(id)}`;
 
 export const jsonBody = (body: unknown, method = 'POST'): RequestOptions => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

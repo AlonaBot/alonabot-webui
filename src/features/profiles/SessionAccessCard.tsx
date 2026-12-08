@@ -14,9 +14,6 @@ import { SpotlightCard } from '../../ui/SpotlightCard';
 import { TabBar } from '../../ui/Tabs';
 import { toast } from '../../ui/toast';
 
-type Entry = SessionAccess['sessions'][number];
-const keyOf = (entry: Entry): string => `${entry.instance}\u0000${entry.session}`;
-
 /**
  * 配置文件的会话访问：缺省全部允许；白名单只让列出的会话使用机器人，黑名单拒绝列出的会话。
  * 旧的全局禁止会话对所有配置文件生效，在这里一并列出以便移除。
@@ -29,15 +26,18 @@ export function SessionAccessCard({ profileID }: { profileID: string }): JSX.Ele
   const denies = useQuery({ queryKey: ['core-denies'], queryFn: getCoreDenies });
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
 
-  const save = async (next: SessionAccess): Promise<void> => {
+  const save = async (next: SessionAccess): Promise<boolean> => {
     setBusy(true);
     try {
       await putSessionAccess(profileID, next);
       client.setQueryData(['session-access', profileID], next);
       toast.success(ui.saveSuccess);
+      return true;
     } catch (error) {
       toast.error(error);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -56,9 +56,7 @@ export function SessionAccessCard({ profileID }: { profileID: string }): JSX.Ele
     }
   };
 
-  const title = (entry: Entry): string =>
-    chats.data?.find(chat => chat.session === entry.session && chat.instance_id === entry.instance)?.title ||
-    entry.session;
+  const title = (session: string): string => chats.data?.find(chat => chat.session === session)?.title || session;
 
   if (!access.data) {
     return (
@@ -70,6 +68,12 @@ export function SessionAccessCard({ profileID }: { profileID: string }): JSX.Ele
 
   const value = access.data;
   const globalChats = denies.data?.chats ?? [];
+  const selected = value.sessions.filter(session => picked.has(session));
+  const removeSelected = async (): Promise<void> => {
+    if (await save({ ...value, sessions: value.sessions.filter(session => !picked.has(session)) })) {
+      setPicked(new Set());
+    }
+  };
 
   return (
     <SpotlightCard className="p-5">
@@ -95,47 +99,55 @@ export function SessionAccessCard({ profileID }: { profileID: string }): JSX.Ele
           value={value.mode}
           onValueChange={mode => void save({ ...value, mode: mode as SessionAccess['mode'] })}
           items={[
-            { value: 'all', label: ui.sessionAccessAll },
-            { value: 'allow', label: ui.sessionAccessAllow },
-            { value: 'deny', label: ui.sessionAccessDeny },
+            { value: 'all', label: ui.sessionAccessAll, disabled: busy },
+            { value: 'allow', label: ui.sessionAccessAllow, disabled: busy },
+            { value: 'deny', label: ui.sessionAccessDeny, disabled: busy },
           ]}
         />
       </header>
 
-      {value.mode !== 'all' && (
+      {(value.mode !== 'all' || value.sessions.length > 0) && (
         <div className="mt-4 space-y-2.5">
           {value.sessions.length > 0 ? (
-            <div className="space-y-1.5">
-              {value.sessions.map(entry => (
-                <div
-                  key={keyOf(entry)}
-                  className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border border-[var(--color-line)]/70 bg-[var(--color-surface-2)]/70 px-3 py-2"
-                >
-                  <span className="truncate text-sm font-medium text-[var(--color-ink)]">{title(entry)}</span>
-                  <span className="font-mono text-xs text-[var(--color-ink-muted)]">{entry.instance}</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
-                    aria-label={`${ui.removeRow} ${title(entry)}`}
-                    disabled={busy}
-                    onClick={() =>
-                      void save({ ...value, sessions: value.sessions.filter(item => keyOf(item) !== keyOf(entry)) })
-                    }
-                  >
-                    <X size={15} />
-                  </Button>
-                </div>
-              ))}
-            </div>
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <SelectionTools keys={value.sessions} selected={picked} onChange={setPicked} disabled={busy} />
+                <span className="text-xs text-[var(--color-ink-muted)]" aria-live="polite">
+                  {ui.selectedItems.replace('{count}', String(selected.length))}
+                </span>
+                <Button size="sm" variant="danger" disabled={busy || selected.length === 0} onClick={() => void removeSelected()}>
+                  {ui.removeSelectedSessions}
+                </Button>
+              </div>
+              <div className="max-h-96 space-y-1.5 overflow-y-auto">
+                {value.sessions.map(session => {
+                  const label = title(session);
+                  return (
+                    <label
+                      key={session}
+                      className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border border-[var(--color-line)]/70 bg-[var(--color-surface-2)]/70 px-3 py-2"
+                    >
+                      <Checkbox aria-label={session} checked={picked.has(session)} disabled={busy}
+                        onCheckedChange={on => setPicked(toggle(picked, session, on))} />
+                      <span className="min-w-0 text-sm font-medium text-[var(--color-ink)]">
+                        <span className="block truncate">{label}</span>
+                        {label !== session && <span className="block truncate font-mono text-xs text-[var(--color-ink-muted)]">{session}</span>}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </>
           ) : (
             <p className="rounded-xl border border-dashed border-[var(--color-line)] px-4 py-4 text-center text-xs text-[var(--color-ink-muted)]">
               {value.mode === 'allow' ? ui.sessionAccessEmptyAllow : ui.sessionAccessEmptyDeny}
             </p>
           )}
-          <Button size="sm" variant="soft" icon={<Plus size={14} />} disabled={busy} onClick={() => setPicking(true)}>
-            {ui.addSessions}
-          </Button>
+          {value.mode !== 'all' && (
+            <Button size="sm" variant="soft" icon={<Plus size={14} />} disabled={busy} onClick={() => setPicking(true)}>
+              {ui.addSessions}
+            </Button>
+          )}
         </div>
       )}
 
@@ -169,7 +181,9 @@ export function SessionAccessCard({ profileID }: { profileID: string }): JSX.Ele
           chats={chats.data ?? []}
           existing={value.sessions}
           onClose={() => setPicking(false)}
-          onAdd={added => save({ ...value, sessions: [...value.sessions, ...added] }).then(() => setPicking(false))}
+          onAdd={async added => {
+            if (await save({ ...value, sessions: [...value.sessions, ...added] })) setPicking(false);
+          }}
         />
       )}
     </SpotlightCard>
@@ -184,31 +198,26 @@ function PickSessions({
   onAdd,
 }: {
   chats: readonly Chat[];
-  existing: readonly Entry[];
+  existing: readonly string[];
   onClose: () => void;
-  onAdd: (entries: Entry[]) => Promise<void>;
+  onAdd: (sessions: string[]) => Promise<void>;
 }): JSX.Element {
   const ui = useUI();
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [pending, setPending] = useState(false);
 
-  const taken = new Set(existing.map(keyOf));
-  const candidates = chats
-    .map(chat => ({ instance: chat.instance_id, session: chat.session, chat }))
-    .filter(entry => !taken.has(keyOf(entry)));
-  const shown = candidates.filter(entry =>
-    `${entry.chat.title} ${entry.session} ${entry.instance}`.toLowerCase().includes(query.trim().toLowerCase()),
+  const taken = new Set(existing);
+  const candidates = chats.filter(chat => !taken.has(chat.session));
+  const shown = candidates.filter(chat =>
+    `${chat.title} ${chat.session}`.toLowerCase().includes(query.trim().toLowerCase()),
   );
+  const typeLabels = { private: ui.chatPrivate, group: ui.chatGroup, channel: ui.chatChannel, other: ui.chatOther };
 
   const submit = async (): Promise<void> => {
     setPending(true);
     try {
-      await onAdd(
-        candidates
-          .filter(entry => picked.has(keyOf(entry)))
-          .map(({ instance, session }) => ({ instance, session })),
-      );
+      await onAdd(candidates.map(chat => chat.session).filter(session => picked.has(session)));
     } finally {
       setPending(false);
     }
@@ -253,23 +262,23 @@ function PickSessions({
               className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
             />
           </div>
-          <SelectionTools keys={shown.map(keyOf)} selected={picked} onChange={setPicked} />
+          <SelectionTools keys={shown.map(chat => chat.session)} selected={picked} onChange={setPicked} />
         </div>
 
         <div className="max-h-[min(420px,50vh)] space-y-1 overflow-y-auto pr-1">
-          {shown.map(entry => (
+          {shown.map(chat => (
             <label
-              key={keyOf(entry)}
+              key={chat.session}
               className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-[var(--color-surface-2)]"
             >
               <Checkbox
-                aria-label={entry.chat.title || entry.session}
-                checked={picked.has(keyOf(entry))}
-                onCheckedChange={on => setPicked(toggle(picked, keyOf(entry), on))}
+                aria-label={chat.session}
+                checked={picked.has(chat.session)}
+                onCheckedChange={on => setPicked(toggle(picked, chat.session, on))}
               />
-              <span className="truncate text-sm text-[var(--color-ink)]">{entry.chat.title || entry.session}</span>
+              <span className="truncate text-sm text-[var(--color-ink)]">{chat.title || chat.session}</span>
               <span className="whitespace-nowrap font-mono text-xs text-[var(--color-ink-muted)]">
-                {entry.chat.chat_type === 'private' ? ui.chatPrivate : ui.chatGroup} · {entry.instance}
+                {typeLabels[chat.chat_type]} · {chat.instance_id}
               </span>
             </label>
           ))}

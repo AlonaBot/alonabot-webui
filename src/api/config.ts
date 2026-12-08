@@ -49,7 +49,7 @@ export interface ConfigSnapshot extends ConfigDiagnostics {
 // ----------------------------------------------------------------------------
 
 export async function getPluginConfig(id: string): Promise<ConfigSnapshot> {
-  return request<ConfigSnapshot>(`/api/v1/plugins/${encodeURIComponent(id)}/config`);
+  return request<ConfigSnapshot>(`/api/v2/plugins/${encodeURIComponent(id)}/config`);
 }
 
 export async function patchPluginConfig(
@@ -58,7 +58,7 @@ export async function patchPluginConfig(
   patch: Record<string, unknown>,
   baseRevision: number,
 ): Promise<PendingConfig> {
-  const saved = await request<PendingConfig>(`/api/v1/plugins/${encodeURIComponent(id)}/config/pending`, {
+  const saved = await request<PendingConfig>(`/api/v2/plugins/${encodeURIComponent(id)}/config/pending`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ base_generation: baseGeneration, base_revision: baseRevision, patch }),
@@ -68,14 +68,14 @@ export async function patchPluginConfig(
 }
 
 export function getConfigOperation(id: string, operationID: string): Promise<ConfigOperation> {
-  return request<ConfigOperation>(`/api/v1/plugins/${encodeURIComponent(id)}/config/operations/${encodeURIComponent(operationID)}`);
+  return request<ConfigOperation>(`/api/v2/plugins/${encodeURIComponent(id)}/config/operations/${encodeURIComponent(operationID)}`);
 }
 
 /** 应用 Pending；连接中断时核对同一操作，避免重复执行组件回调。 */
 export async function applyPluginConfig(id: string, snapshot: ConfigSnapshot): Promise<ConfigOperation> {
   const operationID = crypto.randomUUID();
   try {
-    return await request<ConfigOperation>(`/api/v1/plugins/${encodeURIComponent(id)}/config/apply`, {
+    return await request<ConfigOperation>(`/api/v2/plugins/${encodeURIComponent(id)}/config/apply`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ operation_id: operationID, base_generation: snapshot.active_generation, base_revision: snapshot.active_revision }),
@@ -94,13 +94,13 @@ export async function applyPluginConfig(id: string, snapshot: ConfigSnapshot): P
 }
 
 export async function discardPluginConfig(id: string): Promise<void> {
-  await request<void>(`/api/v1/plugins/${encodeURIComponent(id)}/config/pending`, {
+  await request<void>(`/api/v2/plugins/${encodeURIComponent(id)}/config/pending`, {
     method: 'DELETE',
   });
 }
 
 export async function prunePluginConfig(id: string): Promise<PendingConfig> {
-  return request<PendingConfig>(`/api/v1/plugins/${encodeURIComponent(id)}/config/prune`, {
+  return request<PendingConfig>(`/api/v2/plugins/${encodeURIComponent(id)}/config/prune`, {
     method: 'POST',
   });
 }
@@ -111,7 +111,7 @@ export function encodeSecretPath(segments: (string | number)[]): string {
 }
 
 export async function revealPluginSecret(id: string, path: string, token: string): Promise<{ value: string }> {
-  return request<{ value: string }>(`/api/v1/secrets/${encodeURIComponent(id)}/${encodeURIComponent(path)}/reveal`, {
+  return request<{ value: string }>(`/api/v2/secrets/${encodeURIComponent(id)}/${encodeURIComponent(path)}/reveal`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
   });
 }
@@ -127,7 +127,7 @@ export async function listConfigOptions(
   locale: string,
 ): Promise<OptionsPage> {
   const query = new URLSearchParams({ path, q });
-  return request<OptionsPage>(`/api/v1/plugins/${encodeURIComponent(id)}/config/options?${query.toString()}`, {
+  return request<OptionsPage>(`/api/v2/plugins/${encodeURIComponent(id)}/config/options?${query.toString()}`, {
     headers: { 'Accept-Language': locale },
   });
 }
@@ -138,7 +138,7 @@ export async function resolveConfigOptions(
   values: string[],
   locale: string,
 ): Promise<OptionsPage> {
-  return request<OptionsPage>(`/api/v1/plugins/${encodeURIComponent(id)}/config/options/resolve`, {
+  return request<OptionsPage>(`/api/v2/plugins/${encodeURIComponent(id)}/config/options/resolve`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -157,7 +157,7 @@ export async function listInstanceOptions(
 ): Promise<OptionsPage> {
   const query = new URLSearchParams({ path, q });
   return request<OptionsPage>(
-    `/api/v1/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}/options?${query.toString()}`,
+    `/api/v2/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}/options?${query.toString()}`,
     {
       headers: { 'Accept-Language': locale },
     },
@@ -172,7 +172,7 @@ export async function resolveInstanceOptions(
   locale: string,
 ): Promise<OptionsPage> {
   return request<OptionsPage>(
-    `/api/v1/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}/options/resolve`,
+    `/api/v2/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}/options/resolve`,
     {
       method: 'POST',
       headers: {
@@ -198,7 +198,7 @@ export async function listCoreOptions(
 ): Promise<OptionsPage> {
   const params = new URLSearchParams({ q });
   buildFilterParams(params, filter);
-  return request<OptionsPage>(`/api/v1/core/options/${encodeURIComponent(source)}?${params.toString()}`, {
+  return request<OptionsPage>(`/api/v2/core/options/${encodeURIComponent(source)}?${params.toString()}`, {
     headers: { 'Accept-Language': locale },
   });
 }
@@ -212,7 +212,7 @@ export async function resolveCoreOptions(
   const params = new URLSearchParams();
   buildFilterParams(params, filter);
   const qs = params.toString();
-  const url = `/api/v1/core/options/${encodeURIComponent(source)}/resolve${qs ? `?${qs}` : ''}`;
+  const url = `/api/v2/core/options/${encodeURIComponent(source)}/resolve${qs ? `?${qs}` : ''}`;
   return request<OptionsPage>(url, {
     method: 'POST',
     headers: {

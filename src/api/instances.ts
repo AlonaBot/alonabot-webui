@@ -8,7 +8,7 @@ import type { ConfigDiagnostics } from './config';
 
 /** 读取 Adapter 实例配置 Schema。 */
 export async function getInstanceSchema(adapterID: string): Promise<unknown> {
-  return request<unknown>(`/api/v1/adapters/${encodeURIComponent(adapterID)}/instance-schema`);
+  return request<unknown>(`/api/v2/adapters/${encodeURIComponent(adapterID)}/instance-schema`);
 }
 
 /** 读取指定 Adapter 实例的脱敏配置（凭证形如 {$secret_set:true}）。 */
@@ -17,13 +17,13 @@ export async function getInstanceConfig(
   instanceID: string,
 ): Promise<ConfigDiagnostics & { config: Record<string, unknown> }> {
   return request<ConfigDiagnostics & { config: Record<string, unknown> }>(
-    `/api/v1/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}`,
+    `/api/v2/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}`,
   );
 }
 
 /** 整体替换账号配置；省略的 secret 字段由 Core 保留原值。 */
 export async function updateInstanceConfig(adapterID: string, instanceID: string, config: Record<string, unknown>): Promise<void> {
-  await request<void>(`/api/v1/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}`, {
+  await request<void>(`/api/v2/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ config }),
@@ -37,7 +37,7 @@ export async function createInstance(input: {
   config: Record<string, unknown>;
   confirm?: boolean;
 }): Promise<void> {
-  await request<void>('/api/v1/adapter/instances/create', {
+  await request<void>('/api/v2/adapter/instances/create', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -51,7 +51,7 @@ export async function createInstance(input: {
 
 /** 启停或删除指定 Adapter 实例。 */
 export async function changeInstance(action: 'start' | 'stop' | 'delete', instanceID: string): Promise<void> {
-  await request<void>(`/api/v1/adapter/instances/${action}`, {
+  await request<void>(`/api/v2/adapter/instances/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -73,13 +73,13 @@ export type AdapterInstance = {
 
 /** listInstances 读取 Core 持久配置中的账号及当前运行状态。 */
 export async function listInstances(): Promise<AdapterInstance[]> {
-  const result = await request<{ instances: AdapterInstance[] }>('/api/v1/adapter/instances');
+  const result = await request<{ instances: AdapterInstance[] }>('/api/v2/adapter/instances');
   return result.instances;
 }
 
 export async function pruneInstanceConfig(adapterID: string, instanceID: string): Promise<void> {
   await request<void>(
-    `/api/v1/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}/prune`,
+    `/api/v2/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}/prune`,
     {
       method: 'POST',
     },

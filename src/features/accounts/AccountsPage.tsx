@@ -121,7 +121,7 @@ export function AccountsPage(): JSX.Element {
                 : !recent ? <><Skeleton height={14} /><Skeleton height={14} width="70%" /></>
                 : recent.length === 0 ? <p className={styles.quiet}>{ui.noAccountChatsHint}</p>
                 : <>
-                  <ul>{recent.slice(0, 3).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments.data ? chatProfile(assignments.data, chat.instance_id, chat.session) : undefined} profileName={profileName} />)}</ul>
+                  <ul>{recent.slice(0, 3).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments.data ? chatProfile(assignments.data, chat) : undefined} profileName={profileName} />)}</ul>
                   <button type="button" className={styles.allChats} onClick={() => setChatList(instance)}>{ui.allAccountChats.replace('{count}', String(recent.length))}</button>
                 </>}
             </div>
@@ -172,7 +172,7 @@ function ChatsDialog({ instance, chats, assignments, profileName, onClose }: {
   const visible = useMemo(() => chats.filter(chat => [chat.title, chat.session].some(value => value.toLowerCase().includes(query.toLowerCase()))), [chats, query]);
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }} title={ui.accountChatsTitle.replace('{instance}', instance.instance_id)} size="md">
     <input className={styles.input} value={query} placeholder={ui.searchChats} aria-label={ui.searchChats} onChange={event => { setQuery(event.target.value); setPage(1); }} />
-    <ul className={styles.chatList}>{visible.slice((page - 1) * 12, page * 12).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments ? chatProfile(assignments, chat.instance_id, chat.session) : undefined} profileName={profileName} />)}</ul>
+    <ul className={styles.chatList}>{visible.slice((page - 1) * 12, page * 12).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments ? chatProfile(assignments, chat) : undefined} profileName={profileName} />)}</ul>
     {visible.length === 0 && <EmptyState title={ui.noAccountChats} />}
     <Pagination page={page} total={visible.length} size={12} onChange={setPage} />
   </Dialog>;

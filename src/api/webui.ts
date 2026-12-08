@@ -48,7 +48,7 @@ export function getStore(input: StoreQueryInput): Promise<StorePage> {
 }
 export function checkStoreRepo(repo: string): Promise<StoreCheck> { return adminRequest(`${root}/store/check?${new URLSearchParams({ repo })}`); }
 export async function getLatestRelease(repo: string): Promise<LatestRelease | null> {
-  try { return await adminRequest<LatestRelease>(`/api/v1/core/github/release?${new URLSearchParams({ source: repo })}`); }
+  try { return await adminRequest<LatestRelease>(`/api/v2/core/github/release?${new URLSearchParams({ source: repo })}`); }
   catch (error) { if (error instanceof AdminAPIError && error.status === 404 && error.code === 'NOT_FOUND') return null; throw error; }
 }
 export function getSeenVersion(component: string): Promise<{ version: string | null }> { return adminRequest(`${root}/changelog/seen?${new URLSearchParams({ component })}`); }

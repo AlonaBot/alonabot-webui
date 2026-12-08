@@ -2,7 +2,7 @@
 
 [简体中文](usage.zh-CN.md)
 
-For WebUI built from this source tree, use Core v0.6.0-dev.0 with component protocol 2. Open the Core address (default `http://127.0.0.1:7650`), and sign in with its management token. See [settings documentation](https://alonabot.github.io/en/docs/usage/settings) for authentication, listen addresses, proxies, and deployment settings.
+For WebUI built from this source tree, use Core 0.6 with component protocol 2 and Admin API 2. Open the Core address (default `http://127.0.0.1:7650`), and sign in with its management token. See [settings documentation](https://alonabot.github.io/en/docs/usage/settings) for authentication, listen addresses, proxies, and deployment settings.
 
 The sidebar opens overview, plugins, accounts, models, profiles, conversations, logs, permissions, and system settings. Install components from the plugin store, configure adapter instances under accounts, manage providers and models under models, and use profiles to select conversation settings and tool policies.
 
@@ -15,6 +15,14 @@ Other Profiles can allow, ask, or deny the tool and operation independently. **I
 In **Permissions → Commands**, search by command path, regex, text pattern, or route ID. Path commands support name and alias edits. Keyword, starts-with, ends-with, and full-match commands show each trigger and whether matching ignores case. Expand **Raw** or search by route ID to edit a raw route.
 
 Open **System settings → Core version and lifecycle** to inspect the runtime environment and confirm a restart, shutdown, or online Core update. Available actions follow the capabilities returned by Core. Restart and update recovery detect a new process; updates also verify its target version. Failures show their original reason, and a recovery timeout offers continued waiting or a page refresh. After shutdown, start Core again through the host or service manager. Environments such as containers or read-only directories show host upgrade commands. Older Core versions without lifecycle endpoints show an explanation.
+
+In **Profiles**, pick a conversation from the directory or enter its full SID, such as `tg1:group:-100123#45`. The SID includes the bot, chat type, chat ID, and optional topic. It identifies a conversation in the directory, profile assignments, and profile allowlists and blocklists. Global chat blocks still apply across all bots on a platform, for example `telegram:group:-100123`. Core migrates the directory and policies on upgrade.
+
+In **Conversations**, clear a topic from its own history row. Clearing the parent group leaves topic history, notes, and profile assignments in place.
+
+To clean up a Profile’s access list, select the entries and choose **Remove selected**. The WebUI saves the remaining entries together, so you can remove obsolete instances or bring a migrated list within Core’s limit in one operation.
+
+In **System settings → System → Render service**, enter the HTTP(S) address reachable from your plugin processes. Clear the address to disable rendering. The token field shows whether a token is set. Leave it blank to keep the saved token, enter a replacement, or select **Clear token** and **Save** to remove it. The changes apply to the next render.
 
 Filter the plugin store by category and tags. The profile's **Platform and messages** section shows a save bar when edited, with actions to save or discard the draft.
 

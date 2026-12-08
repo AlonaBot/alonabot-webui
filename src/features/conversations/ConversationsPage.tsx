@@ -13,16 +13,13 @@ import {
 } from 'lucide-react';
 import {
   clearPluginConversation,
-  deleteAgentChatMemory,
-  deleteChat,
   listChats,
   listPluginConversations,
-  type Chat,
 } from '../../api/conversations';
 import { getProfileAssignments, listProfiles } from '../../api/profiles';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
-import { conversationAssignment } from '../../pages/conversationState';
+import { conversationRows, removeConversation, type ConversationRow } from '../../pages/conversationState';
 import { profileColorToken } from '../../pages/profileColors';
 import { installed, usePackages } from '../../queries/packages';
 import { navigate } from '../../shell/router';
@@ -39,18 +36,6 @@ import { TabBar } from '../../ui/Tabs';
 import { toast } from '../../ui/toast';
 
 const PAGE_SIZE = 50;
-
-interface ConversationRow {
-  readonly key: string;
-  readonly session?: string;
-  readonly title: string;
-  readonly type?: Chat['chat_type'];
-  readonly instance: string;
-  readonly profile: string;
-  readonly entries: number;
-  readonly records: string[];
-  readonly active: string;
-}
 
 /** 相对时间：一小时内按分钟，一天内按小时，更早显示日期。 */
 function relative(iso: string, locale: string, now = Date.now()): string {
@@ -100,44 +85,9 @@ export function ConversationsPage(): JSX.Element {
   const profileName = (id: string): string =>
     id === 'default' ? ui.defaultProfile : (profileByID.get(id)?.name ?? id);
 
-  const rows = useMemo<ConversationRow[]>(() => {
-    if (!chats.data || !assignments.data) return [];
-    const entries = records.data ?? [];
-    const claimed = new Set<string>();
-    const result: ConversationRow[] = chats.data.map(chat => {
-      const key = `${chat.session}@${chat.instance_id}`;
-      // 群成员各自独立对话时，记录键在会话键后再带一段 @成员。
-      const own = entries.filter(entry => entry.key === key || entry.key.startsWith(`${key}@`));
-      own.forEach(entry => claimed.add(entry.key));
-      const latest = [chat.last_active_at, ...own.map(entry => entry.updated_at)].sort().at(-1) ?? '';
-      return {
-        key,
-        session: chat.session,
-        title: chat.title || chat.session,
-        type: chat.chat_type,
-        instance: chat.instance_id,
-        profile: conversationAssignment(key, assignments.data)?.profile ?? 'default',
-        entries: own.reduce((sum, entry) => sum + entry.entries, 0),
-        records: own.map(entry => entry.key),
-        active: latest,
-      };
-    });
-    for (const entry of entries) {
-      if (!claimed.has(entry.key)) {
-        const instance = entry.key.split('@')[1] ?? '';
-        result.push({
-          key: entry.key,
-          title: entry.key,
-          instance,
-          profile: conversationAssignment(entry.key, assignments.data)?.profile ?? 'default',
-          entries: entry.entries,
-          records: [entry.key],
-          active: entry.updated_at,
-        });
-      }
-    }
-    return result.sort((a, b) => b.active.localeCompare(a.active));
-  }, [chats.data, assignments.data, records.data]);
+  const rows = useMemo(() => chats.data && assignments.data
+    ? conversationRows(chats.data, assignments.data, records.data ?? [])
+    : [], [chats.data, assignments.data, records.data]);
 
   const scoped = rows.filter(
     row =>
@@ -149,19 +99,20 @@ export function ConversationsPage(): JSX.Element {
     all: scoped.length,
     group: scoped.filter(row => row.type === 'group' || row.type === 'channel').length,
     private: scoped.filter(row => row.type === 'private').length,
+    other: scoped.filter(row => row.type === 'other').length,
   };
   const filtered =
     type === 'all'
       ? scoped
       : scoped.filter(row =>
-          type === 'group' ? row.type === 'group' || row.type === 'channel' : row.type === 'private',
+          row.type === type || (type === 'group' && row.type === 'channel'),
         );
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pages);
   const visible = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   const accounts = [...new Set(rows.map(row => row.instance).filter(Boolean))].sort();
-  const typeLabel = (row: ConversationRow): string =>
-    row.type === 'private' ? ui.chatPrivate : row.type ? ui.chatGroup : '';
+  const typeLabels = { private: ui.chatPrivate, group: ui.chatGroup, channel: ui.chatChannel, other: ui.chatOther };
+  const typeLabel = (row: ConversationRow): string => row.type ? typeLabels[row.type] : '';
   const number = new Intl.NumberFormat(locale);
   const reset = (apply: () => void): void => {
     apply();
@@ -189,15 +140,7 @@ export function ConversationsPage(): JSX.Element {
     if (!deleting) return;
     setBusy(true);
     try {
-      if (agent) {
-        for (const key of deleting.records) await clearPluginConversation(agent.ID, key);
-        if (alsoClearMemory && deleting.instance) {
-          await deleteAgentChatMemory(agent.ID, deleting.key, deleting.instance);
-        }
-      }
-      if (deleting.session) {
-        await deleteChat(deleting.session, deleting.instance || undefined);
-      }
+      await removeConversation(deleting, agent?.ID, alsoClearMemory);
       toast.success(ui.conversationDeleted);
       setDeleting(null);
       setAlsoClearMemory(false);
@@ -306,6 +249,7 @@ export function ConversationsPage(): JSX.Element {
                 { value: 'all', label: ui.tabAll, count: counts.all },
                 { value: 'group', label: ui.chatGroup, count: counts.group },
                 { value: 'private', label: ui.chatPrivate, count: counts.private },
+                { value: 'other', label: ui.chatOther, count: counts.other },
               ]}
             />
             <Select
@@ -363,7 +307,7 @@ export function ConversationsPage(): JSX.Element {
                 onClick={() => {
                   void chats.refetch();
                   void assignments.refetch();
-                  void records.refetch();
+                  if (agent) void records.refetch();
                 }}
               >
                 {ui.retry}
@@ -565,9 +509,10 @@ export function ConversationsPage(): JSX.Element {
         >
           <div className="space-y-3">
             <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">
-              {ui.deleteConversationDesc.replace('{name}', deleting.title)}
+              {(deleting.session ? ui.deleteConversationDesc : ui.deleteConversationHistoryOnly).replace('{name}', deleting.title)}
+              {deleting.session && deleting.records.length > 0 && ` ${ui.deleteConversationAssociatedHistory}`}
             </p>
-            {agent && deleting.instance && (
+            {agent && deleting.memoryScope && (
               <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/60 px-3.5 py-2.5">
                 <Checkbox
                   checked={alsoClearMemory}
