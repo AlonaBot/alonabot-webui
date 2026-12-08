@@ -14,7 +14,7 @@ export type Task<T = unknown> = {
 };
 
 export function getTask<T>(id: string): Promise<Task<T>> {
-  return request<Task<T>>(`/api/v1/tasks/${encodeURIComponent(id)}`);
+  return request<Task<T>>(`/api/v2/tasks/${encodeURIComponent(id)}`);
 }
 
 /**

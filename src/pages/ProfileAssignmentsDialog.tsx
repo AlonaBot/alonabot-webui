@@ -38,7 +38,6 @@ export function ProfileAssignmentsDialog({
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [query, setQuery] = useState('');
   const [adding, setAdding] = useState(false);
-  const [instance, setInstance] = useState('');
   const [session, setSession] = useState('');
 
   async function load(): Promise<void> {
@@ -59,7 +58,6 @@ export function ProfileAssignmentsDialog({
     setAssignments(null);
     setAdding(false);
     setQuery('');
-    setInstance('');
     setSession('');
     void load().catch(error => toast.error(error));
   }, [open, profile.id]);
@@ -84,13 +82,13 @@ export function ProfileAssignmentsDialog({
 
   const matches = (text: string): boolean => text.toLowerCase().includes(query.trim().toLowerCase());
   const dedicated =
-    assignments?.sessions.filter(item => item.profile === profile.id && matches(item.instance + item.session)) ?? [];
+    assignments?.sessions.filter(item => item.profile === profile.id && matches(item.session)) ?? [];
   const inherited = assignments
     ? chats.filter(
         chat =>
-          chatProfile(assignments, chat.instance_id, chat.session) === profile.id &&
-          !assignments.sessions.some(item => item.instance === chat.instance_id && item.session === chat.session) &&
-          matches(chat.instance_id + chat.session + chat.title),
+          chatProfile(assignments, chat) === profile.id &&
+          !assignments.sessions.some(item => item.session === chat.session) &&
+          matches(`${chat.session} ${chat.title}`),
       )
     : [];
 
@@ -181,49 +179,31 @@ export function ProfileAssignmentsDialog({
                 onSubmit={event => {
                   event.preventDefault();
                   void mutate(async () => {
-                    await assignSessionProfile({ instance, session, profile: profile.id });
+                    await assignSessionProfile({ session, profile: profile.id });
                     setAdding(false);
                   });
                 }}
               >
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  <label className="space-y-1 text-xs font-medium text-[var(--color-ink-muted)]">
-                    <span className="block">{ui.accounts}</span>
-                    <Select
-                      variant="filled"
-                      className="w-full"
-                      aria-label={ui.accounts}
-                      placeholder={ui.accounts}
-                      value={instance}
-                      onValueChange={value => {
-                        setInstance(value);
-                        setSession('');
-                      }}
-                      options={instances.map(inst => ({ value: inst.instance_id, label: inst.instance_id }))}
-                    />
-                  </label>
-                  <label className="space-y-1 text-xs font-medium text-[var(--color-ink-muted)]">
-                    <span className="block">{ui.manualSession}</span>
-                    <input
-                      required
-                      list="profile-session-directory"
-                      value={session}
-                      onChange={event => setSession(event.target.value)}
-                      className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-surface)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
-                    />
-                  </label>
-                </div>
+                <label className="block space-y-1 text-xs font-medium text-[var(--color-ink-muted)]">
+                  <span className="block">{ui.manualSession}</span>
+                  <input
+                    required
+                    list="profile-session-directory"
+                    placeholder={ui.manualSessionExample}
+                    value={session}
+                    onChange={event => setSession(event.target.value)}
+                    className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-surface)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                  />
+                </label>
                 <datalist id="profile-session-directory">
-                  {chats
-                    .filter(chat => chat.instance_id === instance)
-                    .map(chat => (
-                      <option key={chat.session} value={chat.session}>
-                        {chat.title}
-                      </option>
-                    ))}
+                  {chats.map(chat => (
+                    <option key={chat.session} value={chat.session}>
+                      {chat.title}
+                    </option>
+                  ))}
                 </datalist>
                 <div className="flex justify-end">
-                  <Button type="submit" size="sm" variant="primary" disabled={!instance || !session.trim()}>
+                  <Button type="submit" size="sm" variant="primary" disabled={!session.trim()}>
                     {ui.addSession}
                   </Button>
                 </div>
@@ -233,16 +213,16 @@ export function ProfileAssignmentsDialog({
             <div className="divide-y divide-[var(--color-line)]/70 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/50 px-3">
               {dedicated.map(item => (
                 <div
-                  key={JSON.stringify([item.instance, item.session])}
+                  key={item.session}
                   className="flex items-center justify-between gap-3 py-2.5"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-[var(--color-ink)]">
-                      {chats.find(chat => chat.instance_id === item.instance && chat.session === item.session)?.title ||
+                      {chats.find(chat => chat.session === item.session)?.title ||
                         item.session}
                     </p>
                     <p className="truncate font-mono text-xs text-[var(--color-ink-muted)]">
-                      {item.instance} · {item.session}
+                      {item.session}
                     </p>
                   </div>
                   <Button
@@ -252,7 +232,7 @@ export function ProfileAssignmentsDialog({
                     aria-label={`${ui.removeRow} ${item.session}`}
                     onClick={() =>
                       void mutate(() =>
-                        assignSessionProfile({ instance: item.instance, session: item.session, profile: null }),
+                        assignSessionProfile({ session: item.session, profile: null }),
                       )
                     }
                   >
@@ -272,7 +252,7 @@ export function ProfileAssignmentsDialog({
             </h3>
             <div className="divide-y divide-[var(--color-line)]/70 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/50 px-3">
               {inherited.map(chat => (
-                <div key={JSON.stringify([chat.instance_id, chat.session])} className="py-2.5">
+                <div key={chat.session} className="py-2.5">
                   <p className="truncate text-sm font-medium text-[var(--color-ink)]">{chat.title || chat.session}</p>
                   <p className="truncate font-mono text-xs text-[var(--color-ink-muted)]">
                     {chat.instance_id} · {chat.session}

@@ -56,11 +56,11 @@ export type AllowedInstances = { all: boolean; instances: string[] };
 // ----------------------------------------------------------------------------
 
 export async function getPluginPolicies(id: string): Promise<PluginPolicies> {
-  return request<PluginPolicies>(`/api/v1/plugins/${encodeURIComponent(id)}/policies`);
+  return request<PluginPolicies>(`/api/v2/plugins/${encodeURIComponent(id)}/policies`);
 }
 
 export async function setPluginPolicy(id: string, override: CommandOverride): Promise<void> {
-  await request<void>(`/api/v1/plugins/${encodeURIComponent(id)}/policies`, {
+  await request<void>(`/api/v2/plugins/${encodeURIComponent(id)}/policies`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(override),
@@ -69,7 +69,7 @@ export async function setPluginPolicy(id: string, override: CommandOverride): Pr
 
 export async function setCommandNames(id: string, routeID: string, names: string[][]): Promise<void> {
   await request<void>(
-    `/api/v1/plugins/${encodeURIComponent(id)}/commands/${encodeURIComponent(routeID)}/names`,
+    `/api/v2/plugins/${encodeURIComponent(id)}/commands/${encodeURIComponent(routeID)}/names`,
     {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -80,7 +80,7 @@ export async function setCommandNames(id: string, routeID: string, names: string
 
 export async function resetCommandNames(id: string, routeID: string): Promise<void> {
   await request<void>(
-    `/api/v1/plugins/${encodeURIComponent(id)}/commands/${encodeURIComponent(routeID)}/names`,
+    `/api/v2/plugins/${encodeURIComponent(id)}/commands/${encodeURIComponent(routeID)}/names`,
     {
       method: 'DELETE',
     },
@@ -92,11 +92,11 @@ export async function resetCommandNames(id: string, routeID: string): Promise<vo
 // ----------------------------------------------------------------------------
 
 export async function getToolPolicies(): Promise<{ policies: ToolPolicy[] }> {
-  return request<{ policies: ToolPolicy[] }>('/api/v1/tools/policies');
+  return request<{ policies: ToolPolicy[] }>('/api/v2/tools/policies');
 }
 
 export async function setToolPolicy(item: ToolPolicyUpdate): Promise<void> {
-  await request<void>('/api/v1/tools/policies', {
+  await request<void>('/api/v2/tools/policies', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(item),
@@ -104,7 +104,7 @@ export async function setToolPolicy(item: ToolPolicyUpdate): Promise<void> {
 }
 
 export async function setToolPolicies(items: ToolPolicyUpdate[]): Promise<void> {
-  await request<void>('/api/v1/tools/policies', {
+  await request<void>('/api/v2/tools/policies', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ items }),
@@ -112,11 +112,11 @@ export async function setToolPolicies(items: ToolPolicyUpdate[]): Promise<void> 
 }
 
 export async function getAllowedInstances(id: string): Promise<AllowedInstances> {
-  return request<AllowedInstances>(`/api/v1/plugins/${encodeURIComponent(id)}/allowed-instances`);
+  return request<AllowedInstances>(`/api/v2/plugins/${encodeURIComponent(id)}/allowed-instances`);
 }
 
 export async function setAllowedInstances(id: string, value: AllowedInstances): Promise<void> {
-  await request<void>(`/api/v1/plugins/${encodeURIComponent(id)}/allowed-instances`, {
+  await request<void>(`/api/v2/plugins/${encodeURIComponent(id)}/allowed-instances`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(value),
@@ -128,11 +128,11 @@ export async function setAllowedInstances(id: string, value: AllowedInstances): 
 // ----------------------------------------------------------------------------
 
 export async function getCoreAdmins(): Promise<string[]> {
-  return request<string[]>('/api/v1/admins');
+  return request<string[]>('/api/v2/admins');
 }
 
 export async function changeCoreAdmin(action: 'add' | 'remove', user: string): Promise<void> {
-  await request<void>(`/api/v1/admins/${action}`, {
+  await request<void>(`/api/v2/admins/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ user }),
@@ -140,11 +140,11 @@ export async function changeCoreAdmin(action: 'add' | 'remove', user: string): P
 }
 
 export async function getCoreDenies(): Promise<{ users: string[]; chats: string[] }> {
-  return request<{ users: string[]; chats: string[] }>('/api/v1/core/denies');
+  return request<{ users: string[]; chats: string[] }>('/api/v2/core/denies');
 }
 
 export async function setCoreDenies(value: { users: string[]; chats: string[] }): Promise<void> {
-  await request<void>('/api/v1/core/denies', {
+  await request<void>('/api/v2/core/denies', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(value),

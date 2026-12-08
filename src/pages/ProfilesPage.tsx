@@ -641,7 +641,7 @@ export function ProfilesPage(): JSX.Element {
           {activeTab === 'platform' && (
             <>
               <ProfilePlatformSection profileID={currentProfile.id} />
-              <SessionAccessCard profileID={currentProfile.id} />
+              <SessionAccessCard key={currentProfile.id} profileID={currentProfile.id} />
             </>
           )}
           {pluginsProfileID === currentProfile.id && activeTab === 'plugins' && (

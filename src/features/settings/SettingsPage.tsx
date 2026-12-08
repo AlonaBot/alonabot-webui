@@ -11,11 +11,13 @@ import {
   getDefaultLocale,
   getDownloadSettings,
   getGitHubSettings,
+  getRenderSettings,
   pruneCoreConfig,
   setCoreSleep,
   setDefaultLocale,
   setDownloadSettings,
   setGitHubSettings,
+  setRenderSettings,
   type CoreSleep,
   type DownloadSettings,
   type GitHubSettings,
@@ -25,6 +27,7 @@ import type { GlobalLogLevel } from '../../api/logs';
 import { getLatestRelease } from '../../api/webui';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
 import { useUI } from '../../i18n/UI';
+import { isSecretSet } from '../../schema/patch';
 import { Link } from '../../shell/router';
 import { useUISettings } from '../../shell/settings';
 import { Button } from '../../ui/Button';
@@ -40,6 +43,7 @@ import { CoreLifecycleSection } from './CoreLifecycleSection';
 
 const storeMirrorKey = 'alonabot.webui.storeMirror';
 const custom = '\u0000custom';
+const renderSettingsKey = ['core-render'];
 
 function Row({ title, description, children }: { title: ReactNode; description?: ReactNode; children: ReactNode }): JSX.Element {
   return (
@@ -144,6 +148,7 @@ export function SettingsPage(): JSX.Element {
   const sleep = useQuery({ queryKey: ['core-sleep'], queryFn: getCoreSleep });
   const downloads = useQuery({ queryKey: ['core-downloads'], queryFn: getDownloadSettings });
   const github = useQuery({ queryKey: ['core-github'], queryFn: getGitHubSettings });
+  const render = useQuery({ queryKey: renderSettingsKey, queryFn: getRenderSettings });
   const build = useQuery({ queryKey: ['build-environment'], queryFn: getBuildEnvironment });
 
   const [storeMirror, setStoreMirror] = useState(() => localStorage.getItem(storeMirrorKey) ?? 'auto');
@@ -153,6 +158,10 @@ export function SettingsPage(): JSX.Element {
   const [clearing, setClearing] = useState(false);
   const [messageContentPending, setMessageContentPending] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
+  const [renderEndpointDraft, setRenderEndpointDraft] = useState<string | null>(null);
+  const [renderToken, setRenderToken] = useState('');
+  const [clearRenderToken, setClearRenderToken] = useState(false);
+  const [renderPending, setRenderPending] = useState(false);
 
   const write = async (action: () => Promise<unknown>, keys: string[][], success = ui.saveSuccess): Promise<void> => {
     try {
@@ -172,6 +181,28 @@ export function SettingsPage(): JSX.Element {
     return write(() => setGitHubSettings({ ...github.data, ...patch }), [['core-github']]);
   };
   const sleepValue = sleepDraft ?? sleep.data;
+  const renderEndpoint = renderEndpointDraft ?? render.data?.endpoint ?? '';
+  const renderTokenSet = isSecretSet(render.data?.token);
+  const renderChanged = renderEndpoint !== render.data?.endpoint || renderToken !== '' || clearRenderToken;
+
+  const saveRender = async (event: FormEvent): Promise<void> => {
+    event.preventDefault();
+    if (!render.data || !renderChanged || renderPending) return;
+    setRenderPending(true);
+    try {
+      await write(() => setRenderSettings({
+        endpoint: renderEndpoint === render.data?.endpoint ? undefined : renderEndpoint,
+        token: clearRenderToken ? null : renderToken || undefined,
+      }), [renderSettingsKey]);
+      setRenderEndpointDraft(null);
+      setRenderToken('');
+      setClearRenderToken(false);
+    } catch {
+      // write 已显示原始错误，保留草稿供用户修改。
+    } finally {
+      setRenderPending(false);
+    }
+  };
 
   const anchors = [
     { id: 'general', label: ui.general, icon: Palette },
@@ -371,6 +402,47 @@ export function SettingsPage(): JSX.Element {
 
         <SpotlightCard id="system" className="scroll-mt-20 p-5 sm:p-6">
           <h2 className="mb-4 text-base font-bold tracking-tight text-[var(--color-ink)]">{ui.system}</h2>
+          <Row title={ui.renderService}>
+            {render.error && <span role="alert" className="text-sm text-[var(--color-danger)]">{render.error.message}</span>}
+            {render.data ? (
+              <form className="w-full sm:w-80" onSubmit={event => void saveRender(event)}>
+                <fieldset className="m-0 space-y-3 border-0 p-0" disabled={renderPending}>
+                  <label className="block space-y-1 text-xs text-[var(--color-ink-muted)]">
+                    <span className="block">{ui.renderEndpoint}</span>
+                    <input
+                      className="alona-input w-full font-mono text-xs"
+                      value={renderEndpoint}
+                      placeholder="http://127.0.0.1:8999"
+                      spellCheck={false}
+                      onChange={event => setRenderEndpointDraft(event.target.value)}
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs text-[var(--color-ink-muted)]">
+                    <span className="block">{ui.renderToken} · {renderTokenSet ? ui.secretSet : ui.secretUnset}</span>
+                    <input
+                      className="alona-input w-full font-mono text-xs"
+                      type="password"
+                      autoComplete="new-password"
+                      value={clearRenderToken ? '' : renderToken}
+                      placeholder={clearRenderToken ? ui.renderTokenWillClear : renderTokenSet ? ui.secretKeepPlaceholder : undefined}
+                      disabled={clearRenderToken}
+                      onChange={event => setRenderToken(event.target.value)}
+                    />
+                  </label>
+                  <div className="flex justify-end gap-2">
+                    {renderTokenSet && (
+                      <Button type="button" size="sm" onClick={() => setClearRenderToken(current => !current)}>
+                        {clearRenderToken ? ui.cancel : ui.renderTokenClear}
+                      </Button>
+                    )}
+                    <Button type="submit" size="sm" variant="primary" loading={renderPending} disabled={!renderChanged}>
+                      {ui.save}
+                    </Button>
+                  </div>
+                </fieldset>
+              </form>
+            ) : render.isPending ? <Skeleton height={80} /> : null}
+          </Row>
           <Row title={ui.globalLogLevel} description={ui.globalLogLevelDesc}>
             <Select
               aria-label={ui.globalLogLevel}

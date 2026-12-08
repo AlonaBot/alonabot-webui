@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -109,7 +110,11 @@ func recordSend(ctx context.Context, result *message.SendResult, sendErr error) 
 	instance := ""
 	at := time.Now()
 	if result != nil {
-		instance = result.AdapterInstanceID
+		var err error
+		instance, _, _, _, err = message.ParseSID(result.Session)
+		if err != nil {
+			return fmt.Errorf("read send receipt session: %w", err)
+		}
 		if !result.ProviderAcceptedAt.IsZero() {
 			at = result.ProviderAcceptedAt
 		}

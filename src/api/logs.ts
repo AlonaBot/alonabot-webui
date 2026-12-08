@@ -8,11 +8,11 @@ export interface LogMessageContent {
 }
 
 export async function getLogMessageContent(): Promise<LogMessageContent> {
-  return request<LogMessageContent>('/api/v1/logs/message-content');
+  return request<LogMessageContent>('/api/v2/logs/message-content');
 }
 
 export async function setLogMessageContent(messageContent: boolean): Promise<LogMessageContent> {
-  return request<LogMessageContent>('/api/v1/logs/message-content', {
+  return request<LogMessageContent>('/api/v2/logs/message-content', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message_content: messageContent }),
@@ -28,12 +28,12 @@ export type LogLevels = {
 
 /** 获取全局及来源日志级别。 */
 export async function getLogLevels(): Promise<LogLevels> {
-  return request<LogLevels>('/api/v1/logs/levels');
+  return request<LogLevels>('/api/v2/logs/levels');
 }
 
 /** 设置特定组件的日志级别。 */
 export async function setPackageLogLevel(id: string, level: SourceLogLevel): Promise<LogLevels> {
-  return request<LogLevels>('/api/v1/logs/levels', {
+  return request<LogLevels>('/api/v2/logs/levels', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -65,12 +65,12 @@ export type DiagnosticsOptions = {
 
 /** 获取今日最近已缓冲的日志记录（时间升序）。 */
 export async function getRecentLogs(): Promise<LogRecord[]> {
-  return request<LogRecord[]>('/api/v1/logs/recent');
+  return request<LogRecord[]>('/api/v2/logs/recent');
 }
 
 /** 获取指定日期的历史日志记录（按日志文件续写顺序）。 */
 export async function getLogHistory(date: string): Promise<LogRecord[]> {
-  return request<LogRecord[]>(`/api/v1/logs/history?date=${encodeURIComponent(date)}`);
+  return request<LogRecord[]>(`/api/v2/logs/history?date=${encodeURIComponent(date)}`);
 }
 
 /** 解析 Content-Disposition 中的 attachment 文件名。 */
@@ -151,7 +151,7 @@ export function subscribeLogs(handlers: {
 
   const startStream = async () => {
     try {
-      const response = await request<Response>('/api/v1/logs/stream', {
+      const response = await request<Response>('/api/v2/logs/stream', {
         headers: { Accept: 'text/event-stream' },
         signal: abortController.signal,
       }, async response => response);
@@ -209,7 +209,7 @@ export function subscribeLogs(handlers: {
 export async function downloadDiagnostics(
   input: DiagnosticsOptions,
 ): Promise<{ blob: Blob; filename: string }> {
-  return request('/api/v1/diagnostics', {
+  return request('/api/v2/diagnostics', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
@@ -220,7 +220,7 @@ export async function downloadDiagnostics(
 }
 
 export async function setGlobalLogLevel(level: GlobalLogLevel): Promise<LogLevels> {
-  return request<LogLevels>('/api/v1/logs/levels', {
+  return request<LogLevels>('/api/v2/logs/levels', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ global: level }),

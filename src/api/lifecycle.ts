@@ -47,7 +47,7 @@ const releaseAdminAPIMajorPattern = /\badmin_api_major\s*[:=]\s*([1-9]\d*)\b/i;
 /** 探测 Core 生命周期管理能力；Core 返回 404 时返回 null。 */
 export async function getCoreLifecycle(): Promise<CoreLifecycleCapabilities | null> {
   try {
-    return await request<CoreLifecycleCapabilities>('/api/v1/core/lifecycle');
+    return await request<CoreLifecycleCapabilities>('/api/v2/core/lifecycle');
   } catch (error: unknown) {
     if (error instanceof AdminAPIError && error.status === 404) {
       return null;
@@ -59,7 +59,7 @@ export async function getCoreLifecycle(): Promise<CoreLifecycleCapabilities | nu
 /** 查询 Core 在线更新进度与状态；Core 返回 404 时返回 null。 */
 export async function getCoreUpdateStatus(): Promise<CoreUpdateStatus | null> {
   try {
-    return await request<CoreUpdateStatus>('/api/v1/core/update/status');
+    return await request<CoreUpdateStatus>('/api/v2/core/update/status');
   } catch (error: unknown) {
     if (error instanceof AdminAPIError && error.status === 404) {
       return null;
@@ -70,7 +70,7 @@ export async function getCoreUpdateStatus(): Promise<CoreUpdateStatus | null> {
 
 /** 触发 Core 优雅重启，返回 202 与重启前的 started_at 供前端重连判别。 */
 export function restartCore(): Promise<CoreRestartResponse> {
-  return request<CoreRestartResponse>('/api/v1/core/lifecycle/restart', {
+  return request<CoreRestartResponse>('/api/v2/core/lifecycle/restart', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({}),
@@ -79,7 +79,7 @@ export function restartCore(): Promise<CoreRestartResponse> {
 
 /** 触发 Core 优雅停机（需要显式 confirm: true）。 */
 export function shutdownCore(): Promise<CoreShutdownResponse> {
-  return request<CoreShutdownResponse>('/api/v1/core/lifecycle/shutdown', {
+  return request<CoreShutdownResponse>('/api/v2/core/lifecycle/shutdown', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ confirm: true }),
@@ -89,7 +89,7 @@ export function shutdownCore(): Promise<CoreShutdownResponse> {
 /** 启动 Core 在线自更新流水线，省略 targetVersion 时自动选择最新正式 Release。 */
 export function applyCoreUpdate(targetVersion?: string): Promise<CoreUpdateStatus> {
   const payload = targetVersion ? { target_version: targetVersion } : {};
-  return request<CoreUpdateStatus>('/api/v1/core/update/apply', {
+  return request<CoreUpdateStatus>('/api/v2/core/update/apply', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

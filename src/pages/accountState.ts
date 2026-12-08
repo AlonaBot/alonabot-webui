@@ -7,7 +7,7 @@ export function accountChats(chats: Chat[], instanceID: string): Chat[] {
 }
 
 /** chatProfile 按会话指定、实例缺省、默认配置文件的顺序解析。 */
-export function chatProfile(assignments: ProfileAssignments, instanceID: string, session: string): string {
-  return assignments.sessions.find(item => item.instance === instanceID && item.session === session)?.profile
-    ?? (Object.hasOwn(assignments.instances, instanceID) ? assignments.instances[instanceID] : 'default');
+export function chatProfile(assignments: ProfileAssignments, chat: Chat): string {
+  return assignments.sessions.find(item => item.session === chat.session)?.profile
+    ?? (Object.hasOwn(assignments.instances, chat.instance_id) ? assignments.instances[chat.instance_id] : 'default');
 }
