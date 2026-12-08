@@ -23,7 +23,6 @@ import (
 	eventapi "github.com/AlonaBot/AlonaBot/sdk/event"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
-	"github.com/AlonaBot/AlonaBot/sdk/web"
 )
 
 //go:embed schema.sql
@@ -46,7 +45,7 @@ func Register(p *sdk.Plugin) {
 	p.PreEvent(eventapi.MessageCreated).ID("observe.incoming").Handle(func(c *sdk.PreEventContext, payload *message.CreatedPayload) (*message.CreatedPayload, error) {
 		err := recordIncoming(c, c.Event(), c.User())
 		if err != nil {
-			slog.ErrorContext(c, "record incoming statistics failed", "error", err)
+			slog.Error("record incoming statistics failed", "error", err)
 		}
 		return payload, nil
 	})
@@ -61,16 +60,16 @@ func Register(p *sdk.Plugin) {
 	})
 
 	// 3. 登记统计、用户、已读版本和商店的管理路由；停止时关闭商店的空闲连接。
-	p.HTTP(web.Route{Method: http.MethodGet, Path: "/stats", Handler: http.HandlerFunc(statisticsHTTP)})
-	p.HTTP(web.Route{Method: http.MethodGet, Path: "/users", Handler: http.HandlerFunc(usersHTTP)})
-	p.HTTP(web.Route{Method: http.MethodDelete, Path: "/users", Handler: http.HandlerFunc(usersHTTP)})
-	p.HTTP(web.Route{Method: http.MethodGet, Path: "/changelog/seen", Handler: http.HandlerFunc(seenHTTP)})
-	p.HTTP(web.Route{Method: http.MethodPut, Path: "/changelog/seen", Handler: http.HandlerFunc(seenHTTP)})
+	p.HTTP(http.MethodGet, "/stats").Handle(http.HandlerFunc(statisticsHTTP))
+	p.HTTP(http.MethodGet, "/users").Handle(http.HandlerFunc(usersHTTP))
+	p.HTTP(http.MethodDelete, "/users").Handle(http.HandlerFunc(usersHTTP))
+	p.HTTP(http.MethodGet, "/changelog/seen").Handle(http.HandlerFunc(seenHTTP))
+	p.HTTP(http.MethodPut, "/changelog/seen").Handle(http.HandlerFunc(seenHTTP))
 	client := &http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone()}
 	p.OnStop(func(context.Context) error { client.CloseIdleConnections(); return nil })
 	store := &catalog{client: client}
-	p.HTTP(web.Route{Method: http.MethodGet, Path: "/store", Handler: http.HandlerFunc(store.storeHTTP)})
-	p.HTTP(web.Route{Method: http.MethodGet, Path: "/store/check", Handler: http.HandlerFunc(store.checkHTTP)})
+	p.HTTP(http.MethodGet, "/store").Handle(http.HandlerFunc(store.storeHTTP))
+	p.HTTP(http.MethodGet, "/store/check").Handle(http.HandlerFunc(store.checkHTTP))
 }
 
 func transaction(ctx context.Context, fn func(*sql.Tx) error) (err error) {
