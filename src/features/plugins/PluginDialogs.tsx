@@ -4,7 +4,7 @@ import { FileUp, GitBranch, Hammer, ScrollText } from 'lucide-react';
 import { getPluginRuntime, type Package } from '../../api/packages';
 import { ReleasePreview } from '../../components/ChangelogDialog';
 import { useUI } from '../../i18n/UI';
-import { repository } from '../../pages/versions';
+import { repository } from './versions';
 import { navigate } from '../../shell/router';
 import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';

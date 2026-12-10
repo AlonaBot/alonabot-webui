@@ -4,7 +4,7 @@ import { AdminAPIError } from '../../api/client';
 import type { Package } from '../../api/packages';
 import { checkStoreRepo, type StoreCheck, type StoreEntry, type StoreMirror, type StoreSort } from '../../api/webui';
 import { useUI } from '../../i18n/UI';
-import { storeCardState } from '../../pages/storeCards';
+import { storeCardState } from './storeCards';
 import { useStore } from '../../queries/plugins';
 import { PageHeader } from '../../shell/PageHeader';
 import { navigate } from '../../shell/router';

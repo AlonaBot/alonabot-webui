@@ -5,12 +5,16 @@ import { Eye, EyeOff, Search, X } from 'lucide-react';
 import { fieldsFromSchema } from '../schema/model';
 import type { Field, Template } from '../schema/model';
 import { buildPatch, equalConfigValue, isSecretSet, MissingSecretsError } from '../schema/patch';
-import { applyMergePatch, applyPatchToDraftBase } from '../pages/pluginConfig';
+import { applyMergePatch, applyPatchToDraftBase } from '../features/plugins/pluginConfig';
 import { fieldExamples, fieldText, templateText } from '../i18n/catalog';
 import { useUI } from '../i18n/UI';
 import { Disclosure } from '../ui/Disclosure';
 import { Checkbox } from '../ui/Checkbox';
+import { Input } from '../ui/Input';
+import { Slider } from '../ui/Slider';
 import { Switch } from '../ui/Switch';
+import { Textarea } from '../ui/Textarea';
+import { cn } from '../lib/cn';
 import { AdminAPIError } from '../api/client';
 import type { ConfigOption, OptionsPage } from '../api/config';
 import { Spinner } from '../ui/EmptyState';
@@ -276,16 +280,16 @@ export function OptionsFromControl({ field, value, onChange, attributes, options
     const option = resolved.find(entry => entry.value === stored);
     return option ? option.label : `${ui.optionNotFound}: ${stored}`;
   }
-  return <div className="options-from-control">
+  return <div className={cn('options-from-control w-full', many ? 'max-w-[680px]' : 'max-w-[440px]')}>
     {resolveError && <p role="alert">{degraded && `${ui.degradedToText}: `}{resolveError}</p>}
     {error && <p role="alert">{degraded && `${ui.degradedToText}: `}{error}</p>}
-    {degraded ? many ? <div className="list-control">
+    {degraded ? many ? <div className="list-control w-full max-w-[680px]">
       {selected.map((entry, index) => <div className="collection-row" key={index}>
-        <input aria-label={ui.value} value={entry} onChange={event => onChange(selected.map((old, at) => index === at ? event.currentTarget.value : old))} />
+        <Input aria-label={ui.value} value={entry} onChange={event => onChange(selected.map((old, at) => index === at ? event.currentTarget.value : old))} />
         <button type="button" onClick={() => onChange(selected.filter((_, at) => index !== at))}>{ui.removeRow}</button>
       </div>)}
       <button type="button" onClick={() => onChange([...selected, ''])}>{ui.addRow}</button>
-    </div> : <input {...attributes} required={field.required} value={selected[0] ?? ''} onChange={event => onChange(event.currentTarget.value)} /> : <>
+    </div> : <Input {...attributes} className="max-w-[440px]" required={field.required} value={selected[0] ?? ''} onChange={event => onChange(event.currentTarget.value)} /> : <>
       {many ? <div className="options-chips-list">{selected.map(entry => <span className="option-chip" key={entry}>
         {label(entry)}<button type="button" aria-label={`${ui.removeRow} ${entry}`} onClick={() => choose(entry)}><X size={14} /></button>
       </span>)}</div> : <div className="option-current">{selected.map(entry => <span key={entry}>{label(entry)}</span>)}</div>}
@@ -362,10 +366,11 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
       }
       setShowSecret(!showSecret);
     };
-    control = <div className="secret-control">
+    control = <div className="secret-control w-full max-w-[440px]">
       <div className="secret-input">
-        <input {...attributes} type={showSecret ? 'text' : 'password'} autoComplete="new-password"
+        <Input {...attributes} type={showSecret ? 'text' : 'password'} mono autoComplete="new-password"
           required={field.required && !stored} value={text} placeholder={stored ? ui.secretKeepPlaceholder : undefined}
+          className="pr-10"
           onChange={(event: ChangeEvent<HTMLInputElement>) => {
             const next = event.currentTarget.value;
             // 清空输入时恢复为已保存的值，而不是提交空字符串。
@@ -397,12 +402,27 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
         break;
       case 'int':
       case 'float':
-        control = <div className="number-control">
-          <input {...attributes} type={field.slider ? 'range' : 'number'} required={value !== undefined} value={value === undefined ? '' : value as number | string}
-            min={field.slider?.min} max={field.slider?.max} step={field.slider?.step ?? (field.type === 'int' ? 1 : 'any')}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.currentTarget.value === '' ? '' : event.currentTarget.valueAsNumber)} />
-          {field.slider && <output htmlFor={id}>{value === undefined ? '' : String(value)}</output>}
-        </div>;
+        if (field.slider) {
+          control = <Slider
+            {...attributes}
+            min={field.slider.min}
+            max={field.slider.max}
+            step={field.slider.step ?? (field.type === 'int' ? 1 : 'any')}
+            required={value !== undefined}
+            value={value === undefined ? '' : value as number | ''}
+            onChange={next => onChange(next)}
+          />;
+        } else {
+          control = <Input
+            {...attributes}
+            type="number"
+            className="max-w-[180px] tabular-nums"
+            required={value !== undefined}
+            value={value === undefined ? '' : value as number | string}
+            step={field.type === 'int' ? 1 : 'any'}
+            onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.currentTarget.value === '' ? '' : event.currentTarget.valueAsNumber)}
+          />;
+        }
         break;
       case 'string':
       case 'text':
@@ -415,20 +435,20 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
             optionsAPI={formContext.options}
           />;
         } else if (field.editorMode || field.type === 'text') {
-          control = <div>
+          control = <div className="w-full max-w-[680px]">
             {field.editorMode && <span className="editor-language">{ui.codeLanguage}: {field.editorLanguage}</span>}
-            <textarea {...attributes} className={field.editorMode ? 'code-editor' : undefined}
+            <Textarea {...attributes} mono={Boolean(field.editorMode)} className={field.editorMode ? 'code-editor' : undefined}
               required={field.required} value={typeof value === 'string' ? value : ''} spellCheck={!field.editorMode}
               onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onChange(event.currentTarget.value)} />
           </div>;
         } else if (field.options) {
-          control = <OptionSelect {...attributes} required={field.required} value={typeof value === 'string' ? value : ''}
+          control = <OptionSelect {...attributes} className="w-full max-w-[440px]" required={field.required} value={typeof value === 'string' ? value : ''}
             onChange={(event: ChangeEvent<HTMLSelectElement>) => onChange(event.currentTarget.value)}>
             {!field.options.includes(value as string) && <option value="" />}
             {field.options.map((option, index) => <option key={option} value={option}>{text.labels?.[index] ?? option}</option>)}
           </OptionSelect>;
         } else {
-          control = <input {...attributes} type="text" required={field.required} value={typeof value === 'string' ? value : ''}
+          control = <Input {...attributes} type="text" className="max-w-[440px]" required={field.required} value={typeof value === 'string' ? value : ''}
             onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.currentTarget.value)} />;
         }
         break;
@@ -456,7 +476,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
 >{text.hint}</p>}
     {control}
     {visibleExamples.length > 0 && (
-      <div className="field-examples" aria-label={ui.examples}>
+      <div className="field-examples w-full max-w-[680px]" aria-label={ui.examples}>
         {visibleExamples.map((ex, index) => {
           const formattedInput = replacePlaceholders(ex.input, formContext?.rootEdited ?? {}, formContext?.fields ?? [], messages);
           const fullInput = `${formContext?.commandPrefix ?? ''}${formattedInput}`;
@@ -681,16 +701,16 @@ function StaticListControl(props: FieldProps & { id: string }) {
       {props.field.required && values.length === 0 && <input required value="" aria-label={ui.emptyCollection} onChange={() => {}} className="visually-hidden" />}
     </div>;
   }
-  return <div id={props.id} className="list-control">
+  return <div id={props.id} className="list-control w-full max-w-[680px]">
     {values.map((value, index) => <div key={rows.current[index].id} className="collection-row">
       {props.field.children ? <Fields fields={props.field.children} value={value as Record<string, unknown>}
         original={originalValues.get(value as object)} path={[...props.path, String(index)]}
         messages={props.messages} missing={props.missing} onChange={next => props.onChange(values.map((entry, at) => at === index ? next : entry))} />
-        : <input aria-label={`${text.description} ${index + 1}`} value={value as string}
+        : <Input aria-label={`${text.description} ${index + 1}`} value={value as string}
           onChange={(event: ChangeEvent<HTMLInputElement>) => { const next = event.currentTarget.value; props.onChange(values.map((entry, at) => at === index ? next : entry)); }} />}
       <button type="button" onClick={() => { rows.current.splice(index, 1); props.onChange(values.filter((_, at) => at !== index)); }}>{ui.removeRow}</button>
     </div>)}
-    {props.field.required && values.length === 0 && <input required value="" aria-label={ui.emptyCollection} onChange={() => {}} />}
+    {props.field.required && values.length === 0 && <input required value="" aria-label={ui.emptyCollection} onChange={() => {}} className="visually-hidden" />}
     <button type="button" onClick={() => {
       const value = props.field.children ? templateDefaults(props.field.children) : '';
       rows.current.push({ id: serial.current++ }); props.onChange([...values, value]);
@@ -730,31 +750,31 @@ function DictControl({ value = {}, onChange, id, required }: { value: Record<str
     }
     onChange(Object.fromEntries(entries));
   }
-  return <div id={id} className="dict-control">
+  return <div id={id} className="dict-control w-full max-w-[680px]">
     {rows.map((row: DictRow, index: number) => {
       const duplicate = rows.some((other: DictRow) => other.id !== row.id && other.key === row.key);
       let parseError: string | undefined;
       try { dictValue(row); } catch (error) { if (!(error instanceof Error)) throw error; parseError = error.message; }
       const change = (changes: Partial<DictRow>) => update(rows.map((entry: DictRow, at: number) => at === index ? { ...row, ...changes } : entry));
       return <div key={row.id} className="collection-row dict-row">
-        <label>{ui.key}<input value={row.key} aria-invalid={duplicate || undefined}
+        <label>{ui.key}<Input value={row.key} aria-invalid={duplicate || undefined}
           ref={(input: HTMLInputElement | null) => { input?.setCustomValidity(duplicate ? ui.duplicateKey : ''); }}
           onChange={(event: ChangeEvent<HTMLInputElement>) => change({ key: event.currentTarget.value })} /></label>
         {duplicate && <p role="alert">{ui.duplicateKey}</p>}
         {row.kind === 'secret' ? <div><span>{isSecretSet(row.stored) || row.stored !== '' ? ui.secretSet : ui.secretUnset}</span>
-          {row.editingSecret ? <input type="password" aria-label={ui.value} autoComplete="new-password"
+          {row.editingSecret ? <Input type="password" mono aria-label={ui.value} autoComplete="new-password"
             onChange={(event: ChangeEvent<HTMLInputElement>) => change({ stored: event.currentTarget.value, text: event.currentTarget.value })} />
             : <button type="button" onClick={() => change({ editingSecret: true })}>{ui.modify}</button>}
         </div> : <>
-          <label>{ui.valueType}<OptionSelect value={row.kind} onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+          <label>{ui.valueType}<OptionSelect className="w-full max-w-[220px]" value={row.kind} onChange={(event: ChangeEvent<HTMLSelectElement>) => {
             const kind = event.currentTarget.value as DictRow['kind'];
             change({ kind, text: kind === 'string' ? '' : kind === 'number' ? '0' : kind === 'boolean' ? 'false' : '{}' });
           }}><option value="string">{ui.stringValue}</option><option value="number">{ui.numberValue}</option>
             <option value="boolean">{ui.booleanValue}</option><option value="json">{ui.jsonValue}</option></OptionSelect></label>
-          <label>{ui.value}{row.kind === 'boolean' ? <OptionSelect value={row.text}
+          <label>{ui.value}{row.kind === 'boolean' ? <OptionSelect className="w-full max-w-[220px]" value={row.text}
             onChange={(event: ChangeEvent<HTMLSelectElement>) => change({ text: event.currentTarget.value })}>
             <option value="true">{ui.trueValue}</option><option value="false">{ui.falseValue}</option></OptionSelect>
-            : <textarea value={row.text} className={row.kind === 'json' ? 'code-editor' : undefined} aria-invalid={!!parseError || undefined}
+            : <Textarea value={row.text} mono={row.kind === 'json'} className={row.kind === 'json' ? 'code-editor' : undefined} aria-invalid={!!parseError || undefined}
               ref={(input: HTMLTextAreaElement | null) => { input?.setCustomValidity(parseError ? row.kind === 'number' ? ui.invalidNumber : ui.invalidJSON : ''); }}
               onChange={(event: ChangeEvent<HTMLTextAreaElement>) => change({ text: event.currentTarget.value })} />}</label>
           {parseError && <p role="alert">{row.kind === 'number' ? ui.invalidNumber : ui.invalidJSON} <code>{parseError}</code></p>}
@@ -762,7 +782,7 @@ function DictControl({ value = {}, onChange, id, required }: { value: Record<str
         <button type="button" onClick={() => update(rows.filter((entry: DictRow) => entry.id !== row.id))}>{ui.removeRow}</button>
       </div>;
     })}
-    {required && rows.length === 0 && <input required value="" aria-label={ui.emptyCollection} onChange={() => {}} />}
+    {required && rows.length === 0 && <input required value="" aria-label={ui.emptyCollection} onChange={() => {}} className="visually-hidden" />}
     <button type="button" onClick={() => {
       let key = ''; while (rows.some((row: DictRow) => row.key === key)) key += '_';
       update([...rows, dictRow(key, '', serial.current++)]);
@@ -818,7 +838,7 @@ function TemplateControl(props: FieldProps & { id: string }) {
     const text = template && templateText(props.messages, template);
     const rowPath = many ? [...props.path, String(index)] : props.path;
     return <>
-      <OptionSelect id={many ? undefined : props.id} aria-label={fieldText(props.messages, props.field).description}
+      <OptionSelect id={many ? undefined : props.id} className="w-full max-w-[440px]" aria-label={fieldText(props.messages, props.field).description}
         required={many || props.field.required} value={template?.key ?? ''}
         onChange={(event: ChangeEvent<HTMLSelectElement>) => {
           const chosen = (props.field.templates ?? []).find(candidate => candidate.key === event.currentTarget.value);
@@ -836,7 +856,7 @@ function TemplateControl(props: FieldProps & { id: string }) {
   }
   if (!many) return editor(values[0], 0);
   const missingIn = (index: number) => props.missing.some(path => path.startsWith(valuePath([...props.path, String(index)]) + '/'));
-  return <div id={props.id} className="template-list">
+  return <div id={props.id} className="template-list w-full max-w-[680px]">
     {values.map((value, index) => {
       const template = selection(value);
       const text = template && templateText(props.messages, template);
@@ -850,7 +870,7 @@ function TemplateControl(props: FieldProps & { id: string }) {
         <button type="button" onClick={() => { rows.current.splice(index, 1); props.onChange(values.filter((_, at) => at !== index)); }}>{ui.removeRow}</button>
       </div>;
     })}
-    {props.field.required && values.length === 0 && <input required value="" aria-label={ui.emptyCollection} onChange={() => {}} />}
+    {props.field.required && values.length === 0 && <input required value="" aria-label={ui.emptyCollection} onChange={() => {}} className="visually-hidden" />}
     <button type="button" onClick={() => { rows.current.push({ id: serial.current++ }); props.onChange([...values, {}]); }}>{ui.addRow}</button>
   </div>;
 }

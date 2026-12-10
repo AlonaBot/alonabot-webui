@@ -11,7 +11,7 @@ import {
   parseProviders,
   providerDefaults,
   type ConfiguredProvider,
-} from '../../pages/modelConfig';
+} from './modelConfig';
 import { fieldsFromSchema } from '../../schema/model';
 import { isSecretSet, MissingSecretsError } from '../../schema/patch';
 import { Alert } from '../../ui/Alert';

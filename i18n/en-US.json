@@ -1164,6 +1164,12 @@
     "deleteUserTitle": "Delete user",
     "deleteUserDesc": "Remove \"{name}\" from the user directory, and revoke any admin role or deny block currently assigned to them. The user will reappear if they send new messages.",
     "userDeleted": "User deleted",
-    "pendingDiscarded": "Pending changes discarded"
+    "pendingDiscarded": "Pending changes discarded",
+    "toolStatusDefault": "Default",
+    "toolStatusInherited": "Inherited",
+    "toolStatusOverridden": "Overridden",
+    "toolStatusUndeclared": "Undeclared",
+    "toolDefaultUndeclared": "Undeclared / offline",
+    "toolFilterUndeclared": "Undeclared"
   }
 }

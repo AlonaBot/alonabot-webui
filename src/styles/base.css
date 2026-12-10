@@ -109,53 +109,6 @@
   border: 0;
 }
 
-/* Alona 清透玻璃面板工具类 */
-.alona-glass {
-  background: var(--color-glass-surface);
-  border: 1px solid var(--color-glass-border);
-  backdrop-filter: blur(14px) saturate(135%);
-  -webkit-backdrop-filter: blur(14px) saturate(135%);
-  box-shadow: var(--shadow-card);
-}
-
-.alona-glass-elevated {
-  background: var(--color-glass-elevated);
-  border: 1px solid var(--color-glass-border);
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
-  box-shadow: var(--shadow-dialog);
-}
-
-/* 通用单行文本输入框 */
-.alona-input {
-  width: 100%;
-  min-width: 0;
-  height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  color: var(--color-ink);
-  font-size: var(--text-sm);
-  outline: none;
-  transition: border-color var(--dur-fast), background-color var(--dur-fast), box-shadow var(--dur-fast);
-}
-
-.alona-input::placeholder {
-  color: var(--color-ink-muted);
-}
-
-.alona-input:focus {
-  border-color: var(--color-accent);
-  background: var(--color-surface);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent);
-}
-
-.alona-input:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
 /* 骨架屏占位块扫光动画 */
 @keyframes alona-shimmer {
   0% {
@@ -166,20 +119,168 @@
   }
 }
 
-.alona-skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--color-surface-2) 25%,
-    color-mix(in srgb, var(--color-line) 55%, var(--color-surface)) 50%,
-    var(--color-surface-2) 75%
-  );
-  background-size: 200% 100%;
-  animation: alona-shimmer 1.6s ease-in-out infinite;
-}
+/* 归入 components 层，确保 Tailwind utilities（如 w-* / max-w-*）始终可覆盖组件默认样式 */
+@layer components {
+  /* Alona 清透玻璃面板工具类 */
+  .alona-glass {
+    background: var(--color-glass-surface);
+    border: 1px solid var(--color-glass-border);
+    backdrop-filter: blur(14px) saturate(135%);
+    -webkit-backdrop-filter: blur(14px) saturate(135%);
+    box-shadow: var(--shadow-card);
+  }
 
-@media (prefers-reduced-motion: reduce) {
-  .alona-skeleton {
-    animation: none;
+  .alona-glass-elevated {
+    background: var(--color-glass-elevated);
+    border: 1px solid var(--color-glass-border);
+    backdrop-filter: blur(18px) saturate(145%);
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    box-shadow: var(--shadow-dialog);
+  }
+
+  /* 通用单行文本输入框 */
+  .alona-input {
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
     background: var(--color-surface-2);
+    color: var(--color-ink);
+    font-size: var(--text-sm);
+    outline: none;
+    transition: border-color var(--dur-fast), background-color var(--dur-fast), box-shadow var(--dur-fast);
+  }
+
+  .alona-input::placeholder {
+    color: var(--color-ink-muted);
+  }
+
+  .alona-input:focus {
+    border-color: var(--color-accent);
+    background: var(--color-surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent);
+  }
+
+  .alona-input:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  /* 自定义滑块原生 range 覆盖层（轨道由外层绘制，此处仅定制手柄与焦点环） */
+  .alona-slider-input {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .alona-slider-input::-webkit-slider-runnable-track {
+    height: 6px;
+    background: transparent;
+    border: 0;
+  }
+
+  .alona-slider-input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -6px;
+    border-radius: 999px;
+    border: 2px solid var(--color-accent);
+    background: var(--color-surface);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.22);
+    transition: transform var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast);
+  }
+
+  .alona-slider-input:hover:not(:disabled)::-webkit-slider-thumb {
+    transform: scale(1.08);
+    border-color: var(--color-accent-strong);
+  }
+
+  .alona-slider-input:focus-visible::-webkit-slider-thumb {
+    border-color: var(--color-accent-strong);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 26%, transparent);
+  }
+
+  .alona-slider-input::-moz-range-track {
+    height: 6px;
+    background: transparent;
+    border: 0;
+  }
+
+  .alona-slider-input::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    border: 2px solid var(--color-accent);
+    background: var(--color-surface);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.22);
+    transition: transform var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast);
+  }
+
+  .alona-slider-input:hover:not(:disabled)::-moz-range-thumb {
+    transform: scale(1.08);
+    border-color: var(--color-accent-strong);
+  }
+
+  .alona-slider-input:focus-visible::-moz-range-thumb {
+    border-color: var(--color-accent-strong);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 26%, transparent);
+  }
+
+  .alona-skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--color-surface-2) 25%,
+      color-mix(in srgb, var(--color-line) 55%, var(--color-surface)) 50%,
+      var(--color-surface-2) 75%
+    );
+    background-size: 200% 100%;
+    animation: alona-shimmer 1.6s ease-in-out infinite;
+  }
+
+  /* 暗底终端专用骨架占位条：低对比冷灰半透明扫光，适配 #0C1322 终端背景 */
+  .alona-skeleton-console {
+    background: linear-gradient(
+      90deg,
+      rgba(148, 163, 184, 0.1) 25%,
+      rgba(148, 163, 184, 0.2) 50%,
+      rgba(148, 163, 184, 0.1) 75%
+    );
+    background-size: 200% 100%;
+    animation: alona-shimmer 1.8s ease-in-out infinite;
+  }
+
+  .alona-skeleton-console-accent {
+    background: linear-gradient(
+      90deg,
+      rgba(34, 184, 207, 0.12) 25%,
+      rgba(34, 184, 207, 0.22) 50%,
+      rgba(34, 184, 207, 0.12) 75%
+    );
+    background-size: 200% 100%;
+    animation: alona-shimmer 1.8s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .alona-skeleton {
+      animation: none;
+      background: var(--color-surface-2);
+    }
+
+    .alona-skeleton-console {
+      animation: none;
+      background: rgba(148, 163, 184, 0.13);
+    }
+
+    .alona-skeleton-console-accent {
+      animation: none;
+      background: rgba(34, 184, 207, 0.15);
+    }
   }
 }

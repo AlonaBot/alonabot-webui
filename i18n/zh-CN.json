@@ -1164,6 +1164,12 @@
     "deleteUserTitle": "删除用户",
     "deleteUserDesc": "从用户目录移除「{name}」，若其为管理员或已被禁止将同步撤销对应身份与限制。该用户后续发送消息后会重新被收录。",
     "userDeleted": "已删除用户",
-    "pendingDiscarded": "已放弃待生效配置"
+    "pendingDiscarded": "已放弃待生效配置",
+    "toolStatusDefault": "默认",
+    "toolStatusInherited": "继承全局",
+    "toolStatusOverridden": "已覆盖",
+    "toolStatusUndeclared": "未声明",
+    "toolDefaultUndeclared": "未声明 / 离线",
+    "toolFilterUndeclared": "未声明"
   }
 }

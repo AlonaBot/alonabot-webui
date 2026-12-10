@@ -22,6 +22,10 @@
     "enabled": true,
     "rules": {
       "preset": "none",
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error"
+      },
       "suspicious": {
         "noExplicitAny": "error",
         "noVar": "error",

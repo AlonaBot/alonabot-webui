@@ -4,7 +4,7 @@ import { packageIconURL, type Package } from '../../api/packages';
 import { formatMemoryBytes, formatUptime, isComponentSleeping, type ComponentTelemetry } from '../../api/telemetry';
 import { MiniSparkline } from '../../components/charts/MiniSparkline';
 import { useUI } from '../../i18n/UI';
-import { hasPackageProblem } from '../../pages/packageState';
+import { hasPackageProblem } from './packageState';
 import { useInspector } from '../../shell/inspector';
 import { navigate } from '../../shell/router';
 import { Button } from '../../ui/Button';

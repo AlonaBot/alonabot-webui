@@ -173,6 +173,10 @@
     margin-bottom: 6px;
   }
 
+  .config-field > .field-heading {
+    max-width: 680px;
+  }
+
   .field-heading > label {
     font-size: 13px;
     font-weight: 600;
@@ -218,9 +222,9 @@
     font-size: 12px;
   }
 
-  .config-field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  .config-field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.visually-hidden),
   .config-field textarea,
-  .config-group input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  .config-group input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.visually-hidden),
   .config-group textarea {
     width: 100%;
     min-width: 0;
@@ -234,9 +238,9 @@
     transition: border-color var(--dur-fast), background-color var(--dur-fast), box-shadow var(--dur-fast);
   }
 
-  .config-field input:focus,
+  .config-field input:not([type="range"]):focus,
   .config-field textarea:focus,
-  .config-group input:focus,
+  .config-group input:not([type="range"]):focus,
   .config-group textarea:focus {
     outline: none;
     border-color: var(--color-accent);
@@ -255,15 +259,8 @@
     font-size: 12.5px;
   }
 
-  .secret-control,
-  .number-control {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
   .secret-control {
+    display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
@@ -402,11 +399,6 @@
   .example-image-alt {
     font-size: 12px;
     color: var(--color-ink-muted);
-  }
-
-  .number-control input {
-    flex: 1;
-    min-width: 160px;
   }
 
   .collection-row {
@@ -594,245 +586,7 @@
     background: transparent;
   }
 
-  /* 插件详情页 */
-  .plugin-detail-page {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-  }
-
-  .plugin-detail-header {
-    background: var(--color-glass-surface);
-    border: 1px solid var(--color-glass-border);
-    backdrop-filter: blur(18px);
-    border-radius: var(--radius-lg);
-    padding: 20px 24px;
-    box-shadow: var(--shadow-card);
-  }
-
-  .detail-breadcrumb-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 12px;
-    font-size: 12px;
-    color: var(--color-ink-muted);
-  }
-
-  .detail-breadcrumb-link {
-    color: var(--color-accent);
-    text-decoration: none;
-    font-weight: 500;
-  }
-
-  .detail-title-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-
-  .detail-icon-box {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 54px;
-    height: 54px;
-    border-radius: 16px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface-2);
-    overflow: hidden;
-    flex-shrink: 0;
-  }
-
-  .detail-icon-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .detail-title-info {
-    flex: 1;
-    min-width: 200px;
-  }
-
-  .detail-name-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .detail-title {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-
-  .detail-source-badge {
-    display: inline-block;
-    margin-top: 4px;
-    font-size: 12px;
-    color: var(--color-ink-muted);
-  }
-
-  .detail-description {
-    margin: 6px 0 0;
-    font-size: 13px;
-    color: var(--color-ink-muted);
-  }
-
-  .detail-actions-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .detail-icon-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border: 1px solid var(--color-line);
-    border-radius: 10px;
-    background: var(--color-surface);
-    color: var(--color-ink);
-    transition: all var(--dur-fast);
-  }
-
-  .detail-icon-button:hover {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-
-  .pkg-status-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 600;
-    background: var(--color-surface-2);
-    color: var(--color-ink-muted);
-  }
-
-  .pkg-status-badge.is-running {
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-    color: var(--color-success);
-  }
-
-  .pkg-status-badge.is-degraded {
-    background: color-mix(in srgb, var(--color-danger) 14%, transparent);
-    color: var(--color-danger);
-  }
-
-  .pkg-status-badge.is-transition {
-    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-    color: var(--color-warning-ink);
-  }
-
-  .pkg-status-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: currentColor;
-  }
-
-  .detail-tabs {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    padding-bottom: 4px;
-    border-bottom: 1px solid var(--color-line);
-  }
-
-  .detail-tab-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    flex-shrink: 0;
-    padding: 9px 14px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--color-ink-muted);
-    font-size: 13.5px;
-    font-weight: 500;
-    transition: color var(--dur-fast), border-color var(--dur-fast);
-  }
-
-  .detail-tab-button.is-active {
-    color: var(--color-accent-strong);
-    border-bottom-color: var(--color-accent);
-    font-weight: 600;
-  }
-
-  .detail-tab-content {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .advanced-tab-pane,
-  .versions-tab-pane {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .advanced-card,
-  .current-version-card,
-  .generations-list-container,
-  .generations-empty-card,
-  .profile-section-card,
-  .permissions-card,
-  .users-card {
-    background: var(--color-glass-surface);
-    border: 1px solid var(--color-glass-border);
-    backdrop-filter: blur(18px);
-    border-radius: var(--radius-lg);
-    padding: 20px;
-    box-shadow: var(--shadow-card);
-  }
-
-  .advanced-card.is-danger-card {
-    border-color: color-mix(in srgb, var(--color-danger) 35%, var(--color-glass-border));
-  }
-
-  .advanced-card-title {
-    margin: 0 0 12px;
-    font-size: 15px;
-    font-weight: 700;
-  }
-
-  .advanced-card-title.is-danger {
-    color: var(--color-danger);
-  }
-
-  .generations-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12.5px;
-  }
-
-  .generations-table th,
-  .generations-table td {
-    padding: 10px 12px;
-    text-align: left;
-    border-bottom: 1px solid var(--color-line);
-  }
-
-  .generations-table th {
-    color: var(--color-ink-muted);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-
-  /* 通用下拉菜单（legacy Radix 菜单仍使用的类名） */
+  /* 通用下拉菜单（移动端日志工具栏 Radix 菜单使用） */
   .dropdown-menu-content {
     z-index: var(--z-popover);
     min-width: 184px;
@@ -859,54 +613,6 @@
   .dropdown-menu-item[data-highlighted] {
     background: var(--color-accent-soft);
     color: var(--color-accent-strong);
-  }
-
-  .dropdown-menu-item.is-danger {
-    color: var(--color-danger);
-  }
-
-  .dropdown-menu-separator {
-    height: 1px;
-    margin: 4px 0;
-    background: var(--color-line);
-  }
-
-  .dialog-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-top: 18px;
-  }
-
-  .dialog-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 36px;
-    padding: 0 14px;
-    border-radius: 10px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface);
-    color: var(--color-ink);
-    font-size: 13px;
-    font-weight: 500;
-  }
-
-  .dialog-button.is-primary {
-    border-color: transparent;
-    background: var(--color-accent);
-    color: #FFFFFF;
-    font-weight: 600;
-  }
-
-  :root[data-theme="dark"] .dialog-button.is-primary {
-    color: #0B1322;
-  }
-
-  .dialog-button.is-danger {
-    border-color: color-mix(in srgb, var(--color-danger) 35%, transparent);
-    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-    color: var(--color-danger);
   }
 
   /* 精密日志终端页面 */
@@ -951,7 +657,7 @@
   }
 
   .logs-loading {
-    padding: 16px;
+    padding: 2px 0;
   }
 
   .logs-record-list {
@@ -1290,123 +996,59 @@
     display: none;
   }
 
-  /* Time range & Data view pill tabs */
-  .time-range-pills {
-    display: inline-flex;
-    gap: 4px;
-    padding: 4px;
-    border-radius: 999px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface-2);
-    margin-bottom: 12px;
-  }
-
-  .time-range-pill {
-    padding: 5px 12px;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--color-ink-muted);
-    font-size: 12.5px;
-    font-weight: 500;
-  }
-
-  .time-range-pill.is-active {
-    background: var(--color-surface);
-    color: var(--color-accent-strong);
-    font-weight: 600;
-    box-shadow: 0 1px 3px rgba(24, 23, 21, 0.14);
-  }
-
-  /* Profiles & Permissions & Users 通用容器 */
-  .profiles-page,
-  .permissions-page,
-  .users-page {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .profile-selector-trigger {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 36px;
-    padding: 0 14px;
-    border-radius: 999px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface);
-    color: var(--color-ink);
-    font-size: 13.5px;
-    font-weight: 600;
-  }
-
-  /* Markdown 内容排版（同时兼容 Markdown.tsx 的 .markdown-content 与 .markdown-body） */
-  .markdown-content,
-  .markdown-body {
+  /* Markdown 内容排版（供 Markdown.tsx 的 .markdown-content 使用） */
+  .markdown-content {
     font-size: 13.5px;
     line-height: 1.65;
     color: var(--color-ink);
   }
 
-  .markdown-content > :first-child,
-  .markdown-body > :first-child {
+  .markdown-content > :first-child {
     margin-top: 0;
   }
 
-  .markdown-content > :last-child,
-  .markdown-body > :last-child {
+  .markdown-content > :last-child {
     margin-bottom: 0;
   }
 
   .markdown-content h1,
   .markdown-content h2,
-  .markdown-content h3,
-  .markdown-body h1,
-  .markdown-body h2,
-  .markdown-body h3 {
+  .markdown-content h3 {
     margin: 14px 0 6px;
     font-size: 13.5px;
     font-weight: 700;
     color: var(--color-ink);
   }
 
-  .markdown-content p,
-  .markdown-body p {
+  .markdown-content p {
     margin: 6px 0;
     color: var(--color-ink);
   }
 
   .markdown-content ul,
-  .markdown-content ol,
-  .markdown-body ul,
-  .markdown-body ol {
+  .markdown-content ol {
     margin: 4px 0;
     padding-left: 18px;
     list-style: disc;
   }
 
-  .markdown-content li,
-  .markdown-body li {
+  .markdown-content li {
     margin: 3px 0;
     color: var(--color-ink);
   }
 
-  .markdown-content strong,
-  .markdown-body strong {
+  .markdown-content strong {
     font-weight: 600;
     color: var(--color-ink);
   }
 
-  .markdown-content a,
-  .markdown-body a {
+  .markdown-content a {
     color: var(--color-accent-strong);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
 
-  .markdown-content code,
-  .markdown-body code {
+  .markdown-content code {
     padding: 1px 6px;
     border-radius: 6px;
     background: var(--color-surface-2);
@@ -1414,8 +1056,7 @@
     font-size: 12px;
   }
 
-  .markdown-content pre,
-  .markdown-body pre {
+  .markdown-content pre {
     margin: 8px 0;
     padding: 12px;
     border-radius: 10px;
@@ -1424,8 +1065,7 @@
     overflow: auto;
   }
 
-  .markdown-content pre code,
-  .markdown-body pre code {
+  .markdown-content pre code {
     padding: 0;
     background: transparent;
     color: inherit;

@@ -14,7 +14,7 @@ import { BrandMark } from '../ui/BrandMark';
 import { Button } from '../ui/Button';
 import { Checkbox } from '../ui/Checkbox';
 import { Dialog } from '../ui/Dialog';
-import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui/Menu';
+import { Menu, MenuItem, MenuLabel } from '../ui/Menu';
 import { Tooltip } from '../ui/Tooltip';
 import { AboutDialog } from './AboutDialog';
 import { CoreStatusPill } from './CoreStatusPill';

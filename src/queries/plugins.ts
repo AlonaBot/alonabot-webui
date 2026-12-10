@@ -2,7 +2,7 @@ import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { listInstances } from '../api/instances';
 import type { Package } from '../api/packages';
 import { getLatestRelease, getStatistics, getStore, type StatisticsRange, type StoreQueryInput } from '../api/webui';
-import { repository } from '../pages/versions';
+import { repository } from '../features/plugins/versions';
 
 /** 小时统计；总览与插件卡片的活跃度共用，每分钟后台刷新一次。 */
 export function useStatistics(range: StatisticsRange) {

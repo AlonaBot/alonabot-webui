@@ -203,7 +203,7 @@ func (s *Session) Call(ctx context.Context, req Request) (Response, error) {
 - 「Core 状态库不写 SQL」只约束 Core。WebUI 后台经 `sdk/sqlitedb` 使用受管 SQLite，表结构维护在 `internal/admin/schema.sql`。
 - 「测试提交规则」中 `contracts/wirespec_test.go`、`sdk/` 与 `internal/core/supervisor/` 的条目只约束 Core。本仓提交的测试：目前没有提交的 Go 测试；前端纯函数测试写在 `*.local.test.ts(x)`，不提交。
 - 可调参数、协议与 SDK 接口由 Core 定义，本仓只使用，不另起别名或常量副本。
-- 公开入口是 `admin.go`，实现位于 `internal/admin/`，保留公共导入路径。`src/` 是 React 前端（路由在 `src/routes.tsx`，外壳与主题在 `src/shell/`、`src/theme/`）；`i18n/` 是界面文案；`internal/admin/schema.sql` 是后台受管 SQLite 的表结构。
+- 公开入口是 `admin.go`，实现位于 `internal/admin/`，保留公共导入路径。`src/` 是 React 前端（页面与领域模块统一归位于 `src/features/<domain>/`，设计系统原语在 `src/ui/`，路由在 `src/routes.tsx`，外壳与主题在 `src/shell/`、`src/theme/`）；`i18n/` 是界面文案；`internal/admin/schema.sql` 是后台受管 SQLite 的表结构。
 - 前端沿用现有 TypeScript 与组件结构；界面文案全部经 `i18n/` 提供，不在组件里写死中英文。纯函数测试写在 `*.local.test.ts`、`*.local.test.tsx`，CI 不跑前端测试。
 - 前端代码（`src/`、`fixtures/`、`index.html`、`vite.config.ts` 与 `.ts`/`.tsx`/`.css` 文件）遵循 [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html) 和 [Google HTML/CSS Style Guide](https://google.github.io/styleguide/htmlcssguide.html)，本文与其冲突时以本文为准：
   - 保持 `tsconfig.json` 的 `strict` 与 `verbatimModuleSyntax`，类型导入写 `import type`。
