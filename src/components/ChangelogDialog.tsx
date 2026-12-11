@@ -5,7 +5,7 @@ import { getPackageChangelog } from '../api/packages';
 import { getLatestRelease, getSeenVersion, setSeenVersion, type LatestRelease } from '../api/webui';
 import chinese from '../../i18n/zh-CN.json';
 import { useUI } from '../i18n/UI';
-import { compareVersions, unreadEntries } from '../pages/versions';
+import { compareVersions, unreadEntries } from '../features/plugins/versions';
 import { Dialog as SharedDialog } from '../ui/Dialog';
 import { Skeleton } from '../ui/EmptyState';
 import { Markdown, safeLink } from './Markdown';

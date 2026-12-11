@@ -32,7 +32,7 @@ import {
 } from '../../api/lifecycle';
 import type { LatestRelease } from '../../api/webui';
 import { useUI } from '../../i18n/UI';
-import { compareVersions } from '../../pages/versions';
+import { compareVersions } from '../plugins/versions';
 import { Alert } from '../../ui/Alert';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';

@@ -10,7 +10,7 @@ import { discoverAgentModels } from '../../api/agent';
 import type { ConfigSnapshot } from '../../api/config';
 import { useUI } from '../../i18n/UI';
 import { fieldsFromSchema } from '../../schema/model';
-import { buildReplaceModelsPatch, checkModelReferences, editingConfig, inferModelType, modelSchema, parseModels, type ConfiguredProvider, type ModelType } from '../../pages/modelConfig';
+import { buildReplaceModelsPatch, checkModelReferences, editingConfig, inferModelType, modelSchema, parseModels, type ConfiguredProvider, type ModelType } from './modelConfig';
 
 type Choice = { id: string; type: ModelType };
 type Props = {

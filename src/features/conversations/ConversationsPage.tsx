@@ -19,8 +19,8 @@ import {
 import { getProfileAssignments, listProfiles } from '../../api/profiles';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
-import { conversationRows, removeConversation, type ConversationRow } from '../../pages/conversationState';
-import { profileColorToken } from '../../pages/profileColors';
+import { conversationRows, removeConversation, type ConversationRow } from './conversationState';
+import { profileColorToken } from '../profiles/profileColors';
 import { installed, usePackages } from '../../queries/packages';
 import { navigate } from '../../shell/router';
 import { useUISettings } from '../../shell/settings';

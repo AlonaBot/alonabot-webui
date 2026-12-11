@@ -10,7 +10,7 @@ import {
   parseProviders,
   type ConfiguredModel,
   type ModelType,
-} from '../../pages/modelConfig';
+} from './modelConfig';
 import { Alert } from '../../ui/Alert';
 import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';

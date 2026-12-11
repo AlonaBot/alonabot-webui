@@ -82,8 +82,8 @@
   color-scheme: normal;
 }
 /* 适配器表单仍由 ConfigForm 渲染，这里让它的输入框与对话框其余字段一样用浅底样式。 */
-.schema :global(:is(input:not([type=checkbox]):not([type=radio]), select, textarea)) { height: auto; min-height: 40px; padding: 10px 12px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface-2); font-size: var(--text-sm); }
-.schema :global(:is(input, select, textarea):focus) { border-color: var(--color-accent); background: var(--color-surface); outline: none; }
+.schema :global(:is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea)) { height: auto; min-height: 40px; padding: 10px 12px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface-2); font-size: var(--text-sm); }
+.schema :global(:is(input:not([type=range]), select, textarea):focus) { border-color: var(--color-accent); background: var(--color-surface); outline: none; }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: var(--text-xs); color: var(--color-ink-muted); }
 .field > span { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
 .field small { color: var(--color-ink-muted); }

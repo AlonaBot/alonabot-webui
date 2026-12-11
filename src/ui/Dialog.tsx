@@ -1,10 +1,11 @@
-import type { JSX, ReactNode, RefObject } from 'react';
+import { useState, type JSX, type ReactNode, type RefObject } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { X } from 'lucide-react';
 import { useUI } from '../i18n/UI';
 import { cn } from '../lib/cn';
 import { Button } from './Button';
+import { toast } from './toast';
 
 const sizeClasses: Record<'sm' | 'md' | 'lg' | 'xl', string> = {
   sm: 'max-w-[420px]',
@@ -174,5 +175,57 @@ export function ConfirmDialog({
     >
       {children}
     </Dialog>
+  );
+}
+
+export interface ActionDialogProps {
+  title: ReactNode;
+  children: ReactNode;
+  onClose: () => void;
+  onConfirm: () => Promise<void | boolean>;
+  confirmLabel?: ReactNode;
+  tone?: 'default' | 'danger';
+}
+
+/**
+ * ActionDialog 渲染带异步确认操作的对话框。
+ *
+ * onConfirm 返回 false 表示已转入后续确认流程并保持打开；抛错时以 toast 提示并保持打开以便重试。
+ */
+export function ActionDialog({
+  title,
+  children,
+  onClose,
+  onConfirm,
+  confirmLabel,
+  tone = 'default',
+}: ActionDialogProps): JSX.Element {
+  const [busy, setBusy] = useState(false);
+
+  const confirm = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      if ((await onConfirm()) !== false) onClose();
+    } catch (error) {
+      toast.error(error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={open => {
+        if (!open && !busy) onClose();
+      }}
+      title={title}
+      confirmLabel={confirmLabel}
+      tone={tone}
+      pending={busy}
+      onConfirm={() => void confirm()}
+    >
+      {children}
+    </ConfirmDialog>
   );
 }

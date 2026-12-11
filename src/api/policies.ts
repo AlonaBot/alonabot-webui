@@ -34,7 +34,11 @@ export type PluginPolicies = {
   invalid_names: InvalidCommandName[];
 };
 
-export type ToolPolicyValue = 'allow' | 'confirm' | 'deny' | 'inherit';
+export type EffectiveToolPolicy = 'allow' | 'confirm' | 'deny';
+
+export type ToolPolicyValue = EffectiveToolPolicy | 'inherit';
+
+export type ToolDefaultPolicyValue = EffectiveToolPolicy | 'unknown' | 'inherit' | '';
 
 export type ToolIdentity = 'tool' | 'operation';
 
@@ -42,7 +46,7 @@ export interface ToolPolicy {
   plugin_id: string;
   service: string;
   identities: ToolIdentity[];
-  default: ToolPolicyValue;
+  default: ToolDefaultPolicyValue;
   override: ToolPolicyValue;
   effect: 'read_only' | 'write' | 'destructive' | 'unspecified';
 }

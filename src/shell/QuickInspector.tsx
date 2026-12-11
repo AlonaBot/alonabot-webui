@@ -7,8 +7,8 @@ import { formatMemoryBytes, formatUptime, getCoreTelemetry, isComponentSleeping 
 import { MiniSparkline } from '../components/charts/MiniSparkline';
 import { useUI } from '../i18n/UI';
 import { useLiveUptime } from '../lib/useLiveUptime';
-import { hasPackageProblem } from '../pages/packageState';
-import { PluginConfigPanel } from '../pages/PluginConfigPanel';
+import { hasPackageProblem } from '../features/plugins/packageState';
+import { PluginConfigPanel } from '../features/plugins/PluginConfigPanel';
 import { packageName } from '../features/plugins/usePackageActions';
 import { installed, usePackages } from '../queries/packages';
 import { useStatistics } from '../queries/plugins';

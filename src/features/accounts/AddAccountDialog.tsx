@@ -6,7 +6,7 @@ import { assignInstanceProfile, listProfiles } from '../../api/profiles';
 import { createInstance, getInstanceSchema } from '../../api/instances';
 import type { Package } from '../../api/packages';
 import { ConfigForm, schemaDefaults } from '../../components/ConfigForm';
-import { applyMergePatch } from '../../pages/pluginConfig';
+import { applyMergePatch } from '../plugins/pluginConfig';
 import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
