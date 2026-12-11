@@ -1,7 +1,7 @@
 # 官方管理界面的进程与静态资源声明。
 id: alonabot-webui-admin
 name: AlonaBot WebUI
-version: 0.5.0
+version: 0.5.1
 author: AlonaBot
 role: webui
 description: Official AlonaBot admin console for components, store, accounts, models, profiles, permissions, live logs, and telemetry.
