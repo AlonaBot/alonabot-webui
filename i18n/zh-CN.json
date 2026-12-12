@@ -1170,6 +1170,22 @@
     "toolStatusOverridden": "已覆盖",
     "toolStatusUndeclared": "未声明",
     "toolDefaultUndeclared": "未声明 / 离线",
-    "toolFilterUndeclared": "未声明"
+    "toolFilterUndeclared": "未声明",
+    "webSearch": "网页搜索",
+    "webSearchDescription": "让 AI Agent 获取实时网页信息。",
+    "webSearchNotInstalled": "安装官方网页搜索插件后配置此能力。",
+    "installWebSearch": "从源码安装",
+    "webSearchComponentDisabled": "网页搜索插件尚未启用。",
+    "enableWebSearchPlugin": "启用插件",
+    "webSearchProfileDisabled": "此配置文件已禁用网页搜索插件。",
+    "enableWebSearchProfile": "在此配置文件启用",
+    "webSearchGlobalDescription": "API Key 和 SearXNG 连接在默认插件配置中统一维护。",
+    "manageWebSearchGlobals": "管理全局连接",
+    "noAPIKeys": "尚未配置 API Key",
+    "editAPIKeys": "编辑 Key",
+    "addAPIKey": "添加 Key",
+    "apiKeyRequired": "请填写每个 Key，或删除空行。",
+    "apiKeyNumber": "API Key {number}",
+    "removeAPIKeyNumber": "删除 API Key {number}"
   }
 }

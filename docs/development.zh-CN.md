@@ -79,3 +79,5 @@ Core 管理请求从 `/api/v1/` 迁到 `/api/v2/`，认证继续使用 `/api/aut
 本仓当前没有 `go:generate` 入口。CI 按改动路径选择前端、Go 与组件检查；纯文档只运行 Repository 提交范围空白检查。文档变更另核对链接，GitHub 配置核对 YAML 与脚本；本地执行 `git diff --check`。贡献与测试提交范围见 [CONTRIBUTING.zh-CN.md](../CONTRIBUTING.zh-CN.md)。
 
 现有 GORM 依赖使用 `go.mod` 固定的上游正式版本。
+
+官方网页搜索插件在「配置文件 → AI」提供便捷配置入口，与插件配置页共用配置。默认配置管理提供商连接和 secret Key 列表，其他配置文件覆盖启用、提供商、引用和重试次数。单字段 secret 列表在编辑前一次二次认证读取原始路径的旧值，再整体提交；配置冲突清理该列表的明文编辑状态，保留其他草稿字段。

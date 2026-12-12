@@ -1170,6 +1170,22 @@
     "toolStatusOverridden": "Overridden",
     "toolStatusUndeclared": "Undeclared",
     "toolDefaultUndeclared": "Undeclared / offline",
-    "toolFilterUndeclared": "Undeclared"
+    "toolFilterUndeclared": "Undeclared",
+    "webSearch": "Web search",
+    "webSearchDescription": "Give the AI agent access to current web information.",
+    "webSearchNotInstalled": "Install the official web search plugin to configure this capability.",
+    "installWebSearch": "Install from source",
+    "webSearchComponentDisabled": "The web search plugin is disabled.",
+    "enableWebSearchPlugin": "Enable plugin",
+    "webSearchProfileDisabled": "The plugin is disabled in this profile.",
+    "enableWebSearchProfile": "Enable in this profile",
+    "webSearchGlobalDescription": "API keys and the SearXNG connection are managed in the default plugin configuration.",
+    "manageWebSearchGlobals": "Manage global connection",
+    "noAPIKeys": "No API keys configured",
+    "editAPIKeys": "Edit keys",
+    "addAPIKey": "Add key",
+    "apiKeyRequired": "Enter a value for every key, or remove the empty row.",
+    "apiKeyNumber": "API key {number}",
+    "removeAPIKeyNumber": "Remove API key {number}"
   }
 }

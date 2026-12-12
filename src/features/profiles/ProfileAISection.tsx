@@ -15,6 +15,7 @@ import { Switch } from '../../ui/Switch';
 import { parseModels } from '../models/modelConfig';
 import { ProfileConfigEditor } from '../plugins/PluginConfigPanel';
 import { ProfileToolsPanel } from './ProfileToolsPanel';
+import { WebSearchPanel, webSearchPluginID } from './WebSearchPanel';
 
 const AI_FIELD_NAMES = ['chat_model', 'image_caption_model', 'default_persona', 'triggers', 'wake_words', 'member_sessions', 'compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt', 'tool_search'];
 
@@ -51,6 +52,8 @@ export function ProfileAISection({
           />
         )}
       />
+      <WebSearchPanel profileID={profileID} component={packages.find(component => component.ID === webSearchPluginID && !component.Uninstalled)}
+        plugin={plugins.find(plugin => plugin.plugin_id === webSearchPluginID)} onChanged={onChanged} />
     </div>
   );
 }
