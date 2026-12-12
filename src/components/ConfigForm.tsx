@@ -35,6 +35,7 @@ import {
   type ConfigOutlineEntry,
 } from './ConfigOutlineRail';
 import styles from './ConfigForm.module.css';
+import { SecretListControl } from './SecretListControl';
 
 const COMPACT_SEARCH_THRESHOLD = 6;
 const DEFAULT_PREVIEW_MAX_LEN = 24;
@@ -58,6 +59,8 @@ export type ConfigFormProps = {
   commandPrefix?: string;
   onDiscard?: () => void;
   onReveal?: (path: string[]) => Promise<string>;
+  onRevealMany?: (paths: string[][]) => Promise<string[]>;
+  secretRevision?: number;
   footer?: ReactNode;
   editablePaths?: readonly string[];
   /** 为真时只直接显示必填项，其余顶层字段收进「高级设置」。用于新建账号这类首次填写的表单。 */
@@ -86,6 +89,7 @@ interface FormContextValue {
   exampleImageURL?: (image: string) => string;
   commandPrefix?: string;
   onReveal?: (path: string[]) => Promise<string>;
+  onRevealMany?: (paths: string[][]) => Promise<string[]>;
   rootEdited: Record<string, unknown>;
   fields: Field[];
   messages: Record<string, unknown>;
@@ -802,6 +806,23 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
               )}
             </div>
           );
+        } else if (
+          field.children?.length === 1 &&
+          field.children[0].secret &&
+          field.children[0].type === 'string' &&
+          formContext?.onRevealMany
+        ) {
+          control = (
+            <SecretListControl
+              id={id}
+              description={text.description}
+              field={field.children[0]}
+              value={(value ?? []) as Record<string, unknown>[]}
+              path={path}
+              onChange={onChange}
+              onRevealMany={formContext.onRevealMany}
+            />
+          );
         } else if (field.children) {
           control = (
             <ObjectListSheetControl
@@ -1265,6 +1286,21 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
   const highlightTimer = useRef<number | undefined>(undefined);
+  const secretRevision = useRef(props.secretRevision);
+  useEffect(() => {
+    if (secretRevision.current === props.secretRevision) return;
+    secretRevision.current = props.secretRevision;
+    setEdited(previous => {
+      const next = { ...previous };
+      for (const field of fields) {
+        if (field.type === 'list' && field.children?.length === 1 && field.children[0].secret) {
+          next[field.key] = editableValue((base as Record<string, unknown>)[field.key]);
+        }
+      }
+      return next;
+    });
+    setResetVersion(previous => previous + 1);
+  }, [props.secretRevision, fields, base]);
 
   const missing = error instanceof MissingSecretsError ? error.paths : [];
   const isDirty = useMemo(() => JSON.stringify(edited) !== JSON.stringify(props.value), [edited, props.value]);
@@ -1380,6 +1416,7 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
       exampleImageURL: props.exampleImageURL,
       commandPrefix: props.commandPrefix,
       onReveal: props.onReveal,
+      onRevealMany: props.onRevealMany,
       rootEdited: edited,
       fields,
       messages: props.messages,
@@ -1393,6 +1430,7 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
       props.exampleImageURL,
       props.commandPrefix,
       props.onReveal,
+      props.onRevealMany,
       edited,
       fields,
       props.messages,
