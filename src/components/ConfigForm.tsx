@@ -19,6 +19,7 @@ import { AdminAPIError } from '../api/client';
 import type { ConfigOption, OptionsPage } from '../api/config';
 import { Spinner } from '../ui/EmptyState';
 import styles from './ConfigForm.module.css';
+import { SecretListControl } from './SecretListControl';
 
 export type ConfigFormProps = {
   schema: unknown;
@@ -35,6 +36,8 @@ export type ConfigFormProps = {
   commandPrefix?: string;
   onDiscard?: () => void;
   onReveal?: (path: string[]) => Promise<string>;
+  onRevealMany?: (paths: string[][]) => Promise<string[]>;
+  secretRevision?: number;
   footer?: ReactNode;
   editablePaths?: readonly string[];
   /** 为真时只直接显示必填项，其余顶层字段收进「高级设置」。用于新建账号这类首次填写的表单。 */
@@ -51,6 +54,7 @@ interface FormContextValue {
   exampleImageURL?: (image: string) => string;
   commandPrefix?: string;
   onReveal?: (path: string[]) => Promise<string>;
+  onRevealMany?: (paths: string[][]) => Promise<string[]>;
   rootEdited: Record<string, unknown>;
   fields: Field[];
   messages: Record<string, unknown>;
@@ -567,6 +571,21 @@ function FormEditor(props: ConfigFormProps) {
   const base = external?.base ?? props.value;
   const [error, setError] = useState<Error | null>(null);
   const [resetVersion, setResetVersion] = useState(0);
+  const secretRevision = useRef(props.secretRevision);
+  useEffect(() => {
+    if (secretRevision.current === props.secretRevision) return;
+    secretRevision.current = props.secretRevision;
+    setEdited(previous => {
+      const next = { ...previous };
+      for (const field of fields) {
+        if (field.type === 'list' && field.children?.length === 1 && field.children[0].secret) {
+          next[field.key] = editableValue((base as Record<string, unknown>)[field.key]);
+        }
+      }
+      return next;
+    });
+    setResetVersion(previous => previous + 1);
+  }, [props.secretRevision, fields, base]);
   const missing = error instanceof MissingSecretsError ? error.paths : [];
   const isDirty = useMemo(() => JSON.stringify(edited) !== JSON.stringify(props.value), [edited, props.value]);
   const optionalUpdated = fields.some(field => !field.required && !field.invisible && external && Object.hasOwn(external.revisions, field.key));
@@ -578,10 +597,11 @@ function FormEditor(props: ConfigFormProps) {
     exampleImageURL: props.exampleImageURL,
     commandPrefix: props.commandPrefix,
     onReveal: props.onReveal,
+    onRevealMany: props.onRevealMany,
     rootEdited: edited,
     fields,
     messages: props.messages,
-  }), [props.editablePaths, props.options, props.exampleImageURL, props.commandPrefix, props.onReveal, edited, fields, props.messages, external]);
+  }), [props.editablePaths, props.options, props.exampleImageURL, props.commandPrefix, props.onReveal, props.onRevealMany, edited, fields, props.messages, external]);
 
   function applyDraftPatch(patch: Record<string, unknown>) {
     const next = mergeEditedValue(edited, applyMergePatch(edited, patch)) as Record<string, unknown>;
@@ -688,10 +708,16 @@ function ListControl(props: FieldProps & { id: string }) {
 
 function StaticListControl(props: FieldProps & { id: string }) {
   const ui = useUI();
+  const context = useContext(FormContext);
   const values = (props.value ?? []) as unknown[];
   const serial = useRef(0);
   const rows = useRef(values.map(() => ({ id: serial.current++ })));
   const text = fieldText(props.messages, props.field);
+  const secret = props.field.children?.length === 1 ? props.field.children[0] : undefined;
+  if (secret?.secret && secret.type === 'string' && context?.onRevealMany) {
+    return <SecretListControl id={props.id} description={text.description} field={secret}
+      value={values as Record<string, unknown>[]} path={props.path} onChange={props.onChange} onRevealMany={context.onRevealMany} />;
+  }
   if (props.field.options) {
     const options = props.field.options;
     return <div id={props.id} className="option-checks" role="group" aria-label={text.description}>
