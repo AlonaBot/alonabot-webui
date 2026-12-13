@@ -97,7 +97,7 @@ function AIForm({
   const models = parseModels(pluginConfig.active).filter(model => model.type === 'chat');
   const modelOptions = (name: string) => {
     const candidates = models
-      .filter(model => name !== 'image_caption_model' || model.image_input === true)
+      .filter(model => name !== 'image_caption_model' || model.input_modalities?.includes('image'))
       .map(model => ({ value: model.name, label: model.name }));
     const stored = String(value(name) ?? '');
     if (stored && !candidates.some(option => option.value === stored)) {

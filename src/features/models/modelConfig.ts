@@ -5,6 +5,8 @@ import { buildPatch } from '../../schema/patch';
 
 export const MODEL_TYPES = ['chat', 'speech_to_text', 'text_to_speech', 'embedding', 'rerank', 'decision'] as const;
 export type ModelType = typeof MODEL_TYPES[number];
+export const INPUT_MODALITIES = ['image', 'file', 'video', 'audio'] as const;
+export type InputModality = typeof INPUT_MODALITIES[number];
 export interface ConfiguredModel {
   name: string;
   provider: string;
@@ -12,7 +14,7 @@ export interface ConfiguredModel {
   type: ModelType;
   max_tokens?: number;
   context_window?: number;
-  image_input?: boolean;
+  input_modalities?: InputModality[];
   isPending?: boolean;
 }
 export interface ProviderHeader {
@@ -74,7 +76,11 @@ export function parseProviders(config: Record<string, unknown>): ConfiguredProvi
 }
 
 export function parseModels(config: Record<string, unknown>): ConfiguredModel[] {
-  return (config.models ?? []) as ConfiguredModel[];
+  const models = (config.models ?? []) as (ConfiguredModel & { image_input?: boolean })[];
+  return models.map(({ image_input, ...model }) => {
+    if (image_input === undefined || model.input_modalities !== undefined) return model;
+    return { ...model, input_modalities: image_input ? ['image'] : [] };
+  });
 }
 
 export function editingConfig(pluginConfig: PluginConfig): Record<string, unknown> {

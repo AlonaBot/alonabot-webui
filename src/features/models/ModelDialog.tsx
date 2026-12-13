@@ -4,6 +4,7 @@ import { useUI } from '../../i18n/UI';
 import {
   buildUpdateModelPatch,
   editingConfig,
+  INPUT_MODALITIES,
   MODEL_TYPES,
   modelSchema,
   parseModels,
@@ -37,7 +38,7 @@ export function ModelDialog({ model, pluginConfig, busy, error, onClose, onSave 
   const [remote, setRemote] = useState(model.model);
   const [provider, setProvider] = useState(model.provider);
   const [type, setType] = useState(model.type);
-  const [vision, setVision] = useState(model.image_input ?? false);
+  const [modalities, setModalities] = useState(model.input_modalities ?? []);
   const [maxTokens, setMaxTokens] = useState<number | undefined>(model.max_tokens);
   const [contextWindow, setContextWindow] = useState(model.context_window ?? 0);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -73,7 +74,7 @@ export function ModelDialog({ model, pluginConfig, busy, error, onClose, onSave 
           provider,
           type,
           ...(type === 'chat'
-            ? { image_input: vision, ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}), ...(supportsContextWindow ? { context_window: contextWindow } : {}) }
+            ? { input_modalities: modalities, ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}), ...(supportsContextWindow ? { context_window: contextWindow } : {}) }
             : {}),
         }),
       );
@@ -182,9 +183,15 @@ export function ModelDialog({ model, pluginConfig, busy, error, onClose, onSave 
                   <span className="text-xs text-[var(--color-ink-muted)]">{ui.contextWindowHint}</span>
                 </label>
               )}
-              <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/55 px-3.5 py-2.5">
-                <Checkbox checked={vision} onCheckedChange={setVision} label={ui.capabilitiesVision} />
-              </div>
+              <fieldset>
+                <legend className="mb-1.5 text-xs font-semibold text-[var(--color-ink)]">{ui.inputModalities}</legend>
+                <div className="flex flex-wrap gap-x-5 gap-y-2">
+                  {INPUT_MODALITIES.map(mode => (
+                    <Checkbox key={mode} label={ui[mode]} checked={modalities.includes(mode)}
+                      onCheckedChange={checked => setModalities(current => checked ? [...current, mode] : current.filter(value => value !== mode))} />
+                  ))}
+                </div>
+              </fieldset>
             </>
           )}
         </fieldset>

@@ -231,7 +231,9 @@ export function ModelsPage(): JSX.Element {
                   {model.type === 'chat' && value.chat_model === model.name && <span className={styles.badge}>{ui.defaultBadge}</span>}
                   {model.isPending && <span className={styles.badge} data-tone="warning">{ui.pendingBadge}</span>}
                 </div>
-                <div className={styles.sub}>{[model.name !== model.model ? model.model : null, labels[model.type], model.image_input && model.type === 'chat' ? ui.capabilitiesVision : null].filter(Boolean).join(' · ')}</div>
+                <div className={styles.sub}>{[model.name !== model.model ? model.model : null, labels[model.type],
+                  ...(model.type === 'chat' ? model.input_modalities?.map(mode => ui[mode]) ?? [] : []),
+                ].filter(Boolean).join(' · ')}</div>
               </div>
               <Tooltip content={result?.description}><div className={styles.status} data-tone={result?.testing ? undefined : result?.ok ? 'ok' : result ? 'failed' : undefined}>
                 {result && <>
