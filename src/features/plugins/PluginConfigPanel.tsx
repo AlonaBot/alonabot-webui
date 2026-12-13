@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { AdminAPIError } from '../../api/client';
 import {
   applyPluginConfig,
-  ConfigApplyError,
   getConfigOperation,
+  ConfigApplyError,
   discardPluginConfig,
   encodeSecretPath,
   getPluginConfig,
@@ -35,6 +35,7 @@ import { Dialog as SharedDialog } from '../../ui/Dialog';
 import { LoadingRows } from '../../ui/EmptyState';
 import { Select } from '../../ui/Select';
 import { toast } from '../../ui/toast';
+import { ConfigQueue, type ConfigEdit, type ConfigValues } from './configQueue';
 import { profileCompressionReferences } from '../models/modelSave';
 import {
   applyMergePatch,
@@ -98,7 +99,7 @@ export function ProfileConfigEditor({
 }: {
   id: string;
   profileID: string;
-  renderForm?: (form: ConfigFormProps, snapshot: ConfigSnapshot) => JSX.Element;
+  renderForm?: (form: ConfigFormProps & { autoApply: ConfigQueue }, snapshot: ConfigSnapshot) => JSX.Element;
   onChanged?: () => void;
 }): JSX.Element {
   const ui = useUI();
@@ -109,7 +110,7 @@ export function ProfileConfigEditor({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [confirmation, setConfirmation] = useState<'prune' | 'discard' | 'apply' | null>(null);
+  const [confirmation, setConfirmation] = useState<'prune' | 'discard' | null>(null);
   const [profilePlugin, setProfilePlugin] = useState<ProfilePlugin | null>(null);
   const isDefault = profileID === 'default';
   const [reauthOpen, setReauthOpen] = useState(false);
@@ -159,7 +160,11 @@ export function ProfileConfigEditor({
     setBusy(true);
     setError(null);
     try {
+      queue.clear();
       await action();
+      setVersion(v => v + 1);
+      setFailed(false);
+      setApplied(false);
       setOperation(null);
       await load();
       toast.success(ui.saveSuccess);
@@ -179,37 +184,13 @@ export function ProfileConfigEditor({
 
   const [operation, setOperation] = useState<ConfigOperation | null>(null);
 
-  const applyConfig = async (): Promise<void> => {
-    if (!snapshot) return;
-    setBusy(true);
-    setError(null);
-    const errors: string[] = [];
-    try {
-      setOperation(await applyPluginConfig(id, snapshot));
-    } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err));
-    }
-    try {
-      await load();
-    } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err));
-    }
-    if (errors.length) toast.error(errors.join('\n'));
-    setBusy(false);
-  };
-
-  const checkConfigOperation = async (): Promise<void> => {
-    if (!operation) return;
-    setBusy(true);
-    try {
-      setOperation(await getConfigOperation(id, operation.operation_id));
-      await load();
-    } catch (err) {
-      toast.error(err);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const [applying, setApplying] = useState(false);
+  const [applied, setApplied] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
+  const current = useRef<ConfigSnapshot | null>(null);
+  const baseline = useRef<ConfigValues>({});
+  const unresolved = useRef<ConfigOperation | null>(null);
 
   const options = useMemo(
     () => ({
@@ -240,60 +221,85 @@ export function ProfileConfigEditor({
     [snapshot?.schema, profilePlugin, isDefault],
   );
 
-  const submit = async (patch: Record<string, unknown>): Promise<void> => {
-    if (!snapshot) return;
-    setBusy(true);
-    setError(null);
-    if (isDefault) {
-      try {
-        const references = await profileCompressionReferences(id, snapshot, patch);
-        if (references.length > 0) throw new Error(ui.compressionReferencesBlocked.replace('{references}', references.join(', ')));
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        setError(message);
-        toast.error(message);
-        setBusy(false);
-        return;
-      }
+  useEffect(() => {
+    current.current = snapshot;
+    baseline.current = value;
+  }, [snapshot, value]);
+
+  const commit = async (edit: ConfigEdit): Promise<boolean> => {
+    const before = current.current;
+    if (!before) return false;
+    const patch = unresolved.current ? null : edit.patch(baseline.current);
+    if (patch && !Object.keys(patch).length) {
+      setFailed(false);
+      setError(null);
+      return true;
     }
+    setApplying(true);
+    setFailed(false);
+    setApplied(false);
+    setError(null);
+    setOperation(null);
     try {
-      if (isDefault) {
-        const saved = await patchPluginConfig(id, snapshot.active_generation, patch, snapshot.active_revision);
-        setOperation(saved.operation ?? null);
-      } else if (editablePaths) {
+      let result: ConfigOperation | undefined;
+      if (!patch && unresolved.current) {
+        result = await getConfigOperation(id, unresolved.current.operation_id);
+        unresolved.current = null;
+        if (result.state !== 'applied' || result.error_message) throw new ConfigApplyError(result);
+      } else if (patch && isDefault) {
+        const references = await profileCompressionReferences(id, before, patch);
+        if (references.length) throw new Error(ui.compressionReferencesBlocked.replace('{references}', references.join(', ')));
+        const saved = await patchPluginConfig(id, before.active_generation, patch, before.active_revision);
+        result = saved.operation;
+        if (!result) {
+          const written = await getPluginConfig(id);
+          if (written.pending) result = await applyPluginConfig(id, before);
+        }
+        if (result && (result.state !== 'applied' || result.error_message)) throw new ConfigApplyError(result);
+      } else if (patch && editablePaths) {
         await patchProfilePlugin(profileID, id, {
-          overrides: extractProfileOverrides(
-            applyMergePatch(value, patch) as Record<string, unknown>,
-            patch,
-            editablePaths,
-          ),
+          overrides: extractProfileOverrides(applyMergePatch(baseline.current, patch) as ConfigValues, patch, editablePaths),
         });
       }
-      await load();
-      toast.success(ui.saveSuccess);
+      const next = await getPluginConfig(id);
+      const plugin = isDefault ? null : (await getProfilePlugins(profileID)).find(entry => entry.plugin_id === id) ?? null;
+      current.current = next;
+      baseline.current = isDefault ? next.active : applyProfileOverrides(next.active, plugin?.overrides ?? {}, plugin?.invalid.map(entry => entry.path) ?? []);
+      edit.accept(baseline.current);
+      setSnapshot(next);
+      setProfilePlugin(plugin);
+      setOperation(result ?? null);
+      setApplied(true);
       onChanged?.();
+      return true;
     } catch (err) {
-      if (err instanceof ConfigApplyError) setOperation(err.operation);
-      const message = err instanceof ConfigApplyError ? `${ui.configApplyFailed} (${err.operation.operation_id})${err.message ? `: ${err.message}` : ''}` : err instanceof Error ? err.message : String(err);
-      if (!(err instanceof ConfigApplyError)) toast.error(message);
-      if (isDefault && err instanceof AdminAPIError && err.status === 409 && err.code === 'FAILED_PRECONDITION') {
+      setFailed(true);
+      if (err instanceof ConfigApplyError) {
+        setOperation(err.operation);
+        if (err.operation.state !== 'failed' && err.operation.state !== 'applied') {
+          unresolved.current = err.operation;
+          queue.checkFirst(edit);
+        }
+      } else {
+        setOperation(unresolved.current);
+        setError(ui.configApplyFailed + ' ' + (err instanceof Error ? err.message : String(err)));
+      }
+      if (err instanceof AdminAPIError && err.status === 409 && err.code === 'FAILED_PRECONDITION') {
         try {
           setLatest(await getPluginConfig(id));
         } catch (refreshError) {
-          toast.error(`${message}\n${refreshError instanceof Error ? refreshError.message : String(refreshError)}`);
-        }
-      } else {
-        try {
-          await load();
-          onChanged?.();
-        } catch (readError) {
-          toast.error(`${message}\n${readError instanceof Error ? readError.message : String(readError)}`);
+          setError(err.message + '\n' + String(refreshError));
         }
       }
+      return false;
     } finally {
-      setBusy(false);
+      setApplying(false);
     }
   };
+  const writer = useRef(commit);
+  useEffect(() => { writer.current = commit; });
+  const [queue] = useState(() => new ConfigQueue(edit => writer.current(edit)));
+  useEffect(() => () => queue.clear(), [queue]);
 
   const reveal = (path: string[]): Promise<string> =>
     new Promise((resolve, reject) => {
@@ -311,7 +317,7 @@ export function ProfileConfigEditor({
     setReauthOpen(false);
   };
 
-  const form: ConfigFormProps | null = snapshot
+  const form: (ConfigFormProps & { autoApply: ConfigQueue }) | null = snapshot
     ? {
         schema: snapshot.schema,
         value,
@@ -321,7 +327,8 @@ export function ProfileConfigEditor({
         exampleImageURL: image => pluginExampleURL(id, image),
         commandPrefix: prefix,
         onReveal: isDefault ? reveal : undefined,
-        onSubmit: patch => void submit(patch),
+        autoApply: queue,
+        onSubmit: () => queue.flush(),
       }
     : null;
 
@@ -345,6 +352,10 @@ export function ProfileConfigEditor({
                 size="sm"
                 variant="soft"
                 onClick={() => {
+                  queue.clear();
+                  setVersion(v => v + 1);
+                  setFailed(false);
+                  setError(null);
                   setSnapshot(latest);
                   setLatest(null);
                 }}
@@ -378,7 +389,7 @@ export function ProfileConfigEditor({
               <Button
                 size="sm"
                 variant="soft"
-                disabled={busy}
+                disabled={busy || applying}
                 onClick={() => void mutate(() => pruneProfilePlugin(profileID, id))}
               >
                 {ui.pruneOverrides}
@@ -386,16 +397,12 @@ export function ProfileConfigEditor({
             </div>
           )}
 
-          {isDefault && operation && (
-            <div role={operation.state === 'failed' || operation.error_message ? 'alert' : 'status'} className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-4 py-3 text-sm">
-              <p>{operation.state === 'applied'
-                ? operation.error_message ? ui.configAppliedWithError : operation.mode === 'hot' ? ui.configAppliedHot : operation.mode === 'restart' ? ui.configAppliedRestart : ui.configUnchanged
-                : operation.state === 'failed' ? ui.configApplyFailed : ui.configApplyUnknown}</p>
-              {operation.error_message && <p>{operation.error_message}</p>}
-              {operation.state !== 'applied' && <code className="text-xs">{operation.operation_id}</code>}
-              {operation.state !== 'applied' && operation.state !== 'failed' && (
-                <Button size="sm" disabled={busy} onClick={() => void checkConfigOperation()}>{ui.configCheckStatus}</Button>
-              )}
+          {(applying || applied || failed) && (
+            <div role={failed ? 'alert' : 'status'} className="flex flex-wrap items-center gap-2 text-sm">
+              {applying ? ui.configApplying : failed ? operation && (
+                <span>{operation.state === 'unknown' ? ui.configApplyUnknown : operation.state === 'applied' ? ui.configAppliedWithError : ui.configApplyFailed} ({operation.operation_id}): {operation.error_message ?? operation.state}</span>
+              ) : operation?.mode === 'restart' ? ui.configAppliedRestart : ui.configAppliedHot}
+              {failed && !latest && <Button size="sm" onClick={() => queue.retry()}>{operation && operation.state !== 'failed' && operation.state !== 'applied' ? ui.configCheckStatus : ui.retry}</Button>}
             </div>
           )}
 
@@ -406,16 +413,7 @@ export function ProfileConfigEditor({
                 <span>{ui.configApplyPending}</span>
               </div>
               <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="primary"
-                  icon={<RefreshCw size={13} />}
-                  disabled={busy}
-                  onClick={() => setConfirmation('apply')}
-                >
-                  {ui.applyChanges}
-                </Button>
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => setConfirmation('discard')}>
+                <Button size="sm" variant="secondary" disabled={busy || applying} onClick={() => setConfirmation('discard')}>
                   {ui.discardPending}
                 </Button>
               </div>
@@ -437,7 +435,7 @@ export function ProfileConfigEditor({
                   ))}
                 </ul>
               </div>
-              <Button size="sm" variant="danger" disabled={busy} onClick={() => setConfirmation('prune')}>
+              <Button size="sm" variant="danger" disabled={busy || applying} onClick={() => setConfirmation('prune')}>
                 {ui.pruneConfig}
               </Button>
             </div>
@@ -461,7 +459,7 @@ export function ProfileConfigEditor({
             </div>
           )}
 
-          <fieldset disabled={busy} className="m-0 border-0 p-0">
+          <fieldset key={version} disabled={busy} className="m-0 border-0 p-0">
             {form && (renderForm ? renderForm(form, snapshot) : <ConfigForm {...form} />)}
           </fieldset>
         </>
@@ -473,30 +471,17 @@ export function ProfileConfigEditor({
           if (!open) setConfirmation(null);
         }}
         size="sm"
-        title={
-          confirmation === 'apply'
-            ? ui.applyChanges
-            : confirmation === 'prune'
-              ? ui.pruneConfig
-              : ui.discardPending
-        }
-        description={
-          confirmation === 'apply'
-            ? ui.configApplyConfirm
-            : confirmation === 'prune'
-              ? ui.prunePluginConfirm
-              : ui.discardPendingConfirm
-        }
+        title={confirmation === 'prune' ? ui.pruneConfig : ui.discardPending}
+        description={confirmation === 'prune' ? ui.prunePluginConfirm : ui.discardPendingConfirm}
         footer={
           <>
             <Button onClick={() => setConfirmation(null)}>{ui.cancel}</Button>
             <Button
-              variant={confirmation === 'apply' ? 'primary' : 'danger'}
+              variant="danger"
               onClick={() => {
                 const action = confirmation;
                 setConfirmation(null);
-                if (action === 'apply') void applyConfig();
-                else if (action) {
+                if (action) {
                   void mutate(() => (action === 'prune' ? prunePluginConfig(id) : discardPluginConfig(id)));
                 }
               }}
@@ -506,11 +491,6 @@ export function ProfileConfigEditor({
           </>
         }
       >
-        {confirmation === 'apply' && (
-          <ul className="list-disc pl-5 font-mono text-xs text-[var(--color-ink-muted)]">
-            <li>{id}</li>
-          </ul>
-        )}
         {confirmation === 'prune' && (
           <ul className="list-disc pl-5 font-mono text-xs text-[var(--color-ink-muted)]">
             {snapshot?.unknown.map(path => (
