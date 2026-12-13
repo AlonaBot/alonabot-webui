@@ -96,6 +96,23 @@ export async function putProfilePlatform(id: string, platform: ProfilePlatform):
   await request(`/api/v2/profiles/${encodeURIComponent(id)}/platform`, jsonBody(platform, 'PUT'));
 }
 
+/** ProfileHistory 描述单个配置文件的消息归档策略。 */
+export interface ProfileHistory {
+  enabled: boolean;
+  days: number;
+  per_session: number;
+}
+
+/** getProfileHistory 读取 Core 已补齐保留天数的归档策略。 */
+export function getProfileHistory(id: string): Promise<ProfileHistory> {
+  return request<ProfileHistory>(`/api/v2/profiles/${encodeURIComponent(id)}/history`);
+}
+
+/** putProfileHistory 整体替换当前配置文件的归档策略。 */
+export async function putProfileHistory(id: string, history: ProfileHistory): Promise<void> {
+  await request(`/api/v2/profiles/${encodeURIComponent(id)}/history`, jsonBody(history, 'PUT'));
+}
+
 export type ProfileToolPolicy =
   | { tool: string; operation?: never; policy: ToolPolicyValue }
   | { operation: { plugin_id: string; name: string }; tool?: never; policy: ToolPolicyValue };

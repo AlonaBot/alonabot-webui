@@ -24,7 +24,9 @@ To clean up a Profile’s access list, select the entries and choose **Remove se
 
 In **System settings → System → Render service**, enter the HTTP(S) address reachable from your plugin processes. Clear the address to disable rendering. The token field shows whether a token is set. Leave it blank to keep the saved token, enter a replacement, or select **Clear token** and **Save** to remove it. The changes apply to the next render.
 
-Filter the plugin store by category and tags. The profile's **Platform and messages** section shows a save bar when edited, with actions to save or discard the draft.
+Filter the plugin store by category and tags. When editing command prefixes or reply preferences in **Platform & Messages**, use the save bar to save or discard the draft.
+
+Under **Profiles → Platform & Messages → Message archive**, enable archiving separately for each profile. Changes take effect automatically. Archiving is off by default, which disables group chat awareness (the Agent's access to earlier public messages). **When enabled, all installed plugins can read every archived conversation in this profile.** Messages are kept for 30 days by default, with no per-conversation count limit (0). If you set a count limit, older messages are removed when the age or count limit is reached, whichever comes first.
 
 Logs support two modes—**Console Logs** and **Trace View**—and remember your last selection (automatically falling back to Console Logs when Core has file logging disabled). Console Logs stream business summaries chronologically, with expandable **Details** showing structured fields, Trace, source location, and errors. Trace View displays traces and standalone logs newest-first; selecting a trace opens a collapsible Span tree with waterfall timing, step-scoped associated logs (direct, subtree, or full trace), step details with send receipt metrics, and capture coverage. Live and historical records share source, level, category, and keyword filters, while legacy text logs retain their original precision.
 
