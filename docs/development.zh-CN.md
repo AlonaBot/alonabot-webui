@@ -74,7 +74,7 @@ Core 管理请求从 `/api/v1/` 迁到 `/api/v2/`，认证继续使用 `/api/aut
 
 全局工具策略页和默认配置文件共用 `GET /api/v2/tools/policies` 的缓存，保存全局覆盖成功后使该目录失效。目录的 [`ToolPolicy.identities`](../src/api/policies.ts) 区分工具和操作。全局及默认配置文件按 `plugin_id/service` 更新选中的键，同名工具与操作共用一条覆盖。普通配置文件按 `tool` 或 `operation` 独立更新选中的条目，已保存的历史覆盖按原身份继续编辑。
 
-配置页面使用 `PluginConfigPanel({id})` 与共享 `ConfigForm`：编辑基线为 `pending.config ?? active`，保存使用 `active_generation`，409 保留草稿并允许显式采用最新配置；secret 再认证、动态选项、回复示例及双语字段沿用同一表单。插件详情标签单行横滚，Agent 页面入口为 `pages/memory`（记忆），Core 数据标签保留。父桥在 layout effect 提前绑定，保留首次 hello 的主题与语言订阅。
+`ProfileConfigEditor` 为插件配置和 AI 设置串行提交字段。默认配置以 `pending.config ?? active` 为基线，携带 `active_generation` 和 `active_revision` 写入；优先使用返回的 `operation`，否则回读并自动应用 Pending。普通配置文件只写可编辑的覆盖值。409 保留草稿并允许显式采用最新配置。共享 `ConfigForm` 保留密钥再认证、动态选项、回复示例及双语字段。插件详情标签单行横滚，Agent 页面入口为 `pages/memory`（记忆），Core 数据标签保留。父桥在 layout effect 提前绑定，保留首次 hello 的主题与语言订阅。
 
 本仓当前没有 `go:generate` 入口。CI 按改动路径选择前端、Go 与组件检查；纯文档只运行 Repository 提交范围空白检查。文档变更另核对链接，GitHub 配置核对 YAML 与脚本；本地执行 `git diff --check`。贡献与测试提交范围见 [CONTRIBUTING.zh-CN.md](../CONTRIBUTING.zh-CN.md)。
 

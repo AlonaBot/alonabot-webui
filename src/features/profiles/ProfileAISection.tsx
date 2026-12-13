@@ -42,7 +42,6 @@ export function ProfileAISection({
         onChanged={onChanged}
         renderForm={(form, snapshot) => (
           <AIForm
-            key={`${snapshot.active_generation}:${JSON.stringify(form.value)}`}
             form={form}
             snapshot={snapshot}
             profileID={profileID}
@@ -62,7 +61,7 @@ function AIForm({
   plugin,
   toolPolicies,
 }: {
-  form: ConfigFormProps;
+  form: ConfigFormProps & Required<Pick<ConfigFormProps, 'autoApply'>>;
   snapshot: ConfigSnapshot;
   profileID: string;
   plugin: ProfilePlugin;
@@ -80,7 +79,18 @@ function AIForm({
   const base = form.value as Record<string, unknown>;
   const value = (name: string): unknown =>
     Object.hasOwn(patch, name) ? (patch[name] === null ? snapshot.active[name] : patch[name]) : base[name];
-  const change = (name: string, next: unknown): void => setPatch(previous => ({ ...previous, [name]: next }));
+  const change = (name: string, next: unknown, input?: HTMLInputElement | HTMLTextAreaElement): void => {
+    setPatch(previous => ({ ...previous, [name]: next }));
+    form.autoApply.change(name, {
+      patch: () => input && !input.reportValidity() ? {} : { [name]: next },
+      accept: () => setPatch(previous => {
+        if (previous[name] !== next) return previous;
+        const remaining = { ...previous };
+        delete remaining[name];
+        return remaining;
+      }),
+    }, !!input);
+  };
   const inherited = (name: string): boolean =>
     Object.hasOwn(patch, name) ? patch[name] === null : !Object.hasOwn(plugin.overrides, name);
 
@@ -99,7 +109,6 @@ function AIForm({
   // 新装的 Agent 尚未写入 triggers，按空列表处理。
   const triggerValues = (value('triggers') as string[] | undefined) ?? [];
   const wakeWords = (value('wake_words') as string[] | undefined) ?? [];
-  const hasChanges = Object.keys(patch).length > 0;
 
   const titleByKey: Record<string, string> = {
     chat_model: ui.chatModel,
@@ -136,7 +145,7 @@ function AIForm({
       className="space-y-5"
       onSubmit={event => {
         event.preventDefault();
-        form.onSubmit(patch);
+        form.autoApply.flush();
       }}
     >
       {groups.map(group => {
@@ -218,11 +227,12 @@ function AIForm({
                           onValueChange={next => change(field.key, next)} />
                       ) : field.key === 'compression_threshold' ? (
                         <input type="number" min={51} max={99} step={1} required aria-label={ui.compressionThreshold}
-                          value={Number(value(field.key))} onChange={event => change(field.key, Number(event.target.value))}
+                          value={String(value(field.key) ?? '')} onBlur={() => form.autoApply.flush()}
+                          onChange={event => change(field.key, event.target.value === '' ? '' : event.target.valueAsNumber, event.currentTarget)}
                           className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 text-sm text-[var(--color-ink)] sm:w-[240px]" />
                       ) : field.key === 'compression_prompt' ? (
                         <textarea rows={3} aria-label={ui.compressionPrompt} value={String(value(field.key) ?? '')}
-                          onChange={event => change(field.key, event.target.value)}
+                          onBlur={() => form.autoApply.flush()} onChange={event => change(field.key, event.target.value, event.currentTarget)}
                           className="w-full min-w-[200px] rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] p-3 text-sm leading-relaxed text-[var(--color-ink)] sm:w-[320px]" />
                       ) : field.key === 'default_persona' ? (
                         <Popover.Root open={personaOpen} onOpenChange={setPersonaOpen}>
@@ -377,27 +387,6 @@ function AIForm({
         );
       })}
 
-      {/* 悬浮保存条 */}
-      {hasChanges && (
-        <div className="alona-glass-elevated sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 shadow-[var(--shadow-popover)]">
-          <span className="text-xs font-medium text-[var(--color-ink-muted)]">{ui.unsavedChanges}</span>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                setPatch({});
-                form.onDiscard?.();
-              }}
-            >
-              {ui.discard}
-            </Button>
-            <Button type="submit" size="sm" variant="primary">
-              {ui.save}
-            </Button>
-          </div>
-        </div>
-      )}
     </form>
   );
 }

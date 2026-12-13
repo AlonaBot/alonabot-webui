@@ -19,8 +19,10 @@ import { AdminAPIError } from '../api/client';
 import type { ConfigOption, OptionsPage } from '../api/config';
 import { Spinner } from '../ui/EmptyState';
 import styles from './ConfigForm.module.css';
+import type { ConfigQueue, ConfigValues } from '../features/plugins/configQueue';
 
 export type ConfigFormProps = {
+  autoApply?: ConfigQueue;
   schema: unknown;
   value: unknown;
   messages: Record<string, unknown>;
@@ -44,6 +46,7 @@ export type ConfigFormProps = {
 interface FormContextValue {
   editablePaths?: readonly string[];
   fieldRevisions: Readonly<Record<string, number>>;
+  autoApply: boolean;
   options?: {
     list: (path: string, q: string) => Promise<OptionsPage>;
     resolve: (path: string, values: string[]) => Promise<OptionsPage>;
@@ -324,6 +327,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
   const id = useId();
   const formContext = useContext(FormContext);
   const [showSecret, setShowSecret] = useState(false);
+  const [revealed, setRevealed] = useState<string>();
   const [revealing, setRevealing] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
 
@@ -340,7 +344,9 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
     setRevealing(true);
     setRevealError(null);
     try {
-      onChange(await formContext.onReveal(path));
+      const plaintext = await formContext.onReveal(path);
+      if (formContext.autoApply) setRevealed(plaintext);
+      else onChange(plaintext);
       setShowSecret(true);
     } catch (err) {
       if (!(err instanceof DOMException && err.name === 'AbortError')) setRevealError(err instanceof Error ? err.message : String(err));
@@ -358,12 +364,13 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
   } else if (field.secret) {
     // 一个密码框加显示开关：留空保持已保存的值，输入即替换。
     const stored = isSecretSet(original) || (typeof original === 'string' && original.length > 0);
-    const text = typeof value === 'string' ? value : '';
+    const text = revealed ?? (typeof value === 'string' ? value : '');
     const toggle = async () => {
       if (!showSecret && text === '' && stored && formContext?.onReveal) {
         await handleRevealInto();
         return;
       }
+      setRevealed(undefined);
       setShowSecret(!showSecret);
     };
     control = <div className="secret-control w-full max-w-[440px]">
@@ -373,6 +380,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
           className="pr-10"
           onChange={(event: ChangeEvent<HTMLInputElement>) => {
             const next = event.currentTarget.value;
+            setRevealed(undefined);
             // 清空输入时恢复为已保存的值，而不是提交空字符串。
             onChange(next === '' && stored ? original : next);
           }} />
@@ -546,7 +554,7 @@ export function ConfigForm(props: ConfigFormProps): JSX.Element {
     // 输入快照变化时在渲染子控件前切换版本，避免旧行与新补丁基线配对。
     setSource({ value: props.value, schema: props.schema, revision: source.revision + 1 });
   }
-  return <FormEditor key={source.revision} {...props} />;
+  return <FormEditor key={props.autoApply ? 'auto' : source.revision} {...props} />;
 }
 
 function editablePatch(patch: Record<string, unknown>, paths: readonly string[], prefix = ''): Record<string, unknown> {
@@ -574,6 +582,7 @@ function FormEditor(props: ConfigFormProps) {
   const formContextValue = useMemo<FormContextValue>(() => ({
     editablePaths: props.editablePaths,
     fieldRevisions: external?.revisions ?? {},
+    autoApply: !!props.autoApply,
     options: props.options,
     exampleImageURL: props.exampleImageURL,
     commandPrefix: props.commandPrefix,
@@ -581,7 +590,7 @@ function FormEditor(props: ConfigFormProps) {
     rootEdited: edited,
     fields,
     messages: props.messages,
-  }), [props.editablePaths, props.options, props.exampleImageURL, props.commandPrefix, props.onReveal, edited, fields, props.messages, external]);
+  }), [props.autoApply, props.editablePaths, props.options, props.exampleImageURL, props.commandPrefix, props.onReveal, edited, fields, props.messages, external]);
 
   function applyDraftPatch(patch: Record<string, unknown>) {
     const next = mergeEditedValue(edited, applyMergePatch(edited, patch)) as Record<string, unknown>;
@@ -597,8 +606,38 @@ function FormEditor(props: ConfigFormProps) {
     setError(null);
   }
 
+  const element = useRef<HTMLFormElement>(null);
+  const typing = useRef(false);
+  function change(input: unknown): void {
+    const next = input as ConfigValues;
+    setEdited(next);
+    setError(null);
+    const queue = props.autoApply;
+    if (!queue) return;
+    const key = Object.keys(next).find(name => next[name] !== edited[name]);
+    if (key === undefined) return;
+    const delayed = typing.current;
+    queue.change(key, {
+      patch(previous) {
+        if (!element.current?.reportValidity()) return {};
+        try {
+          const patch = buildPatch(previous, submissionFields(next, fields, false), fields.filter(field => field.key === key));
+          return props.editablePaths ? editablePatch(patch, props.editablePaths) : patch;
+        } catch (caught) {
+          if (!(caught instanceof Error)) throw caught;
+          setError(caught);
+          return {};
+        }
+      },
+      accept(saved) {
+        setEdited(draft => draft[key] === next[key] ? { ...draft, [key]: editableValue(saved[key]) } : draft);
+      },
+    }, delayed);
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (props.autoApply) return props.autoApply.flush();
     if (!event.currentTarget.reportValidity()) return;
     let patch: Record<string, unknown>;
     try {
@@ -616,7 +655,11 @@ function FormEditor(props: ConfigFormProps) {
   return (
     <FormContext.Provider value={formContextValue}>
       {props.draftAction?.(edited, applyDraftPatch)}
-      <form onSubmit={submit} onInvalidCapture={event => {
+      <form ref={element} onInputCapture={event => {
+        const target = event.target;
+        typing.current = target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !['checkbox', 'radio', 'range'].includes(target.type));
+        queueMicrotask(() => { typing.current = false; });
+      }} onBlur={() => props.autoApply?.flush()} onSubmit={submit} onInvalidCapture={event => {
         let details = (event.target as HTMLElement).closest('details');
         while (details) {
           details.open = true;
@@ -631,12 +674,12 @@ function FormEditor(props: ConfigFormProps) {
               path={[]} messages={props.messages} missing={missing} onChange={next => { setEdited(next as Record<string, unknown>); setError(null); }} />
           </Disclosure>}
         </> : <Fields key={resetVersion} fields={fields} value={edited} original={base as Record<string, unknown>}
-          path={[]} messages={props.messages} missing={missing} onChange={next => { setEdited(next as Record<string, unknown>); setError(null); }} />}
+          path={[]} messages={props.messages} missing={missing} onChange={change} />}
         {error && <div role="alert" className="form-error">
           <p>{error instanceof MissingSecretsError ? ui.missingSecrets : ui.patchError}</p>
           <pre>{error.message}</pre>
         </div>}
-        {props.onDiscard ? (isDirty && (
+        {props.autoApply ? null : props.onDiscard ? (isDirty && (
           <div className="alona-glass-elevated sticky bottom-4 z-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--color-accent)_35%,var(--color-glass-border))] px-4 py-3 shadow-[var(--shadow-glow-accent)]">
             <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--color-ink)]">
               <span className="h-2 w-2 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
