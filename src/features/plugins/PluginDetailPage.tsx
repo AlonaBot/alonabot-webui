@@ -690,8 +690,8 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
 
           <div className="space-y-4">
             {configAvailable && activeTab === 'config' && (
-              <SpotlightCard className="p-5">
-                <PluginConfigPanel key={configRevision} id={id} />
+              <SpotlightCard className="p-5 md:p-6">
+                <PluginConfigPanel key={configRevision} id={id} layout="page" />
               </SpotlightCard>
             )}
 

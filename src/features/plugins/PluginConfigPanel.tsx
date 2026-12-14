@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
+import { AlertTriangle, Check, Loader2 } from 'lucide-react';
 import { AdminAPIError } from '../../api/client';
 import {
   applyPluginConfig,
@@ -25,7 +25,7 @@ import {
   type Profile,
   type ProfilePlugin,
 } from '../../api/profiles';
-import { ConfigForm, type ConfigFormProps } from '../../components/ConfigForm';
+import { ConfigForm, type ConfigFormLayout, type ConfigFormProps } from '../../components/ConfigForm';
 import { useUI } from '../../i18n/UI';
 import { pickLocale } from '../../i18n/catalog';
 import { navigate } from '../../shell/router';
@@ -44,22 +44,57 @@ import {
   extractProfileOverrides,
 } from './pluginConfig';
 
-export function PluginConfigPanel({ id }: { id: string }): JSX.Element {
+export function PluginConfigPanel({
+  id,
+  layout = 'compact',
+}: {
+  id: string;
+  layout?: ConfigFormLayout;
+}): JSX.Element {
   const ui = useUI();
+  const syncURL = layout === 'page';
   const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [profileID, setProfileID] = useState(
-    () => new URLSearchParams(window.location.search).get('profile') || 'default',
+  const [profileID, setProfileID] = useState(() =>
+    syncURL ? new URLSearchParams(window.location.search).get('profile') || 'default' : 'default',
   );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const sync = (): void => setProfileID(new URLSearchParams(window.location.search).get('profile') || 'default');
-    window.addEventListener('popstate', sync);
     listProfiles()
       .then(setProfiles)
       .catch(err => setError(err instanceof Error ? err.message : String(err)));
-    return () => window.removeEventListener('popstate', sync);
   }, []);
+
+  useEffect(() => {
+    if (!syncURL) return;
+    const sync = (): void => setProfileID(new URLSearchParams(window.location.search).get('profile') || 'default');
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, [syncURL]);
+
+  const profileSelector =
+    profiles.length > 0 ? (
+      <div className="flex items-center gap-2.5">
+        <span className="text-xs font-semibold text-[var(--color-ink-muted)]">{ui.profile}</span>
+        <Select
+          variant="filled"
+          size="sm"
+          aria-label={ui.profile}
+          value={profileID}
+          options={profiles.map(profile => ({ value: profile.id, label: profile.name }))}
+          onValueChange={next => {
+            if (syncURL) {
+              const url = new URL(window.location.href);
+              url.searchParams.set('profile', next);
+              url.searchParams.set('tab', 'config');
+              navigate(url.pathname + url.search);
+            } else {
+              setProfileID(next);
+            }
+          }}
+        />
+      </div>
+    ) : null;
 
   return (
     <div className="space-y-4">
@@ -68,25 +103,13 @@ export function PluginConfigPanel({ id }: { id: string }): JSX.Element {
           {error}
         </p>
       )}
-      {profiles.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--color-glass-border)] bg-[var(--color-glass-surface)] px-4 py-3 backdrop-blur-md">
-          <span className="text-xs font-semibold text-[var(--color-ink-muted)]">{ui.profile}</span>
-          <Select
-            variant="filled"
-            size="sm"
-            aria-label={ui.profile}
-            value={profileID}
-            options={profiles.map(profile => ({ value: profile.id, label: profile.name }))}
-            onValueChange={next => {
-              const url = new URL(window.location.href);
-              url.searchParams.set('profile', next);
-              url.searchParams.set('tab', 'config');
-              navigate(url.pathname + url.search);
-            }}
-          />
-        </div>
-      )}
-      <ProfileConfigEditor key={`${id}:${profileID}`} id={id} profileID={profileID} />
+      <ProfileConfigEditor
+        key={`${id}:${profileID}`}
+        id={id}
+        profileID={profileID}
+        layout={layout}
+        toolbarLeft={profileSelector}
+      />
     </div>
   );
 }
@@ -94,11 +117,15 @@ export function PluginConfigPanel({ id }: { id: string }): JSX.Element {
 export function ProfileConfigEditor({
   id,
   profileID,
+  layout = 'compact',
+  toolbarLeft,
   renderForm,
   onChanged,
 }: {
   id: string;
   profileID: string;
+  layout?: ConfigFormLayout;
+  toolbarLeft?: ReactNode;
   renderForm?: (form: ConfigFormProps & { autoApply: ConfigQueue }, snapshot: ConfigSnapshot) => JSX.Element;
   onChanged?: () => void;
 }): JSX.Element {
@@ -328,12 +355,36 @@ export function ProfileConfigEditor({
         commandPrefix: prefix,
         onReveal: isDefault ? reveal : undefined,
         autoApply: queue,
+        layout,
+        searchable: true,
+        profileOverrideMode: !isDefault,
         onSubmit: () => queue.flush(),
       }
     : null;
 
+  const inlineStatus = (applying || applied) && !failed ? (
+    <span
+      role="status"
+      className={
+        applying
+          ? 'inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--color-ink-muted)]'
+          : 'inline-flex items-center gap-1.5 rounded-full bg-[var(--color-success-soft)] px-2.5 py-1 text-xs font-medium text-[var(--color-success)]'
+      }
+    >
+      {applying ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <Check size={12} aria-hidden="true" />}
+      <span>{applying ? ui.configApplying : operation?.mode === 'restart' ? ui.configAppliedRestart : ui.configAppliedHot}</span>
+    </span>
+  ) : null;
+
   return (
     <div className="space-y-4">
+      {(toolbarLeft || inlineStatus) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)]/80 pb-3.5">
+          <div>{toolbarLeft}</div>
+          <div className="flex items-center gap-2">{inlineStatus}</div>
+        </div>
+      )}
+
       {error && (
         <p className="plugins-error-banner" role="alert">
           {error}
@@ -397,12 +448,21 @@ export function ProfileConfigEditor({
             </div>
           )}
 
-          {(applying || applied || failed) && (
-            <div role={failed ? 'alert' : 'status'} className="flex flex-wrap items-center gap-2 text-sm">
-              {applying ? ui.configApplying : failed ? operation && (
-                <span>{operation.state === 'unknown' ? ui.configApplyUnknown : operation.state === 'applied' ? ui.configAppliedWithError : ui.configApplyFailed} ({operation.operation_id}): {operation.error_message ?? operation.state}</span>
-              ) : operation?.mode === 'restart' ? ui.configAppliedRestart : ui.configAppliedHot}
-              {failed && !latest && <Button size="sm" onClick={() => queue.retry()}>{operation && operation.state !== 'failed' && operation.state !== 'applied' ? ui.configCheckStatus : ui.retry}</Button>}
+          {failed && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color-mix(in_srgb,var(--color-danger)_38%,transparent)] bg-[color-mix(in_srgb,var(--color-danger)_8%,var(--color-surface))] px-3.5 py-2.5 text-xs text-[var(--color-danger)]"
+            >
+              <span>
+                {operation
+                  ? `${operation.state === 'unknown' ? ui.configApplyUnknown : operation.state === 'applied' ? ui.configAppliedWithError : ui.configApplyFailed} (${operation.operation_id}): ${operation.error_message ?? operation.state}`
+                  : ui.configApplyFailed}
+              </span>
+              {!latest && (
+                <Button size="sm" variant="secondary" onClick={() => queue.retry()}>
+                  {operation && operation.state !== 'failed' && operation.state !== 'applied' ? ui.configCheckStatus : ui.retry}
+                </Button>
+              )}
             </div>
           )}
 

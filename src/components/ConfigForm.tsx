@@ -1,25 +1,45 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { OptionSelect } from '../ui/NativeAdapters';
 import type { ChangeEvent, FormEvent, JSX, ReactNode } from 'react';
-import { Eye, EyeOff, Search, X } from 'lucide-react';
-import { fieldsFromSchema } from '../schema/model';
-import type { Field, Template } from '../schema/model';
-import { buildPatch, equalConfigValue, isSecretSet, MissingSecretsError } from '../schema/patch';
+import { Eye, EyeOff, RotateCcw, Search, X } from 'lucide-react';
+import { AdminAPIError } from '../api/client';
+import type { ConfigOption, OptionsPage } from '../api/config';
+import type { ConfigQueue, ConfigValues } from '../features/plugins/configQueue';
 import { applyMergePatch, applyPatchToDraftBase } from '../features/plugins/pluginConfig';
 import { fieldExamples, fieldText, templateText } from '../i18n/catalog';
 import { useUI } from '../i18n/UI';
-import { Disclosure } from '../ui/Disclosure';
+import { cn } from '../lib/cn';
+import { fieldsFromSchema } from '../schema/model';
+import type { Field } from '../schema/model';
+import { buildPatch, equalConfigValue, isSecretSet, MissingSecretsError } from '../schema/patch';
+import { Button } from '../ui/Button';
 import { Checkbox } from '../ui/Checkbox';
+import { Disclosure } from '../ui/Disclosure';
+import { Spinner } from '../ui/EmptyState';
 import { Input } from '../ui/Input';
+import { OptionSelect } from '../ui/NativeAdapters';
 import { Slider } from '../ui/Slider';
 import { Switch } from '../ui/Switch';
 import { Textarea } from '../ui/Textarea';
-import { cn } from '../lib/cn';
-import { AdminAPIError } from '../api/client';
-import type { ConfigOption, OptionsPage } from '../api/config';
-import { Spinner } from '../ui/EmptyState';
+import { Tooltip } from '../ui/Tooltip';
+import {
+  DictSheetControl,
+  ObjectListSheetControl,
+  TagListControl,
+  TemplateListSheetControl,
+} from './ConfigCollections';
+import {
+  ConfigFilterBar,
+  ConfigOutlineRail,
+  type ConfigFilterMode,
+  type ConfigOutlineEntry,
+} from './ConfigOutlineRail';
 import styles from './ConfigForm.module.css';
-import type { ConfigQueue, ConfigValues } from '../features/plugins/configQueue';
+
+const COMPACT_SEARCH_THRESHOLD = 6;
+const DEFAULT_PREVIEW_MAX_LEN = 24;
+const HIGHLIGHT_DURATION_MS = 1400;
+
+export type ConfigFormLayout = 'page' | 'compact';
 
 export type ConfigFormProps = {
   autoApply?: ConfigQueue;
@@ -41,12 +61,23 @@ export type ConfigFormProps = {
   editablePaths?: readonly string[];
   /** 为真时只直接显示必填项，其余顶层字段收进「高级设置」。用于新建账号这类首次填写的表单。 */
   collapseOptional?: boolean;
+  /** page 模式在宽屏呈现横排设置行与右侧粘性导览栏；compact 模式用于抽屉、弹窗与嵌入表单。 */
+  layout?: ConfigFormLayout;
+  /** 启用筛选条（page 模式下展示在右侧导览栏，compact 模式下字段达到阈值时展示在顶部）。 */
+  searchable?: boolean;
+  /** 指定底层 <form> 的 id，便于外部对话框或抽屉 footer 通过 form 属性提交。 */
+  formId?: string;
+  /** 为真时隐藏表单自带的底部提交栏，交由外部容器统一渲染。 */
+  hideSubmit?: boolean;
+  /** 非默认 Profile 覆盖态时将「已修改」筛选文案显示为「已覆盖」。 */
+  profileOverrideMode?: boolean;
 };
 
 interface FormContextValue {
   editablePaths?: readonly string[];
   fieldRevisions: Readonly<Record<string, number>>;
   autoApply: boolean;
+  layout: ConfigFormLayout;
   options?: {
     list: (path: string, q: string) => Promise<OptionsPage>;
     resolve: (path: string, values: string[]) => Promise<OptionsPage>;
@@ -57,6 +88,7 @@ interface FormContextValue {
   rootEdited: Record<string, unknown>;
   fields: Field[];
   messages: Record<string, unknown>;
+  highlightedKey: string | null;
 }
 
 const FormContext = createContext<FormContextValue | null>(null);
@@ -165,21 +197,44 @@ function editableValue(value: unknown): unknown {
   return value;
 }
 
+function preserveOriginalIdentity(next: object, previous: object | undefined): void {
+  if (previous) {
+    originalValues.set(next, originalValues.get(previous));
+  }
+}
+
 // 合并对象时保留未变的行身份；数组整体替换时，新行用页面结果作为原值。
 function mergeEditedValue(before: unknown, after: unknown): unknown {
   if (equalConfigValue(before, after)) return before;
   if (after !== null && typeof after === 'object' && !Array.isArray(after)) {
-    const previous = before !== null && typeof before === 'object' && !Array.isArray(before) ? before as Record<string, unknown> : {};
-    return Object.fromEntries(Object.entries(after).map(([key, value]) => [key, mergeEditedValue(Object.hasOwn(previous, key) ? previous[key] : undefined, value)]));
+    const previous = before !== null && typeof before === 'object' && !Array.isArray(before) ? (before as Record<string, unknown>) : {};
+    return Object.fromEntries(
+      Object.entries(after).map(([key, value]) => [
+        key,
+        mergeEditedValue(Object.hasOwn(previous, key) ? previous[key] : undefined, value),
+      ]),
+    );
   }
   return editableValue(after);
 }
 
-function submissionFields(value: Record<string, unknown>, fields: Field[], replacing: boolean, original = originalValues.get(value)): Record<string, unknown> {
+function submissionFields(
+  value: Record<string, unknown>,
+  fields: Field[],
+  replacing: boolean,
+  original = originalValues.get(value),
+): Record<string, unknown> {
   const result: Record<string, unknown> = Object.assign(Object.create(null), replacing ? original : value);
   for (const field of fields) {
-    if (field.invisible || (field.condition && !Object.entries(field.condition)
-      .every(([key, expected]) => Object.hasOwn(value, key) && JSON.stringify(value[key]) === JSON.stringify(expected)))) continue;
+    if (
+      field.invisible ||
+      (field.condition &&
+        !Object.entries(field.condition).every(
+          ([key, expected]) => Object.hasOwn(value, key) && JSON.stringify(value[key]) === JSON.stringify(expected),
+        ))
+    ) {
+      continue;
+    }
     const previous = original && Object.hasOwn(original, field.key) ? original[field.key] : undefined;
     if (Object.hasOwn(value, field.key)) result[field.key] = submissionValue(value[field.key], field, replacing, previous);
     else delete result[field.key];
@@ -187,12 +242,24 @@ function submissionFields(value: Record<string, unknown>, fields: Field[], repla
   return result;
 }
 
-function submissionTemplate(value: Record<string, unknown>, field: Field, replacing: boolean, original = originalValues.get(value)): Record<string, unknown> {
+function submissionTemplate(
+  value: Record<string, unknown>,
+  field: Field,
+  replacing: boolean,
+  original = originalValues.get(value),
+): Record<string, unknown> {
   const result: Record<string, unknown> = Object.assign(Object.create(null), replacing ? original : value);
   for (const template of field.templates ?? []) {
     delete result[template.key];
     const previous = original && Object.hasOwn(original, template.key) ? original[template.key] : undefined;
-    if (Object.hasOwn(value, template.key)) result[template.key] = submissionFields(value[template.key] as Record<string, unknown>, template.children, replacing, previous as Record<string, unknown> | undefined);
+    if (Object.hasOwn(value, template.key)) {
+      result[template.key] = submissionFields(
+        value[template.key] as Record<string, unknown>,
+        template.children,
+        replacing,
+        previous as Record<string, unknown> | undefined,
+      );
+    }
   }
   return result;
 }
@@ -200,16 +267,88 @@ function submissionTemplate(value: Record<string, unknown>, field: Field, replac
 function submissionValue(value: unknown, field: Field, replacing: boolean, original: unknown): unknown {
   if (value === null || value === undefined || field.secret) return value;
   switch (field.type) {
-    case 'object': return submissionFields(value as Record<string, unknown>, field.children ?? [], replacing, original as Record<string, unknown> | undefined);
-    case 'list': return field.children ? (value as Record<string, unknown>[]).map(row => submissionFields(row, field.children ?? [], true)) : value;
-    case 'template': return submissionTemplate(value as Record<string, unknown>, field, replacing, original as Record<string, unknown> | undefined);
-    case 'template_list': return (value as Record<string, unknown>[]).map(row => submissionTemplate(row, field, true));
-    default: return value;
+    case 'object':
+      return submissionFields(value as Record<string, unknown>, field.children ?? [], replacing, original as Record<string, unknown> | undefined);
+    case 'list':
+      return field.children ? (value as Record<string, unknown>[]).map(row => submissionFields(row, field.children ?? [], true)) : value;
+    case 'template':
+      return submissionTemplate(value as Record<string, unknown>, field, replacing, original as Record<string, unknown> | undefined);
+    case 'template_list':
+      return (value as Record<string, unknown>[]).map(row => submissionTemplate(row, field, true));
+    default:
+      return value;
   }
 }
 
 function valuePath(path: string[]): string {
   return '/' + path.map(part => part.replaceAll('~', '~0').replaceAll('/', '~1')).join('/');
+}
+
+/** isFieldCustomized 判断字段值是否偏离 Schema 声明的默认值；密钥与无默认值的必填字段返回 false。 */
+export function isFieldCustomized(field: Field, value: unknown): boolean {
+  if (field.secret || value === undefined || value === null) return false;
+  if (field.type === 'object') {
+    const record = typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+    return (field.children ?? []).some(child => !child.invisible && isFieldCustomized(child, record[child.key]));
+  }
+  if (field.required && !Object.hasOwn(field, 'defaultValue')) return false;
+  return !(Object.hasOwn(field, 'defaultValue') && JSON.stringify(value) === JSON.stringify(field.defaultValue));
+}
+
+/** formatDefaultPreview 生成「恢复默认」图标按钮的简洁默认值预览文案。 */
+export function formatDefaultPreview(
+  field: Field,
+  messages: Record<string, unknown>,
+  ui: Readonly<Record<string, string>>,
+): string {
+  if (!Object.hasOwn(field, 'defaultValue')) {
+    return ui.restoreDefault;
+  }
+  const def = field.defaultValue;
+  const text = fieldText(messages, field);
+  let rendered: string;
+
+  if (def === null || def === undefined || def === '') {
+    rendered = ui.defaultEmpty;
+  } else if (typeof def === 'boolean') {
+    rendered = def ? ui.boolOn : ui.boolOff;
+  } else if (typeof def === 'number') {
+    rendered = String(def);
+  } else if (typeof def === 'string') {
+    const idx = field.options ? field.options.indexOf(def) : -1;
+    const label = idx !== -1 ? (text.labels?.[idx] ?? field.labels?.[idx] ?? def) : def;
+    rendered = label.length > DEFAULT_PREVIEW_MAX_LEN ? `${label.slice(0, DEFAULT_PREVIEW_MAX_LEN)}…` : label;
+  } else if (Array.isArray(def)) {
+    rendered = def.length === 0 ? ui.defaultEmpty : ui.collectionCount.replace('{count}', String(def.length));
+  } else if (typeof def === 'object') {
+    const size = Object.keys(def as Record<string, unknown>).length;
+    rendered = size === 0 ? ui.defaultEmpty : ui.collectionCount.replace('{count}', String(size));
+  } else {
+    rendered = String(def);
+  }
+
+  return ui.restoreDefaultWithValue.replace('{value}', rendered);
+}
+
+function fieldCollectionCount(field: Field, value: unknown): number | undefined {
+  if (field.type === 'template_list' || (field.type === 'list' && !field.options && !field.optionsFrom)) {
+    return Array.isArray(value) ? value.length : 0;
+  }
+  if (field.type === 'dict') {
+    return value && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value).length : 0;
+  }
+  return undefined;
+}
+
+function fieldMatchesQuery(field: Field, messages: Record<string, unknown>, query: string): boolean {
+  if (!query) return true;
+  const text = fieldText(messages, field);
+  const haystack = [field.key, text.description, text.hint].filter(Boolean).join(' ').toLowerCase();
+  if (haystack.includes(query)) return true;
+  if (field.type === 'object' && field.children) {
+    return field.children.some(child => !child.invisible && fieldMatchesQuery(child, messages, query));
+  }
+  return false;
 }
 
 type FieldProps = {
@@ -226,13 +365,22 @@ function optionsPath(path: string[]): string {
   return path.filter((_, index) => index % 2 === 0).join('.');
 }
 
-export function OptionsFromControl({ field, value, onChange, attributes, optionsAPI }: {
-  field: Field; value: unknown; onChange: (value: unknown) => void;
-  attributes: Record<string, unknown>; optionsAPI: NonNullable<ConfigFormProps['options']>;
-}) {
+export function OptionsFromControl({
+  field,
+  value,
+  onChange,
+  attributes,
+  optionsAPI,
+}: {
+  field: Field;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  attributes: Record<string, unknown>;
+  optionsAPI: NonNullable<ConfigFormProps['options']>;
+}): JSX.Element {
   const ui = useUI();
   const many = field.type === 'list';
-  const selected = many ? (value ?? []) as string[] : typeof value === 'string' && value ? [value] : [];
+  const selected = many ? ((value ?? []) as string[]) : typeof value === 'string' && value ? [value] : [];
   const selectedKey = JSON.stringify(selected);
   const path = optionsPath(field.schemaPath);
   const [query, setQuery] = useState('');
@@ -243,86 +391,211 @@ export function OptionsFromControl({ field, value, onChange, attributes, options
   const [error, setError] = useState<string | null>(null);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [degraded, setDegraded] = useState(false);
-  useEffect(() => { setDegraded(false); setError(null); }, [optionsAPI, path]);
+
+  useEffect(() => {
+    setDegraded(false);
+    setError(null);
+  }, [optionsAPI, path]);
+
   useEffect(() => {
     let active = true;
     setResolved(null);
     setResolveError(null);
     const values = JSON.parse(selectedKey) as string[];
-    if (values.length) void optionsAPI.resolve(path, values).then(result => {
-      if (active) setResolved(result.options);
-    }).catch((caught: unknown) => {
-      if (!active) return;
-      setResolveError(caught instanceof Error ? caught.message : String(caught));
-      if (caught instanceof AdminAPIError && caught.code === 'UNAVAILABLE') setDegraded(true);
-    });
-    return () => { active = false; };
+    if (values.length) {
+      void optionsAPI
+        .resolve(path, values)
+        .then(result => {
+          if (active) setResolved(result.options);
+        })
+        .catch((caught: unknown) => {
+          if (!active) return;
+          setResolveError(caught instanceof Error ? caught.message : String(caught));
+          if (caught instanceof AdminAPIError && caught.code === 'UNAVAILABLE') setDegraded(true);
+        });
+    }
+    return () => {
+      active = false;
+    };
   }, [optionsAPI, path, selectedKey]);
+
   useEffect(() => {
     if (!open || degraded) return;
     let active = true;
     setLoading(true);
     setError(null);
     setPage({ options: [], more: false });
-    void optionsAPI.list(path, query).then(result => {
-      if (active) setPage(result);
-    }).catch((caught: unknown) => {
-      if (!active) return;
-      setError(caught instanceof Error ? caught.message : String(caught));
-      if (caught instanceof AdminAPIError && caught.code === 'UNAVAILABLE') setDegraded(true);
-    }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    void optionsAPI
+      .list(path, query)
+      .then(result => {
+        if (active) setPage(result);
+      })
+      .catch((caught: unknown) => {
+        if (!active) return;
+        setError(caught instanceof Error ? caught.message : String(caught));
+        if (caught instanceof AdminAPIError && caught.code === 'UNAVAILABLE') setDegraded(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [open, query, optionsAPI, path, degraded]);
-  function choose(next: string) {
-    onChange(many ? selected.includes(next) ? selected.filter(entry => entry !== next) : [...selected, next] : next);
+
+  function choose(next: string): void {
+    onChange(many ? (selected.includes(next) ? selected.filter(entry => entry !== next) : [...selected, next]) : next);
     if (!many) setOpen(false);
     setQuery('');
   }
-  function label(stored: string) {
+
+  function label(stored: string): string {
     if (!resolved) return stored;
     const option = resolved.find(entry => entry.value === stored);
     return option ? option.label : `${ui.optionNotFound}: ${stored}`;
   }
-  return <div className={cn('options-from-control w-full', many ? 'max-w-[680px]' : 'max-w-[440px]')}>
-    {resolveError && <p role="alert">{degraded && `${ui.degradedToText}: `}{resolveError}</p>}
-    {error && <p role="alert">{degraded && `${ui.degradedToText}: `}{error}</p>}
-    {degraded ? many ? <div className="list-control w-full max-w-[680px]">
-      {selected.map((entry, index) => <div className="collection-row" key={index}>
-        <Input aria-label={ui.value} value={entry} onChange={event => onChange(selected.map((old, at) => index === at ? event.currentTarget.value : old))} />
-        <button type="button" onClick={() => onChange(selected.filter((_, at) => index !== at))}>{ui.removeRow}</button>
-      </div>)}
-      <button type="button" onClick={() => onChange([...selected, ''])}>{ui.addRow}</button>
-    </div> : <Input {...attributes} className="max-w-[440px]" required={field.required} value={selected[0] ?? ''} onChange={event => onChange(event.currentTarget.value)} /> : <>
-      {many ? <div className="options-chips-list">{selected.map(entry => <span className="option-chip" key={entry}>
-        {label(entry)}<button type="button" aria-label={`${ui.removeRow} ${entry}`} onClick={() => choose(entry)}><X size={14} /></button>
-      </span>)}</div> : <div className="option-current">{selected.map(entry => <span key={entry}>{label(entry)}</span>)}</div>}
-      <div className="options-input-row">
-        <Search size={16} aria-hidden />
-        <input {...attributes} required={field.required && selected.length === 0} value={query} placeholder={ui.searchOptions} aria-expanded={open}
-          onFocus={() => setOpen(true)} onChange={event => { setQuery(event.currentTarget.value); setOpen(true); }} />
-      </div>
-      {open && <div className="options-dropdown">
-        {loading && <div className="options-loading"><Spinner size={16} /></div>}
-        {page.options.map(option => <button type="button" key={option.value} className="option-item" aria-pressed={selected.includes(option.value)} onClick={() => choose(option.value)}>
-          <span>{option.label}</span>{option.description && <small>{option.description}</small>}
-        </button>)}
-        {!loading && page.options.length === 0 && <p className="options-empty">{ui.noMatches}</p>}
-        {page.more && <p className="options-empty">{ui.searchMoreOptions}</p>}
-        {query && !page.options.some(option => option.value === query) && <button type="button" className="option-item" onClick={() => choose(query)}><span>{ui.customValue}: <code>{query}</code></span></button>}
-      </div>}
-    </>}
-  </div>;
+
+  return (
+    <div className="options-from-control w-full">
+      {resolveError && (
+        <p role="alert" className="form-error-inline m-0">
+          {degraded && `${ui.degradedToText}: `}
+          {resolveError}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="form-error-inline m-0">
+          {degraded && `${ui.degradedToText}: `}
+          {error}
+        </p>
+      )}
+      {degraded ? (
+        many ? (
+          <TagListControl
+            id={String(attributes.id ?? path)}
+            values={selected}
+            required={field.required}
+            label={field.description ?? field.key}
+            onChange={onChange}
+          />
+        ) : (
+          <Input
+            {...attributes}
+            required={field.required}
+            value={selected[0] ?? ''}
+            onChange={event => onChange(event.currentTarget.value)}
+          />
+        )
+      ) : (
+        <>
+          {many ? (
+            selected.length > 0 && (
+              <div className="options-chips-list">
+                {selected.map(entry => (
+                  <span className="option-chip" key={entry}>
+                    {label(entry)}
+                    <button type="button" aria-label={`${ui.removeRow} ${entry}`} onClick={() => choose(entry)}>
+                      <X size={13} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )
+          ) : (
+            selected.length > 0 && (
+              <div className="option-current">
+                {selected.map(entry => (
+                  <span
+                    key={entry}
+                    className="inline-flex items-center rounded-md bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--color-accent-strong)]"
+                  >
+                    {label(entry)}
+                  </span>
+                ))}
+              </div>
+            )
+          )}
+          <div className="options-input-row">
+            <Search size={15} className="shrink-0 text-[var(--color-ink-muted)]" aria-hidden="true" />
+            <input
+              {...attributes}
+              required={field.required && selected.length === 0}
+              value={query}
+              placeholder={ui.searchOptions}
+              aria-expanded={open}
+              onFocus={() => setOpen(true)}
+              onChange={event => {
+                setQuery(event.currentTarget.value);
+                setOpen(true);
+              }}
+            />
+          </div>
+          {open && (
+            <div className="options-dropdown">
+              {loading && (
+                <div className="options-loading">
+                  <Spinner size={16} />
+                </div>
+              )}
+              {page.options.map(option => (
+                <button
+                  type="button"
+                  key={option.value}
+                  className="option-item"
+                  aria-pressed={selected.includes(option.value)}
+                  onClick={() => choose(option.value)}
+                >
+                  <span>{option.label}</span>
+                  {option.description && <small className="text-[var(--color-ink-muted)]">{option.description}</small>}
+                </button>
+              ))}
+              {!loading && page.options.length === 0 && <p className="options-empty">{ui.noMatches}</p>}
+              {page.more && <p className="options-empty">{ui.searchMoreOptions}</p>}
+              {query && !page.options.some(option => option.value === query) && (
+                <button type="button" className="option-item" onClick={() => choose(query)}>
+                  <span>
+                    {ui.customValue}: <code>{query}</code>
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
 }
 
-function ExampleImage({ src, image, alt }: { src?: string; image: string; alt?: string }) {
+function ExampleImage({ src, image, alt }: { src?: string; image: string; alt?: string }): JSX.Element {
   const ui = useUI();
   const [failed, setFailed] = useState(false);
   if (!src) return <span className="example-image-alt">{alt ?? image}</span>;
-  return !failed ? <img src={src} alt={alt ?? ''} className="example-image" onError={() => setFailed(true)} />
-    : <span className="example-image-alt" role="status">{ui.imageLoadFailed}: {alt ?? image}</span>;
+  return !failed ? (
+    <img src={src} alt={alt ?? ''} className="example-image" onError={() => setFailed(true)} />
+  ) : (
+    <span className="example-image-alt" role="status">
+      {ui.imageLoadFailed}: {alt ?? image}
+    </span>
+  );
 }
 
-function FieldControl({ field, value, original, path, messages, missing, onChange }: FieldProps) {
+function shouldUseSplitLayout(field: Field, isTopLevel: boolean, hasExamples: boolean, hasObviousHint: boolean): boolean {
+  if (!isTopLevel || hasExamples || hasObviousHint) return false;
+  switch (field.type) {
+    case 'bool':
+    case 'int':
+    case 'float':
+      return true;
+    case 'string':
+      return !field.editorMode;
+    case 'list':
+      return !field.children && !field.options;
+    default:
+      return false;
+  }
+}
+
+function FieldControl({ field, value, original, path, messages, missing, onChange }: FieldProps): JSX.Element {
   const ui = useUI();
   const id = useId();
   const formContext = useContext(FormContext);
@@ -331,15 +604,22 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
   const [revealing, setRevealing] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
 
+  const isTopLevel = path.length === 1;
   const dottedPath = path.join('.');
-  const editable = !formContext?.editablePaths || formContext.editablePaths.some(marked => dottedPath === marked || dottedPath.startsWith(marked + '.'));
+  const editable =
+    !formContext?.editablePaths ||
+    formContext.editablePaths.some(marked => dottedPath === marked || dottedPath.startsWith(marked + '.'));
   const group = field.type === 'object' && formContext?.editablePaths?.some(marked => marked.startsWith(dottedPath + '.'));
   const text = fieldText(messages, field);
   const missingValue = missing.includes(valuePath(path));
-  const attributes = { id, 'aria-describedby': text.hint ? `${id}-hint` : undefined, 'aria-invalid': missingValue || undefined };
+  const attributes = {
+    id,
+    'aria-describedby': text.hint ? `${id}-hint` : undefined,
+    'aria-invalid': missingValue || undefined,
+  };
   let control: ReactNode;
 
-  const handleRevealInto = async () => {
+  const handleRevealInto = async (): Promise<void> => {
     if (!formContext?.onReveal) return;
     setRevealing(true);
     setRevealError(null);
@@ -349,115 +629,303 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
       else onChange(plaintext);
       setShowSecret(true);
     } catch (err) {
-      if (!(err instanceof DOMException && err.name === 'AbortError')) setRevealError(err instanceof Error ? err.message : String(err));
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        setRevealError(err instanceof Error ? err.message : String(err));
+      }
     } finally {
       setRevealing(false);
     }
   };
 
-
   if (value === null) {
-    control = <div className="default-pending" role="status">
-      <p>{ui.defaultPending}</p>
-      <button type="button" onClick={() => onChange(editableValue(original))}>{ui.undoReset}</button>
-    </div>;
+    control = (
+      <div className="default-pending" role="status">
+        <p className="m-0 text-xs text-[var(--color-ink-muted)]">{ui.defaultPending}</p>
+        <Button size="sm" variant="secondary" onClick={() => onChange(editableValue(original))}>
+          {ui.undoReset}
+        </Button>
+      </div>
+    );
   } else if (field.secret) {
     // 一个密码框加显示开关：留空保持已保存的值，输入即替换。
     const stored = isSecretSet(original) || (typeof original === 'string' && original.length > 0);
-    const text = revealed ?? (typeof value === 'string' ? value : '');
-    const toggle = async () => {
-      if (!showSecret && text === '' && stored && formContext?.onReveal) {
+    const secretText = revealed ?? (typeof value === 'string' ? value : '');
+    const toggle = async (): Promise<void> => {
+      if (!showSecret && secretText === '' && stored && formContext?.onReveal) {
         await handleRevealInto();
         return;
       }
       setRevealed(undefined);
       setShowSecret(!showSecret);
     };
-    control = <div className="secret-control w-full max-w-[440px]">
-      <div className="secret-input">
-        <Input {...attributes} type={showSecret ? 'text' : 'password'} mono autoComplete="new-password"
-          required={field.required && !stored} value={text} placeholder={stored ? ui.secretKeepPlaceholder : undefined}
-          className="pr-10"
-          onChange={(event: ChangeEvent<HTMLInputElement>) => {
-            const next = event.currentTarget.value;
-            setRevealed(undefined);
-            // 清空输入时恢复为已保存的值，而不是提交空字符串。
-            onChange(next === '' && stored ? original : next);
-          }} />
-        <button type="button" className="secret-toggle" aria-label={showSecret ? ui.hideSecret : ui.showSecret} aria-pressed={showSecret}
-          disabled={revealing} onClick={() => void toggle()}>{showSecret ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+    control = (
+      <div className="secret-control w-full">
+        <div className="secret-input">
+          <Input
+            {...attributes}
+            type={showSecret ? 'text' : 'password'}
+            mono
+            autoComplete="new-password"
+            required={field.required && !stored}
+            value={secretText}
+            placeholder={stored ? ui.secretKeepPlaceholder : undefined}
+            className="pr-10"
+            onChange={(event: ChangeEvent<HTMLInputElement>) => {
+              const next = event.currentTarget.value;
+              setRevealed(undefined);
+              // 清空输入时恢复为已保存的值，而不是提交空字符串。
+              onChange(next === '' && stored ? original : next);
+            }}
+          />
+          <button
+            type="button"
+            className="secret-toggle"
+            aria-label={showSecret ? ui.hideSecret : ui.showSecret}
+            aria-pressed={showSecret}
+            disabled={revealing}
+            onClick={() => void toggle()}
+          >
+            {showSecret ? <EyeOff size={15} /> : <Eye size={15} />}
+          </button>
+        </div>
+        {revealError && (
+          <p role="alert" className="form-error-inline">
+            {revealError}
+          </p>
+        )}
       </div>
-      {revealError && <p role="alert" className="form-error-inline">{revealError}</p>}
-    </div>;
+    );
   } else {
     switch (field.type) {
       case 'template':
+        control = <SingleTemplateControl {...{ field, value, original, path, messages, missing, onChange }} id={id} />;
+        break;
       case 'template_list':
-        control = <TemplateControl {...{ field, value, original, path, messages, missing, onChange }} id={id} />;
+        control = (
+          <TemplateListSheetControl
+            id={id}
+            field={field}
+            values={(value ?? []) as Record<string, unknown>[]}
+            path={path}
+            messages={messages}
+            disabled={!editable}
+            templateDefaults={templateDefaults}
+            getOriginal={row => originalValues.get(row)}
+            preserveOriginal={preserveOriginalIdentity}
+            hasMissingInRow={index => missing.some(entry => entry.startsWith(valuePath([...path, String(index)]) + '/'))}
+            renderTemplateFields={({ template, value: innerValue, original: innerOriginal, path: innerPath, onChange: innerChange }) => (
+              <Fields
+                key={template.key}
+                fields={template.children}
+                value={innerValue ?? {}}
+                original={innerOriginal}
+                path={innerPath}
+                messages={messages}
+                missing={missing}
+                onChange={next => innerChange(next as Record<string, unknown>)}
+              />
+            )}
+            onChange={onChange}
+          />
+        );
         break;
       case 'list':
-        control = <ListControl {...{ field, value, original, path, messages, missing, onChange }} id={id} />;
+        if (field.optionsFrom && formContext?.options) {
+          control = (
+            <OptionsFromControl
+              field={field}
+              value={value}
+              onChange={onChange}
+              attributes={{ id }}
+              optionsAPI={formContext.options}
+            />
+          );
+        } else if (field.options) {
+          const options = field.options;
+          const values = (value ?? []) as unknown[];
+          control = (
+            <div id={id} className="option-checks" role="group" aria-label={text.description}>
+              {options.map((option, index) => (
+                <Checkbox
+                  key={option}
+                  label={text.labels?.[index] ?? option}
+                  checked={values.includes(option)}
+                  // 按选项顺序写回，结果与原多选框一致。
+                  onCheckedChange={on => onChange(options.filter(entry => (entry === option ? on : values.includes(entry))))}
+                />
+              ))}
+              {field.required && values.length === 0 && (
+                <input required value="" aria-label={ui.emptyCollection} onChange={() => {}} className="visually-hidden" />
+              )}
+            </div>
+          );
+        } else if (field.children) {
+          control = (
+            <ObjectListSheetControl
+              id={id}
+              field={field}
+              values={(value ?? []) as Record<string, unknown>[]}
+              path={path}
+              messages={messages}
+              missing={missing}
+              disabled={!editable}
+              createEmptyRow={() => templateDefaults(field.children ?? [])}
+              getOriginal={row => originalValues.get(row)}
+              preserveOriginal={preserveOriginalIdentity}
+              hasMissingInRow={index => missing.some(entry => entry.startsWith(valuePath([...path, String(index)]) + '/'))}
+              renderRowFields={({ fields: rowFields, value: rowValue, original: rowOriginal, path: rowPath, onChange: rowChange }) => (
+                <Fields
+                  fields={rowFields}
+                  value={rowValue}
+                  original={rowOriginal}
+                  path={rowPath}
+                  messages={messages}
+                  missing={missing}
+                  onChange={next => rowChange(next as Record<string, unknown>)}
+                />
+              )}
+              onChange={onChange}
+            />
+          );
+        } else {
+          control = (
+            <TagListControl
+              id={id}
+              values={((value ?? []) as unknown[]).map(entry => String(entry))}
+              required={field.required}
+              disabled={!editable}
+              label={text.description ?? field.key}
+              onChange={onChange}
+            />
+          );
+        }
         break;
       case 'dict':
-        control = <DictControl value={value as Record<string, unknown>} onChange={onChange} id={id} required={field.required} />;
+        control = (
+          <DictSheetControl
+            id={id}
+            field={field}
+            value={(value ?? {}) as Record<string, unknown>}
+            messages={messages}
+            disabled={!editable}
+            onChange={onChange}
+          />
+        );
         break;
       case 'object':
-        control = <Fields fields={field.children ?? []} value={value as Record<string, unknown>}
-          original={original as Record<string, unknown>} path={path} messages={messages} missing={missing} onChange={onChange} />;
+        control = (
+          <div className="config-nested-fields">
+            <Fields
+              fields={field.children ?? []}
+              value={value as Record<string, unknown>}
+              original={original as Record<string, unknown>}
+              path={path}
+              messages={messages}
+              missing={missing}
+              onChange={onChange}
+            />
+          </div>
+        );
         break;
       case 'bool':
-        control = <Switch id={id} aria-describedby={attributes['aria-describedby']} checked={value === true} onCheckedChange={onChange} />;
+        control = (
+          <Switch
+            id={id}
+            aria-describedby={attributes['aria-describedby']}
+            checked={value === true}
+            onCheckedChange={onChange}
+          />
+        );
         break;
       case 'int':
       case 'float':
         if (field.slider) {
-          control = <Slider
-            {...attributes}
-            min={field.slider.min}
-            max={field.slider.max}
-            step={field.slider.step ?? (field.type === 'int' ? 1 : 'any')}
-            required={value !== undefined}
-            value={value === undefined ? '' : value as number | ''}
-            onChange={next => onChange(next)}
-          />;
+          control = (
+            <Slider
+              {...attributes}
+              className="max-w-none"
+              min={field.slider.min}
+              max={field.slider.max}
+              step={field.slider.step ?? (field.type === 'int' ? 1 : 'any')}
+              required={value !== undefined}
+              value={value === undefined ? '' : (value as number | '')}
+              onChange={next => onChange(next)}
+            />
+          );
         } else {
-          control = <Input
-            {...attributes}
-            type="number"
-            className="max-w-[180px] tabular-nums"
-            required={value !== undefined}
-            value={value === undefined ? '' : value as number | string}
-            step={field.type === 'int' ? 1 : 'any'}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.currentTarget.value === '' ? '' : event.currentTarget.valueAsNumber)}
-          />;
+          control = (
+            <Input
+              {...attributes}
+              type="number"
+              className="tabular-nums"
+              required={value !== undefined}
+              value={value === undefined ? '' : (value as number | string)}
+              step={field.type === 'int' ? 1 : 'any'}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                onChange(event.currentTarget.value === '' ? '' : event.currentTarget.valueAsNumber)
+              }
+            />
+          );
         }
         break;
       case 'string':
       case 'text':
         if (field.type === 'string' && field.optionsFrom && formContext?.options) {
-          control = <OptionsFromControl
-            field={field}
-            value={value}
-            onChange={onChange}
-            attributes={attributes}
-            optionsAPI={formContext.options}
-          />;
+          control = (
+            <OptionsFromControl
+              field={field}
+              value={value}
+              onChange={onChange}
+              attributes={attributes}
+              optionsAPI={formContext.options}
+            />
+          );
         } else if (field.editorMode || field.type === 'text') {
-          control = <div className="w-full max-w-[680px]">
-            {field.editorMode && <span className="editor-language">{ui.codeLanguage}: {field.editorLanguage}</span>}
-            <Textarea {...attributes} mono={Boolean(field.editorMode)} className={field.editorMode ? 'code-editor' : undefined}
-              required={field.required} value={typeof value === 'string' ? value : ''} spellCheck={!field.editorMode}
-              onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onChange(event.currentTarget.value)} />
-          </div>;
+          control = (
+            <div className="w-full space-y-1.5">
+              {field.editorMode && (
+                <span className="editor-language block font-mono text-[11px]">
+                  {ui.codeLanguage}: {field.editorLanguage}
+                </span>
+              )}
+              <Textarea
+                {...attributes}
+                mono={Boolean(field.editorMode)}
+                className={field.editorMode ? 'code-editor' : undefined}
+                required={field.required}
+                value={typeof value === 'string' ? value : ''}
+                spellCheck={!field.editorMode}
+                onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onChange(event.currentTarget.value)}
+              />
+            </div>
+          );
         } else if (field.options) {
-          control = <OptionSelect {...attributes} className="w-full max-w-[440px]" required={field.required} value={typeof value === 'string' ? value : ''}
-            onChange={(event: ChangeEvent<HTMLSelectElement>) => onChange(event.currentTarget.value)}>
-            {!field.options.includes(value as string) && <option value="" />}
-            {field.options.map((option, index) => <option key={option} value={option}>{text.labels?.[index] ?? option}</option>)}
-          </OptionSelect>;
+          control = (
+            <OptionSelect
+              {...attributes}
+              className="w-full"
+              required={field.required}
+              value={typeof value === 'string' ? value : ''}
+              onChange={(event: ChangeEvent<HTMLSelectElement>) => onChange(event.currentTarget.value)}
+            >
+              {!field.options.includes(value as string) && <option value="" />}
+              {field.options.map((option, index) => (
+                <option key={option} value={option}>
+                  {text.labels?.[index] ?? option}
+                </option>
+              ))}
+            </OptionSelect>
+          );
         } else {
-          control = <Input {...attributes} type="text" className="max-w-[440px]" required={field.required} value={typeof value === 'string' ? value : ''}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.currentTarget.value)} />;
+          control = (
+            <Input
+              {...attributes}
+              type="text"
+              required={field.required}
+              value={typeof value === 'string' ? value : ''}
+              onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.currentTarget.value)}
+            />
+          );
         }
         break;
       default:
@@ -468,25 +936,61 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
   const rawExamples = formContext ? fieldExamples(messages, field) : [];
   const visibleExamples = rawExamples.filter(ex => checkCondition(ex.condition, formContext?.rootEdited ?? {}));
 
-  // 只有值不同于缺省值时才给出「恢复默认」；密钥用自己的清除按钮。
-  const customized = !field.secret && value !== undefined && value !== null
-    && !(Object.hasOwn(field, 'defaultValue') && JSON.stringify(value) === JSON.stringify(field.defaultValue));
-  const fromPage = path.length === 1 && formContext && Object.hasOwn(formContext.fieldRevisions, field.key);
-  const title = <>{text.description}{field.required && <span className="required-mark"> · {ui.required}</span>}
-    {fromPage && <span className={styles.updated}>{ui.accountConfigFieldChanged}</span>}</>;
-  const body = <>
-    {field.type === 'object' && <legend>{title}</legend>}
-    <div className="field-heading">
-      {field.type !== 'object' && <label htmlFor={id}>{title}</label>}
-      {customized && <button type="button" disabled={!editable} onClick={() => { setShowSecret(false); onChange(null); }}>{ui.restoreDefault}</button>}
-    </div>
-    {text.hint && <p id={`${id}-hint`} className={field.obviousHint ? 'field-hint obvious-hint' : 'field-hint'}
->{text.hint}</p>}
-    {control}
-    {visibleExamples.length > 0 && (
-      <div className="field-examples w-full max-w-[680px]" aria-label={ui.examples}>
+  // 只有值不同于缺省值时才给出「恢复默认」；密钥与对象容器不显示行级重置按钮。
+  const customized = field.type !== 'object' && isFieldCustomized(field, value);
+  const resetTooltip = customized ? formatDefaultPreview(field, messages, ui) : ui.restoreDefault;
+  const fromPage = isTopLevel && formContext && Object.hasOwn(formContext.fieldRevisions, field.key);
+  const highlighted = isTopLevel && formContext?.highlightedKey === field.key;
+
+  const titleNode = (
+    <span className={styles.titleLine}>
+      {field.type === 'object' ? (
+        <span className={styles.label}>{text.description}</span>
+      ) : (
+        <label htmlFor={id} className={styles.label}>
+          {text.description}
+        </label>
+      )}
+      {field.required && <span className="required-mark">· {ui.required}</span>}
+      {fromPage && <span className={styles.updated}>{ui.accountConfigFieldChanged}</span>}
+      {customized && (
+        <>
+          <span className={styles.modifiedDot} aria-hidden="true" />
+          <Tooltip content={resetTooltip} side="top">
+            <button
+              type="button"
+              className={styles.resetButton}
+              disabled={!editable}
+              aria-label={resetTooltip}
+              onClick={() => {
+                setShowSecret(false);
+                onChange(null);
+              }}
+            >
+              <RotateCcw size={13} aria-hidden="true" />
+            </button>
+          </Tooltip>
+        </>
+      )}
+    </span>
+  );
+
+  const hintNode = text.hint ? (
+    <p id={`${id}-hint`} className={field.obviousHint ? 'field-hint obvious-hint' : styles.hint}>
+      {text.hint}
+    </p>
+  ) : null;
+
+  const examplesNode =
+    visibleExamples.length > 0 ? (
+      <div className="field-examples w-full" aria-label={ui.examples}>
         {visibleExamples.map((ex, index) => {
-          const formattedInput = replacePlaceholders(ex.input, formContext?.rootEdited ?? {}, formContext?.fields ?? [], messages);
+          const formattedInput = replacePlaceholders(
+            ex.input,
+            formContext?.rootEdited ?? {},
+            formContext?.fields ?? [],
+            messages,
+          );
           const fullInput = `${formContext?.commandPrefix ?? ''}${formattedInput}`;
           return (
             <div key={index} className="field-example-item">
@@ -519,13 +1023,91 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
           );
         })}
       </div>
-    )}
-    {missingValue && <p role="alert">{ui.missingSecrets} {valuePath(path)}</p>}
-  </>;
-  return <fieldset className={field.type === 'object' ? 'config-group' : 'config-field'} disabled={!editable && !group}>{body}</fieldset>;
+    ) : null;
+
+  const errorNode = missingValue ? (
+    <p role="alert" className="form-error-inline">
+      {ui.missingSecrets} {valuePath(path)}
+    </p>
+  ) : null;
+
+  if (field.type === 'object') {
+    return (
+      <fieldset
+        data-config-field={isTopLevel ? field.key : undefined}
+        data-highlighted={highlighted || undefined}
+        className={cn('config-group', isTopLevel && styles.fieldRow, !isTopLevel && styles.nestedRow)}
+        disabled={!editable && !group}
+      >
+        <div className="rounded-xl border border-[var(--color-line)] bg-[color-mix(in_srgb,var(--color-surface-2)_40%,var(--color-surface))] px-4 py-3.5">
+          <legend className="mb-1.5 px-0 text-[13.5px] font-semibold text-[var(--color-ink)]">{titleNode}</legend>
+          {hintNode}
+          <div className="mt-2">{control}</div>
+          {examplesNode}
+          {errorNode}
+        </div>
+      </fieldset>
+    );
+  }
+
+  const isBoolRow = field.type === 'bool' && value !== null && !field.obviousHint && visibleExamples.length === 0;
+  const isSplit =
+    !isBoolRow &&
+    formContext?.layout === 'page' &&
+    shouldUseSplitLayout(field, isTopLevel, visibleExamples.length > 0, field.obviousHint);
+
+  return (
+    <fieldset
+      data-config-field={isTopLevel ? field.key : undefined}
+      data-highlighted={highlighted || undefined}
+      className={cn(
+        'config-field',
+        styles.fieldRow,
+        !isTopLevel && styles.nestedRow,
+        isTopLevel && formContext?.layout === 'compact' && styles.compactRow,
+      )}
+      disabled={!editable && !group}
+    >
+      {isBoolRow ? (
+        <div className={styles.boolLayout}>
+          <div className={styles.meta}>
+            {titleNode}
+            {hintNode}
+          </div>
+          <div className={styles.boolControl}>{control}</div>
+        </div>
+      ) : isSplit ? (
+        <div className={styles.splitLayout}>
+          <div className={styles.meta}>
+            {titleNode}
+            {hintNode}
+          </div>
+          <div className={styles.control}>{control}</div>
+        </div>
+      ) : (
+        <div className={styles.fullLayout}>
+          <div className={styles.meta}>
+            {titleNode}
+            {hintNode}
+          </div>
+          <div className={styles.control}>{control}</div>
+        </div>
+      )}
+      {examplesNode}
+      {errorNode}
+    </fieldset>
+  );
 }
 
-function Fields({ fields, value = {}, original, path, messages, missing, onChange }: {
+function Fields({
+  fields,
+  value = {},
+  original,
+  path,
+  messages,
+  missing,
+  onChange,
+}: {
   fields: Field[];
   value: Record<string, unknown>;
   original: Record<string, unknown> | undefined;
@@ -533,18 +1115,41 @@ function Fields({ fields, value = {}, original, path, messages, missing, onChang
   messages: Record<string, unknown>;
   missing: string[];
   onChange: (value: unknown) => void;
-}) {
+}): JSX.Element {
   const formContext = useContext(FormContext);
-  return <>{fields.filter(field => !field.invisible && (!field.condition || Object.entries(field.condition)
-    .every(([key, expected]) => Object.hasOwn(value, key) && JSON.stringify(value[key]) === JSON.stringify(expected))))
-    .map(field => <FieldControl key={path.length === 0 && formContext && Object.hasOwn(formContext.fieldRevisions, field.key) ? `${field.key}:${formContext.fieldRevisions[field.key]}` : field.key} field={field} value={Object.hasOwn(value, field.key) ? value[field.key] : undefined}
-      original={original && Object.hasOwn(original, field.key) ? original[field.key] : undefined}
-      path={[...path, field.key]} messages={messages} missing={missing}
-      onChange={next => {
-        const updated = { ...value, [field.key]: next };
-        originalValues.set(updated, original);
-        onChange(updated);
-      }} />)}</>;
+  return (
+    <div className={styles.fieldList}>
+      {fields
+        .filter(
+          field =>
+            !field.invisible &&
+            (!field.condition ||
+              Object.entries(field.condition).every(
+                ([key, expected]) => Object.hasOwn(value, key) && JSON.stringify(value[key]) === JSON.stringify(expected),
+              )),
+        )
+        .map(field => (
+          <FieldControl
+            key={
+              path.length === 0 && formContext && Object.hasOwn(formContext.fieldRevisions, field.key)
+                ? `${field.key}:${formContext.fieldRevisions[field.key]}`
+                : field.key
+            }
+            field={field}
+            value={Object.hasOwn(value, field.key) ? value[field.key] : undefined}
+            original={original && Object.hasOwn(original, field.key) ? original[field.key] : undefined}
+            path={[...path, field.key]}
+            messages={messages}
+            missing={missing}
+            onChange={next => {
+              const updated = { ...value, [field.key]: next };
+              originalValues.set(updated, original);
+              onChange(updated);
+            }}
+          />
+        ))}
+    </div>
+  );
 }
 
 /** ConfigForm 将完整编辑状态绑定到当前读取的配置和 Schema。 */
@@ -558,47 +1163,173 @@ export function ConfigForm(props: ConfigFormProps): JSX.Element {
 }
 
 function editablePatch(patch: Record<string, unknown>, paths: readonly string[], prefix = ''): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(patch).flatMap(([key, value]) => {
-    const path = prefix ? prefix + '.' + key : key;
-    if (paths.some(marked => path === marked || path.startsWith(marked + '.'))) return [[key, value]];
-    if (!paths.some(marked => marked.startsWith(path + '.')) || value === null || typeof value !== 'object' || Array.isArray(value)) return [];
-    const nested = editablePatch(value as Record<string, unknown>, paths, path);
-    return Object.keys(nested).length ? [[key, nested]] : [];
-  }));
+  return Object.fromEntries(
+    Object.entries(patch).flatMap(([key, value]) => {
+      const path = prefix ? prefix + '.' + key : key;
+      if (paths.some(marked => path === marked || path.startsWith(marked + '.'))) return [[key, value]];
+      if (!paths.some(marked => marked.startsWith(path + '.')) || value === null || typeof value !== 'object' || Array.isArray(value)) {
+        return [];
+      }
+      const nested = editablePatch(value as Record<string, unknown>, paths, path);
+      return Object.keys(nested).length ? [[key, nested]] : [];
+    }),
+  );
 }
 
-function FormEditor(props: ConfigFormProps) {
+function FormEditor(props: ConfigFormProps): JSX.Element {
   const ui = useUI();
+  const layout: ConfigFormLayout = props.layout ?? 'compact';
   const fields = useMemo(() => fieldsFromSchema(props.schema), [props.schema]);
   const [edited, setEdited] = useState(() => editableValue(props.value) as Record<string, unknown>);
   const [external, setExternal] = useState<{ base: Record<string, unknown>; revisions: Record<string, number> }>();
   const base = external?.base ?? props.value;
   const [error, setError] = useState<Error | null>(null);
   const [resetVersion, setResetVersion] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterMode, setFilterMode] = useState<ConfigFilterMode>('all');
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
+  const highlightTimer = useRef<number | undefined>(undefined);
+
   const missing = error instanceof MissingSecretsError ? error.paths : [];
   const isDirty = useMemo(() => JSON.stringify(edited) !== JSON.stringify(props.value), [edited, props.value]);
-  const optionalUpdated = fields.some(field => !field.required && !field.invisible && external && Object.hasOwn(external.revisions, field.key));
+  const optionalUpdated = fields.some(
+    field => !field.required && !field.invisible && external && Object.hasOwn(external.revisions, field.key),
+  );
 
-  const formContextValue = useMemo<FormContextValue>(() => ({
-    editablePaths: props.editablePaths,
-    fieldRevisions: external?.revisions ?? {},
-    autoApply: !!props.autoApply,
-    options: props.options,
-    exampleImageURL: props.exampleImageURL,
-    commandPrefix: props.commandPrefix,
-    onReveal: props.onReveal,
-    rootEdited: edited,
-    fields,
-    messages: props.messages,
-  }), [props.autoApply, props.editablePaths, props.options, props.exampleImageURL, props.commandPrefix, props.onReveal, edited, fields, props.messages, external]);
+  const visibleTopFields = useMemo(
+    () =>
+      fields.filter(
+        field =>
+          !field.invisible &&
+          (!field.condition ||
+            Object.entries(field.condition).every(
+              ([key, expected]) => Object.hasOwn(edited, key) && JSON.stringify(edited[key]) === JSON.stringify(expected),
+            )),
+      ),
+    [fields, edited],
+  );
 
-  function applyDraftPatch(patch: Record<string, unknown>) {
+  const modifiedTopCount = useMemo(
+    () => visibleTopFields.filter(field => isFieldCustomized(field, edited[field.key])).length,
+    [visibleTopFields, edited],
+  );
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteringActive = Boolean(normalizedQuery) || filterMode === 'modified';
+
+  const filteredTopFields = useMemo(() => {
+    if (!filteringActive) return visibleTopFields;
+    return visibleTopFields.filter(field => {
+      if (filterMode === 'modified' && !isFieldCustomized(field, edited[field.key])) return false;
+      return fieldMatchesQuery(field, props.messages, normalizedQuery);
+    });
+  }, [visibleTopFields, filteringActive, filterMode, edited, props.messages, normalizedQuery]);
+
+  const outlineEntries = useMemo<ConfigOutlineEntry[]>(
+    () =>
+      filteredTopFields.map(field => ({
+        key: field.key,
+        label: fieldText(props.messages, field).description ?? field.key,
+        modified: isFieldCustomized(field, edited[field.key]),
+        count: fieldCollectionCount(field, edited[field.key]),
+      })),
+    [filteredTopFields, props.messages, edited],
+  );
+
+  const showOutlineRail = layout === 'page' && !props.collapseOptional && visibleTopFields.length > 0;
+  const showCompactFilter =
+    Boolean(props.searchable) &&
+    !props.collapseOptional &&
+    (layout === 'page' || visibleTopFields.length >= COMPACT_SEARCH_THRESHOLD);
+
+  const element = useRef<HTMLFormElement>(null);
+  const typing = useRef(false);
+
+  useEffect(() => {
+    if (!showOutlineRail || typeof IntersectionObserver === 'undefined') return;
+    const container = element.current;
+    if (!container) return;
+    const nodes = Array.from(container.querySelectorAll<HTMLElement>('[data-config-field]'));
+    if (nodes.length === 0) return;
+
+    const visibleSet = new Set<string>();
+    const observer = new IntersectionObserver(
+      entries => {
+        for (const entry of entries) {
+          const key = (entry.target as HTMLElement).dataset.configField;
+          if (!key) continue;
+          if (entry.isIntersecting) visibleSet.add(key);
+          else visibleSet.delete(key);
+        }
+        const firstVisible = outlineEntries.find(item => visibleSet.has(item.key));
+        if (firstVisible) setActiveKey(firstVisible.key);
+      },
+      { rootMargin: '-12% 0px -65% 0px', threshold: 0 },
+    );
+
+    for (const node of nodes) observer.observe(node);
+    return () => observer.disconnect();
+  }, [showOutlineRail, outlineEntries]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimer.current !== undefined) window.clearTimeout(highlightTimer.current);
+    };
+  }, []);
+
+  const jumpToField = (key: string): void => {
+    const target = element.current?.querySelector<HTMLElement>(`[data-config-field="${CSS.escape(key)}"]`);
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setActiveKey(key);
+    setHighlightedKey(key);
+    if (highlightTimer.current !== undefined) window.clearTimeout(highlightTimer.current);
+    highlightTimer.current = window.setTimeout(() => setHighlightedKey(null), HIGHLIGHT_DURATION_MS);
+  };
+
+  const formContextValue = useMemo<FormContextValue>(
+    () => ({
+      editablePaths: props.editablePaths,
+      fieldRevisions: external?.revisions ?? {},
+      autoApply: !!props.autoApply,
+      layout,
+      options: props.options,
+      exampleImageURL: props.exampleImageURL,
+      commandPrefix: props.commandPrefix,
+      onReveal: props.onReveal,
+      rootEdited: edited,
+      fields,
+      messages: props.messages,
+      highlightedKey,
+    }),
+    [
+      props.autoApply,
+      props.editablePaths,
+      layout,
+      props.options,
+      props.exampleImageURL,
+      props.commandPrefix,
+      props.onReveal,
+      edited,
+      fields,
+      props.messages,
+      external,
+      highlightedKey,
+    ],
+  );
+
+  function applyDraftPatch(patch: Record<string, unknown>): void {
     const next = mergeEditedValue(edited, applyMergePatch(edited, patch)) as Record<string, unknown>;
     const revisions = { ...external?.revisions };
     for (const key of Object.keys(patch)) {
-      if (!equalConfigValue(edited[key], next[key])) Object.defineProperty(revisions, key, {
-        value: (Object.hasOwn(revisions, key) ? revisions[key] : 0) + 1, enumerable: true, configurable: true,
-      });
+      if (!equalConfigValue(edited[key], next[key])) {
+        Object.defineProperty(revisions, key, {
+          value: (Object.hasOwn(revisions, key) ? revisions[key] : 0) + 1,
+          enumerable: true,
+          configurable: true,
+        });
+      }
     }
     // 页面有权限改隐藏字段和删除字段；以合入页面结果后的配置为表单补丁基线。
     setExternal({ base: applyPatchToDraftBase(base as Record<string, unknown>, edited, patch), revisions });
@@ -606,8 +1337,6 @@ function FormEditor(props: ConfigFormProps) {
     setError(null);
   }
 
-  const element = useRef<HTMLFormElement>(null);
-  const typing = useRef(false);
   function change(input: unknown): void {
     const next = input as ConfigValues;
     setEdited(next);
@@ -617,25 +1346,29 @@ function FormEditor(props: ConfigFormProps) {
     const key = Object.keys(next).find(name => next[name] !== edited[name]);
     if (key === undefined) return;
     const delayed = typing.current;
-    queue.change(key, {
-      patch(previous) {
-        if (!element.current?.reportValidity()) return {};
-        try {
-          const patch = buildPatch(previous, submissionFields(next, fields, false), fields.filter(field => field.key === key));
-          return props.editablePaths ? editablePatch(patch, props.editablePaths) : patch;
-        } catch (caught) {
-          if (!(caught instanceof Error)) throw caught;
-          setError(caught);
-          return {};
-        }
+    queue.change(
+      key,
+      {
+        patch(previous) {
+          if (!element.current?.reportValidity()) return {};
+          try {
+            const patch = buildPatch(previous, submissionFields(next, fields, false), fields.filter(field => field.key === key));
+            return props.editablePaths ? editablePatch(patch, props.editablePaths) : patch;
+          } catch (caught) {
+            if (!(caught instanceof Error)) throw caught;
+            setError(caught);
+            return {};
+          }
+        },
+        accept(saved) {
+          setEdited(draft => (draft[key] === next[key] ? { ...draft, [key]: editableValue(saved[key]) } : draft));
+        },
       },
-      accept(saved) {
-        setEdited(draft => draft[key] === next[key] ? { ...draft, [key]: editableValue(saved[key]) } : draft);
-      },
-    }, delayed);
+      delayed,
+    );
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (props.autoApply) return props.autoApply.flush();
     if (!event.currentTarget.reportValidity()) return;
@@ -652,185 +1385,186 @@ function FormEditor(props: ConfigFormProps) {
     props.onSubmit(patch, external?.base);
   }
 
+  const modifiedLabel = props.profileOverrideMode ? ui.configFilterOverridden : ui.configFilterModified;
+
   return (
     <FormContext.Provider value={formContextValue}>
-      {props.draftAction?.(edited, applyDraftPatch)}
-      <form ref={element} onInputCapture={event => {
-        const target = event.target;
-        typing.current = target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !['checkbox', 'radio', 'range'].includes(target.type));
-        queueMicrotask(() => { typing.current = false; });
-      }} onBlur={() => props.autoApply?.flush()} onSubmit={submit} onInvalidCapture={event => {
-        let details = (event.target as HTMLElement).closest('details');
-        while (details) {
-          details.open = true;
-          details = details.parentElement?.closest('details') ?? null;
-        }
-      }}>
-        {props.collapseOptional ? <>
-          <Fields key={resetVersion} fields={fields.filter(field => field.required)} value={edited} original={base as Record<string, unknown>}
-            path={[]} messages={props.messages} missing={missing} onChange={next => { setEdited(next as Record<string, unknown>); setError(null); }} />
-          {fields.some(field => !field.required && !field.invisible) && <Disclosure key={optionalUpdated ? 'updated' : 'normal'} summary={ui.advancedSettings} defaultOpen={optionalUpdated}>
-            <Fields key={resetVersion} fields={fields.filter(field => !field.required)} value={edited} original={base as Record<string, unknown>}
-              path={[]} messages={props.messages} missing={missing} onChange={next => { setEdited(next as Record<string, unknown>); setError(null); }} />
-          </Disclosure>}
-        </> : <Fields key={resetVersion} fields={fields} value={edited} original={base as Record<string, unknown>}
-          path={[]} messages={props.messages} missing={missing} onChange={change} />}
-        {error && <div role="alert" className="form-error">
-          <p>{error instanceof MissingSecretsError ? ui.missingSecrets : ui.patchError}</p>
-          <pre>{error.message}</pre>
-        </div>}
-        {props.autoApply ? null : props.onDiscard ? (isDirty && (
-          <div className="alona-glass-elevated sticky bottom-4 z-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--color-accent)_35%,var(--color-glass-border))] px-4 py-3 shadow-[var(--shadow-glow-accent)]">
-            <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--color-ink)]">
-              <span className="h-2 w-2 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
-              {ui.unsavedChanges}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="discard-button"
-                disabled={!isDirty}
-                onClick={() => {
-                  setEdited(editableValue(props.value) as Record<string, unknown>);
-                  setExternal(undefined);
-                  setError(null);
-                  setResetVersion(version => version + 1);
-                  props.onDiscard?.();
-                }}
-              >
-                {ui.discard}
-              </button>
-              <button type="submit" className="save-button" disabled={!isDirty}>
-                {ui.save}
-              </button>
+      <div className={styles.root}>
+        {props.draftAction?.(edited, applyDraftPatch)}
+
+        <div className={cn(styles.pageGrid, showOutlineRail && styles.pageGridWithRail)}>
+          <form
+            id={props.formId}
+            ref={element}
+            className={cn('min-w-0', layout === 'page' && styles.pageForm)}
+            onInputCapture={event => {
+              const target = event.target;
+              typing.current =
+                target instanceof HTMLTextAreaElement ||
+                (target instanceof HTMLInputElement && !['checkbox', 'radio', 'range'].includes(target.type));
+              queueMicrotask(() => {
+                typing.current = false;
+              });
+            }}
+            onBlur={() => props.autoApply?.flush()}
+            onSubmit={submit}
+            onInvalidCapture={event => {
+              let details = (event.target as HTMLElement).closest('details');
+              while (details) {
+                details.open = true;
+                details = details.parentElement?.closest('details') ?? null;
+              }
+            }}
+          >
+            {showCompactFilter && (
+              <ConfigFilterBar
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                filterMode={filterMode}
+                onFilterModeChange={setFilterMode}
+                totalCount={visibleTopFields.length}
+                modifiedCount={modifiedTopCount}
+                modifiedLabel={modifiedLabel}
+                className={styles.compactFilter}
+              />
+            )}
+
+            {props.collapseOptional ? (
+              <>
+                <Fields
+                  key={resetVersion}
+                  fields={fields.filter(field => field.required)}
+                  value={edited}
+                  original={base as Record<string, unknown>}
+                  path={[]}
+                  messages={props.messages}
+                  missing={missing}
+                  onChange={next => {
+                    setEdited(next as Record<string, unknown>);
+                    setError(null);
+                  }}
+                />
+                {fields.some(field => !field.required && !field.invisible) && (
+                  <div className="mt-3">
+                    <Disclosure
+                      key={optionalUpdated ? 'updated' : 'normal'}
+                      summary={ui.advancedSettings}
+                      defaultOpen={optionalUpdated}
+                    >
+                      <Fields
+                        key={resetVersion}
+                        fields={fields.filter(field => !field.required)}
+                        value={edited}
+                        original={base as Record<string, unknown>}
+                        path={[]}
+                        messages={props.messages}
+                        missing={missing}
+                        onChange={next => {
+                          setEdited(next as Record<string, unknown>);
+                          setError(null);
+                        }}
+                      />
+                    </Disclosure>
+                  </div>
+                )}
+              </>
+            ) : filteredTopFields.length === 0 && filteringActive ? (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--color-line)] px-4 py-10 text-center">
+                <p className="m-0 text-sm text-[var(--color-ink-muted)]">{ui.noMatchingConfigFields}</p>
+                <Button
+                  size="sm"
+                  variant="soft"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setFilterMode('all');
+                  }}
+                >
+                  {ui.clearFilter}
+                </Button>
+              </div>
+            ) : (
+              <Fields
+                key={resetVersion}
+                fields={filteringActive ? filteredTopFields : fields}
+                value={edited}
+                original={base as Record<string, unknown>}
+                path={[]}
+                messages={props.messages}
+                missing={missing}
+                onChange={change}
+              />
+            )}
+
+            {error && (
+              <div role="alert" className="form-error mt-4">
+                <div>
+                  <p className="m-0 font-semibold">
+                    {error instanceof MissingSecretsError ? ui.missingSecrets : ui.patchError}
+                  </p>
+                  <pre className="mt-1 mb-0 whitespace-pre-wrap font-mono text-xs">{error.message}</pre>
+                </div>
+              </div>
+            )}
+
+            {props.autoApply || props.hideSubmit ? null : props.onDiscard ? (
+              isDirty && (
+                <div className="alona-glass-elevated sticky bottom-4 z-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--color-accent)_35%,var(--color-glass-border))] px-4 py-3 shadow-[var(--shadow-glow-accent)]">
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--color-ink)]">
+                    <span className="h-2 w-2 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
+                    {ui.unsavedChanges}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="discard-button"
+                      disabled={!isDirty}
+                      onClick={() => {
+                        setEdited(editableValue(props.value) as Record<string, unknown>);
+                        setExternal(undefined);
+                        setError(null);
+                        setResetVersion(version => version + 1);
+                        props.onDiscard?.();
+                      }}
+                    >
+                      {ui.discard}
+                    </button>
+                    <button type="submit" className="save-button" disabled={!isDirty}>
+                      {ui.save}
+                    </button>
+                  </div>
+                </div>
+              )
+            ) : (
+              <div className="mt-5 flex items-center justify-end gap-2">
+                {props.footer ?? (
+                  <button type="submit" className="save-button">
+                    {ui.save}
+                  </button>
+                )}
+              </div>
+            )}
+          </form>
+
+          {showOutlineRail && (
+            <div className={styles.outlineRail}>
+              <ConfigOutlineRail
+                entries={outlineEntries}
+                activeKey={activeKey ?? outlineEntries[0]?.key ?? null}
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                filterMode={filterMode}
+                onFilterModeChange={setFilterMode}
+                totalCount={visibleTopFields.length}
+                modifiedCount={modifiedTopCount}
+                modifiedLabel={modifiedLabel}
+                onJump={jumpToField}
+              />
             </div>
-          </div>
-        )) : (
-          <div className="mt-5 flex items-center justify-end gap-2">
-            {props.footer ?? <button type="submit" className="save-button">{ui.save}</button>}
-          </div>
-        )}
-      </form>
+          )}
+        </div>
+      </div>
     </FormContext.Provider>
   );
-}
-
-function ListControl(props: FieldProps & { id: string }) {
-  const formContext = useContext(FormContext);
-  if (props.field.optionsFrom && formContext?.options) {
-    return <OptionsFromControl
-      field={props.field}
-      value={props.value}
-      onChange={props.onChange}
-      attributes={{ id: props.id }}
-      optionsAPI={formContext.options}
-    />;
-  }
-  return <StaticListControl {...props} />;
-}
-
-function StaticListControl(props: FieldProps & { id: string }) {
-  const ui = useUI();
-  const values = (props.value ?? []) as unknown[];
-  const serial = useRef(0);
-  const rows = useRef(values.map(() => ({ id: serial.current++ })));
-  const text = fieldText(props.messages, props.field);
-  if (props.field.options) {
-    const options = props.field.options;
-    return <div id={props.id} className="option-checks" role="group" aria-label={text.description}>
-      {options.map((option, index) => <Checkbox key={option} label={text.labels?.[index] ?? option} checked={values.includes(option)}
-        // 按选项顺序写回，结果与原多选框一致。
-        onCheckedChange={on => props.onChange(options.filter(entry => entry === option ? on : values.includes(entry)))} />)}
-      {props.field.required && values.length === 0 && <input required value="" aria-label={ui.emptyCollection} onChange={() => {}} className="visually-hidden" />}
-    </div>;
-  }
-  return <div id={props.id} className="list-control w-full max-w-[680px]">
-    {values.map((value, index) => <div key={rows.current[index].id} className="collection-row">
-      {props.field.children ? <Fields fields={props.field.children} value={value as Record<string, unknown>}
-        original={originalValues.get(value as object)} path={[...props.path, String(index)]}
-        messages={props.messages} missing={props.missing} onChange={next => props.onChange(values.map((entry, at) => at === index ? next : entry))} />
-        : <Input aria-label={`${text.description} ${index + 1}`} value={value as string}
-          onChange={(event: ChangeEvent<HTMLInputElement>) => { const next = event.currentTarget.value; props.onChange(values.map((entry, at) => at === index ? next : entry)); }} />}
-      <button type="button" onClick={() => { rows.current.splice(index, 1); props.onChange(values.filter((_, at) => at !== index)); }}>{ui.removeRow}</button>
-    </div>)}
-    {props.field.required && values.length === 0 && <input required value="" aria-label={ui.emptyCollection} onChange={() => {}} className="visually-hidden" />}
-    <button type="button" onClick={() => {
-      const value = props.field.children ? templateDefaults(props.field.children) : '';
-      rows.current.push({ id: serial.current++ }); props.onChange([...values, value]);
-    }}>{ui.addRow}</button>
-  </div>;
-}
-
-type DictRow = { id: number; key: string; kind: 'string' | 'number' | 'boolean' | 'json' | 'secret'; text: string; editingSecret: boolean; stored: unknown };
-function dictRow(key: string, value: unknown, id: number): DictRow {
-  const kind = isSecretSet(value) ? 'secret' : typeof value === 'string' ? 'string' : typeof value === 'number' ? 'number' : typeof value === 'boolean' ? 'boolean' : 'json';
-  return { id, key, kind, text: kind === 'secret' ? '' : kind === 'string' ? value as string : JSON.stringify(value), editingSecret: false, stored: value };
-}
-function dictValue(row: DictRow): unknown {
-  switch (row.kind) {
-    case 'secret': return row.stored;
-    case 'string': return row.text;
-    case 'boolean': return row.text === 'true';
-    case 'number': {
-      const number = Number(row.text);
-      if (!row.text.trim() || !Number.isFinite(number)) throw new Error('expected a finite number');
-      return number;
-    }
-    case 'json': return JSON.parse(row.text);
-  }
-}
-function DictControl({ value = {}, onChange, id, required }: { value: Record<string, unknown>; onChange: (value: unknown) => void; id: string; required: boolean }) {
-  const ui = useUI();
-  const serial = useRef(0);
-  const [rows, setRows] = useState<DictRow[]>(() => Object.entries(value).map(([key, entry]) => dictRow(key, entry, serial.current++)));
-  function update(next: DictRow[]) {
-    setRows(next);
-    if (next.some((row, index) => next.findIndex(other => other.key === row.key) !== index)) return;
-    const entries: [string, unknown][] = [];
-    for (const row of next) {
-      try { entries.push([row.key, dictValue(row)]); }
-      catch (error) { if (!(error instanceof Error)) throw error; return; }
-    }
-    onChange(Object.fromEntries(entries));
-  }
-  return <div id={id} className="dict-control w-full max-w-[680px]">
-    {rows.map((row: DictRow, index: number) => {
-      const duplicate = rows.some((other: DictRow) => other.id !== row.id && other.key === row.key);
-      let parseError: string | undefined;
-      try { dictValue(row); } catch (error) { if (!(error instanceof Error)) throw error; parseError = error.message; }
-      const change = (changes: Partial<DictRow>) => update(rows.map((entry: DictRow, at: number) => at === index ? { ...row, ...changes } : entry));
-      return <div key={row.id} className="collection-row dict-row">
-        <label>{ui.key}<Input value={row.key} aria-invalid={duplicate || undefined}
-          ref={(input: HTMLInputElement | null) => { input?.setCustomValidity(duplicate ? ui.duplicateKey : ''); }}
-          onChange={(event: ChangeEvent<HTMLInputElement>) => change({ key: event.currentTarget.value })} /></label>
-        {duplicate && <p role="alert">{ui.duplicateKey}</p>}
-        {row.kind === 'secret' ? <div><span>{isSecretSet(row.stored) || row.stored !== '' ? ui.secretSet : ui.secretUnset}</span>
-          {row.editingSecret ? <Input type="password" mono aria-label={ui.value} autoComplete="new-password"
-            onChange={(event: ChangeEvent<HTMLInputElement>) => change({ stored: event.currentTarget.value, text: event.currentTarget.value })} />
-            : <button type="button" onClick={() => change({ editingSecret: true })}>{ui.modify}</button>}
-        </div> : <>
-          <label>{ui.valueType}<OptionSelect className="w-full max-w-[220px]" value={row.kind} onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-            const kind = event.currentTarget.value as DictRow['kind'];
-            change({ kind, text: kind === 'string' ? '' : kind === 'number' ? '0' : kind === 'boolean' ? 'false' : '{}' });
-          }}><option value="string">{ui.stringValue}</option><option value="number">{ui.numberValue}</option>
-            <option value="boolean">{ui.booleanValue}</option><option value="json">{ui.jsonValue}</option></OptionSelect></label>
-          <label>{ui.value}{row.kind === 'boolean' ? <OptionSelect className="w-full max-w-[220px]" value={row.text}
-            onChange={(event: ChangeEvent<HTMLSelectElement>) => change({ text: event.currentTarget.value })}>
-            <option value="true">{ui.trueValue}</option><option value="false">{ui.falseValue}</option></OptionSelect>
-            : <Textarea value={row.text} mono={row.kind === 'json'} className={row.kind === 'json' ? 'code-editor' : undefined} aria-invalid={!!parseError || undefined}
-              ref={(input: HTMLTextAreaElement | null) => { input?.setCustomValidity(parseError ? row.kind === 'number' ? ui.invalidNumber : ui.invalidJSON : ''); }}
-              onChange={(event: ChangeEvent<HTMLTextAreaElement>) => change({ text: event.currentTarget.value })} />}</label>
-          {parseError && <p role="alert">{row.kind === 'number' ? ui.invalidNumber : ui.invalidJSON} <code>{parseError}</code></p>}
-        </>}
-        <button type="button" onClick={() => update(rows.filter((entry: DictRow) => entry.id !== row.id))}>{ui.removeRow}</button>
-      </div>;
-    })}
-    {required && rows.length === 0 && <input required value="" aria-label={ui.emptyCollection} onChange={() => {}} className="visually-hidden" />}
-    <button type="button" onClick={() => {
-      let key = ''; while (rows.some((row: DictRow) => row.key === key)) key += '_';
-      update([...rows, dictRow(key, '', serial.current++)]);
-    }}>{ui.addRow}</button>
-  </div>;
 }
 
 /** schemaDefaults 返回 Schema 声明的缺省值，用作新建配置的初始草稿。 */
@@ -840,80 +1574,67 @@ export function schemaDefaults(schema: unknown): Record<string, unknown> {
 
 // 新行与新选模板预填声明过的默认值，读取的配置仍由 SDK 补齐。
 function templateDefaults(fields: Field[]): Record<string, unknown> {
-  return Object.fromEntries(fields.flatMap(field => Object.hasOwn(field, 'defaultValue') ? [[field.key, structuredClone(field.defaultValue)]]
-    : field.type === 'object' ? [[field.key, templateDefaults(field.children ?? [])]] : []));
+  return Object.fromEntries(
+    fields.flatMap(field =>
+      Object.hasOwn(field, 'defaultValue')
+        ? [[field.key, structuredClone(field.defaultValue)]]
+        : field.type === 'object'
+          ? [[field.key, templateDefaults(field.children ?? [])]]
+          : [],
+    ),
+  );
 }
 
-function TemplateControl(props: FieldProps & { id: string }) {
+function SingleTemplateControl(props: FieldProps & { id: string }): JSX.Element {
   const ui = useUI();
-  const many = props.field.type === 'template_list';
-  const values = many ? (props.value ?? []) as Record<string, unknown>[] : [props.value as Record<string, unknown> | undefined];
-  const serial = useRef(0);
-  const rows = useRef(values.map(() => ({ id: serial.current++ })));
-  function selection(value: Record<string, unknown> | undefined) {
-    return (props.field.templates ?? []).find(template => value && Object.hasOwn(value, template.key));
-  }
-  function edit(index: number, next: unknown) {
+  const value = props.value as Record<string, unknown> | undefined;
+  const templates = props.field.templates ?? [];
+  const chosen = templates.find(template => value && Object.hasOwn(value, template.key));
+  const original = value && originalValues.get(value);
+  const text = chosen && templateText(props.messages, chosen);
+
+  const edit = (next: unknown): void => {
     if (next !== null && typeof next === 'object') {
-      const previous = values[index];
-      originalValues.set(next, previous && originalValues.get(previous));
+      preserveOriginalIdentity(next, value);
     }
-    props.onChange(many ? values.map((value, at) => at === index ? next : value) : next);
-  }
-  function label(template: Template, value: Record<string, unknown> | undefined) {
-    const text = templateText(props.messages, template);
-    if (!template.displayItem) return text.name;
-    const parts = template.displayItem.split('.');
-    let current = value?.[template.key] as Record<string, unknown> | undefined;
-    let children = template.children;
-    let field: Field | undefined;
-    for (const part of parts) {
-      field = children.find(child => child.key === part);
-      if (!field || field.secret) return text.name;
-      current = current && Object.hasOwn(current, part) ? current[part] as Record<string, unknown> : undefined;
-      children = field.children ?? [];
-    }
-    return current && field ? `${text.name} · ${fieldText(props.messages, field).description}: ${String(current)}` : text.name;
-  }
-  function editor(value: Record<string, unknown> | undefined, index: number) {
-    const template = selection(value);
-    const original = value && originalValues.get(value);
-    const text = template && templateText(props.messages, template);
-    const rowPath = many ? [...props.path, String(index)] : props.path;
-    return <>
-      <OptionSelect id={many ? undefined : props.id} className="w-full max-w-[440px]" aria-label={fieldText(props.messages, props.field).description}
-        required={many || props.field.required} value={template?.key ?? ''}
+    props.onChange(next);
+  };
+
+  return (
+    <div className="space-y-3">
+      <OptionSelect
+        id={props.id}
+        className="w-full"
+        aria-label={fieldText(props.messages, props.field).description}
+        required={props.field.required}
+        value={chosen?.key ?? ''}
         onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-          const chosen = (props.field.templates ?? []).find(candidate => candidate.key === event.currentTarget.value);
-          edit(index, chosen ? { [chosen.key]: templateDefaults(chosen.children) } : null);
-        }}>
+          const picked = templates.find(candidate => candidate.key === event.currentTarget.value);
+          edit(picked ? { [picked.key]: templateDefaults(picked.children) } : null);
+        }}
+      >
         <option value="">{ui.chooseTemplate}</option>
-        {(props.field.templates ?? []).map(candidate => <option key={candidate.key} value={candidate.key}>{templateText(props.messages, candidate).name}</option>)}
+        {templates.map(candidate => (
+          <option key={candidate.key} value={candidate.key}>
+            {templateText(props.messages, candidate).name}
+          </option>
+        ))}
       </OptionSelect>
-      {text?.hint && <p className="field-hint">{text.hint}</p>}
-      {template && <Fields key={template.key} fields={template.children} value={value?.[template.key] as Record<string, unknown>}
-        original={(original && Object.hasOwn(original, template.key) ? original[template.key] : undefined) as Record<string, unknown>}
-        path={[...rowPath, template.key]} messages={props.messages} missing={props.missing}
-        onChange={next => edit(index, { [template.key]: next })} />}
-    </>;
-  }
-  if (!many) return editor(values[0], 0);
-  const missingIn = (index: number) => props.missing.some(path => path.startsWith(valuePath([...props.path, String(index)]) + '/'));
-  return <div id={props.id} className="template-list w-full max-w-[680px]">
-    {values.map((value, index) => {
-      const template = selection(value);
-      const text = template && templateText(props.messages, template);
-      return <div key={rows.current[index].id} className="collection-row">
-        {/* 有缺失字段时换 key 重新挂载，使该行自动展开。 */}
-        <Disclosure key={missingIn(index) ? 'missing' : 'ok'} defaultOpen={missingIn(index) || !template}
-          summary={template ? label(template, value) : ui.chooseTemplate}
-          hint={template && text?.hint && !template.hideHintInList ? text.hint : undefined}>
-          {editor(value, index)}
-        </Disclosure>
-        <button type="button" onClick={() => { rows.current.splice(index, 1); props.onChange(values.filter((_, at) => at !== index)); }}>{ui.removeRow}</button>
-      </div>;
-    })}
-    {props.field.required && values.length === 0 && <input required value="" aria-label={ui.emptyCollection} onChange={() => {}} className="visually-hidden" />}
-    <button type="button" onClick={() => { rows.current.push({ id: serial.current++ }); props.onChange([...values, {}]); }}>{ui.addRow}</button>
-  </div>;
+      {text?.hint && <p className="field-hint m-0">{text.hint}</p>}
+      {chosen && (
+        <div className="rounded-xl border border-[var(--color-line)] bg-[color-mix(in_srgb,var(--color-surface-2)_38%,var(--color-surface))] px-3.5 py-2.5">
+          <Fields
+            key={chosen.key}
+            fields={chosen.children}
+            value={value?.[chosen.key] as Record<string, unknown>}
+            original={(original && Object.hasOwn(original, chosen.key) ? original[chosen.key] : undefined) as Record<string, unknown>}
+            path={[...props.path, chosen.key]}
+            messages={props.messages}
+            missing={props.missing}
+            onChange={next => edit({ [chosen.key]: next })}
+          />
+        </div>
+      )}
+    </div>
+  );
 }
