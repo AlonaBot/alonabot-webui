@@ -598,6 +598,8 @@
     "commandsCount": "commands",
     "conflictWarning": "conflicts",
     "renamedBadge": "Renamed",
+    "dynamicAvailabilityBadge": "Dynamic",
+    "dynamicAvailabilityHint": "The plugin decides availability per user and chat. When unavailable, the command is hidden from /help and command queries and is rejected if used. Platform command menus omit it.",
     "shadowedWarning": "This command has conflicts or is shadowed",
     "permEveryone": "Everyone",
     "permGroupAdmin": "Group admins",

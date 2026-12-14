@@ -598,6 +598,8 @@
     "commandsCount": "条命令",
     "conflictWarning": "处冲突",
     "renamedBadge": "已改名",
+    "dynamicAvailabilityBadge": "动态可用",
+    "dynamicAvailabilityHint": "由插件按用户和会话判断是否可用。不可用时不出现在 /help 和命令查询中，直接使用会被拒绝；平台命令菜单不列出。",
     "shadowedWarning": "该命令存在重名或被遮蔽",
     "permEveryone": "所有人",
     "permGroupAdmin": "群管理员",
