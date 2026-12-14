@@ -36,19 +36,11 @@ export function adapterBrandTone(adapterID: string): AdapterBrandTone {
   return 'default';
 }
 
-export function AdapterIcon({
-  adapterID,
-  size = 22,
-  className,
-}: {
-  adapterID: string;
-  size?: number;
-  className?: string;
-}): JSX.Element {
+export function AdapterIcon({ adapterID, size = 22 }: { adapterID: string; size?: number }): JSX.Element {
   const tone = adapterBrandTone(adapterID);
-  if (tone === 'telegram') return <Send size={size} className={className ?? styles.telegram} aria-hidden />;
-  if (tone === 'qq') return <Bot size={size} className={className ?? styles.qq} aria-hidden />;
-  return <MessageCircle size={size} className={className ?? styles.defaultBrand} aria-hidden />;
+  if (tone === 'telegram') return <Send size={size} className={styles.telegram} aria-hidden />;
+  if (tone === 'qq') return <Bot size={size} className={styles.qq} aria-hidden />;
+  return <MessageCircle size={size} className={styles.defaultBrand} aria-hidden />;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useMemo, useState, type JSX } from 'react';
+import { useContext, useEffect, useId, useMemo, useState, type JSX, type MouseEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -130,9 +130,13 @@ export function AccountsPage(): JSX.Element {
           return <article key={instance.instance_id} className={styles.card} data-tone={tone} data-platform={brand}>
             <div className={styles.cardBackdrop} aria-hidden="true">
               <div className={styles.cardTexture} />
-              <div className={styles.watermark}>
-                <AdapterIcon adapterID={instance.adapter_id} size={116} className={styles.watermarkIcon} />
-              </div>
+              <svg className={styles.signalArcs} viewBox="0 0 196 148" fill="none">
+                <circle cx="196" cy="0" r="48" stroke="currentColor" strokeWidth="1" strokeOpacity="0.18" vectorEffect="non-scaling-stroke" />
+                <circle cx="196" cy="0" r="88" stroke="currentColor" strokeWidth="1" strokeDasharray="3 5" strokeOpacity="0.2" vectorEffect="non-scaling-stroke" />
+                <circle cx="196" cy="0" r="132" stroke="currentColor" strokeWidth="1" strokeOpacity="0.11" vectorEffect="non-scaling-stroke" />
+                <circle cx="116" cy="37" r="2" fill="currentColor" fillOpacity="0.28" />
+                <circle cx="163" cy="82" r="1.75" fill="currentColor" fillOpacity="0.24" />
+              </svg>
             </div>
             <header className={styles.head}>
               <div className={styles.avatar}><AdapterIcon adapterID={instance.adapter_id} /></div>
@@ -193,11 +197,13 @@ export function AccountsPage(): JSX.Element {
             </footer>
           </article>;
         })}
-        {!instances.isPending && <button type="button" className={styles.add} onClick={() => setAdding(true)}>
-          <span className={styles.addIcon} aria-hidden><Plus size={20} /></span>
-          <span className={styles.addLabel}>{ui.addAccount}</span>
-          {list.length === 0 && <small>{ui.addAccountHint}</small>}
-        </button>}
+        {!instances.isPending && (
+          <AddAccountCard
+            label={ui.addAccount}
+            hint={list.length === 0 ? ui.addAccountHint : undefined}
+            onClick={() => setAdding(true)}
+          />
+        )}
       </div>}
     <Pagination page={current} total={list.length + 1} size={pageSize} onChange={setPage} />
 
@@ -208,6 +214,27 @@ export function AccountsPage(): JSX.Element {
     {chatList && <ChatsDialog instance={chatList} chats={chats.data ? accountChats(chats.data, chatList.instance_id) : []} assignments={assignments.data} profileName={profileName} onClose={() => setChatList(null)} />}
     {actions.dialogs}
   </>;
+}
+
+function AddAccountCard({ label, hint, onClick }: { label: string; hint?: string; onClick: () => void }): JSX.Element {
+  const handleMove = (event: MouseEvent<HTMLButtonElement>): void => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty('--spot-x', `${event.clientX - rect.left}px`);
+    event.currentTarget.style.setProperty('--spot-y', `${event.clientY - rect.top}px`);
+  };
+  return (
+    <button type="button" className={styles.add} onMouseMove={handleMove} onClick={onClick}>
+      <span className={styles.addSpotlight} aria-hidden="true" />
+      <span className={styles.addIconWrap} aria-hidden="true">
+        <span className={styles.addRipple} />
+        <span className={styles.addIcon}>
+          <Plus size={20} className={styles.addPlus} />
+        </span>
+      </span>
+      <span className={styles.addLabel}>{label}</span>
+      {hint && <small>{hint}</small>}
+    </button>
+  );
 }
 
 function ChatTypeIcon({ type }: { type: Chat['chat_type'] }): JSX.Element {
