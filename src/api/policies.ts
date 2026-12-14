@@ -17,6 +17,7 @@ export interface CommandPolicy {
   ignore_case?: boolean;
   descriptions?: Record<string, string>;
   enabled: boolean;
+  dynamic_availability: boolean;
   permissions: string[] | null;
   declared_names: string[][];
   effective_names: string[][];

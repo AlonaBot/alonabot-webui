@@ -308,6 +308,14 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
                 {ui.renamedBadge}
               </span>
             )}
+            {command.dynamic_availability && (
+              <span
+                title={ui.dynamicAvailabilityHint}
+                className="rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-accent-strong)]"
+              >
+                {ui.dynamicAvailabilityBadge}
+              </span>
+            )}
             {shadows.map((shadow, index) => (
               <span
                 key={index}
