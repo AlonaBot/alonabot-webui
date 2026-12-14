@@ -7,14 +7,16 @@ export class AdminAPIError extends Error {
   responseBody?: string;
   description?: string;
   committed?: boolean;
+  reason?: string;
 
-  constructor(status: number, message: string, code?: string, affected?: string[], description?: string) {
+  constructor(status: number, message: string, code?: string, affected?: string[], description?: string, reason?: string) {
     super(message);
     this.name = 'AdminAPIError';
     this.status = status;
     this.code = code;
     this.affected = affected;
     this.description = description;
+    this.reason = reason;
   }
 }
 
@@ -90,10 +92,11 @@ async function parseErrorResponse(response: Response): Promise<AdminAPIError> {
         ? error.affected as string[] : undefined;
       const code = typeof error.code === 'string' ? error.code : undefined;
       const description = typeof error.description === 'string' ? error.description : undefined;
+      const reason = typeof error.reason === 'string' ? error.reason : undefined;
       const message = typeof error.safe_message === 'string'
         ? error.safe_message
         : (description ?? text);
-      const result = new AdminAPIError(response.status, message, code, affected, description);
+      const result = new AdminAPIError(response.status, message, code, affected, description, reason);
       result.responseBody = text;
       if (error.committed === true) result.committed = true;
       return result;

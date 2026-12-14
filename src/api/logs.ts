@@ -226,3 +226,424 @@ export async function setGlobalLogLevel(level: GlobalLogLevel): Promise<LogLevel
     body: JSON.stringify({ global: level }),
   });
 }
+
+// ----------------------------------------------------------------------------
+// 调用追踪双视图与实时续传 API (docs/agent/reference/management/logs.md)
+// ----------------------------------------------------------------------------
+
+export type SpanCategory =
+  | 'command'
+  | 'event'
+  | 'continuation'
+  | 'wait'
+  | 'service'
+  | 'hook'
+  | 'tool'
+  | 'send';
+
+export type SpanStatus =
+  | 'running'
+  | 'succeeded'
+  | 'failed'
+  | 'denied'
+  | 'canceled'
+  | 'interrupted';
+
+export type CaptureIndexState = 'ready' | 'catching_up';
+export type CaptureWriteState = 'active' | 'stopped';
+
+export interface CaptureStatus {
+  index: CaptureIndexState;
+  write: CaptureWriteState;
+  has_gaps: boolean;
+}
+
+export interface CaptureGap {
+  reason: string;
+  from: string;
+  to: string;
+  count: number | null;
+  scope: 'trace' | 'global' | string;
+  trace_id?: string | null;
+}
+
+export interface TraceLogRecord {
+  record_id: string;
+  seq: string;
+  time: string;
+  level: string;
+  source: string;
+  message: string;
+  attrs: Record<string, unknown>;
+  trace_id: string | null;
+  span_id: string | null;
+}
+
+export interface TraceLogsByLevel {
+  debug: number;
+  info: number;
+  warn: number;
+  error: number;
+  critical: number;
+}
+
+export interface TraceSummary {
+  trace_id: string;
+  root_span_id: string | null;
+  root_category: SpanCategory | string | null;
+  title: string;
+  source: string;
+  started_at: string;
+  ended_at: string | null;
+  status: SpanStatus | string | null;
+  categories: Array<SpanCategory | string>;
+  span_count: number;
+  log_count: number;
+  logs_by_level: TraceLogsByLevel;
+  partial_expired: boolean;
+  incomplete: boolean;
+  seq: string;
+}
+
+export interface SpanSummary {
+  span_id: string;
+  trace_id: string | null;
+  parent_span_id: string | null;
+  category: SpanCategory | string;
+  operation: string;
+  name: string;
+  source: string;
+  target: string | null;
+  started_at: string;
+  observed_at: string;
+  ended_at: string | null;
+  status: SpanStatus | string;
+  reason: string | null;
+  error_code: string | null;
+  partial: boolean;
+  attributes: Record<string, unknown>;
+  child_count: number;
+  seq: string;
+}
+
+export interface TraceCoverage {
+  spans: 'observed' | 'logs_only' | string;
+}
+
+export interface TraceSnapshotMeta {
+  snapshot_seq: string;
+  resume_cursor: string;
+  capture: CaptureStatus;
+}
+
+export interface TracePageMeta extends TraceSnapshotMeta {
+  prev_cursor: string | null;
+  next_cursor: string | null;
+}
+
+export type TraceQueryRow =
+  | { trace: TraceSummary; log?: undefined }
+  | { log: TraceLogRecord; trace?: undefined };
+
+export interface TraceQueryCounts {
+  logs: number;
+  traces: number;
+  logs_by_level: TraceLogsByLevel;
+}
+
+export interface TraceQueryResponse extends TracePageMeta {
+  view: 'trace' | 'raw';
+  rows: TraceQueryRow[];
+  counts?: TraceQueryCounts;
+}
+
+export interface TraceDetailResponse extends TraceSnapshotMeta {
+  trace: TraceSummary;
+  root_span: SpanSummary | null;
+  event_id: string | null;
+  event_type: string | null;
+  observed_at: string;
+  reason: string | null;
+  coverage: TraceCoverage;
+  gaps: CaptureGap[];
+  content_state: string;
+}
+
+export interface TraceSpansPageResponse extends TracePageMeta {
+  spans: SpanSummary[];
+  content_state: string;
+}
+
+export interface TraceSpanLocateResponse extends TraceSnapshotMeta {
+  path: SpanSummary[];
+  missing_parent_span_id: string | null;
+  content_state: string;
+}
+
+export interface TraceLogsPageResponse extends TracePageMeta {
+  logs: TraceLogRecord[];
+}
+
+export interface TraceLogQueryParams {
+  view?: 'trace' | 'raw';
+  from?: string;
+  to?: string;
+  date?: string;
+  sources?: string[];
+  instanceIds?: string[];
+  levels?: GlobalLogLevel[];
+  q?: string;
+  traceId?: string;
+  spanId?: string;
+  rootCategory?: string;
+  containsCategory?: string;
+  limit?: number;
+  cursor?: string;
+}
+
+/** 构造 /api/v2/logs/query 查询串，保留重复筛选维度并确保互斥字段干净。 */
+export function buildTraceLogQueryString(params: TraceLogQueryParams): string {
+  const search = new URLSearchParams();
+  if (params.view) search.set('view', params.view);
+  if (params.date) {
+    search.set('date', params.date);
+  } else {
+    if (params.from) search.set('from', params.from);
+    if (params.to) search.set('to', params.to);
+  }
+  if (params.sources) {
+    for (const source of params.sources) {
+      if (source) search.append('source', source);
+    }
+  }
+  if (params.instanceIds) {
+    for (const instanceId of params.instanceIds) {
+      if (instanceId) search.append('instance_id', instanceId);
+    }
+  }
+  if (params.levels) {
+    for (const level of params.levels) {
+      search.append('level', level);
+    }
+  }
+  if (params.q && params.q.trim()) search.set('q', params.q.trim());
+  if (params.traceId) search.set('trace_id', params.traceId);
+  if (params.spanId) search.set('span_id', params.spanId);
+  if (params.rootCategory) search.set('root_category', params.rootCategory);
+  if (params.containsCategory) search.set('contains_category', params.containsCategory);
+  if (typeof params.limit === 'number' && params.limit > 0) {
+    search.set('limit', String(params.limit));
+  }
+  if (params.cursor) search.set('cursor', params.cursor);
+  const encoded = search.toString();
+  return encoded ? `?${encoded}` : '';
+}
+
+/** 查询双视图日志列表及首屏统计计数。 */
+export async function queryTraceLogs(
+  params: TraceLogQueryParams = {},
+  signal?: AbortSignal,
+): Promise<TraceQueryResponse> {
+  return request<TraceQueryResponse>(
+    `/api/v2/logs/query${buildTraceLogQueryString(params)}`,
+    { signal },
+  );
+}
+
+/** 获取单条 Trace 完整摘要、根步骤、覆盖度及缺口。 */
+export async function getTraceDetail(
+  traceId: string,
+  signal?: AbortSignal,
+): Promise<TraceDetailResponse> {
+  return request<TraceDetailResponse>(
+    `/api/v2/traces/${encodeURIComponent(traceId)}`,
+    { signal },
+  );
+}
+
+/** 分页获取 Trace 第一层或某步骤的直接子步骤。 */
+export async function getTraceSpans(
+  traceId: string,
+  params: { parentSpanId?: string; limit?: number; cursor?: string } = {},
+  signal?: AbortSignal,
+): Promise<TraceSpansPageResponse> {
+  const search = new URLSearchParams();
+  if (params.parentSpanId) search.set('parent_span_id', params.parentSpanId);
+  if (typeof params.limit === 'number' && params.limit > 0) search.set('limit', String(params.limit));
+  if (params.cursor) search.set('cursor', params.cursor);
+  const qs = search.toString();
+  return request<TraceSpansPageResponse>(
+    `/api/v2/traces/${encodeURIComponent(traceId)}/spans${qs ? `?${qs}` : ''}`,
+    { signal },
+  );
+}
+
+/** 按步骤 ID 定位其在 Trace 中的祖先路径。 */
+export async function locateTraceSpan(
+  traceId: string,
+  spanId: string,
+  signal?: AbortSignal,
+): Promise<TraceSpanLocateResponse> {
+  const search = new URLSearchParams({ span_id: spanId });
+  return request<TraceSpanLocateResponse>(
+    `/api/v2/traces/${encodeURIComponent(traceId)}/spans?${search.toString()}`,
+    { signal },
+  );
+}
+
+/** 获取整条 Trace 或指定步骤（直接/子树）的关联日志。 */
+export async function getTraceLogs(
+  traceId: string,
+  params: { spanId?: string; scope?: 'direct' | 'subtree'; limit?: number; cursor?: string } = {},
+  signal?: AbortSignal,
+): Promise<TraceLogsPageResponse> {
+  const search = new URLSearchParams();
+  if (params.spanId) {
+    search.set('span_id', params.spanId);
+    if (params.scope) search.set('scope', params.scope);
+  }
+  if (typeof params.limit === 'number' && params.limit > 0) search.set('limit', String(params.limit));
+  if (params.cursor) search.set('cursor', params.cursor);
+  const qs = search.toString();
+  return request<TraceLogsPageResponse>(
+    `/api/v2/traces/${encodeURIComponent(traceId)}/logs${qs ? `?${qs}` : ''}`,
+    { signal },
+  );
+}
+
+export interface TraceStreamStatusPayload {
+  seq?: string;
+  capture: CaptureStatus;
+  gap?: CaptureGap;
+  reason?: string;
+}
+
+export interface TraceStreamHandlers {
+  cursor?: string;
+  onReady?: (payload: TraceStreamStatusPayload, cursor?: string) => void;
+  onLog?: (record: TraceLogRecord, cursor?: string) => void;
+  onTrace?: (trace: TraceSummary, cursor?: string) => void;
+  onSpan?: (span: SpanSummary, cursor?: string) => void;
+  onCapture?: (payload: TraceStreamStatusPayload, cursor?: string) => void;
+  onReset?: (reason: string) => void;
+  onError: (error: Error) => void;
+}
+
+/** 解析单条 format=trace SSE 事件块；若收到 reset 返回 true 以关闭当前流。 */
+export function parseAndDispatchTraceSSEEvent(
+  rawEvent: string,
+  handlers: TraceStreamHandlers,
+): boolean {
+  const lines = rawEvent.split(/\r?\n/);
+  let eventType = 'message';
+  let eventId: string | undefined;
+  const dataLines: string[] = [];
+
+  for (const line of lines) {
+    if (!line || line.startsWith(':')) continue;
+    if (line.startsWith('event:')) {
+      eventType = line.slice(6).trim();
+    } else if (line.startsWith('id:')) {
+      const value = line.slice(3).trim();
+      if (value) eventId = value;
+    } else if (line.startsWith('data:')) {
+      dataLines.push(line.slice(5).trimStart());
+    } else if (line === 'data') {
+      dataLines.push('');
+    }
+  }
+
+  if (dataLines.length === 0) return false;
+  const dataStr = dataLines.join('\n');
+  const parsed: unknown = JSON.parse(dataStr);
+
+  switch (eventType) {
+    case 'ready':
+      handlers.onReady?.(parsed as TraceStreamStatusPayload, eventId);
+      return false;
+    case 'log':
+      handlers.onLog?.(parsed as TraceLogRecord, eventId);
+      return false;
+    case 'trace':
+      handlers.onTrace?.(parsed as TraceSummary, eventId);
+      return false;
+    case 'span':
+      handlers.onSpan?.(parsed as SpanSummary, eventId);
+      return false;
+    case 'capture':
+      handlers.onCapture?.(parsed as TraceStreamStatusPayload, eventId);
+      return false;
+    case 'reset': {
+      const reason = parsed && typeof parsed === 'object' && 'reason' in parsed
+        && typeof (parsed as { reason?: unknown }).reason === 'string'
+        ? (parsed as { reason: string }).reason
+        : 'cursor_expired';
+      handlers.onReset?.(reason);
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+/** 订阅追踪实时流（GET /api/v2/logs/stream?format=trace），返回取消函数。 */
+export function subscribeTraceStream(handlers: TraceStreamHandlers): () => void {
+  const abortController = new AbortController();
+  let cancelled = false;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+
+  const startStream = async () => {
+    try {
+      const search = new URLSearchParams({ format: 'trace' });
+      if (handlers.cursor) search.set('cursor', handlers.cursor);
+      const response = await request<Response>(`/api/v2/logs/stream?${search.toString()}`, {
+        headers: { Accept: 'text/event-stream' },
+        signal: abortController.signal,
+      }, async res => res);
+      if (cancelled) return;
+
+      if (!response.body) {
+        handlers.onError(new Error('ReadableStream not supported'));
+        return;
+      }
+
+      reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (!cancelled) {
+        const { value, done } = await reader.read();
+        if (cancelled) return;
+        if (done) throw new Error('Trace log stream ended');
+        buffer += decoder.decode(value, { stream: true });
+
+        let boundaryMatch = buffer.match(/\r?\n\r?\n/);
+        while (boundaryMatch && boundaryMatch.index !== undefined) {
+          const boundaryIndex = boundaryMatch.index;
+          const delimiterLength = boundaryMatch[0].length;
+          const rawEvent = buffer.slice(0, boundaryIndex);
+          buffer = buffer.slice(boundaryIndex + delimiterLength);
+          if (cancelled) return;
+          if (parseAndDispatchTraceSSEEvent(rawEvent, handlers)) {
+            await reader.cancel();
+            return;
+          }
+          boundaryMatch = buffer.match(/\r?\n\r?\n/);
+        }
+      }
+    } catch (err: unknown) {
+      if (cancelled) return;
+      handlers.onError(err instanceof Error ? err : new Error(String(err)));
+    } finally {
+      abortController.abort();
+      reader?.releaseLock();
+    }
+  };
+
+  void startStream();
+
+  return () => {
+    cancelled = true;
+    abortController.abort();
+  };
+}
