@@ -53,7 +53,7 @@ export function ConfigFilterBar({
           placeholder={ui.filterConfigFields}
           aria-label={ui.filterConfigFields}
           onChange={event => onSearchChange(event.currentTarget.value)}
-          className="h-8.5 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-2)]/80 pr-7 pl-8 text-xs text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)] outline-none transition-colors focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+          className="h-8.5 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-input-bg)] pr-7 pl-8 text-xs text-[var(--color-ink)] shadow-[0_1px_2px_rgba(31,42,68,0.04)] placeholder:text-[var(--color-ink-muted)] outline-none transition-colors hover:border-[color-mix(in_srgb,var(--color-ink-muted)_42%,var(--color-line))] focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
         />
         {searchQuery && (
           <button
@@ -112,8 +112,8 @@ export interface ConfigOutlineRailProps extends ConfigFilterBarProps {
 }
 
 /**
- * ConfigOutlineRail 固定在宽屏插件配置页右侧，
- * 聚合搜索过滤、修改状态筛选与字段锚点快速定位。
+ * ConfigOutlineRail 常驻在定高双栏插件配置页右侧，
+ * 顶部搜索与筛选固定不动，下方字段导览目录独立滚动。
  */
 export function ConfigOutlineRail({
   entries,
@@ -132,9 +132,9 @@ export function ConfigOutlineRail({
   return (
     <aside
       aria-label={ui.configOutlineTitle}
-      className="sticky top-20 flex flex-col gap-3 border-l border-[var(--color-line)]/80 pl-5"
+      className="flex h-full min-h-0 flex-col gap-3 border-l border-[var(--color-line)]/80 pl-5"
     >
-      <div className="relative">
+      <div className="relative shrink-0">
         <Search
           size={14}
           aria-hidden="true"
@@ -146,7 +146,7 @@ export function ConfigOutlineRail({
           placeholder={ui.filterConfigFields}
           aria-label={ui.filterConfigFields}
           onChange={event => onSearchChange(event.currentTarget.value)}
-          className="h-8.5 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-2)]/80 pr-7 pl-8 text-xs text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)] outline-none transition-colors focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+          className="h-8.5 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-input-bg)] pr-7 pl-8 text-xs text-[var(--color-ink)] shadow-[0_1px_2px_rgba(31,42,68,0.04)] placeholder:text-[var(--color-ink-muted)] outline-none transition-colors hover:border-[color-mix(in_srgb,var(--color-ink-muted)_42%,var(--color-line))] focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
         />
         {searchQuery && (
           <button
@@ -163,7 +163,7 @@ export function ConfigOutlineRail({
       <div
         role="group"
         aria-label={ui.filterConfigFields}
-        className="grid grid-cols-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-2)]/70 p-0.5"
+        className="grid shrink-0 grid-cols-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-2)]/70 p-0.5"
       >
         <button
           type="button"
@@ -195,11 +195,11 @@ export function ConfigOutlineRail({
         </button>
       </div>
 
-      <div className="space-y-1.5">
-        <div className="px-2 text-[11.5px] font-semibold text-[var(--color-ink-muted)]">
+      <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+        <div className="shrink-0 px-2 text-[11.5px] font-semibold text-[var(--color-ink-muted)]">
           {ui.configOutlineTitle}
         </div>
-        <nav className="max-h-[calc(100dvh-290px)] space-y-0.5 overflow-y-auto pr-1">
+        <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1">
           {entries.map(entry => {
             const active = activeKey === entry.key;
             return (

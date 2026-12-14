@@ -28,6 +28,7 @@ import {
 import { ConfigForm, type ConfigFormLayout, type ConfigFormProps } from '../../components/ConfigForm';
 import { useUI } from '../../i18n/UI';
 import { pickLocale } from '../../i18n/catalog';
+import { cn } from '../../lib/cn';
 import { navigate } from '../../shell/router';
 import { useUISettings } from '../../shell/settings';
 import { Button } from '../../ui/Button';
@@ -97,9 +98,9 @@ export function PluginConfigPanel({
     ) : null;
 
   return (
-    <div className="space-y-4">
+    <div className={cn(layout === 'page' ? 'flex h-full min-h-0 flex-1 flex-col gap-3' : 'space-y-4')}>
       {error && (
-        <p className="plugins-error-banner" role="alert">
+        <p className="plugins-error-banner shrink-0" role="alert">
           {error}
         </p>
       )}
@@ -377,16 +378,16 @@ export function ProfileConfigEditor({
   ) : null;
 
   return (
-    <div className="space-y-4">
+    <div className={cn(layout === 'page' ? 'flex h-full min-h-0 flex-1 flex-col gap-3.5' : 'space-y-4')}>
       {(toolbarLeft || inlineStatus) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)]/80 pb-3.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)]/80 pb-3.5">
           <div>{toolbarLeft}</div>
           <div className="flex items-center gap-2">{inlineStatus}</div>
         </div>
       )}
 
       {error && (
-        <p className="plugins-error-banner" role="alert">
+        <p className="plugins-error-banner shrink-0" role="alert">
           {error}
         </p>
       )}
@@ -519,7 +520,11 @@ export function ProfileConfigEditor({
             </div>
           )}
 
-          <fieldset key={version} disabled={busy} className="m-0 border-0 p-0">
+          <fieldset
+            key={version}
+            disabled={busy}
+            className={cn('m-0 border-0 p-0', layout === 'page' && 'flex min-h-0 flex-1 flex-col')}
+          >
             {form && (renderForm ? renderForm(form, snapshot) : <ConfigForm {...form} />)}
           </fieldset>
         </>

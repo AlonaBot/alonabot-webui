@@ -5,6 +5,7 @@ export interface SpotlightCardProps extends HTMLAttributes<HTMLDivElement> {
   readonly children: ReactNode;
   readonly glowTone?: 'accent' | 'indigo' | 'success' | 'warning' | 'danger';
   readonly interactive?: boolean;
+  readonly contentClassName?: string;
 }
 
 const glowToneMap: Record<NonNullable<SpotlightCardProps['glowTone']>, string> = {
@@ -21,6 +22,7 @@ const glowToneMap: Record<NonNullable<SpotlightCardProps['glowTone']>, string> =
 export function SpotlightCard({
   children,
   className,
+  contentClassName,
   glowTone = 'accent',
   interactive = false,
   onMouseMove,
@@ -66,7 +68,7 @@ export function SpotlightCard({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300"
       />
-      <div className="relative z-10">{children}</div>
+      <div className={cn('relative z-10', contentClassName)}>{children}</div>
     </div>
   );
 }

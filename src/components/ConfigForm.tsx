@@ -1253,6 +1253,7 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
     const nodes = Array.from(container.querySelectorAll<HTMLElement>('[data-config-field]'));
     if (nodes.length === 0) return;
 
+    const isInnerScroll = typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches;
     const visibleSet = new Set<string>();
     const observer = new IntersectionObserver(
       entries => {
@@ -1265,7 +1266,7 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
         const firstVisible = outlineEntries.find(item => visibleSet.has(item.key));
         if (firstVisible) setActiveKey(firstVisible.key);
       },
-      { rootMargin: '-12% 0px -65% 0px', threshold: 0 },
+      { root: isInnerScroll ? container : null, rootMargin: '-4% 0px -65% 0px', threshold: 0 },
     );
 
     for (const node of nodes) observer.observe(node);
@@ -1279,9 +1280,15 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
   }, []);
 
   const jumpToField = (key: string): void => {
-    const target = element.current?.querySelector<HTMLElement>(`[data-config-field="${CSS.escape(key)}"]`);
-    if (!target) return;
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const container = element.current;
+    const target = container?.querySelector<HTMLElement>(`[data-config-field="${CSS.escape(key)}"]`);
+    if (!container || !target) return;
+    if (layout === 'page' && container.scrollHeight > container.clientHeight + 2) {
+      const offset = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - 8;
+      container.scrollTo({ top: Math.max(0, offset), behavior: 'smooth' });
+    } else {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     setActiveKey(key);
     setHighlightedKey(key);
     if (highlightTimer.current !== undefined) window.clearTimeout(highlightTimer.current);
@@ -1389,7 +1396,7 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
 
   return (
     <FormContext.Provider value={formContextValue}>
-      <div className={styles.root}>
+      <div className={cn(styles.root, layout === 'page' && styles.pageRoot)}>
         {props.draftAction?.(edited, applyDraftPatch)}
 
         <div className={cn(styles.pageGrid, showOutlineRail && styles.pageGridWithRail)}>
@@ -1425,7 +1432,7 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
                 totalCount={visibleTopFields.length}
                 modifiedCount={modifiedTopCount}
                 modifiedLabel={modifiedLabel}
-                className={styles.compactFilter}
+                className={cn(styles.compactFilter, layout === 'compact' && styles.stickyCompactFilter)}
               />
             )}
 
