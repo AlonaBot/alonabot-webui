@@ -76,8 +76,8 @@ export function TagListControl({
     <div id={id} className="w-full space-y-2">
       <div
         className={cn(
-          'rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-surface-2)]/75 p-2 transition-[border-color,background-color,box-shadow] duration-150 focus-within:border-[var(--color-accent)] focus-within:bg-[var(--color-surface)] focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-accent)_16%,transparent)]',
-          disabled && 'opacity-60',
+          'rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-input-bg)] p-2 shadow-[0_1px_2px_rgba(31,42,68,0.04)] transition-[border-color,background-color,box-shadow] duration-150 hover:border-[color-mix(in_srgb,var(--color-ink-muted)_42%,var(--color-line))] focus-within:border-[var(--color-accent)] focus-within:bg-[var(--color-surface)] focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-accent)_16%,transparent)]',
+          disabled && 'bg-[var(--color-input-bg-disabled)] opacity-70',
         )}
       >
         {showAll && values.length >= TAG_SEARCH_THRESHOLD && (

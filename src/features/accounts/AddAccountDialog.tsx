@@ -186,7 +186,7 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
                   <Select
                     variant="outline"
                     size="md"
-                    className="h-9 w-full rounded-[var(--radius-sm)] bg-[var(--color-surface-2)]"
+                    className="h-9 w-full rounded-[var(--radius-sm)] bg-[var(--color-input-bg)] shadow-[0_1px_2px_rgba(31,42,68,0.04)]"
                     aria-label={ui.configProfile}
                     value={profile}
                     onValueChange={setProfile}
