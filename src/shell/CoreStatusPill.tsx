@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { AlertCircle, ArrowUpCircle } from 'lucide-react';
 import { useUI } from '../i18n/UI';
-import { PulseDot } from '../ui/PulseDot';
+import { cn } from '../lib/cn';
 import { Tooltip } from '../ui/Tooltip';
 import { navigate } from './router';
 
@@ -15,7 +15,7 @@ export interface CoreStatusPillProps {
 }
 
 /**
- * CoreStatusPill 侧栏底部精简版本栏：仅展示当前 Core 版本号，
+ * CoreStatusPill 侧栏底部精简版本栏：展示当前 Core 版本号，
  * 并在存在新版本时提供一键直达更新区的快捷按钮。
  */
 export function CoreStatusPill({
@@ -30,26 +30,32 @@ export function CoreStatusPill({
   const cleanUpdateVersion = coreUpdate ? `v${coreUpdate.version.replace(/^v/, '')}` : '';
 
   if (collapsed) {
+    const tooltipText = coreUpdate
+      ? `${cleanVersion} · ${ui.newVersionAvailable}: ${cleanUpdateVersion}`
+      : coreUpdateFailed
+        ? `AlonaBot ${cleanVersion} · ${ui.updateCheckFailed}`
+        : `AlonaBot ${cleanVersion}`;
+
     return (
-      <div className="flex flex-col items-center pt-1">
-        <Tooltip
-          content={
-            coreUpdate
-              ? `${cleanVersion} · ${ui.newVersionAvailable}: ${cleanUpdateVersion}`
-              : `AlonaBot ${cleanVersion}`
-          }
-          side="right"
-        >
+      <div className="flex flex-col items-center pt-1.5">
+        <Tooltip content={tooltipText} side="right">
           <button
             type="button"
             onClick={coreUpdate ? () => navigate('/settings#core-lifecycle') : onOpenAbout}
-            aria-label={coreUpdate ? `${ui.newVersionAvailable}: ${cleanUpdateVersion}` : ui.about}
-            className="relative flex h-9 w-9 items-center justify-center rounded-xl text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)]"
+            aria-label={coreUpdate ? `${ui.newVersionAvailable}: ${cleanUpdateVersion}` : `${ui.about} (${cleanVersion})`}
+            className={cn(
+              'relative flex h-8 w-full items-center justify-center rounded-xl px-1 transition-colors hover:bg-[var(--color-surface-2)]',
+              coreUpdateFailed && !coreUpdate
+                ? 'text-[var(--color-warning-ink)]'
+                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]',
+            )}
           >
             {coreUpdate ? (
               <ArrowUpCircle size={16} className="text-[var(--color-accent)]" aria-hidden="true" />
             ) : (
-              <PulseDot tone={coreUpdateFailed ? 'waking' : 'running'} size="sm" />
+              <span className="tabular-nums max-w-[54px] truncate font-mono text-[10.5px] font-medium tracking-tight">
+                {cleanVersion}
+              </span>
             )}
           </button>
         </Tooltip>
@@ -62,10 +68,9 @@ export function CoreStatusPill({
       <button
         type="button"
         onClick={onOpenAbout}
-        aria-label={ui.about}
-        className="group inline-flex min-w-0 items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-[var(--color-surface-2)]/85"
+        aria-label={`${ui.about} (${cleanVersion})`}
+        className="group inline-flex min-w-0 items-center rounded-lg px-2 py-1 text-left transition-colors hover:bg-[var(--color-surface-2)]/85"
       >
-        <PulseDot tone={coreUpdateFailed ? 'waking' : 'running'} size="sm" />
         <span className="tabular-nums truncate font-mono text-[11.5px] font-medium text-[var(--color-ink-muted)] transition-colors group-hover:text-[var(--color-ink)]">
           {cleanVersion}
         </span>
