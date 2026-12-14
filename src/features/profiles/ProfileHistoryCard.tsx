@@ -19,10 +19,12 @@ export function ProfileHistoryCard({ profileID }: { profileID: string }): JSX.El
   const queryKey = ['profile-history', profileID];
   const history = useQuery({ queryKey, queryFn: () => getProfileHistory(profileID) });
   const [draft, setDraft] = useState<ProfileHistory>();
+  const [text, setText] = useState<Partial<Record<'days' | 'per_session', string>>>({});
   const [failure, setFailure] = useState<string>();
   const [queue] = useState(() => new ConfigQueue<ProfileHistory>(async next => {
     try {
       await putProfileHistory(profileID, next);
+      await client.cancelQueries({ queryKey });
       client.setQueryData(queryKey, next);
       setDraft(current => current === next ? undefined : current);
       return true;
@@ -58,12 +60,18 @@ export function ProfileHistoryCard({ profileID }: { profileID: string }): JSX.El
               <label key={field} className="grid gap-2 text-sm">
                 {field === 'days' ? ui.archiveDays : ui.archiveLimit}
                 <Input type="number" required min={field === 'days' ? 1 : 0} max={MAX_UINT32}
-                  defaultValue={value[field]} className="invalid:border-[var(--color-danger)]"
+                  value={text[field] ?? String(value[field])} className="invalid:border-[var(--color-danger)]"
                   onChange={({ currentTarget }) => {
-                    if (currentTarget.validity.valid) change({ ...value, [field]: currentTarget.valueAsNumber }, true);
+                    const input = currentTarget.value;
+                    setText(current => ({ ...current, [field]: input }));
+                    if (currentTarget.validity.valid) {
+                      change({ ...value, [field]: currentTarget.valueAsNumber }, true);
+                    } else if (draft && history.data && draft[field] !== history.data[field]) {
+                      change({ ...draft, [field]: history.data[field] }, true);
+                    }
                   }}
-                  onBlur={({ currentTarget }) => {
-                    if (!currentTarget.validity.valid) currentTarget.value = String(value[field]);
+                  onBlur={() => {
+                    setText(current => ({ ...current, [field]: undefined }));
                     queue.flush();
                   }} />
               </label>
