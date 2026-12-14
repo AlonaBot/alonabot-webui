@@ -50,7 +50,7 @@ export function RadioGroup({
                     'rounded-[14px] border p-3.5',
                     selected
                       ? 'border-[var(--color-accent)] bg-[color-mix(in_srgb,var(--color-accent)_10%,var(--color-surface))] shadow-[0_0_0_1px_var(--color-accent)]'
-                      : 'border-[var(--color-line)] bg-[var(--color-surface)] hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))]',
+                      : 'border-[var(--color-line)] bg-[var(--color-input-bg)] hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))]',
                   )
                 : 'rounded-[10px] px-2 py-1.5 hover:bg-[var(--color-surface-2)]',
             )}
@@ -58,7 +58,7 @@ export function RadioGroup({
             {variant === 'list' && (
               <span
                 className={cn(
-                  'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors',
+                  'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border bg-[var(--color-input-bg)] transition-colors',
                   selected ? 'border-[var(--color-accent)]' : 'border-[var(--color-line)]',
                 )}
               >

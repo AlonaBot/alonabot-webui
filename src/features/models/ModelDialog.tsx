@@ -28,7 +28,7 @@ export interface ModelDialogProps {
 }
 
 const fieldInputClass =
-  'h-10 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3.5 text-sm text-[var(--color-ink)] outline-none transition-all placeholder:text-[var(--color-ink-muted)] focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--color-accent)_16%,transparent)] disabled:opacity-55';
+  'h-10 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-input-bg)] px-3.5 text-sm text-[var(--color-ink)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] outline-none transition-all placeholder:text-[var(--color-ink-muted)] hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))] focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--color-accent)_16%,transparent)] disabled:bg-[var(--color-input-bg-disabled)] disabled:opacity-55';
 
 /** 编辑单个已配置模型的名称、远端模型 ID、归属提供商、类型与上下文参数。 */
 export function ModelDialog({ model, snapshot, busy, error, onClose, onSave }: ModelDialogProps): JSX.Element {
@@ -135,7 +135,7 @@ export function ModelDialog({ model, snapshot, busy, error, onClose, onSave }: M
               <Select
                 variant="outline"
                 size="md"
-                className="h-10 w-full rounded-xl bg-[var(--color-surface-2)] px-3.5"
+                className="h-10 w-full rounded-xl px-3.5"
                 aria-label={ui.modelProvider}
                 value={provider}
                 options={parseProviders(config).map(entry => ({ value: entry.name, label: entry.name }))}
@@ -149,7 +149,7 @@ export function ModelDialog({ model, snapshot, busy, error, onClose, onSave }: M
               <Select
                 variant="outline"
                 size="md"
-                className="h-10 w-full rounded-xl bg-[var(--color-surface-2)] px-3.5"
+                className="h-10 w-full rounded-xl px-3.5"
                 aria-label={ui.modelType}
                 value={type}
                 options={MODEL_TYPES.map(value => ({ value, label: labels[value] }))}

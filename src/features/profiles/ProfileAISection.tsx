@@ -229,18 +229,18 @@ function AIForm({
                         <input type="number" min={51} max={99} step={1} required aria-label={ui.compressionThreshold}
                           value={String(value(field.key) ?? '')} onBlur={() => form.autoApply.flush()}
                           onChange={event => change(field.key, event.target.value === '' ? '' : event.target.valueAsNumber, event.currentTarget)}
-                          className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 text-sm text-[var(--color-ink)] sm:w-[240px]" />
+                          className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-input-bg)] px-3 text-sm text-[var(--color-ink)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] outline-none transition-colors hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))] focus:border-[var(--color-accent)] sm:w-[240px]" />
                       ) : field.key === 'compression_prompt' ? (
                         <textarea rows={3} aria-label={ui.compressionPrompt} value={String(value(field.key) ?? '')}
                           onBlur={() => form.autoApply.flush()} onChange={event => change(field.key, event.target.value, event.currentTarget)}
-                          className="w-full min-w-[200px] rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] p-3 text-sm leading-relaxed text-[var(--color-ink)] sm:w-[320px]" />
+                          className="block w-full min-w-[200px] resize-y overflow-y-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-input-bg)] p-3 text-sm leading-relaxed text-[var(--color-ink)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] outline-none transition-colors hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))] focus:border-[var(--color-accent)] sm:w-[320px]" />
                       ) : field.key === 'default_persona' ? (
                         <Popover.Root open={personaOpen} onOpenChange={setPersonaOpen}>
                           <Popover.Trigger asChild>
                             <button
                               type="button"
                               aria-label={ui.persona}
-                              className="inline-flex h-9 w-full min-w-[200px] items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-transparent bg-[var(--color-surface-2)] px-3 text-sm text-[var(--color-ink)] transition-colors hover:border-[var(--color-line)] sm:w-[240px]"
+                              className="inline-flex h-9 w-full min-w-[200px] items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-input-bg)] px-3 text-sm text-[var(--color-ink)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] transition-colors hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))] sm:w-[240px]"
                             >
                               <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
                                 <Sparkles size={13} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
@@ -352,7 +352,7 @@ function AIForm({
                                   addWakeWord();
                                 }
                               }}
-                              className="h-9 min-w-[160px] flex-1 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+                              className="h-9 min-w-[160px] flex-1 rounded-xl border border-[var(--color-line)] bg-[var(--color-input-bg)] px-3 text-xs text-[var(--color-ink)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] outline-none transition-colors hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))] focus:border-[var(--color-accent)]"
                             />
                             <Button
                               size="sm"
