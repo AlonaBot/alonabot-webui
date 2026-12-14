@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState, type JSX } from 'react';
+import { useContext, useEffect, useId, useMemo, useState, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Download, MoreHorizontal, Plus, Power, Settings2, Trash2 } from 'lucide-react';
 import { listChats, type Chat } from '../../api/conversations';
@@ -18,8 +18,10 @@ import { SearchContext } from '../../shell/search';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
+import { Input } from '../../ui/Input';
 import { Menu, MenuItem, MenuSeparator } from '../../ui/Menu';
 import { Pagination } from '../../ui/Pagination';
+import { Sheet } from '../../ui/Sheet';
 import { Switch } from '../../ui/Switch';
 import { toast } from '../../ui/toast';
 import { usePackageActions } from '../plugins/usePackageActions';
@@ -171,22 +173,23 @@ function ChatsDialog({ instance, chats, assignments, profileName, onClose }: {
   const [page, setPage] = useState(1);
   const visible = useMemo(() => chats.filter(chat => [chat.title, chat.session].some(value => value.toLowerCase().includes(query.toLowerCase()))), [chats, query]);
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }} title={ui.accountChatsTitle.replace('{instance}', instance.instance_id)} size="md">
-    <input className={styles.input} value={query} placeholder={ui.searchChats} aria-label={ui.searchChats} onChange={event => { setQuery(event.target.value); setPage(1); }} />
+    <Input value={query} placeholder={ui.searchChats} aria-label={ui.searchChats} onChange={event => { setQuery(event.target.value); setPage(1); }} />
     <ul className={styles.chatList}>{visible.slice((page - 1) * 12, page * 12).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments ? chatProfile(assignments, chat) : undefined} profileName={profileName} />)}</ul>
     {visible.length === 0 && <EmptyState title={ui.noAccountChats} />}
     <Pagination page={page} total={visible.length} size={12} onChange={setPage} />
   </Dialog>;
 }
 
-/** 账号配置：与添加账号同一套表单，保存后 Core 以新配置重启该账号。 */
+/** 账号配置抽屉：与添加账号复用同一套表单，保存后 Core 以新配置重启该账号。 */
 function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; pkg?: Package; onClose: () => void }): JSX.Element {
   const ui = useUI();
   const { locale } = useUISettings();
   const client = useQueryClient();
+  const formId = useId();
   const config = useQuery({ queryKey: ['instance-config', instance.instance_id], queryFn: () => getInstanceConfig(instance.adapter_id, instance.instance_id) });
   const schema = useQuery({ queryKey: ['instance-schema', instance.adapter_id], queryFn: () => getInstanceSchema(instance.adapter_id) });
   const [busy, setBusy] = useState(false);
-  const run = async (action: () => Promise<void>, done: string) => {
+  const run = async (action: () => Promise<void>, done: string): Promise<void> => {
     setBusy(true);
     try { await action(); await config.refetch(); void client.invalidateQueries({ queryKey: ['instances'] }); toast.success(done); }
     catch (error) { toast.error(error); }
@@ -199,25 +202,111 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
     resolve: (path: string, values: string[]) => resolveInstanceOptions(instance.adapter_id, instance.instance_id, path, values, locale),
   }), [instance.adapter_id, instance.instance_id, locale]);
   const error = config.error ?? schema.error;
-  return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }} title={`${ui.accountSettings} · ${instance.instance_id}`} size="lg" dismissible={!busy}>
-    {error ? <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.configLoadFailed} description={error.message} />
-      : !data || !schema.data ? <Skeleton height={160} /> : <div className={styles.form}>
-      {data.corrections.length > 0 && <div className={styles.notice} data-tone="warning">
-        <strong>{ui.corrections}</strong>
-        <ul>{data.corrections.map(item => <li key={item.path}><code>{item.path}</code> {ui[item.reason]}</li>)}</ul>
-      </div>}
-      {data.unknown.length > 0 && <div className={styles.notice} data-tone="danger">
-        <strong>{ui.unknownKeys}</strong>
-        <ul>{data.unknown.map(key => <li key={key}><code>{key}</code></li>)}</ul>
-        <Button size="sm" variant="danger" loading={busy} onClick={() => void run(() => pruneInstanceConfig(instance.adapter_id, instance.instance_id), ui.pruneDone)}>{ui.pruneConfig}</Button>
-      </div>}
-      <fieldset disabled={busy} className={styles.schema}>
-        <ConfigForm schema={schema.data} value={data.config} messages={adapterFieldMessages(ui, instance.adapter_id)} options={options}
-          draftAction={settingsPage && ((draft, applyPatch) => <AccountSettingsPage id={instance.package_id} page={settingsPage}
-            mode="edit" instanceID={instance.instance_id} schema={schema.data} draft={draft} applyPatch={applyPatch} />)}
-          onSubmit={(patch, base) => void run(() => updateInstanceConfig(instance.adapter_id, instance.instance_id,
-            withoutSecretMarkers(applyMergePatch(base ?? data.config, patch)) as Record<string, unknown>), ui.accountConfigSaved)} />
-      </fieldset>
-    </div>}
-  </Dialog>;
+  const adapterLabel = instance.adapter_id === 'telegram' ? ui.adapterTelegram : instance.adapter_id === 'onebot11' ? ui.adapterOneBot : instance.adapter_id;
+  const ready = Boolean(data && schema.data && !error);
+
+  return (
+    <Sheet
+      open
+      onOpenChange={open => { if (!open && !busy) onClose(); }}
+      width="lg"
+      dismissible={!busy}
+      title={
+        <span className="inline-flex items-center gap-2.5">
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] text-[var(--color-ink-muted)]">
+            <AdapterIcon adapterID={instance.adapter_id} size={17} />
+          </span>
+          <span className="truncate">{instance.instance_id}</span>
+        </span>
+      }
+      description={`${ui.accountSettings} · ${adapterLabel}${instance.default ? ` · ${ui.defaultAccount}` : ''}`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            {ui.cancel}
+          </Button>
+          <Button type="submit" form={formId} variant="primary" loading={busy} disabled={!ready}>
+            {ui.save}
+          </Button>
+        </>
+      }
+    >
+      {error ? (
+        <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.configLoadFailed} description={error.message} />
+      ) : !data || !schema.data ? (
+        <div className="space-y-3">
+          <Skeleton height={44} />
+          <Skeleton height={44} />
+          <Skeleton height={96} />
+        </div>
+      ) : (
+        <div className={styles.form}>
+          {data.corrections.length > 0 && (
+            <div className={styles.notice} data-tone="warning">
+              <strong>{ui.corrections}</strong>
+              <ul>
+                {data.corrections.map(item => (
+                  <li key={item.path}>
+                    <code>{item.path}</code> {ui[item.reason]}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {data.unknown.length > 0 && (
+            <div className={styles.notice} data-tone="danger">
+              <strong>{ui.unknownKeys}</strong>
+              <ul>
+                {data.unknown.map(key => (
+                  <li key={key}>
+                    <code>{key}</code>
+                  </li>
+                ))}
+              </ul>
+              <Button size="sm" variant="danger" loading={busy} onClick={() => void run(() => pruneInstanceConfig(instance.adapter_id, instance.instance_id), ui.pruneDone)}>
+                {ui.pruneConfig}
+              </Button>
+            </div>
+          )}
+          <fieldset disabled={busy} className={styles.schema}>
+            <ConfigForm
+              formId={formId}
+              hideSubmit
+              layout="compact"
+              searchable
+              schema={schema.data}
+              value={data.config}
+              messages={adapterFieldMessages(ui, instance.adapter_id)}
+              options={options}
+              draftAction={
+                settingsPage &&
+                ((draft, applyPatch) => (
+                  <AccountSettingsPage
+                    id={instance.package_id}
+                    page={settingsPage}
+                    mode="edit"
+                    instanceID={instance.instance_id}
+                    schema={schema.data}
+                    draft={draft}
+                    applyPatch={applyPatch}
+                  />
+                ))
+              }
+              onSubmit={(patch, base) =>
+                void run(
+                  () =>
+                    updateInstanceConfig(
+                      instance.adapter_id,
+                      instance.instance_id,
+                      withoutSecretMarkers(applyMergePatch(base ?? data.config, patch)) as Record<string, unknown>,
+                    ),
+                  ui.accountConfigSaved,
+                )
+              }
+            />
+          </fieldset>
+        </div>
+      )}
+    </Sheet>
+  );
 }
