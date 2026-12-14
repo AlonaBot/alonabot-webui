@@ -2,12 +2,15 @@ import { useState, type JSX } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { ChevronDown, ChevronRight, Filter, RotateCcw, Search } from 'lucide-react';
 import type { AdapterInstance } from '../../api/instances';
+import type { SpanCategory } from '../../api/logs';
 import type { Package } from '../../api/packages';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
 import { Checkbox } from '../../ui/Checkbox';
 import { Select } from '../../ui/Select';
 import { createDefaultFilterState, type LogFilterState, type LogLevelKey } from './logsFormat';
+import { ALL_SPAN_CATEGORIES, countActiveTraceFilters, type LogsViewMode } from './traceFormat';
+import { getCategoryLabel } from './traceIcons';
 
 interface LogFilterPopoverProps {
   readonly filter: LogFilterState;
@@ -16,6 +19,7 @@ interface LogFilterPopoverProps {
   readonly packages: Package[];
   readonly instances: AdapterInstance[];
   readonly otherSources: string[];
+  readonly viewMode?: LogsViewMode;
 }
 
 const levelDotClass: Record<LogLevelKey, string> = {
@@ -27,25 +31,15 @@ const levelDotClass: Record<LogLevelKey, string> = {
 };
 
 export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
-  const { filter, onFilterChange, counts, packages, instances, otherSources } = props;
+  const { filter, onFilterChange, counts, packages, instances, otherSources, viewMode = 'console' } = props;
   const ui = useUI();
   const [sourceSearch, setSourceSearch] = useState('');
   const [pluginsExpanded, setPluginsExpanded] = useState(true);
   const [accountsExpanded, setAccountsExpanded] = useState(true);
   const [otherExpanded, setOtherExpanded] = useState(true);
 
-  const defaultFilter = createDefaultFilterState(filter.date);
-  const isLevelsChanged = (['critical', 'error', 'warning', 'info', 'debug'] as LogLevelKey[]).some(
-    lvl => filter.levels[lvl] !== defaultFilter.levels[lvl],
-  );
-  const isCoreDisabled = filter.sources.core === false;
-  const isAnyPluginDisabled = Object.values(filter.sources.plugins).some(v => v === false);
-  const isAnyAccountDisabled = Object.values(filter.sources.accounts).some(v => v === false);
-  const isAnyOtherDisabled = Object.values(filter.sources.other).some(v => v === false);
-  const isDateChanged = filter.date !== 'today';
-
-  const isFilterActive =
-    isLevelsChanged || isCoreDisabled || isAnyPluginDisabled || isAnyAccountDisabled || isAnyOtherDisabled || isDateChanged;
+  const activeFilterCount = countActiveTraceFilters(filter, packages, instances, viewMode);
+  const isFilterActive = activeFilterCount > 0;
 
   const handleReset = (): void => onFilterChange(createDefaultFilterState());
 
@@ -129,7 +123,9 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
         >
           <Filter size={15} aria-hidden="true" />
           <span>{ui.logsFilter}</span>
-          {isFilterActive && <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />}
+          {isFilterActive && (
+            <span className="logs-filter-count-badge" aria-hidden="true">{activeFilterCount}</span>
+          )}
         </button>
       </Popover.Trigger>
 
@@ -334,6 +330,73 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
                 )}
               </div>
             </div>
+
+            {/* 调用视图专属筛选（入口类别、包含步骤类别、是否包含独立日志） */}
+            {viewMode === 'trace' && (
+              <div className="space-y-2.5 border-t border-[var(--color-line)]/70 pt-3">
+                <span className="block text-[11px] font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
+                  {ui.logsTraceFilterSection}
+                </span>
+
+                <label className="flex cursor-pointer items-center justify-between rounded-lg px-1.5 py-1 text-xs hover:bg-[var(--color-surface-2)]/70">
+                  <span className="font-medium text-[var(--color-ink)]">{ui.logsTraceIncludeStandalone}</span>
+                  <Checkbox
+                    checked={filter.showStandalone ?? true}
+                    onCheckedChange={(checked) =>
+                      onFilterChange({ ...filter, showStandalone: Boolean(checked) })
+                    }
+                  />
+                </label>
+
+                <label className="block space-y-1 text-xs text-[var(--color-ink-muted)]">
+                  <span>{ui.logsTraceRootCategory}</span>
+                  <Select
+                    size="sm"
+                    variant="filled"
+                    className="w-full"
+                    aria-label={ui.logsTraceRootCategory}
+                    value={filter.rootCategory || '__all__'}
+                    onValueChange={(next) =>
+                      onFilterChange({
+                        ...filter,
+                        rootCategory: next === '__all__' ? '' : (next as SpanCategory),
+                      })
+                    }
+                    options={[
+                      { value: '__all__', label: ui.logsTraceCategoryAll },
+                      ...ALL_SPAN_CATEGORIES.map(cat => ({
+                        value: cat,
+                        label: getCategoryLabel(cat, ui),
+                      })),
+                    ]}
+                  />
+                </label>
+
+                <label className="block space-y-1 text-xs text-[var(--color-ink-muted)]">
+                  <span>{ui.logsTraceContainsCategory}</span>
+                  <Select
+                    size="sm"
+                    variant="filled"
+                    className="w-full"
+                    aria-label={ui.logsTraceContainsCategory}
+                    value={filter.containsCategory || '__all__'}
+                    onValueChange={(next) =>
+                      onFilterChange({
+                        ...filter,
+                        containsCategory: next === '__all__' ? '' : (next as SpanCategory),
+                      })
+                    }
+                    options={[
+                      { value: '__all__', label: ui.logsTraceCategoryAll },
+                      ...ALL_SPAN_CATEGORIES.map(cat => ({
+                        value: cat,
+                        label: getCategoryLabel(cat, ui),
+                      })),
+                    ]}
+                  />
+                </label>
+              </div>
+            )}
 
             {/* 日期筛选 */}
             <div className="space-y-2 border-t border-[var(--color-line)]/70 pt-3">
