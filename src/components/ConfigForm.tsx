@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, JSX, ReactNode } from 'react';
+import * as Popover from '@radix-ui/react-popover';
 import { Eye, EyeOff, RotateCcw, Search, X } from 'lucide-react';
 import { AdminAPIError } from '../api/client';
 import type { ConfigOption, OptionsPage } from '../api/config';
@@ -391,6 +392,7 @@ export function OptionsFromControl({
   const [error, setError] = useState<string | null>(null);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [degraded, setDegraded] = useState(false);
+  const anchorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setDegraded(false);
@@ -515,51 +517,80 @@ export function OptionsFromControl({
               </div>
             )
           )}
-          <div className="options-input-row">
-            <Search size={15} className="shrink-0 text-[var(--color-ink-muted)]" aria-hidden="true" />
-            <input
-              {...attributes}
-              required={field.required && selected.length === 0}
-              value={query}
-              placeholder={ui.searchOptions}
-              aria-expanded={open}
-              onFocus={() => setOpen(true)}
-              onChange={event => {
-                setQuery(event.currentTarget.value);
-                setOpen(true);
-              }}
-            />
-          </div>
-          {open && (
-            <div className="options-dropdown">
-              {loading && (
-                <div className="options-loading">
-                  <Spinner size={16} />
-                </div>
-              )}
-              {page.options.map(option => (
-                <button
-                  type="button"
-                  key={option.value}
-                  className="option-item"
-                  aria-pressed={selected.includes(option.value)}
-                  onClick={() => choose(option.value)}
-                >
-                  <span>{option.label}</span>
-                  {option.description && <small className="text-[var(--color-ink-muted)]">{option.description}</small>}
-                </button>
-              ))}
-              {!loading && page.options.length === 0 && <p className="options-empty">{ui.noMatches}</p>}
-              {page.more && <p className="options-empty">{ui.searchMoreOptions}</p>}
-              {query && !page.options.some(option => option.value === query) && (
-                <button type="button" className="option-item" onClick={() => choose(query)}>
-                  <span>
-                    {ui.customValue}: <code>{query}</code>
-                  </span>
-                </button>
-              )}
-            </div>
-          )}
+          <Popover.Root open={open} onOpenChange={setOpen} modal={false}>
+            <Popover.Anchor asChild>
+              <div ref={anchorRef} className="options-input-row">
+                <Search size={15} className="shrink-0 text-[var(--color-ink-muted)]" aria-hidden="true" />
+                <input
+                  {...attributes}
+                  required={field.required && selected.length === 0}
+                  value={query}
+                  placeholder={ui.searchOptions}
+                  aria-expanded={open}
+                  onFocus={() => setOpen(true)}
+                  onClick={() => setOpen(true)}
+                  onKeyDown={event => {
+                    if (event.key === 'Escape' && open) {
+                      event.stopPropagation();
+                      setOpen(false);
+                    }
+                  }}
+                  onChange={event => {
+                    setQuery(event.currentTarget.value);
+                    setOpen(true);
+                  }}
+                />
+              </div>
+            </Popover.Anchor>
+            <Popover.Portal>
+              <Popover.Content
+                side="bottom"
+                align="start"
+                sideOffset={6}
+                collisionPadding={12}
+                avoidCollisions
+                className="options-dropdown w-[var(--radix-popover-trigger-width)]"
+                onOpenAutoFocus={event => event.preventDefault()}
+                onCloseAutoFocus={event => event.preventDefault()}
+                onEscapeKeyDown={event => {
+                  event.stopPropagation();
+                  setOpen(false);
+                }}
+                onInteractOutside={event => {
+                  if (anchorRef.current?.contains(event.target as Node)) {
+                    event.preventDefault();
+                  }
+                }}
+              >
+                {loading && (
+                  <div className="options-loading">
+                    <Spinner size={16} />
+                  </div>
+                )}
+                {page.options.map(option => (
+                  <button
+                    type="button"
+                    key={option.value}
+                    className="option-item"
+                    aria-pressed={selected.includes(option.value)}
+                    onClick={() => choose(option.value)}
+                  >
+                    <span>{option.label}</span>
+                    {option.description && <small className="text-[var(--color-ink-muted)]">{option.description}</small>}
+                  </button>
+                ))}
+                {!loading && page.options.length === 0 && <p className="options-empty">{ui.noMatches}</p>}
+                {page.more && <p className="options-empty">{ui.searchMoreOptions}</p>}
+                {query && !page.options.some(option => option.value === query) && (
+                  <button type="button" className="option-item" onClick={() => choose(query)}>
+                    <span>
+                      {ui.customValue}: <code>{query}</code>
+                    </span>
+                  </button>
+                )}
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
         </>
       )}
     </div>
