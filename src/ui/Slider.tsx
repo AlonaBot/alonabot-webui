@@ -77,7 +77,7 @@ export function Slider({
       </div>
       <output
         htmlFor={id}
-        className="tabular-nums inline-flex h-8 min-w-[56px] shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-surface-2)] px-2.5 font-mono text-xs font-semibold text-[var(--color-ink)]"
+        className="tabular-nums inline-flex h-8 min-w-[56px] shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-input-bg)] px-2.5 font-mono text-xs font-semibold text-[var(--color-ink)] shadow-[0_1px_2px_rgba(11,22,40,0.03)]"
       >
         {displayValue}
       </output>

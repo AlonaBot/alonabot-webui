@@ -358,8 +358,8 @@ export function QuickInspector({ componentID, tab, onTabChange, onClose }: Quick
           )}
 
           {tab === 'config' && (
-            <div className="pt-1">
-              <PluginConfigPanel id={pkg.ID} />
+            <div className="pt-0.5">
+              <PluginConfigPanel id={pkg.ID} layout="compact" />
             </div>
           )}
 

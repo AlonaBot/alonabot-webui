@@ -10,6 +10,10 @@ const empty = '\u0000empty';
 const encode = (value: string): string => (value === '' ? empty : value);
 const decode = (value: string): string => (value === empty ? '' : value);
 
+// 所有变体共享与输入框一致的清透表面，避免 filled 变体落回浑浊灰底。
+const triggerSurface =
+  'border border-[var(--color-line)] bg-[var(--color-input-bg)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))] disabled:bg-[var(--color-input-bg-disabled)]';
+
 /**
  * 下拉选择。当前值不在 options 中时仍显示 value 原文，避免静默丢失已保存的值。
  */
@@ -52,11 +56,7 @@ export function Select({
           size === 'sm' && 'h-8 px-2.5 text-xs',
           size === 'md' && 'h-9 px-3 text-sm',
           size === 'lg' && 'h-11 px-3.5 text-sm',
-          variant === 'pill'
-            ? 'rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] hover:border-[color-mix(in_srgb,var(--color-accent)_50%,var(--color-line))]'
-            : variant === 'filled'
-              ? 'rounded-[var(--radius-sm)] border border-transparent bg-[var(--color-surface-2)] hover:border-[var(--color-line)]'
-              : 'rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-surface)] hover:border-[color-mix(in_srgb,var(--color-accent)_50%,var(--color-line))]',
+          variant === 'pill' ? cn('rounded-full', triggerSurface) : cn('rounded-[var(--radius-sm)]', triggerSurface),
           className,
         )}
         {...aria}

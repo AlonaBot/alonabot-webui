@@ -15,6 +15,8 @@ export interface SheetProps {
   readonly footer?: ReactNode;
   readonly children: ReactNode;
   readonly width?: 'md' | 'lg';
+  readonly dismissible?: boolean;
+  readonly nested?: boolean;
 }
 
 function useIsMobileViewport(): boolean {
@@ -44,34 +46,52 @@ export function Sheet({
   footer,
   children,
   width = 'md',
+  dismissible = true,
+  nested = false,
 }: SheetProps): JSX.Element {
   const ui = useUI();
   const mobile = useIsMobileViewport();
   const reduced = useReducedMotion();
 
   const panelWidth = width === 'lg' ? 'md:w-[620px]' : 'md:w-[480px]';
+  const layerClass = nested ? 'z-[calc(var(--z-dialog)+5)]' : 'z-[var(--z-dialog)]';
+  const block = (event: Event): void => {
+    if (!dismissible) {
+      event.preventDefault();
+    }
+  };
 
   return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+    <RadixDialog.Root open={open} onOpenChange={next => { if (next || dismissible) onOpenChange(next); }}>
       <AnimatePresence>
         {open && (
           <RadixDialog.Portal forceMount>
             <RadixDialog.Overlay asChild forceMount>
               <motion.div
-                className="fixed inset-0 z-[var(--z-dialog)] bg-black/50 backdrop-blur-[4px]"
+                className={cn(
+                  'fixed inset-0',
+                  layerClass,
+                  nested ? 'bg-black/22 backdrop-blur-[2px]' : 'bg-black/50 backdrop-blur-[4px]',
+                )}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: reduced ? 0.01 : 0.18 }}
               />
             </RadixDialog.Overlay>
-            <RadixDialog.Content asChild forceMount>
+            <RadixDialog.Content
+              asChild
+              forceMount
+              onEscapeKeyDown={block}
+              onPointerDownOutside={block}
+              onInteractOutside={block}
+            >
               <motion.aside
-                drag={mobile && !reduced ? 'y' : false}
+                drag={mobile && !reduced && dismissible ? 'y' : false}
                 dragConstraints={{ top: 0, bottom: 0 }}
                 dragElastic={{ top: 0.04, bottom: 0.45 }}
                 onDragEnd={(_, info) => {
-                  if (mobile && (info.offset.y > 110 || info.velocity.y > 500)) {
+                  if (mobile && dismissible && (info.offset.y > 110 || info.velocity.y > 500)) {
                     onOpenChange(false);
                   }
                 }}
@@ -96,7 +116,8 @@ export function Sheet({
                     : { type: 'spring', stiffness: 380, damping: 36, mass: 0.85 }
                 }
                 className={cn(
-                  'alona-glass-elevated fixed z-[var(--z-dialog)] flex flex-col outline-none',
+                  'alona-glass-elevated fixed flex flex-col outline-none',
+                  layerClass,
                   mobile
                     ? 'inset-x-0 bottom-0 max-h-[88dvh] rounded-t-[24px] border-x-0 border-b-0'
                     : cn('inset-y-2 right-2 max-w-[calc(100vw-16px)] rounded-[20px]', panelWidth),
@@ -122,11 +143,13 @@ export function Sheet({
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
                     {headerActions}
-                    <RadixDialog.Close asChild>
-                      <Button variant="ghost" iconOnly size="sm" aria-label={ui.close}>
-                        <X size={18} />
-                      </Button>
-                    </RadixDialog.Close>
+                    {dismissible && (
+                      <RadixDialog.Close asChild>
+                        <Button variant="ghost" iconOnly size="sm" aria-label={ui.close}>
+                          <X size={18} />
+                        </Button>
+                      </RadixDialog.Close>
+                    )}
                   </div>
                 </header>
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>

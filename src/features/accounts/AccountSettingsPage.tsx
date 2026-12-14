@@ -42,12 +42,30 @@ export function AccountSettingsPage({ id, page, mode, instanceID, schema, draft,
     },
   }), []);
 
-  return <>
-    <Button ref={trigger} className={styles.accountSettings} icon={<Settings2 size={16} />} title={page.title}
-      onClick={() => { setSession(value => value + 1); setOpen(true); }}>{ui.accountSettings}</Button>
-    <Dialog open={open} title={page.title} size="xl" onOpenChange={setOpen} returnFocusRef={trigger}>
-      {/* 对话框退场前保留 iframe 接收完成响应，关闭时立即解绑。 */}
-      <PluginPageFrame key={session} id={id} path={page.path} title={page.title} className={styles.accountSettingsFrame} config={bridge} active={open} />
-    </Dialog>
-  </>;
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[color-mix(in_srgb,var(--color-accent)_30%,var(--color-line))] bg-[color-mix(in_srgb,var(--color-accent-soft)_55%,var(--color-surface))] px-3.5 py-2.5">
+        <div className="flex min-w-0 items-center gap-2.5 text-sm font-medium text-[var(--color-ink)]">
+          <Settings2 size={16} className="shrink-0 text-[var(--color-accent-strong)]" aria-hidden="true" />
+          <span className="truncate">{page.title || ui.accountSettings}</span>
+        </div>
+        <Button
+          ref={trigger}
+          size="sm"
+          variant="soft"
+          title={page.title}
+          onClick={() => {
+            setSession(value => value + 1);
+            setOpen(true);
+          }}
+        >
+          {ui.openAssistant}
+        </Button>
+      </div>
+      <Dialog open={open} title={page.title} size="xl" onOpenChange={setOpen} returnFocusRef={trigger}>
+        {/* 对话框退场前保留 iframe 接收完成响应，关闭时立即解绑。 */}
+        <PluginPageFrame key={session} id={id} path={page.path} title={page.title} className={styles.accountSettingsFrame} config={bridge} active={open} />
+      </Dialog>
+    </>
+  );
 }

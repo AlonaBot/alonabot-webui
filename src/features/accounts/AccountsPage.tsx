@@ -1,6 +1,22 @@
-import { useContext, useEffect, useMemo, useState, type JSX } from 'react';
+import { useContext, useEffect, useId, useMemo, useState, type JSX, type MouseEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Download, MoreHorizontal, Plus, Power, Settings2, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  ChevronRight,
+  Download,
+  Hash,
+  MessageSquare,
+  MessageSquareDashed,
+  MoreHorizontal,
+  PauseCircle,
+  Plus,
+  Power,
+  Settings2,
+  Star,
+  Trash2,
+  User,
+  Users,
+} from 'lucide-react';
 import { listChats, type Chat } from '../../api/conversations';
 import { changeInstance, getInstanceConfig, getInstanceSchema, pruneInstanceConfig, updateInstanceConfig, type AdapterInstance } from '../../api/instances';
 import { listInstanceOptions, resolveInstanceOptions } from '../../api/config';
@@ -18,13 +34,16 @@ import { SearchContext } from '../../shell/search';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
+import { Input } from '../../ui/Input';
 import { Menu, MenuItem, MenuSeparator } from '../../ui/Menu';
 import { Pagination } from '../../ui/Pagination';
+import { PulseDot, type PulseTone } from '../../ui/PulseDot';
+import { Sheet } from '../../ui/Sheet';
 import { Switch } from '../../ui/Switch';
 import { toast } from '../../ui/toast';
 import { usePackageActions } from '../plugins/usePackageActions';
 import { AccountSettingsPage } from './AccountSettingsPage';
-import { AddAccountDialog, AdapterIcon, adapterFieldMessages, officialAdapters } from './AddAccountDialog';
+import { AddAccountDialog, AdapterIcon, adapterBrandTone, adapterFieldMessages, officialAdapters } from './AddAccountDialog';
 import { withoutSecretMarkers } from './instanceConfig';
 import styles from './Accounts.module.css';
 
@@ -105,41 +124,86 @@ export function AccountsPage(): JSX.Element {
           const issue = adapterIssue(instance);
           const recent = chats.data ? accountChats(chats.data, instance.instance_id) : undefined;
           const tone = issue ? 'warning' : instance.state === 'running' ? 'running' : instance.state === 'failed' ? 'danger' : 'off';
-          return <article key={instance.instance_id} className={styles.card} data-tone={tone}>
+          const pulseTone: PulseTone = tone === 'warning' ? 'waking' : tone;
+          const brand = adapterBrandTone(instance.adapter_id);
+          const adapterLabel = instance.adapter_id === 'telegram' ? ui.adapterTelegram : instance.adapter_id === 'onebot11' ? ui.adapterOneBot : instance.adapter_id;
+          return <article key={instance.instance_id} className={styles.card} data-tone={tone} data-platform={brand}>
+            <div className={styles.cardBackdrop} aria-hidden="true">
+              <div className={styles.cardTexture} />
+              <svg className={styles.signalArcs} viewBox="0 0 196 148" fill="none">
+                <circle cx="196" cy="0" r="48" stroke="currentColor" strokeWidth="1" strokeOpacity="0.18" vectorEffect="non-scaling-stroke" />
+                <circle cx="196" cy="0" r="88" stroke="currentColor" strokeWidth="1" strokeDasharray="3 5" strokeOpacity="0.2" vectorEffect="non-scaling-stroke" />
+                <circle cx="196" cy="0" r="132" stroke="currentColor" strokeWidth="1" strokeOpacity="0.11" vectorEffect="non-scaling-stroke" />
+                <circle cx="116" cy="37" r="2" fill="currentColor" fillOpacity="0.28" />
+                <circle cx="163" cy="82" r="1.75" fill="currentColor" fillOpacity="0.24" />
+              </svg>
+            </div>
             <header className={styles.head}>
               <div className={styles.avatar}><AdapterIcon adapterID={instance.adapter_id} /></div>
               <div className={styles.title}>
                 <strong>{instance.instance_id}</strong>
-                <span>{instance.adapter_id === 'telegram' ? ui.adapterTelegram : instance.adapter_id === 'onebot11' ? ui.adapterOneBot : instance.adapter_id}{instance.default ? ` · ${ui.defaultAccount}` : ''}</span>
+                <div className={styles.meta}>
+                  <span className={styles.platformLabel}>{adapterLabel}</span>
+                  {instance.default && (
+                    <span className={styles.defaultBadge}>
+                      <Star size={10} aria-hidden />
+                      {ui.defaultAccount}
+                    </span>
+                  )}
+                </div>
               </div>
               <Switch checked={instance.state !== 'stopped'} pending={pending.has(instance.instance_id)} disabled={issue !== null}
                 onCheckedChange={on => void change(on ? 'start' : 'stop', instance)} aria-label={`${instance.instance_id} ${ui.actionStart}`} />
             </header>
             <div className={styles.chats}>
               {issue ? <div className={styles.issue}><AlertTriangle size={16} aria-hidden /><span>{issue.text}</span>{issue.action}</div>
-                : instance.state === 'stopped' ? <p className={styles.quiet}>{ui.accountStoppedNote}</p>
+                : instance.state === 'stopped' ? (
+                  <div className={styles.quietRow}>
+                    <span className={styles.quietIcon} aria-hidden><PauseCircle size={15} /></span>
+                    <p className={styles.quiet}>{ui.accountStoppedNote}</p>
+                  </div>
+                )
                 : !recent ? <><Skeleton height={14} /><Skeleton height={14} width="70%" /></>
-                : recent.length === 0 ? <p className={styles.quiet}>{ui.noAccountChatsHint}</p>
+                : recent.length === 0 ? (
+                  <div className={styles.quietRow}>
+                    <span className={styles.quietIcon} aria-hidden><MessageSquareDashed size={15} /></span>
+                    <p className={styles.quiet}>{ui.noAccountChatsHint}</p>
+                  </div>
+                )
                 : <>
                   <ul>{recent.slice(0, 3).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments.data ? chatProfile(assignments.data, chat) : undefined} profileName={profileName} />)}</ul>
-                  <button type="button" className={styles.allChats} onClick={() => setChatList(instance)}>{ui.allAccountChats.replace('{count}', String(recent.length))}</button>
+                  <button type="button" className={styles.allChats} onClick={() => setChatList(instance)}>
+                    <span>{ui.allAccountChats.replace('{count}', String(recent.length))}</span>
+                    <ChevronRight size={14} aria-hidden />
+                  </button>
                 </>}
             </div>
             {instance.safe_error && <p className={styles.error}>{instance.safe_error}</p>}
             <footer className={styles.foot}>
-              <Menu trigger={<Button size="sm" variant="ghost" iconOnly aria-label={ui.actions}><MoreHorizontal size={18} /></Button>}>
-                <MenuItem icon={<Settings2 size={16} />} onSelect={() => setInspecting(instance)}>{ui.accountSettings}</MenuItem>
-                <MenuSeparator />
-                <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => setDeleting(instance)}>{ui.actionDelete}</MenuItem>
-              </Menu>
-              <span className={styles.status}><span className={styles.dot} />{issue ? ui.statusUnavailable : instance.state === 'running' ? ui.statusOnline : instance.state === 'failed' ? ui.statusFailed : ui.statusStopped}</span>
+              <div className={styles.footActions}>
+                <Button size="sm" variant="ghost" icon={<Settings2 size={14} />} onClick={() => setInspecting(instance)}>
+                  {ui.accountSettings}
+                </Button>
+                <Menu trigger={<Button size="sm" variant="ghost" iconOnly aria-label={ui.actions}><MoreHorizontal size={16} /></Button>}>
+                  <MenuItem icon={<Settings2 size={16} />} onSelect={() => setInspecting(instance)}>{ui.accountSettings}</MenuItem>
+                  <MenuSeparator />
+                  <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => setDeleting(instance)}>{ui.actionDelete}</MenuItem>
+                </Menu>
+              </div>
+              <span className={styles.statusPill} data-tone={tone}>
+                <PulseDot tone={pulseTone} size="sm" />
+                <span>{issue ? ui.statusUnavailable : instance.state === 'running' ? ui.statusOnline : instance.state === 'failed' ? ui.statusFailed : ui.statusStopped}</span>
+              </span>
             </footer>
           </article>;
         })}
-        {!instances.isPending && <button type="button" className={styles.add} onClick={() => setAdding(true)}>
-          <Plus size={22} /><span>{ui.addAccount}</span>
-          {list.length === 0 && <small>{ui.addAccountHint}</small>}
-        </button>}
+        {!instances.isPending && (
+          <AddAccountCard
+            label={ui.addAccount}
+            hint={list.length === 0 ? ui.addAccountHint : undefined}
+            onClick={() => setAdding(true)}
+          />
+        )}
       </div>}
     <Pagination page={current} total={list.length + 1} size={pageSize} onChange={setPage} />
 
@@ -152,9 +216,40 @@ export function AccountsPage(): JSX.Element {
   </>;
 }
 
+function AddAccountCard({ label, hint, onClick }: { label: string; hint?: string; onClick: () => void }): JSX.Element {
+  const handleMove = (event: MouseEvent<HTMLButtonElement>): void => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty('--spot-x', `${event.clientX - rect.left}px`);
+    event.currentTarget.style.setProperty('--spot-y', `${event.clientY - rect.top}px`);
+  };
+  return (
+    <button type="button" className={styles.add} onMouseMove={handleMove} onClick={onClick}>
+      <span className={styles.addSpotlight} aria-hidden="true" />
+      <span className={styles.addIconWrap} aria-hidden="true">
+        <span className={styles.addRipple} />
+        <span className={styles.addIcon}>
+          <Plus size={20} className={styles.addPlus} />
+        </span>
+      </span>
+      <span className={styles.addLabel}>{label}</span>
+      {hint && <small>{hint}</small>}
+    </button>
+  );
+}
+
+function ChatTypeIcon({ type }: { type: Chat['chat_type'] }): JSX.Element {
+  if (type === 'group') return <Users size={13} className={styles.chatIcon} aria-hidden />;
+  if (type === 'private') return <User size={13} className={styles.chatIcon} aria-hidden />;
+  if (type === 'channel') return <Hash size={13} className={styles.chatIcon} aria-hidden />;
+  return <MessageSquare size={13} className={styles.chatIcon} aria-hidden />;
+}
+
 function ChatRow({ chat, profile, profileName }: { chat: Chat; profile?: string; profileName: (id: string) => string }): JSX.Element {
   return <li className={styles.chat}>
-    <span>{chat.title || chat.session}</span>
+    <span className={styles.chatLabel}>
+      <ChatTypeIcon type={chat.chat_type} />
+      <span className={styles.chatName}>{chat.title || chat.session}</span>
+    </span>
     {profile && <span className={styles.profile} data-custom={profile !== 'default' || undefined}>{profileName(profile)}</span>}
   </li>;
 }
@@ -171,22 +266,23 @@ function ChatsDialog({ instance, chats, assignments, profileName, onClose }: {
   const [page, setPage] = useState(1);
   const visible = useMemo(() => chats.filter(chat => [chat.title, chat.session].some(value => value.toLowerCase().includes(query.toLowerCase()))), [chats, query]);
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }} title={ui.accountChatsTitle.replace('{instance}', instance.instance_id)} size="md">
-    <input className={styles.input} value={query} placeholder={ui.searchChats} aria-label={ui.searchChats} onChange={event => { setQuery(event.target.value); setPage(1); }} />
+    <Input value={query} placeholder={ui.searchChats} aria-label={ui.searchChats} onChange={event => { setQuery(event.target.value); setPage(1); }} />
     <ul className={styles.chatList}>{visible.slice((page - 1) * 12, page * 12).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments ? chatProfile(assignments, chat) : undefined} profileName={profileName} />)}</ul>
     {visible.length === 0 && <EmptyState title={ui.noAccountChats} />}
     <Pagination page={page} total={visible.length} size={12} onChange={setPage} />
   </Dialog>;
 }
 
-/** 账号配置：与添加账号同一套表单，保存后 Core 以新配置重启该账号。 */
+/** 账号配置抽屉：与添加账号复用同一套表单，保存后 Core 以新配置重启该账号。 */
 function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; pkg?: Package; onClose: () => void }): JSX.Element {
   const ui = useUI();
   const { locale } = useUISettings();
   const client = useQueryClient();
+  const formId = useId();
   const config = useQuery({ queryKey: ['instance-config', instance.instance_id], queryFn: () => getInstanceConfig(instance.adapter_id, instance.instance_id) });
   const schema = useQuery({ queryKey: ['instance-schema', instance.adapter_id], queryFn: () => getInstanceSchema(instance.adapter_id) });
   const [busy, setBusy] = useState(false);
-  const run = async (action: () => Promise<void>, done: string) => {
+  const run = async (action: () => Promise<void>, done: string): Promise<void> => {
     setBusy(true);
     try { await action(); await config.refetch(); void client.invalidateQueries({ queryKey: ['instances'] }); toast.success(done); }
     catch (error) { toast.error(error); }
@@ -199,25 +295,111 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
     resolve: (path: string, values: string[]) => resolveInstanceOptions(instance.adapter_id, instance.instance_id, path, values, locale),
   }), [instance.adapter_id, instance.instance_id, locale]);
   const error = config.error ?? schema.error;
-  return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }} title={`${ui.accountSettings} · ${instance.instance_id}`} size="lg" dismissible={!busy}>
-    {error ? <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.configLoadFailed} description={error.message} />
-      : !data || !schema.data ? <Skeleton height={160} /> : <div className={styles.form}>
-      {data.corrections.length > 0 && <div className={styles.notice} data-tone="warning">
-        <strong>{ui.corrections}</strong>
-        <ul>{data.corrections.map(item => <li key={item.path}><code>{item.path}</code> {ui[item.reason]}</li>)}</ul>
-      </div>}
-      {data.unknown.length > 0 && <div className={styles.notice} data-tone="danger">
-        <strong>{ui.unknownKeys}</strong>
-        <ul>{data.unknown.map(key => <li key={key}><code>{key}</code></li>)}</ul>
-        <Button size="sm" variant="danger" loading={busy} onClick={() => void run(() => pruneInstanceConfig(instance.adapter_id, instance.instance_id), ui.pruneDone)}>{ui.pruneConfig}</Button>
-      </div>}
-      <fieldset disabled={busy} className={styles.schema}>
-        <ConfigForm schema={schema.data} value={data.config} messages={adapterFieldMessages(ui, instance.adapter_id)} options={options}
-          draftAction={settingsPage && ((draft, applyPatch) => <AccountSettingsPage id={instance.package_id} page={settingsPage}
-            mode="edit" instanceID={instance.instance_id} schema={schema.data} draft={draft} applyPatch={applyPatch} />)}
-          onSubmit={(patch, base) => void run(() => updateInstanceConfig(instance.adapter_id, instance.instance_id,
-            withoutSecretMarkers(applyMergePatch(base ?? data.config, patch)) as Record<string, unknown>), ui.accountConfigSaved)} />
-      </fieldset>
-    </div>}
-  </Dialog>;
+  const adapterLabel = instance.adapter_id === 'telegram' ? ui.adapterTelegram : instance.adapter_id === 'onebot11' ? ui.adapterOneBot : instance.adapter_id;
+  const ready = Boolean(data && schema.data && !error);
+
+  return (
+    <Sheet
+      open
+      onOpenChange={open => { if (!open && !busy) onClose(); }}
+      width="lg"
+      dismissible={!busy}
+      title={
+        <span className="inline-flex items-center gap-2.5">
+          <span className={styles.sheetAvatar} data-platform={adapterBrandTone(instance.adapter_id)}>
+            <AdapterIcon adapterID={instance.adapter_id} size={17} />
+          </span>
+          <span className="truncate">{instance.instance_id}</span>
+        </span>
+      }
+      description={`${ui.accountSettings} · ${adapterLabel}${instance.default ? ` · ${ui.defaultAccount}` : ''}`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            {ui.cancel}
+          </Button>
+          <Button type="submit" form={formId} variant="primary" loading={busy} disabled={!ready}>
+            {ui.save}
+          </Button>
+        </>
+      }
+    >
+      {error ? (
+        <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.configLoadFailed} description={error.message} />
+      ) : !data || !schema.data ? (
+        <div className="space-y-3">
+          <Skeleton height={44} />
+          <Skeleton height={44} />
+          <Skeleton height={96} />
+        </div>
+      ) : (
+        <div className={styles.form}>
+          {data.corrections.length > 0 && (
+            <div className={styles.notice} data-tone="warning">
+              <strong>{ui.corrections}</strong>
+              <ul>
+                {data.corrections.map(item => (
+                  <li key={item.path}>
+                    <code>{item.path}</code> {ui[item.reason]}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {data.unknown.length > 0 && (
+            <div className={styles.notice} data-tone="danger">
+              <strong>{ui.unknownKeys}</strong>
+              <ul>
+                {data.unknown.map(key => (
+                  <li key={key}>
+                    <code>{key}</code>
+                  </li>
+                ))}
+              </ul>
+              <Button size="sm" variant="danger" loading={busy} onClick={() => void run(() => pruneInstanceConfig(instance.adapter_id, instance.instance_id), ui.pruneDone)}>
+                {ui.pruneConfig}
+              </Button>
+            </div>
+          )}
+          <fieldset disabled={busy} className={styles.schema}>
+            <ConfigForm
+              formId={formId}
+              hideSubmit
+              layout="compact"
+              searchable
+              schema={schema.data}
+              value={data.config}
+              messages={adapterFieldMessages(ui, instance.adapter_id)}
+              options={options}
+              draftAction={
+                settingsPage &&
+                ((draft, applyPatch) => (
+                  <AccountSettingsPage
+                    id={instance.package_id}
+                    page={settingsPage}
+                    mode="edit"
+                    instanceID={instance.instance_id}
+                    schema={schema.data}
+                    draft={draft}
+                    applyPatch={applyPatch}
+                  />
+                ))
+              }
+              onSubmit={(patch, base) =>
+                void run(
+                  () =>
+                    updateInstanceConfig(
+                      instance.adapter_id,
+                      instance.instance_id,
+                      withoutSecretMarkers(applyMergePatch(base ?? data.config, patch)) as Record<string, unknown>,
+                    ),
+                  ui.accountConfigSaved,
+                )
+              }
+            />
+          </fieldset>
+        </div>
+      )}
+    </Sheet>
+  );
 }

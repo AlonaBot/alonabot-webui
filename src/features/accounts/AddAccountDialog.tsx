@@ -1,6 +1,6 @@
-import { useMemo, useState, type JSX } from 'react';
+import { useId, useMemo, useState, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, Download, Send } from 'lucide-react';
+import { Bot, Download, MessageCircle, Send } from 'lucide-react';
 import { isConfirmationError } from '../../api/client';
 import { assignInstanceProfile, listProfiles } from '../../api/profiles';
 import { createInstance, getInstanceSchema } from '../../api/instances';
@@ -11,6 +11,7 @@ import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
+import { Input } from '../../ui/Input';
 import { RadioGroup } from '../../ui/RadioGroup';
 import { Select } from '../../ui/Select';
 import { toast } from '../../ui/toast';
@@ -25,8 +26,21 @@ export const officialAdapters = [
   { adapterID: 'onebot11', repo: 'AlonaBot/alonabot-adapter-onebot11' },
 ] as const;
 
+export type AdapterBrandTone = 'telegram' | 'qq' | 'default';
+
+/** 依据适配器标识归类品牌色调，用于账号卡片的图标、纹理与水印装饰。 */
+export function adapterBrandTone(adapterID: string): AdapterBrandTone {
+  const normalized = adapterID.toLowerCase();
+  if (normalized === 'telegram') return 'telegram';
+  if (normalized === 'onebot11' || normalized === 'qq' || normalized.includes('qq')) return 'qq';
+  return 'default';
+}
+
 export function AdapterIcon({ adapterID, size = 22 }: { adapterID: string; size?: number }): JSX.Element {
-  return adapterID === 'telegram' ? <Send size={size} className={styles.telegram} aria-hidden /> : <Bot size={size} aria-hidden />;
+  const tone = adapterBrandTone(adapterID);
+  if (tone === 'telegram') return <Send size={size} className={styles.telegram} aria-hidden />;
+  if (tone === 'qq') return <Bot size={size} className={styles.qq} aria-hidden />;
+  return <MessageCircle size={size} className={styles.defaultBrand} aria-hidden />;
 }
 
 /**
@@ -49,6 +63,8 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
   const ui = useUI();
   const client = useQueryClient();
   const actions = usePackageActions();
+  const formId = useId();
+  const nameId = useId();
   const adapters = packages.filter(item => item.Role === 'adapter');
   const choices = useMemo(() => {
     const list = adapters.map(item => ({ adapterID: item.AdapterID, pkg: item as Package | undefined, repo: '' }));
@@ -72,8 +88,9 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
   // 新建表单带上 Schema 缺省值，依赖它的条件字段（如连接模式）一开始就能显示。
   const initial = useMemo(() => schema.data === undefined ? {} : schemaDefaults(schema.data), [schema.data]);
   const settingsPage = choice?.pkg?.pages?.find(page => page.purpose === 'instance_config');
+  const formReady = Boolean(choice && pkg && !schema.isPending && !schema.isError && schema.data !== undefined);
 
-  const create = async (patch: Record<string, unknown>, confirmed = false) => {
+  const create = async (patch: Record<string, unknown>, confirmed = false): Promise<void> => {
     if (!choice?.pkg || !instanceID) return;
     setPending(true);
     let created = false;
@@ -94,45 +111,95 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
     }
   };
 
-  const install = async () => {
+  const install = async (): Promise<void> => {
     if (!choice?.repo) return;
     setInstalling(true);
     await actions.install({ Source: choice.repo });
     setInstalling(false);
   };
 
-  return <Dialog open onOpenChange={open => { if (!open && !pending) onClose(); }} title={ui.addBotAccount} dismissible={!pending} size="md">
-    <RadioGroup variant="card" columns={Math.min(choices.length, 2)} value={adapterID} onValueChange={setAdapterID} aria-label={ui.selectAdapter} className={styles.choices}
-      options={choices.map(item => ({ value: item.adapterID, label: label(item.adapterID), icon: <AdapterIcon adapterID={item.adapterID} />, description: item.pkg ? undefined : ui.adapterNotInstalled }))} />
+  return (
+    <Dialog
+      open
+      onOpenChange={open => { if (!open && !pending) onClose(); }}
+      title={ui.addBotAccount}
+      dismissible={!pending}
+      size="lg"
+      footer={
+        formReady ? (
+          <>
+            <Button variant="secondary" onClick={onClose} disabled={pending}>
+              {ui.cancel}
+            </Button>
+            <Button type="submit" form={formId} variant="primary" loading={pending} disabled={!instanceID}>
+              {settingsPage ? ui.save : ui.add}
+            </Button>
+          </>
+        ) : undefined
+      }
+    >
+      <div className="space-y-5">
+        <section className="space-y-2.5">
+          <h3 className="m-0 text-xs font-semibold text-[var(--color-ink-muted)]">{ui.accountSectionPlatform}</h3>
+          <RadioGroup
+            variant="card"
+            columns={Math.min(choices.length, 2)}
+            value={adapterID}
+            onValueChange={setAdapterID}
+            aria-label={ui.selectAdapter}
+            options={choices.map(item => ({
+              value: item.adapterID,
+              label: label(item.adapterID),
+              icon: <AdapterIcon adapterID={item.adapterID} />,
+              description: item.pkg ? undefined : ui.adapterNotInstalled,
+            }))}
+          />
+        </section>
 
-    {!choice ? <EmptyState title={ui.adapterRequired} />
-      : !pkg ? <div className={styles.installPrompt}>
-        <p>{ui.adapterInstallPrompt.replace('{name}', label(adapterID))}</p>
-        <Button variant="primary" icon={<Download size={16} />} loading={installing} onClick={() => void install()}>{ui.installAdapter.replace('{name}', label(adapterID))}</Button>
-      </div>
-      : schema.isPending ? <div className={styles.formSkeleton}><Skeleton height={44} /><Skeleton height={44} /><Skeleton height={44} /></div>
-      : schema.isError ? <EmptyState tone="error" title={ui.noInstanceSchema} description={schema.error.message} />
-      : <div className={styles.form}>
-        <label className={styles.field}>
-          <span>{ui.instanceName}</span>
-          <input className={styles.input} value={name} placeholder={ui.instanceNamePlaceholder} disabled={pending} onChange={event => setName(event.target.value)} autoFocus />
-          <small>{ui.instanceNameHint}</small>
-        </label>
-        {adapterID === 'telegram' && <p className={styles.tip}>{ui.botTokenHint}</p>}
-        <fieldset disabled={pending} className={styles.schema}>
-          {/* 实例选项端点要求实例已存在，创建前沿用表单的普通文本输入。 */}
-          <ConfigForm key={pkg.ID} schema={schema.data} value={initial} messages={messages} collapseOptional
-            draftAction={settingsPage && ((draft, applyPatch) => <AccountSettingsPage id={pkg.ID} page={settingsPage}
-              mode="create" instanceID={instanceID} schema={schema.data} draft={draft} applyPatch={applyPatch} />)}
-            onSubmit={(patch, base) => void create(base ? applyMergePatch(base, patch) as Record<string, unknown> : patch)}
-            footer={
-              <div className="flex w-full flex-col gap-5 border-t border-[var(--color-line)]/70 pt-5">
+        {!choice ? (
+          <EmptyState title={ui.adapterRequired} />
+        ) : !pkg ? (
+          <div className={styles.installPrompt}>
+            <p>{ui.adapterInstallPrompt.replace('{name}', label(adapterID))}</p>
+            <Button variant="primary" icon={<Download size={16} />} loading={installing} onClick={() => void install()}>
+              {ui.installAdapter.replace('{name}', label(adapterID))}
+            </Button>
+          </div>
+        ) : schema.isPending ? (
+          <div className={styles.formSkeleton}>
+            <Skeleton height={40} />
+            <Skeleton height={40} />
+            <Skeleton height={40} />
+          </div>
+        ) : schema.isError ? (
+          <EmptyState tone="error" title={ui.noInstanceSchema} description={schema.error.message} />
+        ) : (
+          <>
+            <section className="space-y-3 border-t border-[var(--color-line)]/80 pt-4">
+              <h3 className="m-0 text-xs font-semibold text-[var(--color-ink-muted)]">{ui.accountSectionBasics}</h3>
+              <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.configProfile}</span>
+                  <label htmlFor={nameId} className="text-[13px] font-semibold text-[var(--color-ink)]">
+                    {ui.instanceName}
+                    <span className="required-mark ml-1.5">· {ui.required}</span>
+                  </label>
+                  <Input
+                    id={nameId}
+                    value={name}
+                    placeholder={ui.instanceNamePlaceholder}
+                    disabled={pending}
+                    onChange={event => setName(event.target.value)}
+                    autoFocus
+                  />
+                  <small className="text-xs leading-relaxed text-[var(--color-ink-muted)]">{ui.instanceNameHint}</small>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[13px] font-semibold text-[var(--color-ink)]">{ui.configProfile}</span>
                   <Select
                     variant="outline"
                     size="md"
-                    className="h-10 w-full rounded-xl bg-[var(--color-surface-2)] px-3.5"
+                    className="h-9 w-full rounded-[var(--radius-sm)]"
                     aria-label={ui.configProfile}
                     value={profile}
                     onValueChange={setProfile}
@@ -142,23 +209,60 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
                     }))}
                   />
                 </div>
-                <div className="flex items-center justify-end gap-2.5">
-                  <Button onClick={onClose} disabled={pending}>
-                    {ui.cancel}
-                  </Button>
-                  <Button type="submit" variant="primary" loading={pending} disabled={!instanceID}>
-                    {settingsPage ? ui.save : ui.add}
-                  </Button>
-                </div>
               </div>
-            } />
-        </fieldset>
-      </div>}
+            </section>
 
-    {confirm && <ConfirmDialog open onOpenChange={open => { if (!open) setConfirm(null); }} title={ui.confirmAffectedTitle} description={ui.confirmAffectedDesc}
-      confirmLabel={ui.confirmContinue} onConfirm={() => { const patch = confirm.patch; setConfirm(null); void create(patch, true); }}>
-      <ul className={styles.affected}>{confirm.affected.map(item => <li key={item}>{item}</li>)}</ul>
-    </ConfirmDialog>}
-    {actions.dialogs}
-  </Dialog>;
+            <section className="space-y-3 border-t border-[var(--color-line)]/80 pt-4">
+              <h3 className="m-0 text-xs font-semibold text-[var(--color-ink-muted)]">{ui.accountSectionConnection}</h3>
+              {adapterID === 'telegram' && <p className={styles.tip}>{ui.botTokenHint}</p>}
+              <fieldset disabled={pending} className={styles.schema}>
+                {/* 实例选项端点要求实例已存在，创建前沿用表单的普通文本输入。 */}
+                <ConfigForm
+                  key={pkg.ID}
+                  formId={formId}
+                  hideSubmit
+                  layout="compact"
+                  schema={schema.data}
+                  value={initial}
+                  messages={messages}
+                  collapseOptional
+                  draftAction={
+                    settingsPage &&
+                    ((draft, applyPatch) => (
+                      <AccountSettingsPage
+                        id={pkg.ID}
+                        page={settingsPage}
+                        mode="create"
+                        instanceID={instanceID}
+                        schema={schema.data}
+                        draft={draft}
+                        applyPatch={applyPatch}
+                      />
+                    ))
+                  }
+                  onSubmit={(patch, base) => void create(base ? (applyMergePatch(base, patch) as Record<string, unknown>) : patch)}
+                />
+              </fieldset>
+            </section>
+          </>
+        )}
+      </div>
+
+      {confirm && (
+        <ConfirmDialog
+          open
+          onOpenChange={open => { if (!open) setConfirm(null); }}
+          title={ui.confirmAffectedTitle}
+          description={ui.confirmAffectedDesc}
+          confirmLabel={ui.confirmContinue}
+          onConfirm={() => { const patch = confirm.patch; setConfirm(null); void create(patch, true); }}
+        >
+          <ul className={styles.affected}>
+            {confirm.affected.map(item => <li key={item}>{item}</li>)}
+          </ul>
+        </ConfirmDialog>
+      )}
+      {actions.dialogs}
+    </Dialog>
+  );
 }

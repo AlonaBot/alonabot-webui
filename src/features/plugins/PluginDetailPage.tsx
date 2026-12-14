@@ -549,8 +549,10 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
       )
     : [];
 
+  const isConfigWorkbench = !loading && configAvailable && activeTab === 'config';
+
   return (
-    <div className="space-y-5">
+    <div className={cn(isConfigWorkbench ? 'flex flex-col gap-4 md:h-[calc(100dvh-128px)] md:min-h-[540px]' : 'space-y-5')}>
       {pkg && (
         <>
           <ChangelogDialog
@@ -572,7 +574,7 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
       )}
 
       {/* 头部玻璃卡片 */}
-      <SpotlightCard className="p-5">
+      <SpotlightCard className="shrink-0 p-4 md:p-5">
         <div className="mb-3 flex items-center gap-1.5 text-xs text-[var(--color-ink-muted)]">
           <Link to="/components" className="font-medium text-[var(--color-accent)] hover:underline">
             {ui.pluginBreadcrumb}
@@ -681,17 +683,22 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
         </SpotlightCard>
       ) : (
         <>
-          <TabBar
-            value={activeTab}
-            onValueChange={next => setActiveTab(next as typeof activeTab)}
-            aria-label={shown?.Name || id}
-            items={tabs}
-          />
+          <div className="shrink-0">
+            <TabBar
+              value={activeTab}
+              onValueChange={next => setActiveTab(next as typeof activeTab)}
+              aria-label={shown?.Name || id}
+              items={tabs}
+            />
+          </div>
 
-          <div className="space-y-4">
+          <div className={cn(isConfigWorkbench ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4')}>
             {configAvailable && activeTab === 'config' && (
-              <SpotlightCard className="p-5">
-                <PluginConfigPanel key={configRevision} id={id} />
+              <SpotlightCard
+                className="flex min-h-0 flex-1 flex-col p-5 md:p-6"
+                contentClassName="flex h-full min-h-0 flex-1 flex-col"
+              >
+                <PluginConfigPanel key={configRevision} id={id} layout="page" />
               </SpotlightCard>
             )}
 

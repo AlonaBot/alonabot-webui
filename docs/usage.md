@@ -28,7 +28,7 @@ Filter the plugin store by category and tags. The profile's **Platform and messa
 
 Logs display business summaries by default. Expand **Details** on a record to inspect its complete structured fields, Trace, source location and error. Live and historical records share source, level and search filters; search also matches detail fields and Trace. Legacy text logs retain their original precision.
 
-When an adapter provides a setup page, select **Account settings** while adding or editing an account to scan a QR code or authorize the account. Review the marked changes in the form, then select **Save**.
+When an adapter provides a setup page, select **Open setup assistant** while adding or editing an account to scan a QR code or authorize the account. Review the marked changes in the form, then select **Save**.
 
 Plugin details expose configuration, jobs, plugin pages, database tables, KV/file storage, export, and clearing. Agent entries include conversation summaries and clearing; its pages show conversation contents and memory. Confirm the target and retain needed backups before clearing data.
 
