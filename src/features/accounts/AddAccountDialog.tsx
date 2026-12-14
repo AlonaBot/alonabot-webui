@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, Download, Send } from 'lucide-react';
+import { Bot, Download, MessageCircle, Send } from 'lucide-react';
 import { isConfirmationError } from '../../api/client';
 import { assignInstanceProfile, listProfiles } from '../../api/profiles';
 import { createInstance, getInstanceSchema } from '../../api/instances';
@@ -26,8 +26,29 @@ export const officialAdapters = [
   { adapterID: 'onebot11', repo: 'AlonaBot/alonabot-adapter-onebot11' },
 ] as const;
 
-export function AdapterIcon({ adapterID, size = 22 }: { adapterID: string; size?: number }): JSX.Element {
-  return adapterID === 'telegram' ? <Send size={size} className={styles.telegram} aria-hidden /> : <Bot size={size} aria-hidden />;
+export type AdapterBrandTone = 'telegram' | 'qq' | 'default';
+
+/** 依据适配器标识归类品牌色调，用于账号卡片的图标、纹理与水印装饰。 */
+export function adapterBrandTone(adapterID: string): AdapterBrandTone {
+  const normalized = adapterID.toLowerCase();
+  if (normalized === 'telegram') return 'telegram';
+  if (normalized === 'onebot11' || normalized === 'qq' || normalized.includes('qq')) return 'qq';
+  return 'default';
+}
+
+export function AdapterIcon({
+  adapterID,
+  size = 22,
+  className,
+}: {
+  adapterID: string;
+  size?: number;
+  className?: string;
+}): JSX.Element {
+  const tone = adapterBrandTone(adapterID);
+  if (tone === 'telegram') return <Send size={size} className={className ?? styles.telegram} aria-hidden />;
+  if (tone === 'qq') return <Bot size={size} className={className ?? styles.qq} aria-hidden />;
+  return <MessageCircle size={size} className={className ?? styles.defaultBrand} aria-hidden />;
 }
 
 /**
