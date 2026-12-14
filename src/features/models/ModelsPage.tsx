@@ -254,7 +254,7 @@ export function ModelsPage(): JSX.Element {
         </section>;
       })}</div>}
 
-    {providerDialog && <ProviderDialog snapshot={snapshot} messages={messages} provider={providerDialog.provider} deleting={providerDialog.deleting} busy={busy} onClose={() => setProviderDialog(null)} onSave={save} />}
+    {providerDialog && <ProviderDialog agentId={agent.ID} snapshot={snapshot} messages={messages} provider={providerDialog.provider} deleting={providerDialog.deleting} busy={busy} onClose={() => setProviderDialog(null)} onSave={save} />}
     {pickingProvider && <ModelPickerDialog agentId={agent.ID} snapshot={snapshot} provider={pickingProvider} busy={busy} onClose={() => setPicking(null)} onSave={patch => save(patch)} />}
     {editing && <ModelDialog key={editing.name} model={editing} snapshot={snapshot} busy={busy} error={null} onClose={() => setEditing(null)} onSave={save} />}
     {deleting && <ConfirmDialog open tone="danger" pending={busy} onOpenChange={open => { if (!open) setDeleting(null); }} title={ui.deleteModelConfirmTitle} confirmLabel={ui.deleteModelConfirm}
