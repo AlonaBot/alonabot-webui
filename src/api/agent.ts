@@ -9,6 +9,24 @@ export type ModelDiscoveryInput =
   | { provider: string }
   | { protocol: string; base_url: string; api_key?: string };
 
+export interface ProviderKeyResult {
+  key_index: number;
+  ok: boolean;
+  duration_ms: number;
+  description?: string;
+}
+
+export async function testProviderKeys(
+  id: string,
+  input: { provider: string; model?: string; key_index?: number },
+): Promise<{ model: string; results: ProviderKeyResult[] }> {
+  return request(`/plugins/${encodeURIComponent(id)}/providers/keys/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}
+
 export type DiscoveredModel = {
   id: string;
   type: string;

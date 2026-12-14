@@ -15,7 +15,15 @@ export interface ConfiguredModel {
   image_input?: boolean;
   isPending?: boolean;
 }
-export type ConfiguredProvider = { name: string; protocol: string; base_url: string; api_key?: unknown };
+export interface ConfiguredProvider {
+  name: string;
+  protocol: string;
+  base_url: string;
+  api_keys?: { key: unknown }[];
+  key_order?: 'ordered' | 'round_robin';
+  max_attempts?: number;
+  cooldown?: 'inherit' | 'enabled' | 'disabled';
+}
 
 export function providerDefaults(template: Template): Record<string, unknown> {
   return {
