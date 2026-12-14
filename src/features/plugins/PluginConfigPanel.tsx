@@ -37,7 +37,7 @@ import { LoadingRows } from '../../ui/EmptyState';
 import { Select } from '../../ui/Select';
 import { toast } from '../../ui/toast';
 import { ConfigQueue, type ConfigEdit, type ConfigValues } from './configQueue';
-import { profileCompressionReferences } from '../models/modelSave';
+import { invalidatedProfileModelReferences } from '../models/modelSave';
 import {
   applyMergePatch,
   applyProfileOverrides,
@@ -275,8 +275,8 @@ export function ProfileConfigEditor({
         unresolved.current = null;
         if (result.state !== 'applied' || result.error_message) throw new ConfigApplyError(result);
       } else if (patch && isDefault) {
-        const references = await profileCompressionReferences(id, before, patch);
-        if (references.length) throw new Error(ui.compressionReferencesBlocked.replace('{references}', references.join(', ')));
+        const references = await invalidatedProfileModelReferences(id, before, patch);
+        if (references.length) throw new Error(ui.modelReferencesBlocked.replace('{references}', references.join(', ')));
         const saved = await patchPluginConfig(id, before.active_generation, patch, before.active_revision);
         result = saved.operation;
         if (!result) {

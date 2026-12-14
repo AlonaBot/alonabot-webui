@@ -11,7 +11,7 @@ import { useUI } from '../../i18n/UI';
 import { pickLocale } from '../../i18n/catalog';
 import { buildDefaultModelPatch, buildDeleteModelPatch, checkModelReferences, editingConfig, filterModelsByType, groupModelsByProvider, isGenerationConflict, isMissingModelRoute, modelSchema, modelsForPluginConfig, parseProviders, usageByModel, MODEL_TYPES, type ConfiguredModel, type ConfiguredProvider } from './modelConfig';
 import { ModelPickerDialog } from './ModelPickerDialog';
-import { profileCompressionReferences, saveModelConfig } from './modelSave';
+import { invalidatedProfileModelReferences, saveModelConfig } from './modelSave';
 import { installed, usePackages } from '../../queries/packages';
 import { PageHeader } from '../../shell/PageHeader';
 import { SearchContext, type SearchItem } from '../../shell/search';
@@ -88,9 +88,9 @@ export function ModelsPage(): JSX.Element {
     if (!agent || !pluginConfig || Object.keys(patch).length === 0) return;
     setBusy(true);
     try {
-      const references = await profileCompressionReferences(agent.ID, pluginConfig, patch);
+      const references = await invalidatedProfileModelReferences(agent.ID, pluginConfig, patch);
       if (references.length > 0) {
-        toast.error(ui.compressionReferencesBlocked.replace('{references}', references.join(', ')));
+        toast.error(ui.modelReferencesBlocked.replace('{references}', references.join(', ')));
         return;
       }
       const next = await saveModelConfig(agent.ID, pluginConfig, patch, saved => {
