@@ -26,7 +26,7 @@ In **System settings → System → Render service**, enter the HTTP(S) address 
 
 Filter the plugin store by category and tags. The profile's **Platform and messages** section shows a save bar when edited, with actions to save or discard the draft.
 
-Logs display business summaries by default. Expand **Details** on a record to inspect its complete structured fields, Trace, source location and error. Live and historical records share source, level and search filters; search also matches detail fields and Trace. Legacy text logs retain their original precision.
+Logs support two modes—**Console Logs** and **Trace View**—and remember your last selection (automatically falling back to Console Logs when Core has file logging disabled). Console Logs stream business summaries chronologically, with expandable **Details** showing structured fields, Trace, source location, and errors. Trace View displays traces and standalone logs newest-first; selecting a trace opens a collapsible Span tree with waterfall timing, step-scoped associated logs (direct, subtree, or full trace), step details with send receipt metrics, and capture coverage. Live and historical records share source, level, category, and keyword filters, while legacy text logs retain their original precision.
 
 When an adapter provides a setup page, select **Open setup assistant** while adding or editing an account to scan a QR code or authorize the account. Review the marked changes in the form, then select **Save**.
 

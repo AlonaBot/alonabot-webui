@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useContext, type JSX } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useContext, type JSX } from 'react';
 import {
   Radio,
   Trash2,
@@ -7,18 +7,29 @@ import {
   MoreHorizontal,
   RefreshCw,
   AlertCircle,
+  AlertOctagon,
+  AlertTriangle,
   Copy,
   Check,
   Download,
   ChevronRight,
   ChevronDown,
+  Terminal,
+  GitBranch,
+  XCircle,
 } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { useUI } from '../../i18n/UI';
 import { SearchContext, type SearchItem } from '../../shell/search';
 import { listInstances, type AdapterInstance } from '../../api/instances';
-import { getRecentLogs, getLogHistory, subscribeLogs, type LogRecord } from '../../api/logs';
+import {
+  getRecentLogs,
+  getLogHistory,
+  subscribeLogs,
+  type LogRecord,
+  type TraceQueryCounts,
+} from '../../api/logs';
 import { listPackages, type Package } from '../../api/packages';
 import {
   type LogFilterState,
@@ -35,9 +46,11 @@ import {
   parseLogFilter,
   LogStreamMerger,
 } from './logsFormat';
+import { loadLogsViewMode, saveLogsViewMode, type LogsViewMode } from './traceFormat';
 import { LogFilterPopover } from './LogFilterPopover';
 import { DiagnosticsDialog } from './DiagnosticsDialog';
 import { LogsSkeleton } from './LogsSkeleton';
+import { TraceWorkbench } from './TraceWorkbench';
 import { Tooltip as Hint } from '../../ui/Tooltip';
 import { Button } from '../../ui/Button';
 
@@ -47,7 +60,41 @@ export function LogsPage(): JSX.Element {
   const ui = useUI();
   const { register } = useContext(SearchContext);
 
-  // 1. 过滤状态（优先从 localStorage 恢复）
+  // 1. 视图模式（优先恢复上次偏好，URL 带 ?trace= 时强制进入调用视图）与过滤状态
+  const [initialTraceParam, setInitialTraceParam] = useState<string | null>(() => {
+    const param = new URLSearchParams(window.location.search).get('trace');
+    return param && /^[0-9a-fA-F]{32}$/.test(param) ? param.toLowerCase() : null;
+  });
+  const [viewMode, setViewMode] = useState<LogsViewMode>(() => (
+    initialTraceParam ? 'trace' : loadLogsViewMode()
+  ));
+  const [traceUnavailable, setTraceUnavailable] = useState(false);
+  const [traceFallbackNotice, setTraceFallbackNotice] = useState<string | null>(null);
+  const [traceCounts, setTraceCounts] = useState<TraceQueryCounts | null>(null);
+  const [traceStreamState, setTraceStreamState] = useState<'waiting' | 'live' | 'paused' | 'disconnected'>('waiting');
+
+  const handleSelectViewMode = (nextMode: LogsViewMode): void => {
+    if (nextMode === 'trace' && traceUnavailable) return;
+    setViewMode(nextMode);
+    saveLogsViewMode(nextMode);
+    if (nextMode === 'trace') setTraceFallbackNotice(null);
+  };
+
+  const handleTraceUnavailable = useCallback((): void => {
+    setTraceUnavailable(true);
+    setViewMode('console');
+    setTraceFallbackNotice(ui.logsTraceDisabledFallback);
+  }, [ui.logsTraceDisabledFallback]);
+
+  const handleConsumeInitialTraceId = useCallback((): void => {
+    setInitialTraceParam(null);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('trace')) {
+      url.searchParams.delete('trace');
+      window.history.replaceState(window.history.state, '', url);
+    }
+  }, []);
+
   const [initial] = useState(() => {
     try {
       return { filter: parseLogFilter(localStorage.getItem(storageFilterKey)), error: null };
@@ -103,7 +150,19 @@ export function LogsPage(): JSX.Element {
   const followRef = useRef(true);
 
   // 4. 统计与过滤结果
-  const counts = useMemo(() => countLogLevels(logs), [logs]);
+  const consoleCounts = useMemo(() => countLogLevels(logs), [logs]);
+  const counts = useMemo<Record<LogLevelKey, number>>(() => {
+    if (viewMode === 'trace' && traceCounts) {
+      return {
+        critical: traceCounts.logs_by_level.critical ?? 0,
+        error: traceCounts.logs_by_level.error ?? 0,
+        warning: traceCounts.logs_by_level.warn ?? 0,
+        info: traceCounts.logs_by_level.info ?? 0,
+        debug: traceCounts.logs_by_level.debug ?? 0,
+      };
+    }
+    return consoleCounts;
+  }, [viewMode, traceCounts, consoleCounts]);
   const filteredLogs = useMemo(() => filterLogs(logs, filter, packages, instances), [logs, filter, packages, instances]);
 
   // 收集日志中存在但不在 packages/instances 中的其他历史标签
@@ -155,8 +214,11 @@ export function LogsPage(): JSX.Element {
     };
   }, []);
 
-  // 6. 日志加载与 SSE 订阅调度
+  // 6. 终端日志加载与 SSE 订阅调度（仅在终端日志模式下运行，避免双倍订阅）
   useEffect(() => {
+    if (viewMode !== 'console') {
+      return;
+    }
     let active = true;
     let cancelStream: (() => void) | undefined;
     const dateChanged = loadedDateRef.current !== filter.date;
@@ -229,7 +291,7 @@ export function LogsPage(): JSX.Element {
       active = false;
       cancelStream?.();
     };
-  }, [filter.date, isLive, reload]);
+  }, [viewMode, filter.date, isLive, reload]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -329,15 +391,49 @@ export function LogsPage(): JSX.Element {
     }
   };
 
-  const liveLabel = loading ? ui.loading : streamState === 'live' ? ui.logsLiveActive
-    : streamState === 'waiting' ? ui.logsWaiting
-    : streamState === 'disconnected' ? ui.logsDisconnected : ui.logsLivePaused;
+  const effectiveStreamState = viewMode === 'trace' ? traceStreamState : streamState;
+  const liveLabel = viewMode === 'console' && loading
+    ? ui.loading
+    : effectiveStreamState === 'live'
+      ? ui.logsLiveActive
+      : effectiveStreamState === 'waiting'
+        ? ui.logsWaiting
+        : effectiveStreamState === 'disconnected'
+          ? ui.logsDisconnected
+          : ui.logsLivePaused;
 
   return (
     <div className="logs-page">
       {/* 桌面端与移动端工具栏 */}
       <div className="logs-toolbar">
         <div className="logs-toolbar-left">
+          {/* 模式切换分段器：[终端日志 | 调用视图] */}
+          <div className="logs-mode-segmented" role="tablist" aria-label={ui.logsViewMode}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'console'}
+              className={`logs-mode-btn ${viewMode === 'console' ? 'is-active' : ''}`}
+              onClick={() => handleSelectViewMode('console')}
+            >
+              <Terminal size={14} aria-hidden="true" />
+              <span>{ui.logsModeConsole}</span>
+            </button>
+            <Hint content={traceUnavailable ? ui.logsTraceDisabledTip : ui.logsModeTrace}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'trace'}
+                disabled={traceUnavailable}
+                className={`logs-mode-btn ${viewMode === 'trace' ? 'is-active' : ''}`}
+                onClick={() => handleSelectViewMode('trace')}
+              >
+                <GitBranch size={14} aria-hidden="true" />
+                <span>{ui.logsModeTrace}</span>
+              </button>
+            </Hint>
+          </div>
+
           {/* 筛选弹层 */}
           <LogFilterPopover
             filter={filter}
@@ -346,6 +442,7 @@ export function LogsPage(): JSX.Element {
             packages={packages}
             instances={instances}
             otherSources={otherSources}
+            viewMode={viewMode}
           />
 
           {/* 级别计数 Pill */}
@@ -356,6 +453,7 @@ export function LogsPage(): JSX.Element {
               onClick={() => handleLevelPillClick('critical')}
               aria-label={`CRITICAL: ${counts.critical}`}
             >
+              <AlertOctagon size={12} aria-hidden="true" />
               <span>CRITICAL</span>
               <span className="logs-pill-badge">{counts.critical}</span>
             </button>
@@ -366,6 +464,7 @@ export function LogsPage(): JSX.Element {
               onClick={() => handleLevelPillClick('error')}
               aria-label={`ERROR: ${counts.error}`}
             >
+              <XCircle size={12} aria-hidden="true" />
               <span>ERROR</span>
               <span className="logs-pill-badge">{counts.error}</span>
             </button>
@@ -376,6 +475,7 @@ export function LogsPage(): JSX.Element {
               onClick={() => handleLevelPillClick('warning')}
               aria-label={`WARNING: ${counts.warning}`}
             >
+              <AlertTriangle size={12} aria-hidden="true" />
               <span>WARNING</span>
               <span className="logs-pill-badge">{counts.warning}</span>
             </button>
@@ -389,8 +489,8 @@ export function LogsPage(): JSX.Element {
             <input
               type="text"
               className="logs-search-input"
-              placeholder={ui.logsSearchPlaceholder}
-              aria-label={ui.logsSearchPlaceholder}
+              placeholder={viewMode === 'trace' ? ui.logsTraceSearchPlaceholder : ui.logsSearchPlaceholder}
+              aria-label={viewMode === 'trace' ? ui.logsTraceSearchPlaceholder : ui.logsSearchPlaceholder}
               value={filter.query}
               onChange={e => setFilter({ ...filter, query: e.target.value })}
             />
@@ -410,26 +510,43 @@ export function LogsPage(): JSX.Element {
         <div className="logs-toolbar-right logs-desktop-only">
           {/* 实时开关 */}
           {filter.date === 'today' && (
-            <Hint content={liveLabel}><button
-              type="button"
-              className={`logs-icon-button ${streamState === 'live' ? 'is-live-active' : ''}`}
-              onClick={() => setIsLive(!isLive)}
-              aria-label={liveLabel}
-              aria-pressed={isLive}
-            >
-              <Radio size={18} />
-            </button></Hint>
+            viewMode === 'trace' ? (
+              <Hint content={liveLabel}>
+                <button
+                  type="button"
+                  className={`logs-live-pill ${effectiveStreamState === 'live' ? 'is-live-active' : ''}`}
+                  onClick={() => setIsLive(!isLive)}
+                  aria-label={liveLabel}
+                  aria-pressed={isLive}
+                >
+                  <Radio size={14} aria-hidden="true" />
+                  <span>{ui.logsTraceLiveShort}</span>
+                </button>
+              </Hint>
+            ) : (
+              <Hint content={liveLabel}><button
+                type="button"
+                className={`logs-icon-button ${effectiveStreamState === 'live' ? 'is-live-active' : ''}`}
+                onClick={() => setIsLive(!isLive)}
+                aria-label={liveLabel}
+                aria-pressed={isLive}
+              >
+                <Radio size={18} />
+              </button></Hint>
+            )
           )}
 
-          {/* 清空按钮 */}
-          <Hint content={ui.logsClearTip}><button
-            type="button"
-            className="logs-icon-button"
-            onClick={handleClearLogs}
-            aria-label={ui.logsClear}
-          >
-            <Trash2 size={18} />
-          </button></Hint>
+          {/* 清空按钮：仅终端日志显示 */}
+          {viewMode === 'console' && (
+            <Hint content={ui.logsClearTip}><button
+              type="button"
+              className="logs-icon-button"
+              onClick={handleClearLogs}
+              aria-label={ui.logsClear}
+            >
+              <Trash2 size={18} />
+            </button></Hint>
+          )}
 
           {/* 导出诊断包按钮 */}
           <button
@@ -437,7 +554,7 @@ export function LogsPage(): JSX.Element {
             className="logs-export-button"
             onClick={() => setDiagnosticsOpen(true)}
           >
-            <Download size={18} className="logs-export-icon" />
+            <Download size={16} className="logs-export-icon" />
             <span className="logs-export-label">{ui.logsExport}</span>
           </button>
         </div>
@@ -465,13 +582,15 @@ export function LogsPage(): JSX.Element {
                     <span>{isLive ? ui.logsLivePaused : ui.logsLiveActive}</span>
                   </DropdownMenu.Item>
                 )}
-                <DropdownMenu.Item
-                  className="dropdown-menu-item"
-                  onSelect={handleClearLogs}
-                >
-                  <Trash2 size={16} />
-                  <span>{ui.logsClear}</span>
-                </DropdownMenu.Item>
+                {viewMode === 'console' && (
+                  <DropdownMenu.Item
+                    className="dropdown-menu-item"
+                    onSelect={handleClearLogs}
+                  >
+                    <Trash2 size={16} />
+                    <span>{ui.logsClear}</span>
+                  </DropdownMenu.Item>
+                )}
                 <DropdownMenu.Item
                   className="dropdown-menu-item"
                   onSelect={() => setDiagnosticsOpen(true)}
@@ -484,13 +603,42 @@ export function LogsPage(): JSX.Element {
         </div>
       </div>
 
+      {traceFallbackNotice && (
+        <div className="logs-fallback-banner" role="status">
+          <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
+          <span className="flex-1">{traceFallbackNotice}</span>
+          <button
+            type="button"
+            className="logs-search-clear"
+            aria-label={ui.close}
+            onClick={() => setTraceFallbackNotice(null)}
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
       {[storageError && `${ui.logsStorageError}: ${storageError}`,
         sourcesError && `${ui.logsSourcesError}: ${sourcesError}`,
         copyError && `${ui.logsCopyError}: ${copyError}`].filter(Boolean).map(message => (
           <div key={message as string} className="diagnostics-error-banner" role="alert">{message}</div>
         ))}
 
-      {/* 终端视图区域 */}
+      {/* 主视图区域：调用视图 / 终端日志 */}
+      {viewMode === 'trace' ? (
+        <TraceWorkbench
+          filter={filter}
+          packages={packages}
+          instances={instances}
+          isLive={isLive}
+          initialTraceId={initialTraceParam}
+          onConsumeInitialTraceId={handleConsumeInitialTraceId}
+          onCountsChange={setTraceCounts}
+          onStreamStateChange={setTraceStreamState}
+          onTraceUnavailable={handleTraceUnavailable}
+          onCopyError={setCopyError}
+        />
+      ) : (
       <Tooltip.Provider delayDuration={150}>
         <div className="logs-terminal-viewport" ref={viewportRef} tabIndex={0}
           onScroll={event => {
@@ -643,6 +791,7 @@ export function LogsPage(): JSX.Element {
           )}
         </div>
       </Tooltip.Provider>
+      )}
 
       {/* 导出诊断包对话框 */}
       <DiagnosticsDialog
