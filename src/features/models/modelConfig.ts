@@ -15,6 +15,10 @@ export interface ConfiguredModel {
   image_input?: boolean;
   isPending?: boolean;
 }
+export interface ProviderHeader {
+  name: string;
+  value: unknown;
+}
 export interface ConfiguredProvider {
   name: string;
   protocol: string;
@@ -23,6 +27,12 @@ export interface ConfiguredProvider {
   key_order?: 'ordered' | 'round_robin';
   max_attempts?: number;
   cooldown?: 'inherit' | 'enabled' | 'disabled';
+  timeout?: number;
+  proxy?: 'inherit' | 'direct' | 'custom';
+  proxy_url?: unknown;
+  stream?: boolean;
+  headers?: ProviderHeader[];
+  extra_body?: string;
 }
 
 export function providerDefaults(template: Template): Record<string, unknown> {
