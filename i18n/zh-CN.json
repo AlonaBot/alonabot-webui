@@ -9,6 +9,8 @@
     "defaultPending": "保存后恢复默认值。",
     "undoReset": "撤销恢复",
     "required": "必填",
+    "rangeLower": "{field}下界",
+    "rangeUpper": "{field}上界",
     "secretSet": "已设置",
     "secretUnset": "未设置",
     "modify": "修改",

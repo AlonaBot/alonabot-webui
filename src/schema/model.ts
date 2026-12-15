@@ -1,5 +1,5 @@
 /** FieldType 列出 plugin_config_schema.json 支持的控件类型。 */
-export type FieldType = 'string' | 'text' | 'int' | 'float' | 'bool' | 'object' | 'list' | 'dict' | 'template' | 'template_list';
+export type FieldType = 'string' | 'text' | 'date' | 'time' | 'datetime' | 'int' | 'float' | 'bool' | 'object' | 'list' | 'dict' | 'template' | 'template_list';
 
 /** OptionsFrom 描述配置字段的可搜索选项来源与过滤器。 */
 export type OptionsFrom = {
@@ -33,7 +33,7 @@ export interface Field {
   labels?: string[];
   editorMode: boolean;
   editorLanguage: string;
-  slider?: { min: number; max: number; step?: number };
+  slider?: { min: number; max: number; step?: number; range: boolean };
   condition?: Record<string, unknown>;
   children?: Field[];
   templates?: Template[];
@@ -58,6 +58,9 @@ const commonKeys = ['type', 'description', 'hint', 'obvious_hint', 'invisible', 
 const typeKeys: Record<FieldType, string[]> = {
   string: ['default', 'required', 'secret', 'options', 'labels', 'editor_mode', 'editor_language', 'options_from'],
   text: ['default', 'required', 'secret', 'editor_mode', 'editor_language'],
+  date: ['default', 'required'],
+  time: ['default', 'required'],
+  datetime: ['default', 'required'],
   int: ['default', 'slider'],
   float: ['default', 'slider'],
   bool: ['default'],
@@ -216,7 +219,7 @@ function parseField(key: string, value: unknown, path: string[]): Field {
   if (Object.hasOwn(raw, 'slider')) {
     const sliderPath = [...path, 'slider'];
     const slider = record(raw.slider, sliderPath);
-    knownKeys(slider, ['min', 'max', 'step'], sliderPath);
+    knownKeys(slider, ['min', 'max', 'step', 'range'], sliderPath);
     const { min, max, step } = slider;
     if (typeof min !== 'number' || !Number.isFinite(min) || typeof max !== 'number' || !Number.isFinite(max) || min >= max) {
       fail(sliderPath, 'expected finite min < max');
@@ -224,7 +227,9 @@ function parseField(key: string, value: unknown, path: string[]): Field {
     if (step !== undefined && (typeof step !== 'number' || !Number.isFinite(step) || step <= 0)) {
       fail([...sliderPath, 'step'], 'expected a positive finite number');
     }
-    field.slider = { min, max, ...(step === undefined ? {} : { step: step as number }) };
+    const range = flag(slider, 'range', sliderPath);
+    field.slider = { min, max, range, ...(step === undefined ? {} : { step: step as number }) };
+    if (range && !Object.hasOwn(raw, 'default')) field.defaultValue = [min, max];
   }
   if (Object.hasOwn(raw, 'options_from')) {
     const optPath = [...path, 'options_from'];

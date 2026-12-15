@@ -18,7 +18,7 @@ import { Disclosure } from '../ui/Disclosure';
 import { Spinner } from '../ui/EmptyState';
 import { Input } from '../ui/Input';
 import { OptionSelect } from '../ui/NativeAdapters';
-import { Slider } from '../ui/Slider';
+import { RangeSlider, Slider } from '../ui/Slider';
 import { Switch } from '../ui/Switch';
 import { Textarea } from '../ui/Textarea';
 import { Tooltip } from '../ui/Tooltip';
@@ -320,7 +320,7 @@ export function formatDefaultPreview(
     const label = idx !== -1 ? (text.labels?.[idx] ?? field.labels?.[idx] ?? def) : def;
     rendered = label.length > DEFAULT_PREVIEW_MAX_LEN ? `${label.slice(0, DEFAULT_PREVIEW_MAX_LEN)}…` : label;
   } else if (Array.isArray(def)) {
-    rendered = def.length === 0 ? ui.defaultEmpty : ui.collectionCount.replace('{count}', String(def.length));
+    rendered = field.slider?.range ? def.join(' – ') : def.length === 0 ? ui.defaultEmpty : ui.collectionCount.replace('{count}', String(def.length));
   } else if (typeof def === 'object') {
     const size = Object.keys(def as Record<string, unknown>).length;
     rendered = size === 0 ? ui.defaultEmpty : ui.collectionCount.replace('{count}', String(size));
@@ -626,6 +626,18 @@ function shouldUseSplitLayout(field: Field, isTopLevel: boolean, hasExamples: bo
   }
 }
 
+function localDateTime(date: Date): string {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+}
+
+function withLocalOffset(value: string): string {
+  const date = new Date(value);
+  const offset = -date.getTimezoneOffset();
+  const hours = String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0');
+  const minutes = String(Math.abs(offset) % 60).padStart(2, '0');
+  return `${localDateTime(date)}${offset < 0 ? '-' : '+'}${hours}:${minutes}`;
+}
+
 function FieldControl({ field, value, original, path, messages, missing, onChange }: FieldProps): JSX.Element {
   const ui = useUI();
   const id = useId();
@@ -870,7 +882,19 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
         break;
       case 'int':
       case 'float':
-        if (field.slider) {
+        if (field.slider?.range) {
+          control = (
+            <RangeSlider
+              {...attributes}
+              min={field.slider.min}
+              max={field.slider.max}
+              step={field.slider.step ?? (field.type === 'int' ? 1 : 'any')}
+              labels={[ui.rangeLower.replace('{field}', text.description), ui.rangeUpper.replace('{field}', text.description)]}
+              value={(value ?? field.defaultValue) as [number, number]}
+              onChange={onChange}
+            />
+          );
+        } else if (field.slider) {
           control = (
             <Slider
               {...attributes}
@@ -899,6 +923,26 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
           );
         }
         break;
+      case 'date':
+      case 'time':
+      case 'datetime': {
+        const stored = typeof value === 'string' ? value : '';
+        const datetime = field.type === 'datetime';
+        control = (
+          <Input
+            {...attributes}
+            type={datetime ? 'datetime-local' : field.type}
+            step={datetime ? 1 : field.type === 'time' ? 60 : undefined}
+            required={field.required}
+            value={datetime && stored ? localDateTime(new Date(stored)) : stored}
+            onChange={event => {
+              const next = event.currentTarget.value;
+              onChange(datetime && next ? withLocalOffset(next) : next);
+            }}
+          />
+        );
+        break;
+      }
       case 'string':
       case 'text':
         if (field.type === 'string' && field.optionsFrom && formContext?.options) {

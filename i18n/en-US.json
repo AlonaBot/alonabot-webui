@@ -9,6 +9,8 @@
     "defaultPending": "The default will be restored when you save.",
     "undoReset": "Undo reset",
     "required": "Required",
+    "rangeLower": "{field} lower bound",
+    "rangeUpper": "{field} upper bound",
     "secretSet": "Set",
     "secretUnset": "Not set",
     "modify": "Modify",

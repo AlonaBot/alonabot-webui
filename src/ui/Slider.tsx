@@ -1,6 +1,57 @@
 import type { ChangeEvent, JSX } from 'react';
 import { cn } from '../lib/cn';
 
+interface RangeSliderProps extends Pick<SliderProps, 'min' | 'max' | 'step' | 'aria-describedby' | 'aria-invalid'> {
+  id: string;
+  value: [number, number];
+  labels: [string, string];
+  onChange: (value: [number, number]) => void;
+}
+
+/** RangeSlider 为两个端点各保留一个手柄宽度，等值时仍可分别拖动。 */
+export function RangeSlider({ id, value, labels, min, max, step, onChange, ...aria }: RangeSliderProps): JSX.Element {
+  const [low, high] = value;
+  const percent = (n: number) => `${((n - min) / (max - min)) * 100}%`;
+  // 在两柄中心的中点分割命中区，避免上层 input 截获另一端的拖动。
+  const middle = ((low + high) / 2 - min) / (max - min);
+  const split = `calc((100% - 18px) * ${middle})`;
+  return (
+    <div className="w-full min-w-0">
+      <output htmlFor={`${id} ${id}-upper`} className="flex justify-between gap-2 break-all font-mono text-xs font-semibold tabular-nums">
+        <span>{low}</span><span>{high}</span>
+      </output>
+      <div className="relative flex h-9 items-center">
+        <div className="absolute inset-x-[9px] h-1.5 rounded-full bg-[var(--color-line)]" />
+        <div className="absolute inset-x-[18px] h-1.5">
+          <div className="absolute -mx-[9px] h-full bg-[var(--color-accent)]" style={{ left: percent(low), right: `calc(100% - ${percent(high)})` }} />
+        </div>
+        {value.map((current, index) => (
+          <input
+            {...aria}
+            key={labels[index]}
+            id={index === 0 ? id : `${id}-upper`}
+            type="range"
+            min={min}
+            max={max}
+            step={step}
+            value={current}
+            aria-label={labels[index]}
+            aria-valuenow={current}
+            aria-valuemin={index === 0 ? min : low}
+            aria-valuemax={index === 0 ? high : max}
+            className={cn('alona-slider-input absolute h-9 w-[calc(100%-18px)] cursor-pointer', index === 0 ? 'left-0' : 'right-0')}
+            style={{ clipPath: index === 0 ? `inset(0 calc(100% - 18px - ${split}) 0 0)` : `inset(0 0 0 ${split})` }}
+            onChange={event => {
+              const next = event.currentTarget.valueAsNumber;
+              onChange(index === 0 ? [Math.min(next, high), high] : [low, Math.max(next, low)]);
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export interface SliderProps {
   id?: string;
   value: number | '' | undefined;

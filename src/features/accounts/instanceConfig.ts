@@ -57,7 +57,12 @@ export function invalidInstancePatchField(patch: Record<string, unknown>, fields
       case 'template': return template(value, true);
       case 'template_list': return Array.isArray(value) && value.every(item => template(item, false));
       case 'string': case 'text': return typeof value === 'string';
-      case 'int': case 'float': return typeof value === 'number';
+      case 'date': case 'time': return typeof value === 'string';
+      case 'datetime': return typeof value === 'string' && (value === '' || Number.isFinite(Date.parse(value)));
+      case 'int': case 'float':
+        return field.slider?.range
+          ? Array.isArray(value) && value.length === 2 && value.every(Number.isFinite)
+          : typeof value === 'number';
       case 'bool': return typeof value === 'boolean';
     }
   }
