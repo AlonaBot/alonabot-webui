@@ -7,7 +7,7 @@ import { Dialog } from '../../ui/Dialog';
 import { Skeleton } from '../../ui/EmptyState';
 import styles from './Models.module.css';
 import { discoverAgentModels } from '../../api/agent';
-import type { ConfigSnapshot } from '../../api/config';
+import type { PluginConfig } from '../../api/config';
 import { useUI } from '../../i18n/UI';
 import { fieldsFromSchema } from '../../schema/model';
 import { buildReplaceModelsPatch, checkModelReferences, editingConfig, inferModelType, modelSchema, parseModels, type ConfiguredProvider, type ModelType } from './modelConfig';
@@ -15,7 +15,7 @@ import { buildReplaceModelsPatch, checkModelReferences, editingConfig, inferMode
 type Choice = { id: string; type: ModelType };
 type Props = {
   agentId: string;
-  snapshot: ConfigSnapshot;
+  pluginConfig: PluginConfig;
   provider: ConfiguredProvider;
   busy: boolean;
   onClose: () => void;
@@ -26,9 +26,9 @@ type Props = {
  * 选择某个提供商下要用的模型：打开即拉取模型列表，已添加的预先勾选，
  * 取消勾选即移除（同时清掉对它的默认模型等引用）。
  */
-export function ModelPickerDialog({ agentId, snapshot, provider, busy, onClose, onSave }: Props) {
+export function ModelPickerDialog({ agentId, pluginConfig, provider, busy, onClose, onSave }: Props) {
   const ui = useUI();
-  const config = editingConfig(snapshot);
+  const config = editingConfig(pluginConfig);
   const models = parseModels(config);
   const own = models.filter(model => model.provider === provider.name);
   const discovered = useQuery({ queryKey: ['model-discovery', agentId, provider.name], queryFn: () => discoverAgentModels(agentId, { provider: provider.name }), retry: false, staleTime: 60_000 });
@@ -72,7 +72,7 @@ export function ModelPickerDialog({ agentId, snapshot, provider, busy, onClose, 
   };
 
   const save = () => {
-    const defaults = Object.fromEntries((fieldsFromSchema(modelSchema(snapshot.schema)).find(field => field.key === 'models')?.children ?? [])
+    const defaults = Object.fromEntries((fieldsFromSchema(modelSchema(pluginConfig.schema)).find(field => field.key === 'models')?.children ?? [])
       .filter(field => Object.hasOwn(field, 'defaultValue') && !field.invisible).map(field => [field.key, field.defaultValue]));
     const others = models.filter(model => model.provider !== provider.name);
     const names = new Set(others.map(model => model.name));
@@ -86,7 +86,7 @@ export function ModelPickerDialog({ agentId, snapshot, provider, busy, onClose, 
     });
     // 保持原有顺序：其它提供商的模型原位不动，本提供商的保留项在前、新增项在后。
     const next = models.flatMap(model => model.provider !== provider.name ? [model] : selected.has(model.model) ? [model] : []);
-    void onSave(buildReplaceModelsPatch(snapshot, [...next, ...added]));
+    void onSave(buildReplaceModelsPatch(pluginConfig, [...next, ...added]));
   };
 
   const changed = removed.length > 0 || choices.some(choice => selected.has(choice.id) && !own.some(model => model.model === choice.id));

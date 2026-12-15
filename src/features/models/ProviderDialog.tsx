@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
 import { testProviderKeys, type ProviderKeyResult } from '../../api/agent';
-import type { ConfigSnapshot } from '../../api/config';
+import type { PluginConfig } from '../../api/config';
 import { templateText } from '../../i18n/catalog';
 import { useUI } from '../../i18n/UI';
 import {
@@ -53,7 +53,7 @@ function validProxy(text: string): boolean {
 
 export interface ProviderDialogProps {
   readonly agentId: string;
-  readonly snapshot: ConfigSnapshot;
+  readonly pluginConfig: PluginConfig;
   readonly messages: Record<string, unknown>;
   /** 有值时编辑这个提供商的连接，否则新建。 */
   readonly provider?: ConfiguredProvider;
@@ -122,7 +122,7 @@ function SecretInput({
  */
 export function ProviderDialog({
   agentId,
-  snapshot,
+  pluginConfig,
   messages,
   provider,
   deleting = false,
@@ -131,9 +131,9 @@ export function ProviderDialog({
   onSave,
 }: ProviderDialogProps): JSX.Element {
   const ui = useUI();
-  const fields = useMemo(() => fieldsFromSchema(modelSchema(snapshot.schema)), [snapshot.schema]);
+  const fields = useMemo(() => fieldsFromSchema(modelSchema(pluginConfig.schema)), [pluginConfig.schema]);
   const templates = fields.find(field => field.key === 'providers')?.templates ?? [];
-  const config = editingConfig(snapshot);
+  const config = editingConfig(pluginConfig);
   const rows = (config.providers ?? []) as Record<string, ConfiguredProvider>[];
   const editIndex = provider ? parseProviders(config).findIndex(entry => entry.name === provider.name) : -1;
   const [templateKey, setTemplateKey] = useState(() =>
@@ -175,7 +175,7 @@ export function ProviderDialog({
   const template = templates.find(entry => entry.key === templateKey);
   const ownModels = provider ? parseModels(config).filter(model => model.provider === provider.name) : [];
 
-  const testHint = dirty ? ui.saveBeforeKeyTest : snapshot.pending ? ui.pendingReloadNotice
+  const testHint = dirty ? ui.saveBeforeKeyTest : pluginConfig.pending ? ui.pendingReloadNotice
     : !ownModels.some(model => model.type === 'chat') ? ui.keyTestNeedsChat : null;
   const canTest = !testHint && testing === null && !busy;
   const test = async (index: number | 'all'): Promise<void> => {
@@ -252,7 +252,7 @@ export function ProviderDialog({
       if (confirmDelete && provider) {
         await onSave(
           buildReplaceModelsPatch(
-            snapshot,
+            pluginConfig,
             models.filter(model => model.provider !== provider.name),
             providersWith(),
           ),
@@ -279,7 +279,7 @@ export function ProviderDialog({
       const own: Record<string, unknown> = dirty ? { ...connection, name, api_keys: keys.map(({ key }) => ({ key })) } : connection;
       if (dirty && !custom) delete own.proxy_url;
       const list = provider ? providersWith(own) : [...providersWith(), { [templateKey]: own }];
-      await onSave(buildReplaceModelsPatch(snapshot, models, list), provider ? undefined : name);
+      await onSave(buildReplaceModelsPatch(pluginConfig, models, list), provider ? undefined : name);
     } catch (caught: unknown) {
       if (caught instanceof MissingSecretsError) {
         setReenter(true);

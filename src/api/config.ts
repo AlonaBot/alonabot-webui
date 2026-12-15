@@ -34,7 +34,7 @@ export interface PendingConfig {
   readonly operation?: ConfigOperation;
 }
 
-export interface ConfigSnapshot extends ConfigDiagnostics {
+export interface PluginConfig extends ConfigDiagnostics {
   active_generation: string;
   active_revision: number;
   active: Record<string, unknown>;
@@ -48,8 +48,8 @@ export interface ConfigSnapshot extends ConfigDiagnostics {
 // 插件配置与诊断 API
 // ----------------------------------------------------------------------------
 
-export async function getPluginConfig(id: string): Promise<ConfigSnapshot> {
-  return request<ConfigSnapshot>(`/api/v2/plugins/${encodeURIComponent(id)}/config`);
+export async function getPluginConfig(id: string): Promise<PluginConfig> {
+  return request<PluginConfig>(`/api/v2/plugins/${encodeURIComponent(id)}/config`);
 }
 
 export async function patchPluginConfig(
@@ -72,13 +72,13 @@ export function getConfigOperation(id: string, operationID: string): Promise<Con
 }
 
 /** 应用 Pending；连接中断时核对同一操作，避免重复执行组件回调。 */
-export async function applyPluginConfig(id: string, snapshot: ConfigSnapshot): Promise<ConfigOperation> {
+export async function applyPluginConfig(id: string, pluginConfig: PluginConfig): Promise<ConfigOperation> {
   const operationID = crypto.randomUUID();
   try {
     return await request<ConfigOperation>(`/api/v2/plugins/${encodeURIComponent(id)}/config/apply`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ operation_id: operationID, base_generation: snapshot.active_generation, base_revision: snapshot.active_revision }),
+      body: JSON.stringify({ operation_id: operationID, base_generation: pluginConfig.active_generation, base_revision: pluginConfig.active_revision }),
     });
   } catch (error) {
     if (error instanceof AdminAPIError) throw error;

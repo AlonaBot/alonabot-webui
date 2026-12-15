@@ -1,6 +1,6 @@
 import { useEffect, useState, type JSX } from 'react';
 import { AlertTriangle, ChevronRight, Package as PackageIcon, Search } from 'lucide-react';
-import { getPluginConfig, type ConfigSnapshot } from '../../api/config';
+import { getPluginConfig, type PluginConfig } from '../../api/config';
 import { packageIconURL, type Package } from '../../api/packages';
 import { patchProfilePlugin, pruneProfilePlugin, type ProfilePlugin } from '../../api/profiles';
 import { useUI } from '../../i18n/UI';
@@ -30,7 +30,7 @@ export function ProfilePluginsSection({
   const { locale } = useUISettings();
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
-  const [snapshots, setSnapshots] = useState<Record<string, ConfigSnapshot>>({});
+  const [pluginConfigs, setPluginConfigs] = useState<Record<string, PluginConfig>>({});
 
   const summaryIDs = plugins
     .filter(plugin => Object.keys(plugin.overrides).length > 0)
@@ -44,12 +44,12 @@ export function ProfilePluginsSection({
     ).then(results => {
       if (!active) return;
       const errors: string[] = [];
-      const entries: [string, ConfigSnapshot][] = [];
+      const entries: [string, PluginConfig][] = [];
       for (const result of results) {
         if (result.status === 'fulfilled') entries.push([...result.value]);
         else errors.push(result.reason instanceof Error ? result.reason.message : String(result.reason));
       }
-      setSnapshots(Object.fromEntries(entries));
+      setPluginConfigs(Object.fromEntries(entries));
       if (errors.length) toast.error(errors.join('\n'));
     });
     return () => {
@@ -70,9 +70,9 @@ export function ProfilePluginsSection({
   }
 
   function fieldLabel(pluginID: string, path: string): string {
-    const snapshot = snapshots[pluginID];
-    if (!snapshot) return path;
-    const messages = { config: snapshot.i18n[pickLocale(Object.keys(snapshot.i18n), [locale])] ?? {} };
+    const pluginConfig = pluginConfigs[pluginID];
+    if (!pluginConfig) return path;
+    const messages = { config: pluginConfig.i18n[pickLocale(Object.keys(pluginConfig.i18n), [locale])] ?? {} };
     function find(fields: Field[]): Field | undefined {
       for (const field of fields) {
         if (fieldDottedPath(field.schemaPath) === path) return field;
@@ -81,7 +81,7 @@ export function ProfilePluginsSection({
       }
       return undefined;
     }
-    const field = find(fieldsFromSchema(snapshot.schema));
+    const field = find(fieldsFromSchema(pluginConfig.schema));
     return field ? fieldText(messages, field).description : path;
   }
 

@@ -1,7 +1,7 @@
 import { useMemo, useState, type JSX } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { Bot, ChevronDown, MessageCircle, Plus, RotateCcw, Sparkles, Wrench, X } from 'lucide-react';
-import type { ConfigSnapshot } from '../../api/config';
+import type { PluginConfig } from '../../api/config';
 import type { Package } from '../../api/packages';
 import type { ProfilePlugin } from '../../api/profiles';
 import { OptionsFromControl, type ConfigFormProps } from '../../components/ConfigForm';
@@ -40,10 +40,10 @@ export function ProfileAISection({
         id={agent.ID}
         profileID={profileID}
         onChanged={onChanged}
-        renderForm={(form, snapshot) => (
+        renderForm={(form, pluginConfig) => (
           <AIForm
             form={form}
-            snapshot={snapshot}
+            pluginConfig={pluginConfig}
             profileID={profileID}
             plugin={plugin}
             toolPolicies={<ProfileToolsPanel profileID={profileID} packages={packages} plugins={plugins} />}
@@ -56,13 +56,13 @@ export function ProfileAISection({
 
 function AIForm({
   form,
-  snapshot,
+  pluginConfig,
   profileID,
   plugin,
   toolPolicies,
 }: {
   form: ConfigFormProps & Required<Pick<ConfigFormProps, 'autoApply'>>;
-  snapshot: ConfigSnapshot;
+  pluginConfig: PluginConfig;
   profileID: string;
   plugin: ProfilePlugin;
   toolPolicies: JSX.Element;
@@ -73,12 +73,12 @@ function AIForm({
   const [personaOpen, setPersonaOpen] = useState(false);
 
   const fields = useMemo(
-    () => fieldsFromSchema(snapshot.schema).filter(field => AI_FIELD_NAMES.includes(field.key) && field.profile),
-    [snapshot.schema],
+    () => fieldsFromSchema(pluginConfig.schema).filter(field => AI_FIELD_NAMES.includes(field.key) && field.profile),
+    [pluginConfig.schema],
   );
   const base = form.value as Record<string, unknown>;
   const value = (name: string): unknown =>
-    Object.hasOwn(patch, name) ? (patch[name] === null ? snapshot.active[name] : patch[name]) : base[name];
+    Object.hasOwn(patch, name) ? (patch[name] === null ? pluginConfig.active[name] : patch[name]) : base[name];
   const change = (name: string, next: unknown, input?: HTMLInputElement | HTMLTextAreaElement): void => {
     setPatch(previous => ({ ...previous, [name]: next }));
     form.autoApply.change(name, {
@@ -94,7 +94,7 @@ function AIForm({
   const inherited = (name: string): boolean =>
     Object.hasOwn(patch, name) ? patch[name] === null : !Object.hasOwn(plugin.overrides, name);
 
-  const models = parseModels(snapshot.active).filter(model => model.type === 'chat');
+  const models = parseModels(pluginConfig.active).filter(model => model.type === 'chat');
   const modelOptions = (name: string) => {
     const candidates = models
       .filter(model => name !== 'image_caption_model' || model.image_input === true)

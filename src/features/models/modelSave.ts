@@ -1,14 +1,14 @@
 import { applyPluginConfig, ConfigApplyError, getPluginConfig, patchPluginConfig } from '../../api/config';
-import type { ConfigSnapshot, PendingConfig } from '../../api/config';
+import type { PluginConfig, PendingConfig } from '../../api/config';
 import { getProfilePlugins, listProfiles } from '../../api/profiles';
 import { editingConfig, parseModels } from './modelConfig';
 
 /** profileCompressionReferences 列出本次模型替换会使其失效的显式 Profile 压缩模型引用。 */
-export async function profileCompressionReferences(id: string, snapshot: ConfigSnapshot, patch: Record<string, unknown>): Promise<string[]> {
-  if (!Array.isArray(patch.models) || !Object.hasOwn(snapshot.active, 'compression_mode')) return [];
+export async function profileCompressionReferences(id: string, pluginConfig: PluginConfig, patch: Record<string, unknown>): Promise<string[]> {
+  if (!Array.isArray(patch.models) || !Object.hasOwn(pluginConfig.active, 'compression_mode')) return [];
   const next = parseModels({ models: patch.models });
   const chatModels = new Set(next.filter(model => model.type === 'chat').map(model => model.name));
-  const removed = new Set(parseModels(editingConfig(snapshot)).filter(model => model.type === 'chat' && !chatModels.has(model.name)).map(model => model.name));
+  const removed = new Set(parseModels(editingConfig(pluginConfig)).filter(model => model.type === 'chat' && !chatModels.has(model.name)).map(model => model.name));
   if (removed.size === 0) return [];
   const profiles = (await listProfiles()).filter(profile => profile.id !== 'default');
   const references = await Promise.all(profiles.map(async profile => {
@@ -22,11 +22,11 @@ export async function profileCompressionReferences(id: string, snapshot: ConfigS
 /** saveModelConfig 保存后关闭含秘密的表单，再按有效字段变化应用配置。 */
 export async function saveModelConfig(
   id: string,
-  snapshot: ConfigSnapshot,
+  pluginConfig: PluginConfig,
   patch: Record<string, unknown>,
   onSaved: (pending: PendingConfig) => void,
-): Promise<ConfigSnapshot> {
-  const pending = await patchPluginConfig(id, snapshot.active_generation, patch, snapshot.active_revision);
+): Promise<PluginConfig> {
+  const pending = await patchPluginConfig(id, pluginConfig.active_generation, patch, pluginConfig.active_revision);
   onSaved(pending);
   const saved = await getPluginConfig(id);
   if (!saved.pending) return saved;
