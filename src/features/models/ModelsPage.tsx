@@ -3,13 +3,13 @@ import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Bot, Check, Download, ListChecks, MoreVertical, Pencil, Plus, Power, Trash2 } from 'lucide-react';
 import { getAgentModelUsage, testAgentModel } from '../../api/agent';
 import { applyPluginConfig, ConfigApplyError, discardPluginConfig, getPluginConfig } from '../../api/config';
-import type { ConfigSnapshot } from '../../api/config';
+import type { PluginConfig } from '../../api/config';
 import english from '../../../i18n/en-US.json';
 import { ConfigForm } from '../../components/ConfigForm';
 import { fieldsFromSchema } from '../../schema/model';
 import { useUI } from '../../i18n/UI';
 import { pickLocale } from '../../i18n/catalog';
-import { buildDefaultModelPatch, buildDeleteModelPatch, checkModelReferences, editingConfig, filterModelsByType, groupModelsByProvider, isGenerationConflict, isMissingModelRoute, modelSchema, modelsForSnapshot, parseProviders, usageByModel, MODEL_TYPES, type ConfiguredModel, type ConfiguredProvider } from './modelConfig';
+import { buildDefaultModelPatch, buildDeleteModelPatch, checkModelReferences, editingConfig, filterModelsByType, groupModelsByProvider, isGenerationConflict, isMissingModelRoute, modelSchema, modelsForPluginConfig, parseProviders, usageByModel, MODEL_TYPES, type ConfiguredModel, type ConfiguredProvider } from './modelConfig';
 import { ModelPickerDialog } from './ModelPickerDialog';
 import { profileCompressionReferences, saveModelConfig } from './modelSave';
 import { installed, usePackages } from '../../queries/packages';
@@ -45,7 +45,7 @@ export function ModelsPage(): JSX.Element {
   const ready = !!agent?.Enabled;
   const config = useQuery({ queryKey: ['plugin-config', agent?.ID], queryFn: ready && agent ? () => getPluginConfig(agent.ID) : skipToken });
   const usage = useQuery({ queryKey: ['model-usage', agent?.ID], queryFn: ready && agent && config.data ? () => getAgentModelUsage(agent.ID) : skipToken, retry: false });
-  const snapshot = config.data;
+  const pluginConfig = config.data;
   const hasRoutes = !(usage.error && isMissingModelRoute(usage.error));
   const [tests, setTests] = useState<Record<string, TestState>>({});
   const [type, setType] = useState('all');
@@ -56,15 +56,15 @@ export function ModelsPage(): JSX.Element {
   const [discardingPending, setDiscardingPending] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const schema = useMemo(() => modelSchema(snapshot?.schema), [snapshot?.schema]);
+  const schema = useMemo(() => modelSchema(pluginConfig?.schema), [pluginConfig?.schema]);
   const supportsContextWindow = useMemo(() => fieldsFromSchema(schema).some(field => field.key === 'models' && field.children?.some(child => child.key === 'context_window') === true), [schema]);
-  const value = useMemo(() => snapshot ? editingConfig(snapshot) : {}, [snapshot]);
+  const value = useMemo(() => pluginConfig ? editingConfig(pluginConfig) : {}, [pluginConfig]);
   const formValue = useMemo(() => Object.fromEntries(Object.keys(schema).map(key => [key, value[key]])), [schema, value]);
   const locale = ui === english.messages ? 'en-US' : 'zh-CN';
-  const messages = useMemo(() => ({ config: snapshot?.i18n[pickLocale(Object.keys(snapshot?.i18n ?? {}), [locale])] ?? {} }), [snapshot?.i18n, locale]);
-  const models = useMemo(() => snapshot ? modelsForSnapshot(snapshot) : [], [snapshot]);
+  const messages = useMemo(() => ({ config: pluginConfig?.i18n[pickLocale(Object.keys(pluginConfig?.i18n ?? {}), [locale])] ?? {} }), [pluginConfig?.i18n, locale]);
+  const models = useMemo(() => pluginConfig ? modelsForPluginConfig(pluginConfig) : [], [pluginConfig]);
   const grouped = groupModelsByProvider(filterModelsByType(models, type));
-  const providers = snapshot ? parseProviders(editingConfig(snapshot)) : [];
+  const providers = pluginConfig ? parseProviders(editingConfig(pluginConfig)) : [];
   // 「全部」下也列出还没有模型的提供商，按类型筛选时只列有匹配模型的。
   const sections = providers.filter(provider => type === 'all' || grouped.has(provider.name));
   const pickingProvider = providers.find(provider => provider.name === picking);
@@ -74,29 +74,29 @@ export function ModelsPage(): JSX.Element {
 
   useEffect(() => {
     const items: SearchItem[] = [];
-    if (snapshot && hasRoutes) {
+    if (pluginConfig && hasRoutes) {
       items.push({ id: 'models-add-provider', title: ui.addProvider, section: ui.searchActions, icon: Plus, run: () => setProviderDialog({}) });
       for (const model of models) items.push({ id: 'models-' + model.name, title: model.name, section: ui.models, context: `${model.provider} · ${labels[model.type]}`, keywords: [model.model, model.provider], run: () => setType('all') });
     }
     return register(items);
-  }, [snapshot, models, hasRoutes, ui, register]);
+  }, [pluginConfig, models, hasRoutes, ui, register]);
 
   const closeDialogs = () => { setProviderDialog(null); setPicking(null); setEditing(null); setDeleting(null); };
 
   /** 保存补丁后关闭含明文密钥的表单，再确认配置应用结果。 */
   const save = async (patch: Record<string, unknown>, addedProvider?: string): Promise<void> => {
-    if (!agent || !snapshot || Object.keys(patch).length === 0) return;
+    if (!agent || !pluginConfig || Object.keys(patch).length === 0) return;
     setBusy(true);
     try {
-      const references = await profileCompressionReferences(agent.ID, snapshot, patch);
+      const references = await profileCompressionReferences(agent.ID, pluginConfig, patch);
       if (references.length > 0) {
         toast.error(ui.compressionReferencesBlocked.replace('{references}', references.join(', ')));
         return;
       }
-      const next = await saveModelConfig(agent.ID, snapshot, patch, saved => {
+      const next = await saveModelConfig(agent.ID, pluginConfig, patch, saved => {
         closeDialogs();
         // 保存与生效分开记账，操作确认前保留 Pending。
-        client.setQueryData<ConfigSnapshot>(['plugin-config', agent.ID], previous => previous && { ...previous, pending: saved });
+        client.setQueryData<PluginConfig>(['plugin-config', agent.ID], previous => previous && { ...previous, pending: saved });
       });
       client.setQueryData(['plugin-config', agent.ID], next);
       setTests({});
@@ -115,10 +115,10 @@ export function ModelsPage(): JSX.Element {
   };
 
   const apply = async (): Promise<void> => {
-    if (!agent || !snapshot) return;
+    if (!agent || !pluginConfig) return;
     setBusy(true);
     try {
-      const operation = await applyPluginConfig(agent.ID, snapshot);
+      const operation = await applyPluginConfig(agent.ID, pluginConfig);
       if (operation.state !== 'applied' || operation.error_message) throw new ConfigApplyError(operation);
       toast.success(ui.modelsConfigSaved);
     } catch (error) {
@@ -165,7 +165,7 @@ export function ModelsPage(): JSX.Element {
   </>;
   if (config.isError) return <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.modelsLoadFailed} description={config.error.message}
     action={<Button variant="primary" onClick={() => void config.refetch()}>{ui.retry}</Button>} />;
-  if (!snapshot) return <div className={styles.list}><Skeleton height={64} /><Skeleton height={64} /></div>;
+  if (!pluginConfig) return <div className={styles.list}><Skeleton height={64} /><Skeleton height={64} /></div>;
 
   const configEditor = <fieldset disabled={busy} className={styles.fieldset}>
     <ConfigForm schema={schema} value={formValue} messages={messages} onSubmit={patch => void save(patch)} />
@@ -179,7 +179,7 @@ export function ModelsPage(): JSX.Element {
         <Button variant="primary" icon={<Plus size={16} />} disabled={busy || !schema.providers} onClick={() => setProviderDialog({})}>{ui.addProvider}</Button>
       </> : undefined} />
 
-    {snapshot.pending && (
+    {pluginConfig.pending && (
       <div className="mb-4">
         <Alert
           compact
@@ -215,7 +215,7 @@ export function ModelsPage(): JSX.Element {
               <div className={styles.name}><span>{provider.name}</span></div>
               <div className={styles.sub}><span className={styles.url}>{provider.base_url}</span> · {ui.modelCount.replace('{count}', String(rows.length))}</div>
             </div>
-            <Button variant="soft" icon={<ListChecks size={16} />} disabled={busy || !!snapshot.pending} onClick={() => setPicking(provider.name)}>{ui.manageModels}</Button>
+            <Button variant="soft" icon={<ListChecks size={16} />} disabled={busy || !!pluginConfig.pending} onClick={() => setPicking(provider.name)}>{ui.manageModels}</Button>
             <Menu align="end" trigger={<Button variant="ghost" iconOnly aria-label={ui.actions} disabled={busy}><MoreVertical size={18} /></Button>}>
               <MenuItem icon={<Pencil size={16} />} onSelect={() => setProviderDialog({ provider })}>{ui.editConnection}</MenuItem>
               <MenuSeparator />
@@ -245,7 +245,7 @@ export function ModelsPage(): JSX.Element {
               <Button size="sm" loading={result?.testing} disabled={busy || model.isPending} onClick={() => void test(model)}>{ui.testConnection}</Button>
               <Menu align="end" trigger={<Button variant="ghost" iconOnly size="sm" aria-label={ui.actions} disabled={busy}><MoreVertical size={16} /></Button>}>
                 <MenuItem icon={<Pencil size={16} />} onSelect={() => setEditing(model)}>{ui.editModel}</MenuItem>
-                {model.type === 'chat' && <MenuItem icon={<Check size={16} />} disabled={value.chat_model === model.name} onSelect={() => void save(buildDefaultModelPatch(snapshot, model.name))}>{ui.setDefaultModel}</MenuItem>}
+                {model.type === 'chat' && <MenuItem icon={<Check size={16} />} disabled={value.chat_model === model.name} onSelect={() => void save(buildDefaultModelPatch(pluginConfig, model.name))}>{ui.setDefaultModel}</MenuItem>}
                 <MenuSeparator />
                 <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => setDeleting(model)}>{ui.deleteModel}</MenuItem>
               </Menu>
@@ -254,11 +254,11 @@ export function ModelsPage(): JSX.Element {
         </section>;
       })}</div>}
 
-    {providerDialog && <ProviderDialog agentId={agent.ID} snapshot={snapshot} messages={messages} provider={providerDialog.provider} deleting={providerDialog.deleting} busy={busy} onClose={() => setProviderDialog(null)} onSave={save} />}
-    {pickingProvider && <ModelPickerDialog agentId={agent.ID} snapshot={snapshot} provider={pickingProvider} busy={busy} onClose={() => setPicking(null)} onSave={patch => save(patch)} />}
-    {editing && <ModelDialog key={editing.name} model={editing} snapshot={snapshot} busy={busy} error={null} onClose={() => setEditing(null)} onSave={save} />}
+    {providerDialog && <ProviderDialog agentId={agent.ID} pluginConfig={pluginConfig} messages={messages} provider={providerDialog.provider} deleting={providerDialog.deleting} busy={busy} onClose={() => setProviderDialog(null)} onSave={save} />}
+    {pickingProvider && <ModelPickerDialog agentId={agent.ID} pluginConfig={pluginConfig} provider={pickingProvider} busy={busy} onClose={() => setPicking(null)} onSave={patch => save(patch)} />}
+    {editing && <ModelDialog key={editing.name} model={editing} pluginConfig={pluginConfig} busy={busy} error={null} onClose={() => setEditing(null)} onSave={save} />}
     {deleting && <ConfirmDialog open tone="danger" pending={busy} onOpenChange={open => { if (!open) setDeleting(null); }} title={ui.deleteModelConfirmTitle} confirmLabel={ui.deleteModelConfirm}
-      onConfirm={() => void save(buildDeleteModelPatch(snapshot, deleting.name))}>
+      onConfirm={() => void save(buildDeleteModelPatch(pluginConfig, deleting.name))}>
       <p className={styles.mono}>{deleting.name} ({deleting.model})</p>
       {checkModelReferences(deleting.name, value).length > 0 && <div className={styles.warning} role="alert">
         <p>{ui.deleteModelReferencedWarning}</p>

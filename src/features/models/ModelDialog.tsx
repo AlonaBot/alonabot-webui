@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type JSX } from 'react';
-import type { ConfigSnapshot } from '../../api/config';
+import type { PluginConfig } from '../../api/config';
 import { useUI } from '../../i18n/UI';
 import {
   buildUpdateModelPatch,
@@ -20,7 +20,7 @@ import { fieldsFromSchema } from '../../schema/model';
 
 export interface ModelDialogProps {
   readonly model: ConfiguredModel;
-  readonly snapshot: ConfigSnapshot;
+  readonly pluginConfig: PluginConfig;
   readonly busy: boolean;
   readonly error: string | null;
   readonly onClose: () => void;
@@ -31,7 +31,7 @@ const fieldInputClass =
   'h-10 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-input-bg)] px-3.5 text-sm text-[var(--color-ink)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] outline-none transition-all placeholder:text-[var(--color-ink-muted)] hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))] focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--color-accent)_16%,transparent)] disabled:bg-[var(--color-input-bg-disabled)] disabled:opacity-55';
 
 /** 编辑单个已配置模型的名称、远端模型 ID、归属提供商、类型与上下文参数。 */
-export function ModelDialog({ model, snapshot, busy, error, onClose, onSave }: ModelDialogProps): JSX.Element {
+export function ModelDialog({ model, pluginConfig, busy, error, onClose, onSave }: ModelDialogProps): JSX.Element {
   const ui = useUI();
   const [name, setName] = useState(model.name);
   const [remote, setRemote] = useState(model.model);
@@ -50,8 +50,8 @@ export function ModelDialog({ model, snapshot, busy, error, onClose, onSave }: M
     rerank: ui.tabRerank,
     decision: ui.tabDecision,
   };
-  const config = editingConfig(snapshot);
-  const supportsContextWindow = fieldsFromSchema(modelSchema(snapshot.schema))
+  const config = editingConfig(pluginConfig);
+  const supportsContextWindow = fieldsFromSchema(modelSchema(pluginConfig.schema))
     .some(field => field.key === 'models' && field.children?.some(child => child.key === 'context_window') === true);
 
   const submit = (event: FormEvent): void => {
@@ -67,7 +67,7 @@ export function ModelDialog({ model, snapshot, busy, error, onClose, onSave }: M
     }
     try {
       void onSave(
-        buildUpdateModelPatch(snapshot, model.name, {
+        buildUpdateModelPatch(pluginConfig, model.name, {
           name: name.trim(),
           model: remote.trim(),
           provider,

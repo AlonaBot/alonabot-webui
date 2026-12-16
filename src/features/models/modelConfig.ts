@@ -1,5 +1,5 @@
 import { AdminAPIError } from '../../api/client';
-import type { ConfigSnapshot } from '../../api/config';
+import type { PluginConfig } from '../../api/config';
 import { fieldsFromSchema, type Template } from '../../schema/model';
 import { buildPatch } from '../../schema/patch';
 
@@ -43,9 +43,9 @@ export function providerDefaults(template: Template): Record<string, unknown> {
   };
 }
 
-export function buildUpdateModelPatch(snapshot: ConfigSnapshot, name: string, changes: Partial<ConfiguredModel>): Record<string, unknown> {
-  const original = editingConfig(snapshot);
-  const patch = buildPatch(original, { models: parseModels(original).map(model => model.name === name ? { ...model, ...changes } : model) }, fieldsFromSchema(modelSchema(snapshot.schema)));
+export function buildUpdateModelPatch(pluginConfig: PluginConfig, name: string, changes: Partial<ConfiguredModel>): Record<string, unknown> {
+  const original = editingConfig(pluginConfig);
+  const patch = buildPatch(original, { models: parseModels(original).map(model => model.name === name ? { ...model, ...changes } : model) }, fieldsFromSchema(modelSchema(pluginConfig.schema)));
   if (changes.name && changes.name !== name) {
     for (const key of ['chat_model', 'image_caption_model', 'compression_model']) if (original[key] === name) patch[key] = changes.name;
     if ((original.fallback_chat_models as string[] | undefined)?.includes(name)) {
@@ -56,8 +56,8 @@ export function buildUpdateModelPatch(snapshot: ConfigSnapshot, name: string, ch
   return patch;
 }
 
-export function buildDefaultModelPatch(snapshot: ConfigSnapshot, name: string): Record<string, unknown> {
-  return editingConfig(snapshot).chat_model === name ? {} : { chat_model: name };
+export function buildDefaultModelPatch(pluginConfig: PluginConfig, name: string): Record<string, unknown> {
+  return editingConfig(pluginConfig).chat_model === name ? {} : { chat_model: name };
 }
 
 export function inferModelType(id: string): ModelType {
@@ -77,13 +77,13 @@ export function parseModels(config: Record<string, unknown>): ConfiguredModel[] 
   return (config.models ?? []) as ConfiguredModel[];
 }
 
-export function editingConfig(snapshot: ConfigSnapshot): Record<string, unknown> {
-  return snapshot.pending?.config ?? snapshot.active;
+export function editingConfig(pluginConfig: PluginConfig): Record<string, unknown> {
+  return pluginConfig.pending?.config ?? pluginConfig.active;
 }
 
-export function modelsForSnapshot(snapshot: ConfigSnapshot): ConfiguredModel[] {
+export function modelsForPluginConfig(pluginConfig: PluginConfig): ConfiguredModel[] {
   // Pending 的秘密已脱敏，整个编辑草稿在激活后再测试，避免把旧连接结果归给新配置。
-  return parseModels(editingConfig(snapshot)).map(model => ({ ...model, isPending: snapshot.pending !== null }));
+  return parseModels(editingConfig(pluginConfig)).map(model => ({ ...model, isPending: pluginConfig.pending !== null }));
 }
 
 export function modelSchema(schema: unknown): Record<string, unknown> {
@@ -115,17 +115,17 @@ export function checkModelReferences(name: string, config: Record<string, unknow
   return locations;
 }
 
-export function buildDeleteModelPatch(snapshot: ConfigSnapshot, name: string): Record<string, unknown> {
-  return buildReplaceModelsPatch(snapshot, parseModels(editingConfig(snapshot)).filter(model => model.name !== name));
+export function buildDeleteModelPatch(pluginConfig: PluginConfig, name: string): Record<string, unknown> {
+  return buildReplaceModelsPatch(pluginConfig, parseModels(editingConfig(pluginConfig)).filter(model => model.name !== name));
 }
 
 /**
  * 整体替换 models（及可选的 providers）数组，并清掉指向已不存在模型的引用。
  * providers 数组整体替换时，其它提供商被脱敏的密钥需要重新输入，缺失时抛 MissingSecretsError。
  */
-export function buildReplaceModelsPatch(snapshot: ConfigSnapshot, models: readonly object[], providers?: unknown[]): Record<string, unknown> {
-  const original = editingConfig(snapshot);
-  const patch = buildPatch(original, { models, ...(providers ? { providers } : {}) }, fieldsFromSchema(modelSchema(snapshot.schema)));
+export function buildReplaceModelsPatch(pluginConfig: PluginConfig, models: readonly object[], providers?: unknown[]): Record<string, unknown> {
+  const original = editingConfig(pluginConfig);
+  const patch = buildPatch(original, { models, ...(providers ? { providers } : {}) }, fieldsFromSchema(modelSchema(pluginConfig.schema)));
   const kept = new Set(models.map(model => (model as ConfiguredModel).name));
   for (const key of ['chat_model', 'image_caption_model', 'compression_model']) {
     if (typeof original[key] === 'string' && original[key] && !kept.has(original[key] as string)) patch[key] = '';

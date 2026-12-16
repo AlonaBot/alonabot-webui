@@ -14,7 +14,7 @@ import {
   resolveConfigOptions,
   revealPluginSecret,
 } from '../../api/config';
-import type { ConfigOperation, ConfigSnapshot } from '../../api/config';
+import type { ConfigOperation, PluginConfig } from '../../api/config';
 import { getDefaultPlatform } from '../../api/core';
 import { pluginExampleURL } from '../../api/packages';
 import {
@@ -127,13 +127,13 @@ export function ProfileConfigEditor({
   profileID: string;
   layout?: ConfigFormLayout;
   toolbarLeft?: ReactNode;
-  renderForm?: (form: ConfigFormProps & { autoApply: ConfigQueue }, snapshot: ConfigSnapshot) => JSX.Element;
+  renderForm?: (form: ConfigFormProps & { autoApply: ConfigQueue }, pluginConfig: PluginConfig) => JSX.Element;
   onChanged?: () => void;
 }): JSX.Element {
   const ui = useUI();
   const { locale } = useUISettings();
-  const [snapshot, setSnapshot] = useState<ConfigSnapshot | null>(null);
-  const [latest, setLatest] = useState<ConfigSnapshot | null>(null);
+  const [pluginConfig, setPluginConfig] = useState<PluginConfig | null>(null);
+  const [latest, setLatest] = useState<PluginConfig | null>(null);
   const [prefix, setPrefix] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -153,7 +153,7 @@ export function ProfileConfigEditor({
       isDefault ? Promise.resolve([]) : getProfilePlugins(profileID),
     ]);
     setProfilePlugin(plugins.find(plugin => plugin.plugin_id === id) ?? null);
-    setSnapshot(value);
+    setPluginConfig(value);
     setLatest(null);
   }, [id, profileID, isDefault]);
 
@@ -166,7 +166,7 @@ export function ProfileConfigEditor({
     ])
       .then(([value, platform, plugins]) => {
         if (active) {
-          setSnapshot(value);
+          setPluginConfig(value);
           setPrefix(platform.command_prefixes[0] ?? '/');
           setProfilePlugin(plugins.find(plugin => plugin.plugin_id === id) ?? null);
         }
@@ -216,7 +216,7 @@ export function ProfileConfigEditor({
   const [applied, setApplied] = useState(false);
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
-  const current = useRef<ConfigSnapshot | null>(null);
+  const current = useRef<PluginConfig | null>(null);
   const baseline = useRef<ConfigValues>({});
   const unresolved = useRef<ConfigOperation | null>(null);
 
@@ -228,31 +228,31 @@ export function ProfileConfigEditor({
     [id, locale],
   );
   const messages = useMemo(
-    () => ({ config: snapshot?.i18n[pickLocale(Object.keys(snapshot.i18n), [locale])] ?? {} }),
-    [snapshot, locale],
+    () => ({ config: pluginConfig?.i18n[pickLocale(Object.keys(pluginConfig.i18n), [locale])] ?? {} }),
+    [pluginConfig, locale],
   );
   const value = useMemo(
     () =>
-      snapshot
+      pluginConfig
         ? isDefault
-          ? snapshot.pending?.config ?? snapshot.active
+          ? pluginConfig.pending?.config ?? pluginConfig.active
           : applyProfileOverrides(
-              snapshot.active,
+              pluginConfig.active,
               profilePlugin?.overrides ?? {},
               profilePlugin?.invalid.map(entry => entry.path) ?? [],
             )
         : {},
-    [snapshot, isDefault, profilePlugin],
+    [pluginConfig, isDefault, profilePlugin],
   );
   const editablePaths = useMemo(
-    () => (isDefault ? undefined : editableProfilePaths(snapshot?.schema, profilePlugin?.fields ?? [])),
-    [snapshot?.schema, profilePlugin, isDefault],
+    () => (isDefault ? undefined : editableProfilePaths(pluginConfig?.schema, profilePlugin?.fields ?? [])),
+    [pluginConfig?.schema, profilePlugin, isDefault],
   );
 
   useEffect(() => {
-    current.current = snapshot;
+    current.current = pluginConfig;
     baseline.current = value;
-  }, [snapshot, value]);
+  }, [pluginConfig, value]);
 
   const commit = async (edit: ConfigEdit): Promise<boolean> => {
     const before = current.current;
@@ -294,7 +294,7 @@ export function ProfileConfigEditor({
       current.current = next;
       baseline.current = isDefault ? next.active : applyProfileOverrides(next.active, plugin?.overrides ?? {}, plugin?.invalid.map(entry => entry.path) ?? []);
       edit.accept(baseline.current);
-      setSnapshot(next);
+      setPluginConfig(next);
       setProfilePlugin(plugin);
       setOperation(result ?? null);
       setApplied(true);
@@ -345,9 +345,9 @@ export function ProfileConfigEditor({
     setReauthOpen(false);
   };
 
-  const form: (ConfigFormProps & { autoApply: ConfigQueue }) | null = snapshot
+  const form: (ConfigFormProps & { autoApply: ConfigQueue }) | null = pluginConfig
     ? {
-        schema: snapshot.schema,
+        schema: pluginConfig.schema,
         value,
         messages,
         options,
@@ -393,8 +393,8 @@ export function ProfileConfigEditor({
       )}
       {loading ? (
         <LoadingRows />
-      ) : snapshot?.schema == null ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">{snapshot ? ui.noConfig : ''}</p>
+      ) : pluginConfig?.schema == null ? (
+        <p className="text-sm text-[var(--color-ink-muted)]">{pluginConfig ? ui.noConfig : ''}</p>
       ) : (
         <>
           {latest && (
@@ -408,7 +408,7 @@ export function ProfileConfigEditor({
                   setVersion(v => v + 1);
                   setFailed(false);
                   setError(null);
-                  setSnapshot(latest);
+                  setPluginConfig(latest);
                   setLatest(null);
                 }}
               >
@@ -467,7 +467,7 @@ export function ProfileConfigEditor({
             </div>
           )}
 
-          {isDefault && snapshot.pending && (
+          {isDefault && pluginConfig.pending && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--color-accent)_35%,transparent)] bg-[var(--color-accent-soft)] px-4 py-3 text-xs text-[var(--color-accent-strong)]">
               <div className="flex flex-wrap items-center gap-2">
                 <strong className="font-semibold">{ui.pendingConfig}</strong>
@@ -481,7 +481,7 @@ export function ProfileConfigEditor({
             </div>
           )}
 
-          {isDefault && snapshot.unknown.length > 0 && (
+          {isDefault && pluginConfig.unknown.length > 0 && (
             <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--color-danger)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-danger)_10%,var(--color-surface))] px-4 py-3 text-xs text-[var(--color-danger)]">
               <div className="space-y-1">
                 <strong className="inline-flex items-center gap-1.5 font-semibold">
@@ -489,7 +489,7 @@ export function ProfileConfigEditor({
                   {ui.unknownKeys}
                 </strong>
                 <ul className="m-0 list-disc pl-4">
-                  {snapshot.unknown.map(path => (
+                  {pluginConfig.unknown.map(path => (
                     <li key={path}>
                       <code className="font-mono">{path}</code>
                     </li>
@@ -502,11 +502,11 @@ export function ProfileConfigEditor({
             </div>
           )}
 
-          {isDefault && snapshot.corrections.length > 0 && (
+          {isDefault && pluginConfig.corrections.length > 0 && (
             <div className="rounded-2xl border border-[color-mix(in_srgb,var(--color-warning)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-warning)_10%,var(--color-surface))] px-4 py-3 text-xs text-[var(--color-warning-ink)]">
               <strong className="font-semibold">{ui.corrections}</strong>
               <ul className="mt-1 mb-0 list-disc pl-4">
-                {snapshot.corrections.map((entry, index) => (
+                {pluginConfig.corrections.map((entry, index) => (
                   <li key={index}>
                     <code className="font-mono">{entry.path}</code>: {ui[entry.reason]}
                     {Object.hasOwn(entry, 'original') && (
@@ -525,7 +525,7 @@ export function ProfileConfigEditor({
             disabled={busy}
             className={cn('m-0 border-0 p-0', layout === 'page' && 'flex min-h-0 flex-1 flex-col')}
           >
-            {form && (renderForm ? renderForm(form, snapshot) : <ConfigForm {...form} />)}
+            {form && (renderForm ? renderForm(form, pluginConfig) : <ConfigForm {...form} />)}
           </fieldset>
         </>
       )}
@@ -558,7 +558,7 @@ export function ProfileConfigEditor({
       >
         {confirmation === 'prune' && (
           <ul className="list-disc pl-5 font-mono text-xs text-[var(--color-ink-muted)]">
-            {snapshot?.unknown.map(path => (
+            {pluginConfig?.unknown.map(path => (
               <li key={path}>
                 <code>{path}</code>
               </li>
