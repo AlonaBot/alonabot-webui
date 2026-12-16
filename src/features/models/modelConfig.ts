@@ -59,7 +59,31 @@ export function buildUpdateModelPatch(pluginConfig: PluginConfig, name: string, 
 }
 
 export function buildDefaultModelPatch(pluginConfig: PluginConfig, name: string): Record<string, unknown> {
-  return editingConfig(pluginConfig).chat_model === name ? {} : { chat_model: name };
+  const original = editingConfig(pluginConfig);
+  return original.chat_model === name ? {} : buildChatModelPatch(name, fallbackChatModels(original));
+}
+
+/**
+ * buildChatModelPatch 生成改选主对话模型的补丁。
+ * fallback 是全局配置的回退列表；回退列表是全局配置，只有默认配置文件可编辑，传入时同一补丁写入剔除新主模型与重复项后的列表。
+ */
+export function buildChatModelPatch(name: string, fallback?: readonly string[]): Record<string, unknown> {
+  const patch: Record<string, unknown> = { chat_model: name };
+  if (!fallback) return patch;
+  patch.fallback_chat_models = normalizeFallbackModels(fallback, name);
+  return patch;
+}
+
+/** normalizeFallbackModels 去掉主对话模型与重复项，保留首次出现的顺序。 */
+export function normalizeFallbackModels(value: readonly string[], mainModel: string): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const name of value) {
+    if ((mainModel !== '' && name === mainModel) || seen.has(name)) continue;
+    seen.add(name);
+    result.push(name);
+  }
+  return result;
 }
 
 export function inferModelType(id: string): ModelType {
@@ -85,6 +109,10 @@ export function parseModels(config: Record<string, unknown>): ConfiguredModel[] 
 
 export function editingConfig(pluginConfig: PluginConfig): Record<string, unknown> {
   return pluginConfig.pending?.config ?? pluginConfig.active;
+}
+
+function fallbackChatModels(config: Record<string, unknown>): string[] {
+  return (config.fallback_chat_models as string[] | undefined) ?? [];
 }
 
 export function modelsForPluginConfig(pluginConfig: PluginConfig): ConfiguredModel[] {
@@ -119,6 +147,26 @@ export function checkModelReferences(name: string, config: Record<string, unknow
     if (model === name) locations.push(`fallback_chat_models[${index}]`);
   });
   return locations;
+}
+
+/** FallbackModelIssues 描述回退对话模型列表里待自动修正的项。 */
+export interface FallbackModelIssues {
+  /** 列表包含主对话模型，会形成回退环路。 */
+  mainModel: boolean;
+  /** 重复出现的模型名，按首次重复的顺序各列一次。 */
+  duplicates: string[];
+}
+
+/** checkFallbackModels 找出回退对话模型列表中的环路与重复项；两项都为空时列表无需修正。 */
+export function checkFallbackModels(value: readonly string[], mainModel: string): FallbackModelIssues {
+  const seen = new Set<string>();
+  const duplicates: string[] = [];
+  for (const name of value) {
+    if (seen.has(name) && !duplicates.includes(name)) duplicates.push(name);
+    seen.add(name);
+  }
+  // 未配置主对话模型时没有可形成的环路。
+  return { mainModel: mainModel !== '' && seen.has(mainModel), duplicates };
 }
 
 export function buildDeleteModelPatch(pluginConfig: PluginConfig, name: string): Record<string, unknown> {

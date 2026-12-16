@@ -12,7 +12,8 @@ import { Button } from '../../ui/Button';
 import { Select } from '../../ui/Select';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 import { Switch } from '../../ui/Switch';
-import { parseModels } from '../models/modelConfig';
+import { buildChatModelPatch, normalizeFallbackModels, parseModels } from '../models/modelConfig';
+import { FallbackModelsEditor } from '../models/FallbackModelsEditor';
 import { ProfileConfigEditor } from '../plugins/PluginConfigPanel';
 import { ProfileToolsPanel } from './ProfileToolsPanel';
 import { WebSearchPanel, webSearchPluginID } from './WebSearchPanel';
@@ -75,24 +76,40 @@ function AIForm({
   const [word, setWord] = useState('');
   const [personaOpen, setPersonaOpen] = useState(false);
 
+  const schemaFields = useMemo(() => fieldsFromSchema(pluginConfig.schema), [pluginConfig.schema]);
   const fields = useMemo(
-    () => fieldsFromSchema(pluginConfig.schema).filter(field => AI_FIELD_NAMES.includes(field.key) && field.profile),
-    [pluginConfig.schema],
+    () => schemaFields.filter(field => AI_FIELD_NAMES.includes(field.key) && field.profile),
+    [schemaFields],
+  );
+  // 回退模型是全局设置，不支持配置文件覆盖，只在默认配置文件下提供编辑入口。
+  const hasFallbackField = useMemo(
+    () => schemaFields.some(field => field.key === 'fallback_chat_models' && field.type === 'list'),
+    [schemaFields],
   );
   const base = form.value as Record<string, unknown>;
   const value = (name: string): unknown =>
     Object.hasOwn(patch, name) ? (patch[name] === null ? pluginConfig.active[name] : patch[name]) : base[name];
-  const change = (name: string, next: unknown, input?: HTMLInputElement | HTMLTextAreaElement): void => {
-    setPatch(previous => ({ ...previous, [name]: next }));
-    form.autoApply.change(name, {
-      patch: () => input && !input.reportValidity() ? {} : { [name]: next },
+  const fallbackModels = (value('fallback_chat_models') as string[] | undefined) ?? [];
+  const apply = (queueKey: string, values: Record<string, unknown>, input?: HTMLInputElement | HTMLTextAreaElement): void => {
+    setPatch(previous => ({ ...previous, ...values }));
+    // 队列按 queueKey 合并编辑，同键的后一次交互会替换未开始的补丁。
+    form.autoApply.change(queueKey, {
+      patch: () => input && !input.reportValidity() ? {} : values,
       accept: () => setPatch(previous => {
-        if (previous[name] !== next) return previous;
         const remaining = { ...previous };
-        delete remaining[name];
+        for (const [key, submitted] of Object.entries(values)) {
+          if (previous[key] === submitted) delete remaining[key];
+        }
         return remaining;
       }),
     }, !!input);
+  };
+  const change = (name: string, next: unknown, input?: HTMLInputElement | HTMLTextAreaElement): void => {
+    apply(name, { [name]: next }, input);
+  };
+  // 改选主对话模型时，默认配置文件在同一补丁里把新主模型移出回退列表；回退列表不支持 Profile 覆盖，其它 Profile 只提交主模型。
+  const changeChatModel = (next: string): void => {
+    apply('chat_model', buildChatModelPatch(next, profileID === 'default' ? fallbackModels : undefined));
   };
   const inherited = (name: string): boolean =>
     Object.hasOwn(patch, name) ? patch[name] === null : !Object.hasOwn(plugin.overrides, name);
@@ -221,7 +238,7 @@ function AIForm({
                           value={String(value(field.key) ?? '')}
                           aria-label={titleByKey[field.key]}
                           options={modelOptions(field.key)}
-                          onValueChange={next => change(field.key, next)}
+                          onValueChange={next => (field.key === 'chat_model' ? changeChatModel(next) : change(field.key, next))}
                         />
                       ) : field.key === 'compression_mode' ? (
                         <Select variant="filled" className="w-full min-w-[200px] sm:w-[240px]" aria-label={ui.compressionMode}
@@ -381,6 +398,18 @@ function AIForm({
                 );
               })}
             </div>
+            {group.key === 'model' && hasFallbackField && profileID === 'default' && (
+              <div className="mt-4 space-y-2 border-t border-[var(--color-line)]/70 pt-4">
+                <p className="m-0 text-sm font-medium text-[var(--color-ink)]">{ui.fallbackModels}</p>
+                <p className="m-0 text-xs leading-relaxed text-[var(--color-ink-muted)]">{ui.fallbackModelsDesc}</p>
+                <FallbackModelsEditor
+                  value={fallbackModels}
+                  mainModel={String(value('chat_model') ?? '')}
+                  candidates={models.map(model => model.name)}
+                  onChange={next => change('fallback_chat_models', normalizeFallbackModels(next, String(value('chat_model') ?? '')))}
+                />
+              </div>
+            )}
             {group.key === 'tools' && (
               <div className={visibleFields.length > 0 ? 'mt-4' : undefined}>
                 {toolPolicies}
