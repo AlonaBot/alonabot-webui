@@ -11,7 +11,7 @@ import { useUI } from '../../i18n/UI';
 import { pickLocale } from '../../i18n/catalog';
 import { buildDefaultModelPatch, buildDeleteModelPatch, checkModelReferences, editingConfig, filterModelsByType, groupModelsByProvider, isGenerationConflict, isMissingModelRoute, modelSchema, modelsForPluginConfig, parseProviders, usageByModel, MODEL_TYPES, type ConfiguredModel, type ConfiguredProvider } from './modelConfig';
 import { ModelPickerDialog } from './ModelPickerDialog';
-import { profileCompressionReferences, saveModelConfig } from './modelSave';
+import { invalidatedProfileModelReferences, saveModelConfig } from './modelSave';
 import { installed, usePackages } from '../../queries/packages';
 import { PageHeader } from '../../shell/PageHeader';
 import { SearchContext, type SearchItem } from '../../shell/search';
@@ -88,9 +88,9 @@ export function ModelsPage(): JSX.Element {
     if (!agent || !pluginConfig || Object.keys(patch).length === 0) return;
     setBusy(true);
     try {
-      const references = await profileCompressionReferences(agent.ID, pluginConfig, patch);
+      const references = await invalidatedProfileModelReferences(agent.ID, pluginConfig, patch);
       if (references.length > 0) {
-        toast.error(ui.compressionReferencesBlocked.replace('{references}', references.join(', ')));
+        toast.error(ui.modelReferencesBlocked.replace('{references}', references.join(', ')));
         return;
       }
       const next = await saveModelConfig(agent.ID, pluginConfig, patch, saved => {
@@ -231,7 +231,9 @@ export function ModelsPage(): JSX.Element {
                   {model.type === 'chat' && value.chat_model === model.name && <span className={styles.badge}>{ui.defaultBadge}</span>}
                   {model.isPending && <span className={styles.badge} data-tone="warning">{ui.pendingBadge}</span>}
                 </div>
-                <div className={styles.sub}>{[model.name !== model.model ? model.model : null, labels[model.type], model.image_input && model.type === 'chat' ? ui.capabilitiesVision : null].filter(Boolean).join(' · ')}</div>
+                <div className={styles.sub}>{[model.name !== model.model ? model.model : null, labels[model.type],
+                  ...(model.type === 'chat' ? model.input_modalities?.map(mode => ui[mode]) ?? [] : []),
+                ].filter(Boolean).join(' · ')}</div>
               </div>
               <Tooltip content={result?.description}><div className={styles.status} data-tone={result?.testing ? undefined : result?.ok ? 'ok' : result ? 'failed' : undefined}>
                 {result && <>

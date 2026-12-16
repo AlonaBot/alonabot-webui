@@ -3,18 +3,25 @@ import type { PluginConfig, PendingConfig } from '../../api/config';
 import { getProfilePlugins, listProfiles } from '../../api/profiles';
 import { editingConfig, parseModels } from './modelConfig';
 
-/** profileCompressionReferences 列出本次模型替换会使其失效的显式 Profile 压缩模型引用。 */
-export async function profileCompressionReferences(id: string, pluginConfig: PluginConfig, patch: Record<string, unknown>): Promise<string[]> {
+/** invalidatedProfileModelReferences 列出本次模型修改会导致失效的 Profile 显式模型引用。 */
+export async function invalidatedProfileModelReferences(id: string, pluginConfig: PluginConfig, patch: Record<string, unknown>): Promise<string[]> {
   if (!Array.isArray(patch.models) || !Object.hasOwn(pluginConfig.active, 'compression_mode')) return [];
-  const next = parseModels({ models: patch.models });
-  const chatModels = new Set(next.filter(model => model.type === 'chat').map(model => model.name));
-  const removed = new Set(parseModels(editingConfig(pluginConfig)).filter(model => model.type === 'chat' && !chatModels.has(model.name)).map(model => model.name));
-  if (removed.size === 0) return [];
+  const before = parseModels(editingConfig(pluginConfig)).filter(model => model.type === 'chat');
+  const next = parseModels({ models: patch.models }).filter(model => model.type === 'chat');
+  const chatModels = new Set(next.map(model => model.name));
+  const imageModels = new Set(next.filter(model => model.input_modalities?.includes('image')).map(model => model.name));
+  const removed = new Set(before.filter(model => !chatModels.has(model.name)).map(model => model.name));
+  const lostImage = new Set(before.filter(model => model.input_modalities?.includes('image') && !imageModels.has(model.name)).map(model => model.name));
+  if (removed.size === 0 && lostImage.size === 0) return [];
   const profiles = (await listProfiles()).filter(profile => profile.id !== 'default');
   const references = await Promise.all(profiles.map(async profile => {
     const plugin = (await getProfilePlugins(profile.id)).find(plugin => plugin.plugin_id === id);
-    const model = plugin?.overrides.compression_model;
-    return typeof model === 'string' && removed.has(model) ? [profile.name + ': ' + model] : [];
+    const compression = plugin?.overrides.compression_model;
+    const caption = plugin?.overrides.image_caption_model;
+    const matches: string[] = [];
+    if (typeof compression === 'string' && removed.has(compression)) matches.push(profile.name + ': ' + compression);
+    if (typeof caption === 'string' && lostImage.has(caption)) matches.push(profile.name + ': ' + caption + ' (image_caption_model)');
+    return matches;
   }));
   return references.flat();
 }
