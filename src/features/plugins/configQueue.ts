@@ -7,17 +7,17 @@ export interface ConfigEdit {
   accept: (value: ConfigValues) => void;
 }
 
-/** ConfigQueue 在前一次回读完成后才生成下一份补丁，失败时保留原编辑。 */
-export class ConfigQueue {
-  private edits = new Map<string, ConfigEdit>();
+/** ConfigQueue 按键合并编辑并串行提交，失败时保留待提交的编辑。 */
+export class ConfigQueue<Edit = ConfigEdit> {
+  private edits = new Map<string, Edit>();
   private timer?: ReturnType<typeof setTimeout>;
   private running = false;
   private paused = false;
-  private checking?: ConfigEdit;
+  private checking?: Edit;
 
-  constructor(private commit: (edit: ConfigEdit) => Promise<boolean>) {}
+  constructor(private commit: (edit: Edit) => Promise<boolean>) {}
 
-  change(key: string, edit: ConfigEdit, typing: boolean): void {
+  change(key: string, edit: Edit, typing: boolean): void {
     this.edits.set(key, edit);
     clearTimeout(this.timer);
     if (typing) this.timer = setTimeout(() => this.flush(), INPUT_DELAY_MS);
@@ -35,7 +35,7 @@ export class ConfigQueue {
     this.flush();
   }
 
-  checkFirst(edit: ConfigEdit): void {
+  checkFirst(edit: Edit): void {
     this.checking = edit;
   }
 
