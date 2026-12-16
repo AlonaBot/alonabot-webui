@@ -145,7 +145,8 @@ export function ProfileConfigEditor({
   const [reauthToken, setReauthToken] = useState('');
   const [reauthError, setReauthError] = useState<string | null>(null);
   const [revealing, setRevealing] = useState(false);
-  const pendingReveal = useRef<{ path: string[]; resolve: (value: string) => void; reject: (error: Error) => void } | null>(null);
+  const [secretRevision, setSecretRevision] = useState(0);
+  const pendingReveal = useRef<{ paths: string[][]; resolve: (values: string[]) => void; reject: (error: Error) => void } | null>(null);
 
   const load = useCallback(async () => {
     const [value, plugins] = await Promise.all([
@@ -313,6 +314,7 @@ export function ProfileConfigEditor({
         setError(ui.configApplyFailed + ' ' + (err instanceof Error ? err.message : String(err)));
       }
       if (err instanceof AdminAPIError && err.status === 409 && err.code === 'FAILED_PRECONDITION') {
+        setSecretRevision(previous => previous + 1);
         try {
           setLatest(await getPluginConfig(id));
         } catch (refreshError) {
@@ -329,13 +331,15 @@ export function ProfileConfigEditor({
   const [queue] = useState(() => new ConfigQueue(edit => writer.current(edit)));
   useEffect(() => () => queue.clear(), [queue]);
 
-  const reveal = (path: string[]): Promise<string> =>
+  const revealMany = (paths: string[][]): Promise<string[]> =>
     new Promise((resolve, reject) => {
-      pendingReveal.current = { path, resolve, reject };
+      pendingReveal.current = { paths, resolve, reject };
       setReauthToken('');
       setReauthError(null);
       setReauthOpen(true);
     });
+
+  const reveal = async (path: string[]): Promise<string> => (await revealMany([path]))[0];
 
   const closeReauth = (): void => {
     pendingReveal.current?.reject(new DOMException('cancelled', 'AbortError'));
@@ -355,6 +359,8 @@ export function ProfileConfigEditor({
         exampleImageURL: image => pluginExampleURL(id, image),
         commandPrefix: prefix,
         onReveal: isDefault ? reveal : undefined,
+        onRevealMany: isDefault ? revealMany : undefined,
+        secretRevision,
         autoApply: queue,
         layout,
         searchable: true,
@@ -596,9 +602,13 @@ export function ProfileConfigEditor({
             setRevealing(true);
             setReauthError(null);
             try {
-              const revealed = await revealPluginSecret(id, encodeSecretPath(request.path), reauthToken);
+              const values: string[] = [];
+              for (const path of request.paths) {
+                if (pendingReveal.current !== request) return;
+                values.push((await revealPluginSecret(id, encodeSecretPath(path), reauthToken)).value);
+              }
               if (pendingReveal.current === request) {
-                request.resolve(revealed.value);
+                request.resolve(values);
                 pendingReveal.current = null;
                 setReauthToken('');
                 setReauthOpen(false);
