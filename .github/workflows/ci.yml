@@ -111,6 +111,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm test
       - run: npm run build
       - name: 核对静态入口
         run: test -s dist/index.html
