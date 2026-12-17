@@ -34,6 +34,7 @@ export function canWriteToolPolicy(
   identity?: ToolIdentity,
 ): boolean {
   if (!component || component.Uninstalled || !service) return false;
+  if (component.Role === 'adapter') return identity !== 'tool';
   if (!identity) return true;
   if (component.Role !== 'plugin' && component.Role !== 'agent') return false;
   return identity === 'operation' || /^[a-z][a-z0-9_.]{0,63}$/.test(service);
