@@ -399,6 +399,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
       const declaredDefault = normalizeEffectiveToolPolicy(tool.default);
       return {
         tool,
+        adapterAction: component?.Role === 'adapter',
         declaredDefault,
         effective: resolveEffectiveToolPolicy(tool.override, tool.default),
         writable: canWriteToolPolicy(component, tool.service),
@@ -831,9 +832,9 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
 
                   {open && (
                     <div className="divide-y divide-[var(--color-line)]/70 border-t border-[var(--color-line)]/70 px-4 py-1 sm:px-5">
-                      {rows.map(({ tool, declaredDefault, effective, writable, state }) => {
+                      {rows.map(({ tool, declaredDefault, effective, writable, state, adapterAction }) => {
                         const key = toolKey(tool);
-                        const identity = tool.identities.map(value => identityLabels[value]).join(' / ');
+                        const identity = adapterAction ? ui.profileAdapterActionIdentity : tool.identities.map(value => identityLabels[value]).join(' / ');
                         const rowLabel = [tool.service, identity, id].filter(Boolean).join(' · ');
                         return (
                           <div

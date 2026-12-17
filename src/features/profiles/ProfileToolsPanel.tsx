@@ -149,6 +149,7 @@ export function ProfileToolsPanel({
       const component = packageByID.get(row.pluginID);
       return {
         row,
+        adapterAction: component?.Role === 'adapter',
         writable: canWriteToolPolicy(component, row.service, isDefault ? undefined : row.identities[0]),
         state: toolPolicyState(component, !disabledPlugins.has(row.pluginID), row.override, row.globalPolicy, row.operationDefaultMayDiffer),
       };
@@ -210,6 +211,9 @@ export function ProfileToolsPanel({
         </div>
       ) : (
         <div aria-busy={busy} className="min-w-0 space-y-3">
+          {allRows.some(({ adapterAction }) => adapterAction) && (
+            <p className="text-xs text-[var(--color-ink-muted)]">{ui.profileAdapterActionPolicyNotice}</p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-full min-w-[160px] flex-1 sm:max-w-[280px]">
               <Search
@@ -352,8 +356,8 @@ export function ProfileToolsPanel({
 
                     {open && (
                       <div className="divide-y divide-[var(--color-line)]/70 border-t border-[var(--color-line)]/70 bg-[var(--color-surface)]/55 px-3.5">
-                        {rows.map(({ row, writable, state }) => {
-                          const identity = row.identities.map(value => identityLabels[value]).join(' / ');
+                        {rows.map(({ row, writable, state, adapterAction }) => {
+                          const identity = adapterAction ? ui.profileAdapterActionIdentity : row.identities.map(value => identityLabels[value]).join(' / ');
                           const rowLabel = [row.service, identity, pluginDisplayName(id)].filter(Boolean).join(' · ');
                           const inherited = row.globalPolicy === null
                             ? ui.toolDefaultUndeclared

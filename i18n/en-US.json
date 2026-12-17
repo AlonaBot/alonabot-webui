@@ -874,6 +874,8 @@
     "inheritedSessions": "Inherited sessions",
     "searchScope": "Filter accounts and sessions",
     "profileToolIdentity": "Tool",
+    "profileAdapterActionIdentity": "Adapter action",
+    "profileAdapterActionPolicyNotice": "Platform actions default to Allow for the Agent, including account and moderation actions. Set Confirm or Deny in this profile to restrict the Agent; the platform and session permissions still apply.",
     "profileOperationIdentity": "Operation",
     "emptyCommandPrefix": "No prefix",
     "pluginConfigAction": "Configure {plugin}",

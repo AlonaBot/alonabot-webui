@@ -874,6 +874,8 @@
     "inheritedSessions": "继承使用的会话",
     "searchScope": "筛选账号与会话",
     "profileToolIdentity": "工具",
+    "profileAdapterActionIdentity": "平台动作",
+    "profileAdapterActionPolicyNotice": "Agent 默认可以调用平台动作，包括账号和管理类动作。在此配置文件设为确认或拒绝可限制 Agent；平台权限和会话准入仍然生效。",
     "profileOperationIdentity": "确认操作",
     "emptyCommandPrefix": "无前缀",
     "pluginConfigAction": "配置 {plugin}",
