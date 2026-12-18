@@ -17,6 +17,7 @@
 /docs/plans/
 /delegation-skills-workspace/
 /experiments/
+/fixtures/
 /tmp/
 .env
 *.env
