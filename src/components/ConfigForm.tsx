@@ -28,6 +28,7 @@ import {
   TagListControl,
   TemplateListSheetControl,
 } from './ConfigCollections';
+import { ConfigFieldExamples } from './ConfigFieldExamples';
 import {
   ConfigFilterBar,
   ConfigOutlineRail,
@@ -601,21 +602,8 @@ export function OptionsFromControl({
   );
 }
 
-function ExampleImage({ src, image, alt }: { src?: string; image: string; alt?: string }): JSX.Element {
-  const ui = useUI();
-  const [failed, setFailed] = useState(false);
-  if (!src) return <span className="example-image-alt">{alt ?? image}</span>;
-  return !failed ? (
-    <img src={src} alt={alt ?? ''} className="example-image" onError={() => setFailed(true)} />
-  ) : (
-    <span className="example-image-alt" role="status">
-      {ui.imageLoadFailed}: {alt ?? image}
-    </span>
-  );
-}
-
-function shouldUseSplitLayout(field: Field, isTopLevel: boolean, hasExamples: boolean, hasObviousHint: boolean): boolean {
-  if (!isTopLevel || hasExamples || hasObviousHint) return false;
+function shouldUseSplitLayout(field: Field, isTopLevel: boolean, hasObviousHint: boolean): boolean {
+  if (!isTopLevel || hasObviousHint) return false;
   switch (field.type) {
     case 'bool':
     case 'int':
@@ -1079,46 +1067,14 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
 
   const examplesNode =
     visibleExamples.length > 0 ? (
-      <div className="field-examples w-full" aria-label={ui.examples}>
-        {visibleExamples.map((ex, index) => {
-          const formattedInput = replacePlaceholders(
-            ex.input,
-            formContext?.rootEdited ?? {},
-            formContext?.fields ?? [],
-            messages,
-          );
-          const fullInput = `${formContext?.commandPrefix ?? ''}${formattedInput}`;
-          return (
-            <div key={index} className="field-example-item">
-              <div className="example-input">
-                <span className="example-prompt">&gt;</span>
-                <code>{fullInput}</code>
-              </div>
-              <div className="example-reply">
-                {typeof ex.reply === 'string' ? (
-                  <div className="example-text">
-                    {replacePlaceholders(ex.reply, formContext?.rootEdited ?? {}, formContext?.fields ?? [], messages)}
-                  </div>
-                ) : Array.isArray(ex.reply) ? (
-                  <div className="example-segments">
-                    {ex.reply.map((seg, segIdx) => {
-                      if ('text' in seg) {
-                        return (
-                          <div key={segIdx} className="example-text">
-                            {replacePlaceholders(seg.text, formContext?.rootEdited ?? {}, formContext?.fields ?? [], messages)}
-                          </div>
-                        );
-                      }
-                      const imageSrc = formContext?.exampleImageURL ? formContext.exampleImageURL(seg.image) : '';
-                      return <ExampleImage key={`${segIdx}:${imageSrc}`} src={imageSrc} image={seg.image} alt={seg.alt} />;
-                    })}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <ConfigFieldExamples
+        examples={visibleExamples}
+        commandPrefix={formContext?.commandPrefix}
+        exampleImageURL={formContext?.exampleImageURL}
+        formatText={template =>
+          replacePlaceholders(template, formContext?.rootEdited ?? {}, formContext?.fields ?? [], messages)
+        }
+      />
     ) : null;
 
   const errorNode = missingValue ? (
@@ -1150,7 +1106,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
   const isSplit =
     !isBoolRow &&
     formContext?.layout === 'page' &&
-    shouldUseSplitLayout(field, isTopLevel, visibleExamples.length > 0, field.obviousHint);
+    shouldUseSplitLayout(field, isTopLevel, field.obviousHint);
 
   return (
     <fieldset
@@ -1178,7 +1134,10 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
             {titleNode}
             {hintNode}
           </div>
-          <div className={styles.control}>{control}</div>
+          <div className={styles.control}>
+            {control}
+            {examplesNode}
+          </div>
         </div>
       ) : (
         <div className={styles.fullLayout}>
@@ -1186,10 +1145,12 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
             {titleNode}
             {hintNode}
           </div>
-          <div className={styles.control}>{control}</div>
+          <div className={styles.control}>
+            {control}
+            {examplesNode}
+          </div>
         </div>
       )}
-      {examplesNode}
       {errorNode}
     </fieldset>
   );

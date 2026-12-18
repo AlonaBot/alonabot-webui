@@ -755,6 +755,7 @@
     "invalidCommandName": "Enter at least one command path. Each token must start with a character other than /.",
     "permissionsInputHint": "Enter comma-separated permission identifiers. An empty set allows everyone.",
     "imageLoadFailed": "Example image failed to load",
+    "viewFullImage": "View full image",
     "logDebug": "DEBUG",
     "logInfo": "INFO",
     "logWarn": "WARN",

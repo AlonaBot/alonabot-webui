@@ -755,6 +755,7 @@
     "invalidCommandName": "请填写至少一条命令路径，每个 token 以非斜线字符开头。",
     "permissionsInputHint": "填写以逗号分隔的权限标识；空集合允许所有人。",
     "imageLoadFailed": "示例图片加载失败",
+    "viewFullImage": "查看大图",
     "logDebug": "DEBUG",
     "logInfo": "INFO",
     "logWarn": "WARN",

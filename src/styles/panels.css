@@ -250,71 +250,226 @@
     color: var(--color-ink-muted);
   }
 
-  /* 配置字段交互示例预览卡片 */
+  /* 配置字段交互示例预览卡片（自适应对话气泡 / 纯效果展示双态） */
   .field-examples {
+    --example-canvas-bg: color-mix(in srgb, var(--color-surface-2) 62%, var(--color-surface));
+    --example-header-bg: color-mix(in srgb, var(--color-surface-2) 82%, var(--color-surface));
+    --example-reply-bg: var(--color-surface);
+    --example-reply-shadow: 0 1px 2px rgba(31, 42, 68, 0.05);
+    margin-top: 10px;
+    border: 1px solid color-mix(in srgb, var(--color-line) 88%, transparent);
+    border-radius: var(--radius);
+    background: var(--example-canvas-bg);
+    overflow: hidden;
+  }
+
+  :root[data-theme="dark"] .field-examples {
+    --example-canvas-bg: color-mix(in srgb, var(--color-input-bg) 72%, var(--color-surface));
+    --example-header-bg: color-mix(in srgb, var(--color-surface) 75%, var(--color-input-bg));
+    --example-reply-bg: var(--color-surface-2);
+    --example-reply-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  }
+
+  .field-examples-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-line) 68%, transparent);
+    background: var(--example-header-bg);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-ink-muted);
+    letter-spacing: 0.02em;
+    user-select: none;
+  }
+
+  .field-examples-header > svg {
+    color: var(--color-accent);
+    flex: none;
+  }
+
+  .field-examples-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    margin-top: 10px;
   }
 
   .field-example-item {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
     padding: 10px 12px;
-    border: 1px solid var(--color-line);
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--color-surface-2) 65%, var(--color-surface));
+    min-width: 0;
+  }
+
+  .field-example-item + .field-example-item {
+    border-top: 1px dashed color-mix(in srgb, var(--color-line) 88%, transparent);
+  }
+
+  .example-chat-turn {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .example-input-row {
+    display: flex;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+
+  .example-input-bubble {
+    display: inline-flex;
+    align-items: baseline;
+    max-width: 88%;
+    padding: 5px 10px;
+    border-radius: 12px 12px 4px 12px;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .example-reply-row {
+    display: flex;
+    justify-content: flex-start;
+    min-width: 0;
+  }
+
+  .example-reply-bubble {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-width: 94%;
+    min-width: 0;
+    padding: 8px 11px;
+    border-radius: 4px 12px 12px 12px;
+    border: 1px solid color-mix(in srgb, var(--color-line) 90%, transparent);
+    background: var(--example-reply-bg);
+    box-shadow: var(--example-reply-shadow);
+    color: var(--color-ink);
     font-size: 12.5px;
   }
 
-  .example-input {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--color-accent-strong);
-  }
-
-  .example-prompt {
-    color: var(--color-ink-muted);
-    user-select: none;
-  }
-
-  .example-reply {
+  .example-showcase {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding-left: 14px;
-    border-left: 2px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-line));
+    gap: 8px;
+    min-width: 0;
+    padding: 9px 11px;
+    border-radius: 9px;
+    border: 1px solid color-mix(in srgb, var(--color-line) 85%, transparent);
+    background: var(--example-reply-bg);
+    box-shadow: var(--example-reply-shadow);
     color: var(--color-ink);
+    font-size: 12.5px;
   }
 
   .example-segments {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
+    min-width: 0;
   }
 
   .example-text {
     white-space: pre-wrap;
-    line-height: 1.5;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    line-height: 1.55;
+  }
+
+  .example-image-trigger {
+    position: relative;
+    display: inline-flex;
+    align-self: flex-start;
+    max-width: 100%;
+    padding: 0;
+    border: 1px solid var(--color-line);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--color-surface-2) 50%, var(--color-surface));
+    overflow: hidden;
+    cursor: zoom-in;
+    transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
+  }
+
+  .example-image-trigger:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--color-accent) 65%, var(--color-line));
+    box-shadow: 0 4px 14px -6px rgba(24, 167, 190, 0.35);
+  }
+
+  .example-image-trigger:disabled {
+    cursor: default;
   }
 
   .example-image {
     display: block;
-    max-width: 140px;
-    max-height: 140px;
-    border-radius: 10px;
-    border: 1px solid var(--color-line);
-    object-fit: cover;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 220px;
+    object-fit: contain;
   }
 
-  .example-image-alt {
-    font-size: 12px;
+  .example-image-zoom-hint {
+    position: absolute;
+    right: 7px;
+    bottom: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: rgba(13, 20, 34, 0.72);
+    color: #EEF4FA;
+    backdrop-filter: blur(6px);
+    opacity: 0;
+    transition: opacity var(--dur-fast);
+    pointer-events: none;
+  }
+
+  .example-image-trigger:hover:not(:disabled) .example-image-zoom-hint,
+  .example-image-trigger:focus-visible .example-image-zoom-hint {
+    opacity: 1;
+  }
+
+  .example-image-fallback {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    max-width: 100%;
+    padding: 5px 9px;
+    border-radius: 8px;
+    border: 1px dashed var(--color-line);
+    background: color-mix(in srgb, var(--color-surface-2) 60%, transparent);
     color: var(--color-ink-muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .example-image-fallback > svg {
+    flex: none;
+    opacity: 0.8;
+  }
+
+  .example-lightbox-image {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: calc(86dvh - 120px);
+    margin: 0 auto;
+    border-radius: 10px;
+    border: 1px solid var(--color-line);
+    object-fit: contain;
   }
 
   .default-pending {

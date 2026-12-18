@@ -4,7 +4,7 @@ import { Bot, Download, MessageCircle, Send } from 'lucide-react';
 import { isConfirmationError } from '../../api/client';
 import { assignInstanceProfile, listProfiles } from '../../api/profiles';
 import { createInstance, getInstanceSchema } from '../../api/instances';
-import type { Package } from '../../api/packages';
+import { pluginExampleURL, type Package } from '../../api/packages';
 import { ConfigForm, schemaDefaults } from '../../components/ConfigForm';
 import { applyMergePatch } from '../plugins/pluginConfig';
 import { useUI } from '../../i18n/UI';
@@ -225,6 +225,7 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
                   schema={schema.data}
                   value={initial}
                   messages={messages}
+                  exampleImageURL={image => pluginExampleURL(pkg.ID, image)}
                   collapseOptional
                   draftAction={
                     settingsPage &&

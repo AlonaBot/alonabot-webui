@@ -23,7 +23,7 @@ import { listInstanceOptions, resolveInstanceOptions } from '../../api/config';
 import { ConfigForm } from '../../components/ConfigForm';
 import { applyMergePatch } from '../plugins/pluginConfig';
 import { useUISettings } from '../../shell/settings';
-import { changePackage, type Package } from '../../api/packages';
+import { changePackage, pluginExampleURL, type Package } from '../../api/packages';
 import { getProfileAssignments, listProfiles } from '../../api/profiles';
 import { useUI } from '../../i18n/UI';
 import { accountChats, chatProfile } from './accountState';
@@ -371,6 +371,7 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
               value={data.config}
               messages={adapterFieldMessages(ui, instance.adapter_id)}
               options={options}
+              exampleImageURL={image => pluginExampleURL(instance.package_id, image)}
               draftAction={
                 settingsPage &&
                 ((draft, applyPatch) => (
