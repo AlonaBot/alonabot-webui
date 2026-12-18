@@ -43,7 +43,6 @@
     "fixtureSecrets": "密钥",
     "fixtureCollections": "集合",
     "fixtureTemplates": "模板",
-    "fixtureExamples": "回复与样式示例",
     "patchTitle": "Merge Patch",
     "patchEmpty": "保存修改后，在这里查看生成的补丁。",
     "fixtureLabel": "配置示例",

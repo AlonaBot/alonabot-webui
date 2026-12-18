@@ -43,7 +43,6 @@
     "fixtureSecrets": "Secrets",
     "fixtureCollections": "Collections",
     "fixtureTemplates": "Templates",
-    "fixtureExamples": "Reply & style previews",
     "patchTitle": "Merge Patch",
     "patchEmpty": "Save a change to inspect its patch.",
     "fixtureLabel": "Configuration examples",
