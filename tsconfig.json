@@ -13,5 +13,5 @@
     "noEmit": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "fixtures", "i18n", "vite.config.ts"]
+  "include": ["src", "i18n", "vite.config.ts"]
 }

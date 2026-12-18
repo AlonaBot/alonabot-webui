@@ -4,13 +4,13 @@
       - any-glob-to-any-file: ["*.md", "docs/**", "changelog/**"]
 "area: tests":
   - changed-files:
-      - any-glob-to-any-file: ["**/*_test.go", "fixtures/**"]
+      - any-glob-to-any-file: ["**/*_test.go"]
 "area: github-actions":
   - changed-files:
       - any-glob-to-any-file: [".github/**"]
 "area: frontend":
   - changed-files:
-      - any-glob-to-any-file: ["src/**", "fixtures/**", "package.json", "package-lock.json", "index.html", "vite.config.ts", "tsconfig.json", "i18n/**"]
+      - any-glob-to-any-file: ["src/**", "package.json", "package-lock.json", "index.html", "vite.config.ts", "tsconfig.json", "i18n/**"]
 "area: webui":
   - changed-files:
       - any-glob-to-any-file: ["admin.go", "internal/admin/**", "plugin.yaml", "go.mod", "go.sum"]

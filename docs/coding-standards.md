@@ -205,7 +205,7 @@ This repository is the official WebUI; it talks to Core through the SDK. These r
 - Tuning parameters, protocol and SDK APIs are defined by Core; use them without aliases or copied constants.
 - The public entry is `admin.go` and the implementation lives in `internal/admin/`; keep public import paths. `src/` is the React frontend (domain pages and modules live under `src/features/<domain>/`, design-system primitives under `src/ui/`, routes in `src/routes.tsx`, shell and theme in `src/shell/` and `src/theme/`); `i18n/` holds UI text; `internal/admin/schema.sql` defines the backend's managed SQLite schema.
 - Follow the existing TypeScript and component structure; all UI text goes through `i18n/`, never hard-coded in components. Pure-function tests go in `*.local.test.ts` or `*.local.test.tsx`; CI does not run frontend tests.
-- Frontend code (`src/`, `fixtures/`, `index.html`, `vite.config.ts` and `.ts`/`.tsx`/`.css` files) follows the [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html) and the [Google HTML/CSS Style Guide](https://google.github.io/styleguide/htmlcssguide.html); this document wins on conflicts:
+- Frontend code (`src/`, `index.html`, `vite.config.ts` and `.ts`/`.tsx`/`.css` files) follows the [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html) and the [Google HTML/CSS Style Guide](https://google.github.io/styleguide/htmlcssguide.html); this document wins on conflicts:
   - Keep `strict` and `verbatimModuleSyntax` in `tsconfig.json`; import types with `import type`.
   - Use `const`, `let` only when reassigned, never `var`.
   - No `any`; use `unknown` and narrow it. No non-null assertions (`!`).

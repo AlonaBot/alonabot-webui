@@ -16,7 +16,7 @@ npm ci
 npm run dev
 ```
 
-打开 Vite 输出的地址。`/dev/forms` 可以用本地 fixture 预览配置表单与 JSON Merge Patch。开发服务器把 `/api` 与 `/plugins` 转发到 `http://127.0.0.1:7650` 的 Core，并把 Host 与 Origin 改写为 Core 的来源：先启动 Core，在开发页登录（或先在 7650 登录，Cookie 不区分端口），改动前端后页面直接热更新并使用真实数据。WebUI 自己的 Go 后台仍是 Core 里已安装的版本，改后台要重新打包安装。路由登记在 `src/routes.tsx`，界面文案通过 `i18n/` 提供，主题与外壳复用 `src/theme/` 和 `src/shell/`。
+打开 Vite 输出的地址。开发服务器把 `/api` 与 `/plugins` 转发到 `http://127.0.0.1:7650` 的 Core，并把 Host 与 Origin 改写为 Core 的来源：先启动 Core，在开发页登录（或先在 7650 登录，Cookie 不区分端口），改动前端后页面直接热更新并使用真实数据。WebUI 自己的 Go 后台仍是 Core 里已安装的版本，改后台要重新打包安装。路由登记在 `src/routes.tsx`，界面文案通过 `i18n/` 提供，主题与外壳复用 `src/theme/` 和 `src/shell/`。
 
 ```fish
 npm run typecheck
@@ -52,7 +52,7 @@ alonabot enable alonabot-webui-admin --data-dir ./data
 
 ### 页面接入外壳
 
-- 在 `src/routes.tsx` 的 `routes` 登记 `RouteEntry`：`id`、`path`、`label`、`icon: LucideIcon`、`group: 'main' | 'bottom'`、`render: () => JSX.Element`。`label` 填 `i18n/en-US.json` 与 `zh-CN.json` 均定义的 `messages` 键，供导航、顶栏标题和搜索共用。已登记总览、插件、账号、模型、配置文件、会话、日志、权限与系统设置，权限子页共用同一导航入口；`/dev/forms` 仅在开发模式登记。登录后访问 `/` 跳转 `/overview`，未登录访问管理页跳转 `/login`。
+- 在 `src/routes.tsx` 的 `routes` 登记 `RouteEntry`：`id`、`path`、`label`、`icon: LucideIcon`、`group: 'main' | 'bottom'`、`render: () => JSX.Element`。`label` 填 `i18n/en-US.json` 与 `zh-CN.json` 均定义的 `messages` 键，供导航、顶栏标题和搜索共用。已登记总览、插件、账号、模型、配置文件、会话、日志、权限与系统设置，权限子页共用同一导航入口。登录后访问 `/` 跳转 `/overview`，未登录访问管理页跳转 `/login`。
 - 桌面侧栏以平等列表呈现全部 `main` 条目（官方页面与插件扩展页面同等排序，可自由拖拽将自定义入口置顶，也可右键或编辑隐藏任意官方或扩展入口），并在浏览器中持久化顺序、隐藏状态与折叠偏好；`bottom` 条目放在底部并保留 Core 活体状态胶囊（版本、更新提示与「关于」入口）。手机底部悬浮 Dock 固定 `overview`、`plugins`、`logs` 与全局 `⌘K` 命令面板入口；其余条目（含 `profiles` 与 `bottom`）收进「更多」，无剩余条目时省略「更多」。
 - `AppShell({ version, coreStartedAt?, onLogout?, coreUpdate?, coreUpdateFailed?, children })` 装配导航、居中悬浮 `⌘K` 命令面板与全局右侧滑出 `QuickInspector` 抽屉（移动端自动切换手势 Bottom Sheet），页面由入口按路径选择后作为 `children` 传入；传入 `onLogout` 才显示退出入口。`coreUpdate` 为 `{ version, releaseURL }`，`coreUpdateFailed` 在侧栏 Core 状态胶囊显示局部失败提示。站内跳转用 `router.ts` 的 `navigate(path, options?)` 或 `Link`。`Link` 的 props 为 `to`、可选的 `className` 和 `children`；手机「更多」使用 Radix 菜单项的 `onSelect` 调用 `navigate`。
 - 已登记路由、已装组件检查/重载与主题语言切换动作自动加入 `⌘K` 命令面板。页面可通过 `SearchContext.register(items: SearchItem[]): () => void` 补充条目，卸载时调用返回的注销函数。搜索项包含 `id`、`title`、`section`、`run: () => void` 与可选 `keywords`；按标题、上下文和关键词做大小写不敏感的子串匹配，结果按 `section` 分组。按 Enter 或点击执行后关闭面板并清空查询。

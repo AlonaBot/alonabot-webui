@@ -50,101 +50,6 @@
     margin-bottom: 12px;
   }
 
-  /* /dev/forms 配置表单调试工作区 */
-  .dev-form-workspace .page-heading h1 {
-    margin: 0 0 4px;
-    font-size: 22px;
-    font-weight: 700;
-  }
-
-  .dev-form-workspace .page-heading p {
-    margin: 0 0 18px;
-    color: var(--color-ink-muted);
-    font-size: var(--text-sm);
-  }
-
-  .fixture-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 20px;
-  }
-
-  .fixture-tabs button {
-    padding: 6px 14px;
-    border-radius: 999px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface);
-    color: var(--color-ink-muted);
-    font-size: 13px;
-    font-weight: 500;
-    transition: all var(--dur-fast);
-  }
-
-  .fixture-tabs button[aria-pressed="true"] {
-    border-color: var(--color-accent);
-    background: var(--color-accent-soft);
-    color: var(--color-accent-strong);
-    font-weight: 600;
-  }
-
-  .workspace {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
-    gap: 24px;
-    align-items: start;
-  }
-
-  .form-panel {
-    background: var(--color-glass-surface);
-    border: 1px solid var(--color-glass-border);
-    backdrop-filter: blur(18px);
-    border-radius: var(--radius-lg);
-    padding: 24px;
-    box-shadow: var(--shadow-card);
-    min-width: 0;
-  }
-
-  .patch-panel {
-    position: sticky;
-    top: 76px;
-    background: var(--color-glass-surface);
-    border: 1px solid var(--color-glass-border);
-    backdrop-filter: blur(18px);
-    border-radius: var(--radius-lg);
-    padding: 20px;
-    min-width: 0;
-  }
-
-  .patch-panel h2 {
-    margin: 0 0 4px;
-    font-size: 15px;
-    font-weight: 700;
-  }
-
-  .file-label {
-    margin: 0 0 14px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--color-ink-muted);
-  }
-
-  .empty-patch {
-    color: var(--color-ink-muted);
-    font-size: 13px;
-  }
-
-  .patch-panel pre {
-    margin: 0;
-    padding: 14px;
-    border-radius: 12px;
-    background: var(--color-console-bg);
-    color: var(--color-console-text);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    overflow: auto;
-  }
-
   /* 共享 ConfigForm 表单辅助样式（主布局与控件宽度由 ConfigForm.module.css 与 ui 原语接管） */
   .config-nested-fields {
     display: flex;
@@ -3120,14 +3025,6 @@
   }
 
   @media (max-width: 860px) {
-    .workspace {
-      grid-template-columns: 1fr;
-    }
-
-    .patch-panel {
-      position: static;
-    }
-
     .logs-toolbar-center {
       flex: 1;
       min-width: 0;

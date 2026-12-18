@@ -103,9 +103,6 @@ function AdminApp() {
         navigate('/overview', { replace: true });
       }
     } else if (sessionState === 'unauthenticated') {
-      if (import.meta.env.DEV && currentPath === '/dev/forms') {
-        return;
-      }
       if (currentPath !== '/login') {
         navigate('/login', { replace: true });
       }
@@ -186,8 +183,8 @@ function AdminApp() {
       );
     }
 
-    // 未登录时显示登录页（开发环境下允许直接查看 /dev/forms）
-    if (sessionState === 'unauthenticated' && !(import.meta.env.DEV && currentPath === '/dev/forms')) {
+    // 未登录时显示登录页。
+    if (sessionState === 'unauthenticated') {
       return <LoginPage onAuthenticated={handleAuthenticated} locale={locale} onLocaleChange={handleSetLocale} theme={theme} onThemeChange={setTheme} />;
     }
 
