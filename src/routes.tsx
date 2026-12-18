@@ -15,6 +15,7 @@ import { ProfilesPage } from './features/profiles/ProfilesPage';
 import { LogsPage } from './features/logs/LogsPage';
 import chinese from '../i18n/zh-CN.json';
 import collections from '../fixtures/collections.plugin_config_schema.json';
+import examplesFixture from '../fixtures/examples.plugin_config_schema.json';
 import pluginChinese from '../fixtures/i18n/zh-CN.json';
 import nested from '../fixtures/nested.plugin_config_schema.json';
 import secrets from '../fixtures/secrets.plugin_config_schema.json';
@@ -32,6 +33,38 @@ export type RouteEntry = {
 };
 
 const secretSet = { $secret_set: true };
+
+/** fixtureCardDataURI 为 /dev/forms 示例图片生成矢量数据地址，避免仓库存放二进制测试图。 */
+function fixtureCardDataURI(theme: 'midnight' | 'frost'): string {
+  const dark = theme === 'midnight';
+  const bg1 = dark ? '#152238' : '#FFFFFF';
+  const bg2 = dark ? '#1F3557' : '#EEF5FB';
+  const title = dark ? '#EEF4FA' : '#1F2A44';
+  const muted = dark ? '#8FA2BF' : '#5A6B86';
+  const line = dark ? '#2B4268' : '#D4E1EE';
+  const pillBg = dark ? 'rgba(34,184,207,0.18)' : '#E5F7FA';
+  const pillText = dark ? '#4DD0E1' : '#118499';
+  const svg = [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="520" height="220" viewBox="0 0 520 220">',
+    `<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs>`,
+    '<rect width="520" height="220" rx="14" fill="url(#bg)"/>',
+    '<rect width="520" height="6" fill="#22B8CF"/>',
+    `<text x="32" y="54" fill="${title}" font-family="system-ui,sans-serif" font-size="20" font-weight="700">AlonaBot / AlonaBot</text>`,
+    `<text x="32" y="78" fill="${muted}" font-family="system-ui,sans-serif" font-size="13">Multi-platform Bot Core &amp; Plugin Ecosystem</text>`,
+    `<rect x="32" y="102" width="456" height="1" fill="${line}"/>`,
+    `<text x="32" y="138" fill="${title}" font-family="monospace" font-size="15" font-weight="600">Stars 1,280   Forks 142   Go 1.24</text>`,
+    `<rect x="32" y="164" width="136" height="28" rx="8" fill="${pillBg}" stroke="#22B8CF"/>`,
+    `<text x="100" y="182" text-anchor="middle" fill="${pillText}" font-family="system-ui,sans-serif" font-size="12" font-weight="600">Theme: ${theme}</text>`,
+    '</svg>',
+  ].join('');
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+const fixtureExampleImages: Readonly<Record<string, string>> = {
+  'examples/card-midnight.png': fixtureCardDataURI('midnight'),
+  'examples/card-frost.png': fixtureCardDataURI('frost'),
+};
+
 const formExamples = [
   {
     key: 'nested',
@@ -58,6 +91,19 @@ const formExamples = [
     value: {
       music: { netease: { cookie: secretSet } },
       sources: [{ rss: { url: 'https://example.com/feed', every_minutes: 30 } }, { webhook: { token: secretSet } }],
+    },
+  },
+  {
+    key: 'examples',
+    label: 'fixtureExamples',
+    schema: examplesFixture,
+    value: {
+      timeout_seconds: 15,
+      greeting: 'Hi there',
+      card_theme: 'midnight',
+      reply_mode: 'detailed',
+      webhook_template:
+        'Webhook triggered: https://api.alonabot.example.com/v2/webhooks/notifications/very-long-unbroken-token-segment-without-spaces-1234567890abcdef',
     },
   },
 ] as const;
@@ -96,9 +142,12 @@ function FormPreview(): JSX.Element {
         <section className="form-panel" aria-label={ui[currentExample.label]}>
           <ConfigForm
             key={currentExample.key}
+            layout="page"
             schema={currentExample.schema}
             value={currentExample.value}
             messages={ui === chinese.messages ? pluginChinese : {}}
+            commandPrefix="/"
+            exampleImageURL={image => fixtureExampleImages[image] ?? ''}
             onSubmit={setPatch}
           />
         </section>

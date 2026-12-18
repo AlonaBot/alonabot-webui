@@ -1,4 +1,61 @@
-{"config": {"reply": {"items": {"mode": {"description": "模式", "labels": ["快速", "安全"]}}},
-            "accounts": {"items": {"api_key": {"description": "API 密钥"}}},
-            "endpoint": {"hint": "服务的基础地址"},
-            "music": {"templates": {"netease": {"name": "网易云音乐", "items": {"cookie": {"description": "Cookie"}}}}}}}
+{
+  "config": {
+    "reply": { "items": { "mode": { "description": "模式", "labels": ["快速", "安全"] } } },
+    "accounts": { "items": { "api_key": { "description": "API 密钥" } } },
+    "endpoint": { "hint": "服务的基础地址" },
+    "music": { "templates": { "netease": { "name": "网易云音乐", "items": { "cookie": { "description": "Cookie" } } } } },
+    "timeout_seconds": {
+      "description": "请求超时（秒）",
+      "hint": "普通左右分栏字段，用于对照右侧控件对齐效果。"
+    },
+    "greeting": {
+      "description": "问候语",
+      "hint": "修改输入内容时，下方对话气泡会实时替换占位符。",
+      "example": { "reply": "{greeting}，Alice！" }
+    },
+    "card_theme": {
+      "description": "卡片渲染主题",
+      "hint": "空 input 纯内部样式预览，自动隐藏命令气泡；点击图片可灯箱放大。",
+      "labels": ["暗夜冰青", "清透雪白"],
+      "example": [
+        {
+          "reply": [
+            { "text": "当前样式：{card_theme}（仅示意内部卡片排版）" },
+            { "alt": "仓库概览卡片（暗夜冰青主题）" }
+          ]
+        },
+        {
+          "reply": [
+            { "text": "当前样式：{card_theme}（仅示意内部卡片排版）" },
+            { "alt": "仓库概览卡片（清透雪白主题）" }
+          ]
+        }
+      ]
+    },
+    "reply_mode": {
+      "description": "回复风格",
+      "hint": "切换选项观察单条与多条同框分隔效果。",
+      "labels": ["简短", "详细"],
+      "example": [
+        { "reply": "运行正常 · 3 个在线账号 · 12 个插件" },
+        { "reply": "【系统状态 · {reply_mode}】\n在线账号：3\n已启用插件：12" },
+        {
+          "reply": [
+            { "text": "已为你生成仓库概览卡片：" },
+            { "alt": "AlonaBot 仓库概览卡片示例" }
+          ]
+        }
+      ]
+    },
+    "webhook_template": {
+      "description": "通知正文模板",
+      "hint": "用于核对超长无空格链接折行与图片缺失时的降级展示。",
+      "example": {
+        "reply": [
+          {},
+          { "alt": "示例图片缺失时的占位说明" }
+        ]
+      }
+    }
+  }
+}
