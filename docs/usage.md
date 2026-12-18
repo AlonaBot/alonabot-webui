@@ -30,6 +30,10 @@ Under **Profiles → Platform & Messages → Message archive**, enable archiving
 
 Logs support two modes—**Console Logs** and **Trace View**—and remember your last selection (automatically falling back to Console Logs when Core has file logging disabled). Console Logs stream business summaries chronologically, with expandable **Details** showing structured fields, Trace, source location, and errors. Trace View displays traces and standalone logs newest-first; selecting a trace opens a collapsible Span tree with waterfall timing, step-scoped associated logs (direct, subtree, or full trace), step details with send receipt metrics, and capture coverage. Live and historical records share source, level, category, and keyword filters, while legacy text logs retain their original precision.
 
+Select a trace in **Trace View** and open **Executions** to review stages, model fallbacks and token counts for the whole trace, grouped by run ID. Expand the content to copy the complete candidate and platform-confirmed text. Input already includes cache reads and writes; output includes reasoning.
+
+In **System Settings**, choose which context, responses, and tool and delivery content to capture, or select **Record execution metadata only**. Switches take effect immediately. Request snapshots and error details require all three switches. Metadata, bodies and media previews default to 30, 7 and 7 days respectively. Restart Core to apply retention changes. Model usage statistics are kept separately for the long term.
+
 When an adapter provides a setup page, select **Open setup assistant** while adding or editing an account to scan a QR code or authorize the account. Review the marked changes in the form, then select **Save**.
 
 Plugin details expose configuration, jobs, plugin pages, database tables, KV/file storage, export, and clearing. Agent entries include conversation summaries and clearing; its pages show conversation contents and memory. Confirm the target and retain needed backups before clearing data.

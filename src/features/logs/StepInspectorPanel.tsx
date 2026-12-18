@@ -1,5 +1,6 @@
 import { useState, type JSX } from 'react';
 import {
+  Activity,
   AlertOctagon,
   AlertTriangle,
   ArrowRight,
@@ -22,8 +23,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import * as Tooltip from '@radix-ui/react-tooltip';
+import { useQuery } from '@tanstack/react-query';
+import { getTraceExecutions } from '../../api/logs';
+import { ExecutionTimelinePanel } from './ExecutionTimelinePanel';
 import type { SpanSummary, TraceDetailResponse, TraceLogRecord } from '../../api/logs';
 import { useUI } from '../../i18n/UI';
+import { cn } from '../../lib/cn';
 import { formatLogLevel, formatLogTimeMobile, parseSourceLocation } from './logsFormat';
 import {
   computeDurationMs,
@@ -39,7 +44,7 @@ import {
 import { getCategoryLabel, getStatusLabel, TraceStatusIcon } from './traceIcons';
 
 export type StepLogScope = 'direct' | 'subtree' | 'all';
-export type StepInspectorTab = 'logs' | 'details';
+export type StepInspectorTab = 'logs' | 'details' | 'executions';
 
 interface StepInspectorPanelProps {
   readonly detail: TraceDetailResponse;
@@ -97,13 +102,20 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
   const receipt = extractSpanReceipt(selectedSpan?.attributes);
   const extraAttrs = extractSpanExtraAttrs(selectedSpan?.attributes);
   const isAbnormal = isAbnormalStatus(selectedSpan?.status);
-  const effectiveTab: StepInspectorTab = selectedSpan ? activeTab : 'logs';
+  const effectiveTab: StepInspectorTab = !selectedSpan && activeTab === 'details' ? 'logs' : activeTab;
+  const traceId = detail.trace.trace_id;
+  const executions = useQuery({
+    queryKey: ['trace-executions', traceId],
+    queryFn: ({ signal }) => getTraceExecutions(traceId, signal),
+    enabled: effectiveTab === 'executions',
+    gcTime: 0,
+  });
 
   return (
     <div className="trace-inspector-section">
       {/* 顶部标签栏 */}
       <div className="trace-inspector-tabbar">
-        <div className="trace-inspector-tabs-left" role="tablist">
+        <div className="trace-inspector-tabs-left min-w-0 overflow-x-auto" role="tablist">
           <button
             type="button"
             role="tab"
@@ -130,6 +142,17 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
               <span>{ui.logsTraceTabDetails}</span>
             </button>
           )}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={effectiveTab === 'executions'}
+            className={cn('trace-inspector-tab', effectiveTab === 'executions' && 'is-active')}
+            onClick={() => onTabChange('executions')}
+          >
+            <Activity size={14} aria-hidden="true" />
+            <span>{ui.executionTab}</span>
+            {!!executions.data?.length && <span className="trace-tab-count">{executions.data.length}</span>}
+          </button>
         </div>
 
         <div className="trace-inspector-tabs-right">
@@ -168,7 +191,7 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
                 </span>
               )}
             </>
-          ) : selectedSpan ? (
+          ) : effectiveTab === 'details' && selectedSpan ? (
             <span className={`trace-step-status-pill ${isAbnormal ? 'is-abnormal' : 'is-ok'}`}>
               <TraceStatusIcon status={selectedSpan.status} size={12} />
               <span>
@@ -181,8 +204,16 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
       </div>
 
       {/* 标签内容主体 */}
-      <div className="trace-inspector-body">
-        {effectiveTab === 'logs' ? (
+      <div className="trace-inspector-body" key={effectiveTab}>
+        {effectiveTab === 'executions' ? (
+          executions.error ? (
+            <div role="alert" className="text-sm text-[var(--color-danger)]">
+              {executions.error.message} <button type="button" className="underline" onClick={() => void executions.refetch()}>{ui.retry}</button>
+            </div>
+          ) : executions.isPending ? <p role="status">{ui.loading}</p> : (
+            <ExecutionTimelinePanel key={traceId} reports={executions.data} onCopyText={onCopyText} copiedValue={copiedValue} />
+          )
+        ) : effectiveTab === 'logs' ? (
           <>
             {/* 步骤速览条（仅在异常、跨组件或非单步作用域时呈现，减少正常单步的重复元信息） */}
             {selectedSpan && (isAbnormal || Boolean(selectedSpan.target) || logScope !== 'direct') && (
