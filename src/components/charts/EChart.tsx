@@ -1,4 +1,4 @@
-import { useEffect, useRef, type JSX } from 'react';
+import { useEffect, useState, useRef, type JSX } from 'react';
 import * as echarts from 'echarts/core';
 import { BarChart, LineChart, PieChart, type BarSeriesOption, type LineSeriesOption, type PieSeriesOption } from 'echarts/charts';
 import { GridComponent, MarkPointComponent, TooltipComponent, type GridComponentOption, type MarkPointComponentOption, type TooltipComponentOption } from 'echarts/components';
@@ -15,7 +15,19 @@ export interface EChartProps {
   readonly option: EChartOption;
   readonly height?: number;
   readonly className?: string;
+  readonly onBarClick?: (index: number) => void;
   readonly ariaLabel?: string;
+}
+
+/** 监听根节点 data-theme 变更并返回递增版本号，驱动 ECharts 实时同步亮/暗配色。 */
+export function useThemeVersion(): number {
+  const [ver, setVer] = useState(0);
+  useEffect(() => {
+    const observer = new MutationObserver(() => setVer(v => v + 1));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
+  return ver;
 }
 
 /** 读取当前根元素已解析的主题 CSS 变量，供 ECharts 亮暗切换实时取色。 */
@@ -53,7 +65,7 @@ export function readThemeColors(): {
  * EChart 封装按需导入的 ECharts Canvas 实例：自动响应容器尺寸变化，
  * 并在 `data-theme` 变化时重新渲染配色。
  */
-export function EChart({ option, height = 220, className, ariaLabel }: EChartProps): JSX.Element {
+export function EChart({ option, height = 220, className, ariaLabel, onBarClick }: EChartProps): JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<echarts.ECharts | null>(null);
 
@@ -80,6 +92,14 @@ export function EChart({ option, height = 220, className, ariaLabel }: EChartPro
   useEffect(() => {
     instanceRef.current?.setOption(option, { notMerge: true, lazyUpdate: true });
   }, [option]);
+
+  useEffect(() => {
+    const chart = instanceRef.current;
+    if (!chart || !onBarClick) return;
+    const select = ({ dataIndex }: { dataIndex: number }): void => onBarClick(dataIndex);
+    chart.on('click', 'series.bar', select);
+    return () => { chart.off('click', select); };
+  }, [onBarClick]);
 
   return (
     <div

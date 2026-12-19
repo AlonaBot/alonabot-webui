@@ -730,3 +730,99 @@ export async function getTraceExecutions(traceId: string, signal?: AbortSignal):
     throw error;
   }
 }
+
+export interface UsageTokenTotals {
+  input: number;
+  output: number;
+  reasoning: number;
+  cache_read: number;
+  cache_write: number;
+  input_reported: number;
+  output_reported: number;
+  reasoning_reported: number;
+  cache_read_reported: number;
+  cache_write_reported: number;
+}
+
+export interface UsageBucketMetrics {
+  requests: number;
+  succeeded: number;
+  fallbacks: number;
+  rate_limited: number;
+  cooldowns: number;
+  first_delta_samples: number;
+  duration_samples: number;
+  first_delta_ms: number | null;
+  duration_ms: number | null;
+  tokens: UsageTokenTotals;
+}
+
+export interface UsageTrendPoint extends UsageBucketMetrics {
+  from: number;
+  to: number;
+}
+
+export interface UsageModelItem extends UsageBucketMetrics {
+  provider: string;
+  model: string;
+}
+
+export interface UsageUserItem extends UsageBucketMetrics {
+  instance_id: string;
+  user_id: string;
+}
+
+export interface UsageChatItem extends UsageBucketMetrics {
+  instance_id: string;
+  chat_id: string;
+}
+
+export interface UsagePluginItem extends UsageBucketMetrics {
+  plugin_id: string;
+}
+
+export interface UsageKeyItem extends UsageBucketMetrics {
+  provider: string;
+  key_id: string;
+}
+
+export interface UsageStatisticsResponse {
+  totals: UsageBucketMetrics;
+  trend: UsageTrendPoint[];
+  models: UsageModelItem[];
+  users: UsageUserItem[];
+  chats: UsageChatItem[];
+  plugins: UsagePluginItem[];
+  keys: UsageKeyItem[];
+}
+
+export interface UsageQueryParams {
+  from: number;
+  to: number;
+  bucket: 'hour' | 'day';
+  timezone?: string;
+  instance?: string;
+  user?: string;
+  chat?: string;
+  plugin?: string;
+  provider?: string;
+  model?: string;
+}
+
+export async function getUsageStatistics(params: UsageQueryParams, signal?: AbortSignal): Promise<UsageStatisticsResponse> {
+  const query = new URLSearchParams();
+  for (const [field, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') query.set(field, String(value));
+  }
+  if (!query.has('timezone')) query.set('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const result = await request<UsageStatisticsResponse>(`/api/v2/usage?${query}`, { signal });
+  return {
+    totals: result.totals,
+    trend: result.trend ?? [],
+    models: result.models ?? [],
+    users: result.users ?? [],
+    chats: result.chats ?? [],
+    plugins: result.plugins ?? [],
+    keys: result.keys ?? [],
+  };
+}

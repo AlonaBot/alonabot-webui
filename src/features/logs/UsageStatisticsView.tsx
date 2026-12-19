@@ -1,0 +1,229 @@
+import { useQuery } from '@tanstack/react-query';
+import { ChartColumn, RefreshCw } from 'lucide-react';
+import { useState, type JSX } from 'react';
+import { getUsageStatistics, type UsageBucketMetrics, type UsageModelItem, type UsageQueryParams, type UsageStatisticsResponse } from '../../api/logs';
+import { useUI } from '../../i18n/UI';
+import { Button } from '../../ui/Button';
+import { EmptyState, LoadingRows } from '../../ui/EmptyState';
+import { Input } from '../../ui/Input';
+import { ModelDistribution, TokenTrend } from './UsageCharts';
+import { customRange, latency, localDateTime, presetRange, tokenMetric, usageRate, type Bucket, type TokenField, type UsagePreset } from './usageFormat';
+
+const panel = 'rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-surface)] p-4';
+const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
+
+function rate(count: number, requests: number): string {
+  const ratio = usageRate(count, requests);
+  return ratio === null ? '—' : percent.format(ratio);
+}
+
+function Tokens({ metrics, field }: { metrics: UsageBucketMetrics; field: TokenField }): JSX.Element {
+  const ui = useUI();
+  const { value, reported, partial } = tokenMetric(metrics, field);
+  return <span>
+    {value?.toLocaleString() ?? ui.executionUnknown}
+    {partial && <span className="block text-xs font-normal text-[var(--color-ink-muted)]">
+      {ui.usageCoverage.replace('{count}', String(reported)).replace('{total}', String(metrics.requests))}
+    </span>}
+  </span>;
+}
+
+function Summary({ totals }: { totals: UsageBucketMetrics }): JSX.Element {
+  const ui = useUI();
+  const metrics = [
+    [ui.usageRequests, totals.requests.toLocaleString()],
+    [ui.usageSuccess, rate(totals.succeeded, totals.requests)],
+    [ui.usageFallback, rate(totals.fallbacks, totals.requests)],
+    [ui.usageLimits, `${totals.rate_limited} / ${totals.cooldowns}`],
+    [ui.usageFirst, totals.first_delta_ms === null ? ui.usageNoSamples : latency(totals.first_delta_ms)],
+    [ui.usageDuration, totals.duration_ms === null ? ui.usageNoSamples : latency(totals.duration_ms)],
+  ];
+  return (
+    <dl className="grid grid-cols-2 gap-3 tabular-nums sm:grid-cols-3 xl:grid-cols-6">
+      {metrics.map(([label, value]) => <div className={panel} key={label}>
+        <dt className="text-xs text-[var(--color-ink-muted)]">{label}</dt>
+        <dd className="mt-1 text-lg font-semibold">{value}</dd>
+      </div>)}
+      {(['input', 'output'] as const).map(field => (
+        <div key={field} className="col-span-full rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-surface)] p-4 xl:col-span-3">
+          <dt className="text-xs text-[var(--color-ink-muted)]">{field === 'input' ? ui.executionInput : ui.executionOutput}</dt>
+          <dd className="mt-1 text-xl font-semibold"><Tokens metrics={totals} field={field} /></dd>
+          <dd className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
+            {field === 'input' ? <>
+              <span>{ui.usageRead} · <Tokens metrics={totals} field="cache_read" /></span>
+              <span>{ui.usageWrite} · <Tokens metrics={totals} field="cache_write" /></span>
+            </> : <span>{ui.usageReasoning} · <Tokens metrics={totals} field="reasoning" /></span>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+interface MetricRow {
+  label: string;
+  metrics: UsageBucketMetrics;
+  select?: () => void;
+}
+
+function MetricsTable({ title, rows, keys = false }: { title: string; rows: MetricRow[]; keys?: boolean }): JSX.Element {
+  const ui = useUI();
+  const columns = [title, ui.usageRequests, ui.usageSuccess, keys ? ui.usageLimits : ui.usageFallback,
+    ui.usageDuration, ...(keys ? [ui.usageFirst] : [ui.executionInput, ui.executionOutput])];
+  if (!rows.length) return <EmptyState title={ui.usageEmpty} />;
+  return (
+    <table aria-label={title} className="block w-full table-fixed text-xs tabular-nums lg:table">
+      <thead className="hidden text-[var(--color-ink-muted)] lg:table-header-group"><tr>
+        {columns.map(label => <th key={label} scope="col" className="px-2 py-3 text-right font-medium first:w-1/4 first:text-left">{label}</th>)}
+      </tr></thead>
+      <tbody className="block lg:table-row-group">
+        {rows.map(({ label, metrics: m, select }, index) => (
+          <tr key={`${index}:${label}`} className="grid grid-cols-2 gap-3 border-t border-[var(--color-line)] py-3 lg:table-row">
+            <th scope="row" className="col-span-full text-left font-medium lg:p-2">
+              {select ? <button type="button" className="cursor-pointer text-left text-[var(--color-accent-strong)] hover:underline" onClick={select}>{label}</button> : label}
+            </th>
+            {[m.requests.toLocaleString(), rate(m.succeeded, m.requests), keys ? `${m.rate_limited} / ${m.cooldowns}` : rate(m.fallbacks, m.requests),
+              latency(m.duration_ms), ...(keys ? [latency(m.first_delta_ms)] : [<Tokens key="input" metrics={m} field="input" />, <Tokens key="output" metrics={m} field="output" />])]
+              .map((value, i) => <td key={columns[i + 1]} className="lg:p-2 lg:text-right">
+                <span className="block text-[var(--color-ink-muted)] lg:hidden">{columns[i + 1]}</span>{value}
+              </td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Rankings({ data }: { data: UsageStatisticsResponse }): JSX.Element {
+  const ui = useUI();
+  const [tab, setTab] = useState<'users' | 'chats' | 'plugins' | 'keys'>('users');
+  const titles = { users: ui.usageUsers, chats: ui.usageChats, plugins: ui.usagePlugins, keys: ui.usageKeys };
+  const rows = data[tab].map(metrics => {
+    let label: string;
+    if ('key_id' in metrics) label = `${metrics.provider} / ${metrics.key_id}`;
+    else if ('plugin_id' in metrics) label = metrics.plugin_id;
+    else {
+      const id = 'user_id' in metrics ? metrics.user_id : metrics.chat_id;
+      label = [metrics.instance_id, id || ui.usageBackground].filter(Boolean).join(' / ');
+    }
+    return { metrics, label };
+  }).sort((a, b) => b.metrics.requests - a.metrics.requests);
+  return <section className={panel}>
+    <div className="mb-3 flex flex-wrap gap-1">
+      {(['users', 'chats', 'plugins', 'keys'] as const).map(key => (
+        <Button key={key} size="sm" variant={tab === key ? 'soft' : 'ghost'} aria-pressed={tab === key} onClick={() => setTab(key)}>{titles[key]}</Button>
+      ))}
+    </div>
+    <MetricsTable rows={rows} title={tab === 'keys' ? ui.usageKey : titles[tab]} keys={tab === 'keys'} />
+  </section>;
+}
+
+export function UsageResults({ data, bucket, select }: {
+  data: UsageStatisticsResponse;
+  bucket: Bucket;
+  select: (model: UsageModelItem) => void;
+}): JSX.Element {
+  const ui = useUI();
+  if (!data.totals.requests) return <EmptyState icon={<ChartColumn />} title={ui.usageEmpty} description={ui.usageHint} />;
+  const models = [...data.models].sort((a, b) => b.requests - a.requests);
+  return <>
+    <Summary totals={data.totals} />
+    <section className={panel}>
+      <div className="grid gap-5 xl:grid-cols-[3fr_2fr]">
+        <div className="min-w-0">
+          {data.trend.length ? <TokenTrend points={data.trend} bucket={bucket} /> : <EmptyState title={ui.usageEmpty} />}
+          <p className="text-xs text-[var(--color-ink-muted)]">{ui.usageParts}</p>
+        </div>
+        <div className="min-w-0">
+          <h3 className="mb-3 text-sm font-semibold">{ui.usageModels} · {ui.usageRequests}</h3>
+          {models.length > 0 && <ModelDistribution models={models} select={select} />}
+        </div>
+      </div>
+      <div className="mt-4">
+        <MetricsTable title={ui.usageModels} rows={models.map(metrics => ({
+          label: `${metrics.provider} / ${metrics.model}`, metrics, select: () => select(metrics),
+        }))} />
+      </div>
+    </section>
+    <Rankings data={data} />
+  </>;
+}
+
+const filterFields = ['plugin', 'provider', 'model', 'instance', 'user', 'chat'] as const;
+type Filters = Pick<UsageQueryParams, typeof filterFields[number]>;
+
+export function UsageStatisticsView(): JSX.Element {
+  const ui = useUI();
+  const [preset, setPreset] = useState<UsagePreset>('today');
+  const [start, setStart] = useState(() => localDateTime(presetRange('today').from));
+  const [end, setEnd] = useState(() => localDateTime(Date.now()));
+  const [granularity, setGranularity] = useState<Bucket>();
+  const [filters, setFilters] = useState<Filters>({});
+  const [draft, setDraft] = useState<Filters>({});
+  function apply(next: Filters): void {
+    setFilters(next);
+    setDraft(next);
+  }
+  const range = preset === 'custom' ? customRange(start, end, granularity) : presetRange(preset);
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const query = useQuery({
+    queryKey: ['usage-statistics', preset, preset === 'custom' ? range : range?.from, timezone, filters],
+    enabled: range !== null,
+    queryFn: ({ signal }) => {
+      if (!range) throw new Error(ui.usageInvalid);
+      return getUsageStatistics({ ...(preset === 'custom' ? range : presetRange(preset)), timezone, ...filters }, signal);
+    },
+  });
+  const { data } = query;
+  const labels = { plugin: ui.usagePlugin, provider: ui.modelProvider, model: ui.sectionModel,
+    instance: ui.usageInstance, user: ui.usageUser, chat: ui.usageChat };
+  const suggestions = {
+    plugin: data?.plugins.map(row => row.plugin_id), provider: data?.models.map(row => row.provider),
+    model: data?.models.map(row => row.model), instance: [...(data?.users ?? []), ...(data?.chats ?? [])].map(row => row.instance_id),
+    user: data?.users.map(row => row.user_id), chat: data?.chats.map(row => row.chat_id),
+  };
+  const presets = { today: ui.usageToday, week: ui.usageWeek, custom: ui.usageCustom };
+  return (
+    <div className="min-h-0 space-y-3 overflow-y-auto pb-4 text-[var(--color-ink)] [overflow-wrap:anywhere]">
+      <section className={panel}>
+        <div className="flex flex-wrap items-center gap-1">
+          {(['today', 'week', 'custom'] as const).map(key => (
+            <Button key={key} size="sm" variant={preset === key ? 'soft' : 'ghost'} aria-pressed={preset === key}
+              onClick={() => setPreset(key)}>{presets[key]}</Button>
+          ))}
+          <span className="ml-auto px-2 text-xs text-[var(--color-ink-muted)]">{timezone}</span>
+          <Button size="sm" icon={<RefreshCw size={14} />} disabled={!range || query.isFetching} onClick={() => void query.refetch()}>{ui.refresh}</Button>
+        </div>
+        {preset === 'custom' && <div className="mt-3 flex flex-wrap items-end gap-2 text-xs">
+          <label className="min-w-0">{ui.usageFrom}<Input type="datetime-local" value={start} onChange={e => { setStart(e.target.value); setGranularity(undefined); }} /></label>
+          <label className="min-w-0">{ui.usageTo}<Input type="datetime-local" value={end} onChange={e => { setEnd(e.target.value); setGranularity(undefined); }} /></label>
+          {(['hour', 'day'] as const).map(unit => <Button key={unit} size="sm" variant={range?.bucket === unit ? 'soft' : 'ghost'}
+            aria-pressed={range?.bucket === unit} onClick={() => setGranularity(unit)}>{unit === 'hour' ? ui.usageHour : ui.usageDay}</Button>)}
+          {!range && <p role="alert" className="text-[var(--color-danger)]">{ui.usageInvalid}</p>}
+        </div>}
+        <form className="mt-3 grid grid-cols-2 items-end gap-2 sm:grid-cols-3 xl:grid-cols-6"
+          onSubmit={event => {
+            event.preventDefault();
+            apply(draft);
+          }}>
+          {filterFields.map(field => <label key={field} className="min-w-0 text-xs text-[var(--color-ink-muted)]">
+            {labels[field]}
+            <Input className="mt-1" size="sm" name={field} type="search" list={`usage-${field}`} value={draft[field] ?? ''}
+              onChange={event => setDraft({ ...draft, [field]: event.target.value })} />
+            <datalist id={`usage-${field}`}>
+              {Array.from(new Set(suggestions[field])).filter(Boolean).map(value => <option key={value} value={value} />)}
+            </datalist>
+          </label>)}
+          <div className="col-span-full flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => apply({})}>{ui.usageClear}</Button>
+            <Button type="submit" size="sm" variant="primary">{ui.usageFilter}</Button>
+          </div>
+        </form>
+      </section>
+      {range && (query.isError ? <EmptyState tone="error" title={ui.usageError} description={query.error.message}
+        action={<Button onClick={() => void query.refetch()}>{ui.retry}</Button>} />
+        : data ? <UsageResults data={data} bucket={range.bucket} select={({ provider, model }) => apply({ ...filters, provider, model })} />
+          : <LoadingRows height={110} />)}
+    </div>
+  );
+}

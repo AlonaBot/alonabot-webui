@@ -3025,6 +3025,16 @@
   }
 
   @media (max-width: 860px) {
+    .logs-mode-btn {
+      height: auto;
+      min-height: 28px;
+      padding: 3px 6px;
+    }
+
+    .logs-mode-btn svg {
+      display: none;
+    }
+
     .logs-toolbar-center {
       flex: 1;
       min-width: 0;

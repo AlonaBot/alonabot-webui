@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useContext, type JSX } from 'react';
 import {
+  ChartColumn,
   Radio,
   Trash2,
   Search,
@@ -50,6 +51,8 @@ import { loadLogsViewMode, saveLogsViewMode, type LogsViewMode } from './traceFo
 import { LogFilterPopover } from './LogFilterPopover';
 import { DiagnosticsDialog } from './DiagnosticsDialog';
 import { LogsSkeleton } from './LogsSkeleton';
+import { cn } from '../../lib/cn';
+import { UsageStatisticsView } from './UsageStatisticsView';
 import { TraceWorkbench } from './TraceWorkbench';
 import { Tooltip as Hint } from '../../ui/Tooltip';
 import { Button } from '../../ui/Button';
@@ -65,9 +68,11 @@ export function LogsPage(): JSX.Element {
     const param = new URLSearchParams(window.location.search).get('trace');
     return param && /^[0-9a-fA-F]{32}$/.test(param) ? param.toLowerCase() : null;
   });
-  const [viewMode, setViewMode] = useState<LogsViewMode>(() => (
-    initialTraceParam ? 'trace' : loadLogsViewMode()
-  ));
+  const [viewMode, setViewMode] = useState<LogsViewMode>(() => {
+    if (initialTraceParam) return 'trace';
+    const saved = loadLogsViewMode();
+    return saved === 'usage' && new URLSearchParams(window.location.search).get('source') ? 'console' : saved;
+  });
   const [traceUnavailable, setTraceUnavailable] = useState(false);
   const [traceFallbackNotice, setTraceFallbackNotice] = useState<string | null>(null);
   const [traceCounts, setTraceCounts] = useState<TraceQueryCounts | null>(null);
@@ -82,7 +87,7 @@ export function LogsPage(): JSX.Element {
 
   const handleTraceUnavailable = useCallback((): void => {
     setTraceUnavailable(true);
-    setViewMode('console');
+    setViewMode(current => current === 'trace' ? 'console' : current);
     setTraceFallbackNotice(ui.logsTraceDisabledFallback);
   }, [ui.logsTraceDisabledFallback]);
 
@@ -300,6 +305,7 @@ export function LogsPage(): JSX.Element {
 
   // 7. 注册全局搜索操作
   useEffect(() => {
+    if (viewMode === 'usage') return;
     const searchItems: SearchItem[] = [
       {
         id: 'logs-reconnect',
@@ -340,7 +346,7 @@ export function LogsPage(): JSX.Element {
       },
     ];
     return register(searchItems.filter(item => filter.date === 'today' || item.id !== 'logs-toggle-live'));
-  }, [register, ui, isLive, filter.date]);
+  }, [register, ui, isLive, filter.date, viewMode]);
 
   // 8. 清空记录操作
   const handleClearLogs = () => {
@@ -402,37 +408,58 @@ export function LogsPage(): JSX.Element {
           ? ui.logsDisconnected
           : ui.logsLivePaused;
 
+  const modes = (
+    <div className="logs-mode-segmented" role="group" aria-label={ui.logsViewMode}>
+      <button
+        type="button"
+        aria-pressed={viewMode === 'console'}
+        className={cn('logs-mode-btn', viewMode === 'console' && 'is-active')}
+        onClick={() => handleSelectViewMode('console')}
+      >
+        <Terminal size={14} aria-hidden="true" />
+        <span>{ui.logsModeConsole}</span>
+      </button>
+      <Hint content={traceUnavailable ? ui.logsTraceDisabledTip : ui.logsModeTrace}>
+        <button
+          type="button"
+          aria-pressed={viewMode === 'trace'}
+          disabled={traceUnavailable}
+          className={cn('logs-mode-btn', viewMode === 'trace' && 'is-active')}
+          onClick={() => handleSelectViewMode('trace')}
+        >
+          <GitBranch size={14} aria-hidden="true" />
+          <span>{ui.logsModeTrace}</span>
+        </button>
+      </Hint>
+      <button
+        type="button"
+        aria-pressed={viewMode === 'usage'}
+        className={cn('logs-mode-btn', viewMode === 'usage' && 'is-active')}
+        onClick={() => handleSelectViewMode('usage')}
+      >
+        <ChartColumn size={14} aria-hidden="true" />
+        <span>{ui.logsModeUsage}</span>
+      </button>
+    </div>
+  );
+
+  if (viewMode === 'usage') {
+    return (
+      <div className="logs-page">
+        <div className="logs-toolbar">
+          <div className="logs-toolbar-left">{modes}</div>
+        </div>
+        <UsageStatisticsView />
+      </div>
+    );
+  }
+
   return (
     <div className="logs-page">
       {/* 桌面端与移动端工具栏 */}
       <div className="logs-toolbar">
         <div className="logs-toolbar-left">
-          {/* 模式切换分段器：[终端日志 | 调用视图] */}
-          <div className="logs-mode-segmented" role="tablist" aria-label={ui.logsViewMode}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'console'}
-              className={`logs-mode-btn ${viewMode === 'console' ? 'is-active' : ''}`}
-              onClick={() => handleSelectViewMode('console')}
-            >
-              <Terminal size={14} aria-hidden="true" />
-              <span>{ui.logsModeConsole}</span>
-            </button>
-            <Hint content={traceUnavailable ? ui.logsTraceDisabledTip : ui.logsModeTrace}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === 'trace'}
-                disabled={traceUnavailable}
-                className={`logs-mode-btn ${viewMode === 'trace' ? 'is-active' : ''}`}
-                onClick={() => handleSelectViewMode('trace')}
-              >
-                <GitBranch size={14} aria-hidden="true" />
-                <span>{ui.logsModeTrace}</span>
-              </button>
-            </Hint>
-          </div>
+          {modes}
 
           {/* 筛选弹层 */}
           <LogFilterPopover
