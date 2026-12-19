@@ -5,6 +5,7 @@ import type { ConfigDiagnostics } from './config';
 const renderSettingsPath = '/api/v2/core/render';
 
 export interface RenderSettings {
+  enabled: boolean;
   endpoint: string;
   token: { $secret_set: boolean };
 }
@@ -13,8 +14,37 @@ export function getRenderSettings(): Promise<RenderSettings> {
   return request<RenderSettings>(renderSettingsPath);
 }
 
-export async function setRenderSettings(value: { endpoint?: string; token?: string | null }): Promise<void> {
+export async function setRenderSettings(value: { enabled?: boolean; endpoint?: string; token?: string | null }): Promise<void> {
   await request<void>(renderSettingsPath, jsonBody(value, 'PUT'));
+}
+
+interface RenderFailure {
+  error_stage?: 'config' | 'connect' | 'health' | 'capability' | 'request' | 'auth' | 'input' | 'render' | 'response';
+  error?: string;
+}
+
+interface RenderStatus extends RenderFailure {
+  status: 'ready' | 'disabled' | 'unconfigured' | 'restricted_unsupported' | 'unavailable';
+  enabled: boolean;
+  endpoint: string;
+  configured: boolean;
+  service?: {
+    version: string;
+    capabilities: string[] | null;
+    engines: Record<string, { state: string; concurrency: number; error?: string }> | null;
+  };
+}
+
+export type RenderTestResult =
+  | ({ ok: false } & RenderFailure)
+  | { ok: true; image: { media_type: string; data_base64: string; width: number; height: number }; duration_ms?: number; engine?: string };
+
+export function getRenderStatus(): Promise<RenderStatus> {
+  return request<RenderStatus>(`${renderSettingsPath}/status`);
+}
+
+export function testRender(): Promise<RenderTestResult> {
+  return request<RenderTestResult>(`${renderSettingsPath}/test`, jsonBody({}));
 }
 
 export type CoreInfo = {

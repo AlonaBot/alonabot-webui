@@ -22,7 +22,7 @@ In **Conversations**, clear a topic from its own history row. Clearing the paren
 
 To clean up a Profile’s access list, select the entries and choose **Remove selected**. The WebUI saves the remaining entries together, so you can remove obsolete instances or bring a migrated list within Core’s limit in one operation.
 
-In **System settings → System → Render service**, enter the HTTP(S) address reachable from your plugin processes. Clear the address to disable rendering. The token field shows whether a token is set. Leave it blank to keep the saved token, enter a replacement, or select **Clear token** and **Save** to remove it. The changes apply to the next render.
+In **System settings → System → Render service**, enable the service, enter an HTTP(S) address reachable from Core and plugin processes, and save. Switching the service off retains the address and token. The token field shows whether a token is set. Leave it blank to keep the saved token, enter a replacement, or select **Clear token** and **Save** to remove it. The changes apply to the next render. The health check only reports service capabilities. After saving, select **Test render** to verify restricted rendering with the saved credentials and preview the image.
 
 Filter the plugin store by category and tags. When editing command prefixes or reply preferences in **Platform & Messages**, use the save bar to save or discard the draft.
 
