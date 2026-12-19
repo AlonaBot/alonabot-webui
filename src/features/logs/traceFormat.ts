@@ -14,7 +14,7 @@ import type {
 import type { Package } from '../../api/packages';
 import type { LogFilterState, LogLevelKey } from './logsFormat';
 
-export type LogsViewMode = 'console' | 'trace';
+export type LogsViewMode = 'console' | 'trace' | 'usage';
 export type TraceEntryCategory = 'agent' | 'command' | 'event' | 'logs_only';
 export type TraceEntryFilter = 'all' | 'agent' | 'command' | 'event';
 
@@ -49,7 +49,7 @@ const ALL_LEVEL_KEYS: readonly LogLevelKey[] = ['critical', 'error', 'warning', 
 export function loadLogsViewMode(storage?: Pick<Storage, 'getItem'> | null): LogsViewMode {
   try {
     const raw = (storage ?? globalThis.localStorage)?.getItem(VIEW_MODE_STORAGE_KEY);
-    if (raw === 'console' || raw === 'trace') return raw;
+    if (raw === 'console' || raw === 'trace' || raw === 'usage') return raw;
   } catch {
     // 忽略受限存储环境错误，回退默认值。
   }

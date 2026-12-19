@@ -1,19 +1,8 @@
-import { useEffect, useMemo, useState, type JSX } from 'react';
-import { EChart, readThemeColors, type EChartOption } from '../../components/charts/EChart';
+import { useMemo, type JSX } from 'react';
+import { EChart, readThemeColors, useThemeVersion, type EChartOption } from '../../components/charts/EChart';
 
 export type Series = { label: string; values: readonly number[]; color: string };
 export type Marker = { index: number; label: string };
-
-/** 监听根节点 data-theme 变更并返回递增版本号，驱动 ECharts 实时同步亮/暗配色。 */
-function useThemeVersion(): number {
-  const [ver, setVer] = useState(0);
-  useEffect(() => {
-    const observer = new MutationObserver(() => setVer(v => v + 1));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => observer.disconnect();
-  }, []);
-  return ver;
-}
 
 function resolveCSSColor(color: string): string {
   const match = /^var\((--[^)]+)\)$/.exec(color.trim());
