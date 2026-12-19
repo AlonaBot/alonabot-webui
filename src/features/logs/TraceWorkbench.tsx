@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import {
-  Activity,
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
@@ -782,7 +781,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     setReloadNonce(n => n + 1);
   };
 
-  const detailTrace = detail?.trace ?? null;
+  const detailTrace = detail && detail.trace.trace_id === selectedTraceId ? detail.trace : null;
   const detailErrCount = (detailTrace?.logs_by_level?.error ?? 0) + (detailTrace?.logs_by_level?.critical ?? 0);
   const detailWarnCount = detailTrace?.logs_by_level?.warn ?? 0;
   const detailDurationMs = detailTrace
@@ -960,12 +959,12 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
               <span>{ui.logsReconnect}</span>
             </button>
           </div>
-        ) : detailLoading && !detail ? (
+        ) : !detail || !detailTrace ? (
           <div className="trace-detail-empty">
             <Loader2 size={18} className="animate-spin text-[var(--color-accent)]" aria-hidden="true" />
             <p>{ui.logsTraceLoadingDetail}</p>
           </div>
-        ) : detail && detailTrace ? (
+        ) : (
           <>
             {/* 顶部 Trace 摘要头（带类别细光带与微光底，强化 Alona 视觉辨识度） */}
             <div className={`trace-detail-header ${detailEntryKind ? `is-kind-${detailEntryKind}` : ''}`}>
@@ -1106,11 +1105,6 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
               copiedValue={copiedValue}
             />
           </>
-        ) : (
-          <div className="trace-detail-empty">
-            <Activity size={20} className="text-[var(--color-ink-muted)]/60" aria-hidden="true" />
-            <p>{ui.logsTraceSelectPrompt}</p>
-          </div>
         )}
       </div>
       )}

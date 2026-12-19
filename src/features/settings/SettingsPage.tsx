@@ -40,6 +40,7 @@ import { Switch } from '../../ui/Switch';
 import { TabBar } from '../../ui/Tabs';
 import { toast } from '../../ui/toast';
 import { CoreLifecycleSection } from './CoreLifecycleSection';
+import { ExecutionSettingsSection } from './ExecutionSettingsSection';
 
 const storeMirrorKey = 'alonabot.webui.storeMirror';
 const custom = '\u0000custom';
@@ -472,6 +473,7 @@ export function SettingsPage(): JSX.Element {
               />
             ) : !messageContent.error && <Skeleton width={44} height={24} />}
           </Row>
+          <ExecutionSettingsSection />
           <Row title={ui.coreDefaultLocale} description={ui.coreDefaultLocaleDesc}>
             {(() => {
               const currentLocale = coreLocale.data?.default_locale ?? '';

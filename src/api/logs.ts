@@ -1,5 +1,5 @@
 // 日志级别、日志读取与诊断包。
-import { request } from './client';
+import { AdminAPIError, request } from './client';
 
 export type GlobalLogLevel = 'debug' | 'info' | 'warn' | 'error' | 'critical';
 
@@ -646,4 +646,87 @@ export function subscribeTraceStream(handlers: TraceStreamHandlers): () => void 
     cancelled = true;
     abortController.abort();
   };
+}
+
+export interface ExecutionSettings {
+  capture_context: boolean;
+  capture_response: boolean;
+  capture_tools: boolean;
+  execution_max_age_days: number;
+  body_max_age_days: number;
+  preview_max_age_days: number;
+}
+
+export type ExecutionSettingsPatch = Partial<ExecutionSettings>;
+
+const executionSettingsPath = '/api/v2/logs/execution-settings';
+
+export function getExecutionSettings(): Promise<ExecutionSettings> {
+  return request<ExecutionSettings>(executionSettingsPath);
+}
+
+export function updateExecutionSettings(patch: ExecutionSettingsPatch): Promise<ExecutionSettings> {
+  return request<ExecutionSettings>(executionSettingsPath, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+}
+
+export interface ExecutionAttempt {
+  target_provider: string;
+  target_model: string;
+  provider: string;
+  model: string;
+  key_id?: string;
+  cooldown_ms?: number | null;
+  first_delta_ms?: number | null;
+  http_status?: number;
+  rate_limited: boolean;
+  fallback_reason?: string;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+  reasoning_tokens?: number | null;
+  cache_read_tokens?: number | null;
+  cache_write_tokens?: number | null;
+}
+
+export interface ExecutionBody {
+  context?: string;
+  request?: string;
+  response?: string;
+  reasoning?: string;
+  candidate?: string;
+  confirmed?: string;
+  arguments?: string;
+  result?: string;
+  delivery?: string;
+  error?: string;
+}
+
+export interface ExecutionReport {
+  id: string;
+  run_id: string;
+  turn_id?: string;
+  stage: string;
+  name?: string;
+  status: string;
+  error_code?: string;
+  started_at_ms: number;
+  duration_ms: number;
+  attempt?: ExecutionAttempt;
+  body?: ExecutionBody;
+  preview?: string;
+}
+
+export async function getTraceExecutions(traceId: string, signal?: AbortSignal): Promise<ExecutionReport[]> {
+  try {
+    const reports = await request<ExecutionReport[] | null>(
+      `/api/v2/traces/${encodeURIComponent(traceId)}/executions`, { signal },
+    );
+    return reports ?? [];
+  } catch (error) {
+    if (error instanceof AdminAPIError && error.status === 404) return [];
+    throw error;
+  }
 }
