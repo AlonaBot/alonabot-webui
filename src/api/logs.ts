@@ -826,3 +826,73 @@ export async function getUsageStatistics(params: UsageQueryParams, signal?: Abor
     keys: result.keys ?? [],
   };
 }
+
+interface ExecutionSource {
+  readonly trace_id: string;
+  readonly started_at_ms: number;
+  readonly plugin_id: string;
+  readonly profile_id: string;
+  readonly instance_id: string;
+  readonly chat_id: string;
+  readonly user_id: string;
+}
+
+export interface LiveTask extends ExecutionSource {
+  readonly run_id: string;
+  readonly turn_id: string;
+  readonly status: 'running' | 'queued';
+  readonly stage: string;
+  readonly target_provider: string;
+  readonly target_model: string;
+  readonly model: string;
+  readonly updated_at_ms: number;
+  readonly queue_position: number;
+  readonly summary: string;
+}
+
+export interface PendingConfirmation extends ExecutionSource {
+  readonly id: string;
+  readonly tool_name: string;
+  readonly detail: string;
+}
+
+export interface LiveTasksResponse {
+  readonly agent_online: boolean;
+  readonly tasks: readonly LiveTask[];
+  readonly confirmations: readonly PendingConfirmation[];
+}
+
+interface ExecutionResult {
+  readonly operator: string;
+  readonly handled_at_ms: number;
+  readonly status: string;
+}
+
+export interface CancelTaskResponse extends ExecutionResult {
+  readonly run_id: string;
+  readonly detail: string;
+}
+
+export interface ConfirmationDecisionResponse extends ExecutionResult {
+  readonly id: string;
+  readonly decision: 'allow' | 'deny';
+}
+
+export async function getLiveTasks(signal?: AbortSignal): Promise<LiveTasksResponse> {
+  const result = await request<LiveTasksResponse>('/api/v2/execution/tasks', { signal });
+  return { ...result, tasks: result.tasks ?? [], confirmations: result.confirmations ?? [] };
+}
+
+export function cancelLiveTask(runId: string): Promise<CancelTaskResponse> {
+  return request(`/api/v2/execution/tasks/${encodeURIComponent(runId)}/cancel`, { method: 'POST' });
+}
+
+export function decideConfirmation(id: string, decision: ConfirmationDecisionResponse['decision']): Promise<ConfirmationDecisionResponse> {
+  return request(`/api/v2/execution/confirmations/${encodeURIComponent(id)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision }),
+  });
+}
+
+export function isConfirmationGone(error: unknown): boolean {
+  return error instanceof AdminAPIError && error.status === 409 && error.code === 'CONFIRMATION_GONE';
+}

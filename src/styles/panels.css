@@ -960,6 +960,7 @@
   /* ── 调用视图（Trace View）工具栏扩展与双栏工作台 ── */
   .logs-mode-segmented {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     padding: 3px;
     border-radius: 12px;
