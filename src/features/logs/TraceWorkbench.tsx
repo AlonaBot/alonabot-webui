@@ -135,6 +135,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
 
   const isAtTopRef = useRef(true);
   const resumeCursorRef = useRef<string | null>(null);
+  const pendingTrace = useRef(initialTraceId);
   const selectedRef = useRef<SelectedStreamEntry | null>(null);
 
   // 3. 选中项、快捷分类、分屏拖拽比例与右侧收缩态
@@ -292,9 +293,10 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
         }
         setListLoading(false);
 
-        // 若带 URL 初始 trace_id，直接选中并打开
-        if (initialTraceId) {
-          setSelected({ kind: 'trace', traceId: initialTraceId });
+        // 初始定位只消费一次，避免清除参数时重新查询并选中首行。
+        if (pendingTrace.current) {
+          setSelected({ kind: 'trace', traceId: pendingTrace.current });
+          pendingTrace.current = null;
           setMobileDetailOpen(true);
           onConsumeInitialTraceId();
           return;
@@ -343,7 +345,6 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     querySpec,
     pageCursor,
     reloadNonce,
-    initialTraceId,
     onConsumeInitialTraceId,
     onCountsChange,
     onTraceUnavailable,

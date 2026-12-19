@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useContext, type JSX } from 'react';
 import {
   ChartColumn,
+  ListChecks,
   Radio,
   Trash2,
   Search,
@@ -47,11 +48,13 @@ import {
   parseLogFilter,
   LogStreamMerger,
 } from './logsFormat';
-import { loadLogsViewMode, saveLogsViewMode, type LogsViewMode } from './traceFormat';
+import { normalizeTraceId, loadLogsViewMode, saveLogsViewMode, type LogsViewMode } from './traceFormat';
 import { LogFilterPopover } from './LogFilterPopover';
 import { DiagnosticsDialog } from './DiagnosticsDialog';
 import { LogsSkeleton } from './LogsSkeleton';
 import { cn } from '../../lib/cn';
+import { LiveTasksView } from './LiveTasksView';
+import type { LiveOperation } from './liveTasksFormat';
 import { UsageStatisticsView } from './UsageStatisticsView';
 import { TraceWorkbench } from './TraceWorkbench';
 import { Tooltip as Hint } from '../../ui/Tooltip';
@@ -66,13 +69,14 @@ export function LogsPage(): JSX.Element {
   // 1. 视图模式（优先恢复上次偏好，URL 带 ?trace= 时强制进入调用视图）与过滤状态
   const [initialTraceParam, setInitialTraceParam] = useState<string | null>(() => {
     const param = new URLSearchParams(window.location.search).get('trace');
-    return param && /^[0-9a-fA-F]{32}$/.test(param) ? param.toLowerCase() : null;
+    return normalizeTraceId(param);
   });
   const [viewMode, setViewMode] = useState<LogsViewMode>(() => {
     if (initialTraceParam) return 'trace';
     const saved = loadLogsViewMode();
-    return saved === 'usage' && new URLSearchParams(window.location.search).get('source') ? 'console' : saved;
+    return (saved === 'usage' || saved === 'tasks') && new URLSearchParams(window.location.search).get('source') ? 'console' : saved;
   });
+  const [operations, setOperations] = useState<LiveOperation[]>([]);
   const [traceUnavailable, setTraceUnavailable] = useState(false);
   const [traceFallbackNotice, setTraceFallbackNotice] = useState<string | null>(null);
   const [traceCounts, setTraceCounts] = useState<TraceQueryCounts | null>(null);
@@ -305,7 +309,7 @@ export function LogsPage(): JSX.Element {
 
   // 7. 注册全局搜索操作
   useEffect(() => {
-    if (viewMode === 'usage') return;
+    if (viewMode === 'usage' || viewMode === 'tasks') return;
     const searchItems: SearchItem[] = [
       {
         id: 'logs-reconnect',
@@ -440,16 +444,29 @@ export function LogsPage(): JSX.Element {
         <ChartColumn size={14} aria-hidden="true" />
         <span>{ui.logsModeUsage}</span>
       </button>
+      <button type="button" aria-pressed={viewMode === 'tasks'}
+        className={cn('logs-mode-btn', viewMode === 'tasks' && 'is-active')}
+        onClick={() => handleSelectViewMode('tasks')}>
+        <ListChecks size={14} aria-hidden="true" />
+        <span>{ui.logsModeTasks}</span>
+      </button>
     </div>
   );
 
-  if (viewMode === 'usage') {
+  if (viewMode === 'usage' || viewMode === 'tasks') {
     return (
       <div className="logs-page">
         <div className="logs-toolbar">
           <div className="logs-toolbar-left">{modes}</div>
         </div>
-        <UsageStatisticsView />
+        {viewMode === 'usage' ? <UsageStatisticsView /> : <LiveTasksView
+          operations={operations}
+          onRecord={entry => setOperations(previous => [entry, ...previous])}
+          onTrace={traceUnavailable ? undefined : id => {
+            setInitialTraceParam(id);
+            handleSelectViewMode('trace');
+          }}
+        />}
       </div>
     );
   }
