@@ -40,6 +40,7 @@ const (
 type catalog struct{ client *http.Client }
 
 type storeEntry struct {
+	AdapterID   string   `json:"adapter_id,omitempty"`
 	Repo        string   `json:"repo"`
 	Role        string   `json:"role"`
 	Tags        []string `json:"tags"`

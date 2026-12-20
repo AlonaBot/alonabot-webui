@@ -1,13 +1,16 @@
 import { useState, type JSX } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AdminAPIError, isConfirmationError } from '../../api/client';
-import { changePackage, installPackage, listPackages, uninstallPackage, updatePackage, type Package } from '../../api/packages';
+import { changePackage, installPackage, listPackages, uninstallPackage, updatePackage, type InstallTarget, type Package } from '../../api/packages';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
 import { useUI } from '../../i18n/UI';
 import { packagesKey } from '../../queries/packages';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { toast } from '../../ui/toast';
+import { AdapterChoices, adapterEntries, githubPrefix, type Review } from './AdapterChoices';
+
+interface AdapterResult { target: InstallTarget; installed: boolean }
 
 export type InstallInput = { Source: string; Replace?: boolean; Build?: boolean; Ref?: string } | { archive: File; replace?: boolean };
 
@@ -33,6 +36,7 @@ export function usePackageActions(): {
   update: (pkg: Package, archive?: File) => Promise<boolean>;
   uninstall: (pkg: Package, purge: 0 | 1 | 2) => Promise<boolean>;
   busy: ReadonlySet<string>;
+  installing: boolean;
   dialogs: JSX.Element;
 } {
   const ui = useUI();
@@ -103,25 +107,78 @@ export function usePackageActions(): {
     });
   }
 
-  function install(input: InstallInput, onLog?: (log: string) => void, replace = 'archive' in input ? input.replace === true : input.Replace === true): Promise<boolean> {
+  const [review, setReview] = useState<Review | null>(null);
+  const [results, setResults] = useState<AdapterResult[]>([]);
+  const [installing, setInstalling] = useState(false);
+
+  async function install(input: InstallInput, onLog?: (log: string) => void): Promise<boolean> {
+    const key = 'archive' in input ? input.archive.name : input.Source;
+    setInstalling(true);
+    mark(key, true);
+    try {
+      let preview: Package;
+      if ('archive' in input) {
+        const form = new FormData();
+        form.append('archive', input.archive);
+        preview = await installPackage(form, onLog, true);
+      } else {
+        preview = await installPackage(input, onLog, true);
+      }
+      if (!preview.Target) throw new Error(ui.reviewAgain);
+      const hints = preview.Target.Adapters ?? [];
+      const local = hints.length ? await listPackages() : [];
+      const missing = hints.some(h => !local.some(p => p.Role === 'adapter' && p.AdapterID === h.AdapterID && !p.Uninstalled));
+      const entries = missing ? await adapterEntries() : [];
+      const selected = await new Promise<InstallTarget[] | null>(resolve => setReview({
+        pkg: preview, local, entries, complete: value => { setReview(null); resolve(value); },
+      }));
+      if (!selected || !await commit(input, preview.Target, onLog)) return false;
+      const completed: AdapterResult[] = [];
+      for (const target of selected) {
+        completed.push({ target, installed: await installAdapter(target) });
+      }
+      setResults(completed);
+      return true;
+    } catch (error) {
+      toast.error(error);
+      return false;
+    } finally {
+      mark(key, false);
+      setInstalling(false);
+    }
+  }
+
+  function installAdapter(target: InstallTarget): Promise<boolean> {
+    return commit({ Source: target.Source.slice(githubPrefix.length) }, target, undefined, false, true);
+  }
+
+  async function retry(target: InstallTarget): Promise<void> {
+    const installed = await installAdapter(target);
+    setResults(previous => previous.map(row => row.target === target ? { target, installed } : row));
+  }
+
+  function commit(input: InstallInput, expected: InstallTarget, onLog?: (log: string) => void,
+    replace = 'archive' in input ? input.replace === true : input.Replace === true, optional = false): Promise<boolean> {
     const key = 'archive' in input ? input.archive.name : input.Source;
     return withConfirm(key, async confirm => {
       let result: Package;
       if ('archive' in input) {
         const form = new FormData();
         form.append('archive', input.archive);
+        form.append('expected', JSON.stringify(expected));
         form.append('confirm', String(confirm));
         form.append('replace', String(replace));
         result = await installPackage(form);
       } else {
-        result = await installPackage({ ...input, Replace: replace, Confirm: confirm }, onLog);
+        result = await installPackage({ ...input, Expected: expected, Replace: replace, Confirm: confirm }, onLog);
       }
       toast.success(ui.packageInstalled.replace('{name}', packageName(result)).replace('{version}', result.Version));
-      if (result.Warnings?.length) setWarnings(result.Warnings);
+      const messages = result.Warnings;
+      if (messages?.length) setWarnings(previous => [...(previous ?? []), ...messages]);
     }, {
       // 同类组件已存在时 Core 返回不带 affected 的 ALREADY_EXISTS；询问后带 Replace 重发。
-      onError: error => !replace && error instanceof AdminAPIError && error.status === 409 && error.code === 'ALREADY_EXISTS'
-        ? { title: ui.replaceComponent, affected: [error.message], run: () => install(input, onLog, true) }
+      onError: error => !optional && !replace && error instanceof AdminAPIError && error.status === 409 && error.code === 'ALREADY_EXISTS'
+        ? { title: ui.replaceComponent, affected: [error.message], run: () => commit(input, expected, onLog, true) }
         : null,
     });
   }
@@ -152,17 +209,25 @@ export function usePackageActions(): {
   }
 
   const dialogs = <>
+    {review && <AdapterChoices {...review} />}
+    {results.length > 0 && <Dialog open title={ui.adapterResults} onOpenChange={open => { if (!open) setResults([]); }}
+      footer={<Button onClick={() => setResults([])}>{ui.done}</Button>}>
+      {results.map(({ target, installed }) => <div key={target.ID} className="flex items-center justify-between gap-3 py-2 text-sm">
+        <span className="break-all">{target.Source} · {target.Version} · {installed ? ui.adapterPresent : ui.adapterSkipped}</span>
+        {!installed && <Button loading={busy.has(target.Source.slice(githubPrefix.length))} onClick={() => void retry(target)}>{ui.retry}</Button>}
+      </div>)}
+    </Dialog>}
     {confirmation && <ConfirmDialog open onOpenChange={open => { if (!open) { confirmation.settle(false); setConfirmation(null); } }} title={confirmation.title}
       description={ui.confirmAffectedDesc} confirmLabel={ui.confirmContinue}
       onConfirm={() => { const { run, settle } = confirmation; setConfirmation(null); void run().then(result => settle(result !== false), () => settle(false)); }}>
       <ul className="list-disc space-y-1 rounded-xl bg-[var(--color-surface-2)] py-3 pr-4 pl-7 font-mono text-xs text-[var(--color-ink)]">{confirmation.affected.map(item => <li key={item}>{item}</li>)}</ul>
     </ConfirmDialog>}
-    {warnings && <Dialog open onOpenChange={open => { if (!open) setWarnings(null); }} title={ui.warningsTitle} size="sm"
+    {warnings && !installing && !confirmation && !results.length && <Dialog open onOpenChange={open => { if (!open) setWarnings(null); }} title={ui.warningsTitle} size="sm"
       footer={<Button variant="primary" onClick={() => setWarnings(null)}>{ui.done}</Button>}>
-      <ul className="list-disc space-y-1 rounded-xl bg-[var(--color-surface-2)] py-3 pr-4 pl-7 font-mono text-xs text-[var(--color-ink)]">{warnings.map(item => <li key={item}>{item}</li>)}</ul>
+      <ul className="list-disc space-y-1 rounded-xl bg-[var(--color-surface-2)] py-3 pr-4 pl-7 font-mono text-xs text-[var(--color-ink)]">{warnings.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul>
     </Dialog>}
     {changelog && <ChangelogDialog component={changelog.id} name={changelog.name} version={changelog.version} open automatic onClose={() => setChangelog(null)} />}
   </>;
 
-  return { toggle, restart, reload, install: (input, onLog) => install(input, onLog), update, uninstall, busy, dialogs };
+  return { toggle, restart, reload, install, installing, update, uninstall, busy, dialogs };
 }
