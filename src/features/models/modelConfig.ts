@@ -314,7 +314,3 @@ export function isGenerationConflict(error: unknown): boolean {
 export function isMissingModelRoute(error: unknown): boolean {
   return error instanceof AdminAPIError && error.status === 404 && error.description === undefined;
 }
-
-export function usageByModel(models: { model: string; input_tokens: number; output_tokens: number }[]): Map<string, number> {
-  return new Map(models.map(model => [model.model, model.input_tokens + model.output_tokens]));
-}

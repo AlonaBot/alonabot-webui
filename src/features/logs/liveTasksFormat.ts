@@ -1,13 +1,8 @@
 import type {
-  CancelTaskResponse, ConfirmationDecisionResponse, LiveTask, LiveTasksResponse, PendingConfirmation,
+  TraceSummary, LiveTask, LiveTasksResponse, PendingConfirmation,
 } from '../../api/logs';
 import type { useUI } from '../../i18n/UI';
 import { formatDurationMs, normalizeTraceId } from './traceFormat';
-
-export interface LiveOperation {
-  readonly target: string;
-  readonly result: CancelTaskResponse | ConfirmationDecisionResponse;
-}
 
 export function liveStage(stage: string, ui: ReturnType<typeof useUI>): string {
   switch (stage) {
@@ -18,7 +13,7 @@ export function liveStage(stage: string, ui: ReturnType<typeof useUI>): string {
     case 'waiting_confirmation': return ui.liveWaitingConfirmation;
     case 'streaming': return ui.liveStreaming;
     case 'finishing': return ui.liveFinishing;
-    default: return stage;
+    default: return ui.executionUnknown;
   }
 }
 
@@ -27,7 +22,7 @@ export function liveResult(status: string, ui: ReturnType<typeof useUI>): string
     case 'allowed': return ui.liveAllowed;
     case 'denied': return ui.liveDenied;
     case 'canceled': return ui.liveCanceled;
-    default: return status;
+    default: return ui.executionUncertain;
   }
 }
 
@@ -41,23 +36,31 @@ export interface LiveCall {
   readonly confirmations: PendingConfirmation[];
 }
 
-/** liveCalls 按 trace_id 归组，没有有效 trace_id 的条目只在「进行中」面板显示。 */
-export function liveCalls(data: LiveTasksResponse | undefined): ReadonlyMap<string, LiveCall> {
-  const calls = new Map<string, LiveCall>();
-  const callFor = (id: string): LiveCall | undefined => {
-    const traceId = normalizeTraceId(id);
-    if (!traceId) return undefined;
-    const call = calls.get(traceId) ?? { tasks: [], confirmations: [] };
-    calls.set(traceId, call);
-    return call;
-  };
-  for (const task of data?.tasks ?? []) callFor(task.trace_id)?.tasks.push(task);
-  for (const request of data?.confirmations ?? []) callFor(request.trace_id)?.confirmations.push(request);
-  return calls;
+export interface CallRow {
+  id: string;
+  trace?: TraceSummary;
+  live?: LiveCall;
+}
+
+/** callRows 优先展示实时任务。缺少追踪编号时各自保留操作身份。 */
+export function callRows(data: LiveTasksResponse | undefined, traces: TraceSummary[]): CallRow[] {
+  const rows = new Map<string, CallRow>();
+  function pending(id: string): LiveCall {
+    const live = rows.get(id)?.live ?? { tasks: [], confirmations: [] };
+    rows.set(id, { id, live });
+    return live;
+  }
+  for (const task of data?.tasks ?? []) pending(normalizeTraceId(task.trace_id) ?? 'task:' + task.run_id).tasks.push(task);
+  for (const request of data?.confirmations ?? []) pending(normalizeTraceId(request.trace_id) ?? 'confirmation:' + request.id).confirmations.push(request);
+  for (const trace of traces) {
+    const id = trace.trace_id.toLowerCase();
+    rows.set(id, { ...rows.get(id), id, trace });
+  }
+  return [...rows.values()];
 }
 
 /** liveCallPhase 返回一条调用最需要处理的阶段：待确认优先，其次运行，最后排队。 */
-export function liveCallPhase({ tasks, confirmations }: LiveCall): 'confirming' | 'running' | 'queued' {
-  if (confirmations.length > 0 || tasks.some(task => task.stage === 'waiting_confirmation')) return 'confirming';
+export function liveCallPhase({ tasks, confirmations }: LiveCall): 'waiting_confirmation' | 'running' | 'queued' {
+  if (confirmations.length > 0 || tasks.some(task => task.stage === 'waiting_confirmation')) return 'waiting_confirmation';
   return tasks.some(task => task.status === 'running') ? 'running' : 'queued';
 }

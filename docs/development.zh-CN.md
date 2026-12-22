@@ -83,3 +83,9 @@ Core 管理请求从 `/api/v1/` 迁到 `/api/v2/`，认证继续使用 `/api/aut
 现有 GORM 依赖使用 `go.mod` 固定的上游正式版本。
 
 官方网页搜索插件在「配置文件 → AI」提供便捷配置入口，与插件配置页共用配置。默认配置管理提供商连接和 secret Key 列表，其他配置文件覆盖启用、提供商、引用和重试次数。单字段 secret 列表在编辑前一次二次认证读取原始路径的旧值，再整体提交；配置冲突清理该列表的明文编辑状态，保留其他草稿字段。
+
+## 调用视图与模型用量
+
+`TraceWorkbench` 向 `/api/v2/logs/query` 发送 `view=trace&root_category=event&root_category=command`，在分页前筛选。Agent 筛选保留两种入口，限定 Agent 来源，并默认传 `contains_category=continuation`。手选步骤类别会替换该参数。Agent 图标始终要求来源为 Agent 且包含 `continuation`。仅异常按 `error` 和 `critical` 查询。指定调用通过 `?trace=` 独立加载。列表每页 10 条，标题取自 `/api/v2/traces/{id}/executions` 中的用户消息。实时任务直接读取 `/api/v2/execution/tasks`，按有效追踪编号与历史调用合并。只有「全部」和「Agent」置顶实时项，其他入口按实时确认请求数显示提示。确认仅归入同一运行中唯一包含其时间区间的工具。Agent 与 Core 的确认编号各自生成。将 `admin` 审计的 `allowed`、`denied` 分别与 `succeeded`、`denied` 配对，处理时刻须在确认开始后或同时，距确认结束最多 1 秒，按差值从小到大一对一匹配。工具按 `executed`、`failed`、`skipped`、`unknown` 计数，后两项结合所属确认细分为已拒绝、已取消或确认超时。
+
+模型管理入口由 Agent 的模型能力接口判断。模型页统计和总览、模型列表的今日用量读取 `/api/v2/usage`。今日查询使用 `presetRange('today')`，按 `model` 配置名汇总。`plugin` 指调用方插件，今日查询省略它以包含 Agent 自身对话。`models/usageFormat.ts` 统一计算缓存命中率，按上报缓存读取的请求或模型行合计读取量和输入量后相除。

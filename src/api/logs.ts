@@ -341,10 +341,6 @@ export interface TracePageMeta extends TraceSnapshotMeta {
   next_cursor: string | null;
 }
 
-export type TraceQueryRow =
-  | { trace: TraceSummary; log?: undefined }
-  | { log: TraceLogRecord; trace?: undefined };
-
 export interface TraceQueryCounts {
   logs: number;
   traces: number;
@@ -352,8 +348,8 @@ export interface TraceQueryCounts {
 }
 
 export interface TraceQueryResponse extends TracePageMeta {
-  view: 'trace' | 'raw';
-  rows: TraceQueryRow[];
+  view: 'trace';
+  rows: { trace: TraceSummary }[];
   counts?: TraceQueryCounts;
 }
 
@@ -385,7 +381,7 @@ export interface TraceLogsPageResponse extends TracePageMeta {
 }
 
 export interface TraceLogQueryParams {
-  view?: 'trace' | 'raw';
+  view?: 'trace';
   from?: string;
   to?: string;
   date?: string;
@@ -395,7 +391,7 @@ export interface TraceLogQueryParams {
   q?: string;
   traceId?: string;
   spanId?: string;
-  rootCategory?: string;
+  rootCategory?: string[];
   containsCategory?: string;
   limit?: number;
   cursor?: string;
@@ -429,7 +425,7 @@ export function buildTraceLogQueryString(params: TraceLogQueryParams): string {
   if (params.q && params.q.trim()) search.set('q', params.q.trim());
   if (params.traceId) search.set('trace_id', params.traceId);
   if (params.spanId) search.set('span_id', params.spanId);
-  if (params.rootCategory) search.set('root_category', params.rootCategory);
+  for (const category of params.rootCategory ?? []) search.append('root_category', category);
   if (params.containsCategory) search.set('contains_category', params.containsCategory);
   if (typeof params.limit === 'number' && params.limit > 0) {
     search.set('limit', String(params.limit));
@@ -439,7 +435,7 @@ export function buildTraceLogQueryString(params: TraceLogQueryParams): string {
   return encoded ? `?${encoded}` : '';
 }
 
-/** 查询双视图日志列表及首屏统计计数。 */
+/** 查询调用列表及首屏统计计数。 */
 export async function queryTraceLogs(
   params: TraceLogQueryParams = {},
   signal?: AbortSignal,
@@ -521,9 +517,7 @@ export interface TraceStreamStatusPayload {
 export interface TraceStreamHandlers {
   cursor?: string;
   onReady?: (payload: TraceStreamStatusPayload, cursor?: string) => void;
-  onLog?: (record: TraceLogRecord, cursor?: string) => void;
   onTrace?: (trace: TraceSummary, cursor?: string) => void;
-  onSpan?: (span: SpanSummary, cursor?: string) => void;
   onCapture?: (payload: TraceStreamStatusPayload, cursor?: string) => void;
   onReset?: (reason: string) => void;
   onError: (error: Error) => void;
@@ -561,14 +555,8 @@ export function parseAndDispatchTraceSSEEvent(
     case 'ready':
       handlers.onReady?.(parsed as TraceStreamStatusPayload, eventId);
       return false;
-    case 'log':
-      handlers.onLog?.(parsed as TraceLogRecord, eventId);
-      return false;
     case 'trace':
       handlers.onTrace?.(parsed as TraceSummary, eventId);
-      return false;
-    case 'span':
-      handlers.onSpan?.(parsed as SpanSummary, eventId);
       return false;
     case 'capture':
       handlers.onCapture?.(parsed as TraceStreamStatusPayload, eventId);

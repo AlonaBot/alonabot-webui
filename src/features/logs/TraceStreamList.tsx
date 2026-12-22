@@ -1,444 +1,139 @@
-import type { CSSProperties, JSX, ReactNode, UIEvent } from 'react';
-import {
-  Activity,
-  AlertCircle,
-  AlertTriangle,
-  Bot,
-  ChevronLeft,
-  ChevronRight,
-  FileText,
-  Layers,
-  MessageSquare,
-  PanelRightOpen,
-  RefreshCw,
-  Terminal,
-} from 'lucide-react';
-import type { CaptureStatus, TraceLogRecord, TraceQueryRow, TraceSummary } from '../../api/logs';
+import { AlertCircle, AlertTriangle, ChevronRight, FileText, Layers } from 'lucide-react';
+import type { JSX } from 'react';
+import type { SpanSummary } from '../../api/logs';
 import type { Package } from '../../api/packages';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
-import { liveCallPhase, type LiveCall } from './liveTasksFormat';
-import { formatLogLevel } from './logsFormat';
-import {
-  computeDurationMs,
-  formatCompactClock,
-  formatDurationMs,
-  formatFriendlySource,
-  isAbnormalStatus,
-  matchesEntryFilter,
-  resolveTraceEntryCategory,
-  type TraceEntryFilter,
-} from './traceFormat';
-import { CategoryIcon, getCategoryClass, getCategoryLabel, TraceStatusIcon } from './traceIcons';
-
-export type SelectedStreamEntry =
-  | { kind: 'trace'; traceId: string }
-  | { kind: 'log'; record: TraceLogRecord };
+import { Paged } from './DetailBlocks';
+import { executionStatus, reasonText, showStep, stepStatus, stepTitle, unconfirmedStatuses, type ExecutionStep } from './executionFormat';
+import { liveCallPhase, liveDuration, type CallRow } from './liveTasksFormat';
+import { computeDurationMs, formatCompactClock, formatDurationMs, formatFriendlySource, resolveTraceEntryCategory, ROOT_BUCKET, type SpanTree } from './traceFormat';
+import { CategoryIcon, callTitle, getCategoryClass, getCategoryLabel, isNormalStatus, spanTitle, statusClass, getStatusLabel } from './traceIcons';
 
 interface TraceStreamListProps {
-  readonly rows: TraceQueryRow[];
-  readonly packages: Package[];
-  readonly showStandalone: boolean;
-  readonly agentPackageIds: ReadonlySet<string>;
-  readonly entryFilter: TraceEntryFilter;
-  readonly onEntryFilterChange: (filter: TraceEntryFilter) => void;
-  readonly rightCollapsed: boolean;
-  readonly onExpandRight: () => void;
-  readonly paneStyle?: CSSProperties;
-  readonly selected: SelectedStreamEntry | null;
-  readonly onSelectTrace: (trace: TraceSummary) => void;
-  readonly onSelectStandalone: (record: TraceLogRecord) => void;
-  readonly loading: boolean;
-  readonly error: string | null;
-  readonly onRetry: () => void;
-  readonly capture: CaptureStatus | null;
-  readonly pendingUpdates: number;
-  readonly onRefreshUpdates: () => void;
-  readonly prevCursor: string | null;
-  readonly nextCursor: string | null;
-  readonly onLoadPage: (cursor: string) => void;
-  readonly onScrollChange: (atTop: boolean) => void;
-  readonly totalTracesCount: number;
-  readonly totalStandaloneCount: number;
-  readonly hasFilterActive: boolean;
-  /** 列表头部的全局入口，追踪未启用时仍显示。 */
-  readonly actions: ReactNode;
-  readonly liveCalls: ReadonlyMap<string, LiveCall>;
-  readonly traceUnavailable: boolean;
+  rows: CallRow[];
+  packages: Package[];
+  /** 各次 Agent 调用的用户消息，尚未读到的不在其中。 */
+  messages: ReadonlyMap<string, string>;
+  now: number;
+  selected: string | null;
+  expanded: boolean;
+  activeStep: string | null;
+  steps: ExecutionStep[];
+  spanTree: SpanTree;
+  onCall: (id: string) => void;
+  onStep: (id: string) => void;
 }
 
-export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
-  const {
-    rows,
-    packages,
-    showStandalone,
-    agentPackageIds,
-    entryFilter,
-    onEntryFilterChange,
-    rightCollapsed,
-    onExpandRight,
-    paneStyle,
-    selected,
-    onSelectTrace,
-    onSelectStandalone,
-    loading,
-    error,
-    onRetry,
-    capture,
-    pendingUpdates,
-    onRefreshUpdates,
-    prevCursor,
-    nextCursor,
-    onLoadPage,
-    onScrollChange,
-    totalTracesCount,
-    totalStandaloneCount,
-    hasFilterActive,
-    actions,
-    liveCalls,
-    traceUnavailable,
-  } = props;
+/** StepNode 是调用列表中的一个步骤，children 是由它引出的步骤。 */
+interface StepNode {
+  id: string;
+  category: string;
+  name: string;
+  /** 需要标出的异常状态。 */
+  notice?: string;
+  noticeClass?: string;
+  duration: string;
+  reason?: string;
+  children: StepNode[];
+}
+
+const stepPageSize = 10;
+
+function StepTree({ nodes, activeStep, onStep }: { nodes: StepNode[]; activeStep: string | null; onStep: (id: string) => void }): JSX.Element {
+  return <Paged items={nodes} size={stepPageSize}>{page => <ul>{page.map(node => <li key={node.id}
+    className="relative pl-4 before:absolute before:top-0 before:left-0 before:h-full before:w-px before:bg-[var(--color-line)] last:before:h-4 after:absolute after:top-4 after:left-0 after:h-px after:w-3 after:bg-[var(--color-line)]">
+    <button type="button" aria-pressed={activeStep === node.id} onClick={() => onStep(node.id)}
+      className="grid w-full cursor-pointer grid-cols-[auto_1fr_auto_auto] items-center gap-x-2 gap-y-1 rounded-lg px-2 py-2 text-left hover:bg-[var(--color-surface-2)] aria-pressed:bg-[var(--color-accent-soft)] aria-pressed:text-[var(--color-accent-strong)]">
+      <CategoryIcon category={node.category} size={14} /><span className="min-w-0">{node.name}</span>
+      <span className={node.noticeClass}>{node.notice}</span><span className="tabular-nums text-[var(--color-ink-muted)]">{node.duration}</span>
+      {node.reason && <span className="col-span-3 col-start-2 text-[var(--color-warning-ink)]">{node.reason}</span>}
+    </button>
+    {node.children.length > 0 && <div className="pl-3.5"><StepTree nodes={node.children} activeStep={activeStep} onStep={onStep} /></div>}
+  </li>)}</ul>}</Paged>;
+}
+
+export function TraceStreamList({ rows, packages, messages, now, selected, expanded, activeStep, steps, spanTree, onCall, onStep }: TraceStreamListProps): JSX.Element {
   const ui = useUI();
-  const phaseLabels = { confirming: ui.livePending, running: ui.liveRunning, queued: ui.liveQueued };
+  const agents = new Set(packages.filter(pkg => pkg.Role === 'agent').map(pkg => pkg.ID));
 
-  const kindCounts = rows.reduce(
-    (acc, row) => {
-      if (!row.trace) return acc;
-      const category = resolveTraceEntryCategory(row.trace, agentPackageIds);
-      if (category === 'agent') acc.agent += 1;
-      else if (category === 'command') acc.command += 1;
-      else if (category === 'event') acc.event += 1;
-      return acc;
-    },
-    { agent: 0, command: 0, event: 0 },
-  );
+  function executionNode(step: ExecutionStep): StepNode {
+    const { id, stage, attempt, duration_ms, error_code } = step.report;
+    const status = stepStatus(step);
+    return { id, category: stage, name: stepTitle(step, ui), duration: formatDurationMs(duration_ms), children: [],
+      notice: isNormalStatus(status) ? undefined : executionStatus(status, ui), noticeClass: statusClass(status),
+      reason: [attempt?.fallback_reason && `${ui.executionFallback} · ${reasonText(attempt.fallback_reason, ui)}`,
+        error_code && !unconfirmedStatuses.has(status) && reasonText(error_code, ui)].filter(Boolean).join(' · ') };
+  }
+  function spanNode(span: SpanSummary): StepNode {
+    return { id: 'span:' + span.span_id, category: span.category, name: spanTitle(span, ui, packages),
+      duration: formatDurationMs(computeDurationMs(span.started_at, span.ended_at)), children: (spanTree[span.span_id] ?? []).map(spanNode),
+      notice: isNormalStatus(span.status) ? undefined : getStatusLabel(span.status, span.reason, false, ui), noticeClass: statusClass(span.status),
+      reason: span.error_code ?? span.reason ?? undefined };
+  }
+  // 工具和发送由之前最近一次模型请求引出，归到它下面。
+  const runs = new Map<string, StepNode[]>();
+  let model: StepNode | undefined;
+  let modelRun: string | undefined;
+  for (const step of steps) {
+    if (!showStep(step)) continue;
+    const { run_id, stage } = step.report;
+    const node = executionNode(step);
+    const group = runs.get(run_id) ?? [];
+    runs.set(run_id, group);
+    if (stage !== 'model' && model && modelRun === run_id && ['tool', 'confirmation', 'delivery'].includes(stage)) model.children.push(node);
+    else group.push(node);
+    if (stage === 'model') [model, modelRun] = [node, run_id];
+  }
 
-  const visibleRows = rows.filter(row => {
-    if (!showStandalone && !row.trace) return false;
-    return matchesEntryFilter(row, entryFilter, agentPackageIds);
-  });
-
-  const handleScroll = (event: UIEvent<HTMLDivElement>): void => {
-    onScrollChange(event.currentTarget.scrollTop <= 12);
-  };
-
-  return (
-    <div className="alona-trace-stream-pane" style={paneStyle}>
-      {/* 单行合并顶栏：快捷分类（全部/Agent/命令/事件）+ 极简统计/展开详情 */}
-      <div className="alona-trace-stream-header">
-        <div className="alona-trace-quick-bar" role="tablist" aria-label={ui.logsTraceRootCategory}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={entryFilter === 'all'}
-            className={`alona-trace-quick-pill ${entryFilter === 'all' ? 'alona-is-active' : ''}`}
-            onClick={() => onEntryFilterChange('all')}
-          >
-            <span>{ui.logsTraceQuickAll}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={entryFilter === 'agent'}
-            className={`alona-trace-quick-pill alona-is-agent ${entryFilter === 'agent' ? 'alona-is-active' : ''}`}
-            onClick={() => onEntryFilterChange('agent')}
-          >
-            <Bot size={12} aria-hidden="true" />
-            <span>{ui.logsCatAgent}</span>
-            {kindCounts.agent > 0 && <span className="alona-trace-quick-count">{kindCounts.agent}</span>}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={entryFilter === 'command'}
-            className={`alona-trace-quick-pill alona-is-command ${entryFilter === 'command' ? 'alona-is-active' : ''}`}
-            onClick={() => onEntryFilterChange('command')}
-          >
-            <Terminal size={12} aria-hidden="true" />
-            <span>{ui.logsCatCommand}</span>
-            {kindCounts.command > 0 && <span className="alona-trace-quick-count">{kindCounts.command}</span>}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={entryFilter === 'event'}
-            className={`alona-trace-quick-pill alona-is-event ${entryFilter === 'event' ? 'alona-is-active' : ''}`}
-            onClick={() => onEntryFilterChange('event')}
-          >
-            <MessageSquare size={12} aria-hidden="true" />
-            <span>{ui.logsCatEvent}</span>
-            {kindCounts.event > 0 && <span className="alona-trace-quick-count">{kindCounts.event}</span>}
-          </button>
-        </div>
-
-        <div className="alona-trace-pane-subbar-right">
-          {rightCollapsed ? (
-            <button
-              type="button"
-              className="alona-trace-pane-expand-btn"
-              onClick={onExpandRight}
-              title={ui.logsTraceExpandDetail}
-              aria-label={ui.logsTraceExpandDetail}
-            >
-              <PanelRightOpen size={13} aria-hidden="true" />
-              <span>{ui.logsTraceExpandDetail}</span>
-            </button>
-          ) : (
-            <span
-              className="alona-trace-pane-subbar-compact"
-              title={`${ui.logsTraceCountTraces.replace('{count}', String(totalTracesCount))} · ${ui.logsTraceCountStandalone.replace('{count}', String(totalStandaloneCount))}`}
-            >
-              {totalTracesCount}/{totalStandaloneCount}
+  return <ul aria-label={ui.logsTraceStreamTitle} className="space-y-2 p-3 text-xs [overflow-wrap:anywhere]">
+    {rows.map(({ id, trace, live }) => {
+      const source = live?.tasks[0] ?? live?.confirmations[0];
+      const category = live ? 'agent' : trace && resolveTraceEntryCategory(trace, agents);
+      const phase = live && liveCallPhase(live);
+      const start = source ? new Date(source.started_at_ms).toISOString() : trace?.started_at;
+      const errors = (trace?.logs_by_level.error ?? 0) + (trace?.logs_by_level.critical ?? 0);
+      const warnings = trace?.logs_by_level.warn ?? 0;
+      const open = selected === id && expanded;
+      const title = messages.get(id) || callTitle(category, trace?.title, ui);
+      const stages = [...new Set(trace?.categories)].filter(name => name !== trace?.root_category && name !== 'continuation');
+      const pending: StepNode[] = (live?.confirmations ?? []).map(request => ({ id: 'pending:' + request.id, category: 'confirmation', name: request.tool_name,
+        notice: ui.livePending, noticeClass: statusClass('waiting_confirmation'), duration: liveDuration(request.started_at_ms, now), children: [] }));
+      const groups = runs.size ? [...runs] : [['', steps.length || live ? [] : (spanTree[ROOT_BUCKET] ?? []).map(spanNode)] as const];
+      return <li key={id} className={cn('rounded-xl border bg-[var(--color-surface)]', selected === id ? 'border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))] shadow-[var(--shadow-card)]' : 'border-[var(--color-line)]')}>
+        <button type="button" className="flex w-full cursor-pointer items-start gap-2 rounded-xl px-3 py-2.5 text-left hover:bg-[var(--color-surface-2)]" aria-expanded={open} onClick={() => onCall(id)}>
+          <ChevronRight size={14} aria-hidden="true" className={cn('mt-1 shrink-0 text-[var(--color-ink-muted)] transition-transform', open && 'rotate-90')} />
+          <span className={cn('alona-trace-cat-icon-badge', getCategoryClass(category))}><CategoryIcon category={category} size={13} /></span>
+          <span className="@container min-w-0 flex-1 space-y-1.5">
+            <span className="flex items-center gap-2">
+              <strong className="min-w-0 flex-1 truncate text-sm font-medium" title={title}>{title}</strong>
+              {(phase || (trace && (errors > 0 || !isNormalStatus(trace.status)))) && <span className={cn('shrink-0', statusClass(phase ?? trace?.status))}>
+                {phase ? executionStatus(phase, ui) : trace && getStatusLabel(trace.status, null, errors > 0, ui)}
+              </span>}
+              <span className="shrink-0 tabular-nums text-[var(--color-ink-muted)]">{start && formatCompactClock(start)}</span>
             </span>
-          )}
-        </div>
-      </div>
-
-      <div className="flex flex-none flex-wrap items-center gap-2 border-b border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1.5">
-        {actions}
-      </div>
-
-      {/* 采集状态提示条（仅异常/追赶/停写时展示） */}
-      {capture && (capture.index === 'catching_up' || capture.write === 'stopped' || capture.has_gaps) && (
-        <div className="alona-trace-capture-banner" role="status">
-          <AlertTriangle size={13} className="shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            {capture.write === 'stopped'
-              ? ui.logsTraceWriteStopped
-              : capture.index === 'catching_up'
-                ? ui.logsTraceCatchingUp
-                : ui.logsTraceHasGaps}
+            <span className="flex items-center gap-2 text-[11px] text-[var(--color-ink-muted)]">
+              <span className={cn('shrink-0 rounded px-1.5 py-0.5 font-medium', getCategoryClass(category))}>{getCategoryLabel(category, ui)}</span>
+              {trace && category !== 'agent' && <span className="min-w-0 truncate" title={trace.source}>{formatFriendlySource(trace.source, packages)}</span>}
+              {stages.length > 0 && <span className="hidden shrink-0 items-center gap-1.5 @[290px]:flex" title={stages.map(name => getCategoryLabel(name, ui)).join(' · ')}>
+                {stages.map(name => <CategoryIcon key={name} category={name} size={11} />)}</span>}
+              {trace && <span className="ml-auto flex shrink-0 items-center gap-2 tabular-nums">
+                {errors > 0 && <span className="flex items-center gap-0.5 text-[var(--color-danger)]" title="ERROR"><AlertCircle size={11} aria-hidden="true" />{errors}</span>}
+                {warnings > 0 && <span className="flex items-center gap-0.5 text-[var(--color-warning-ink)]" title="WARNING"><AlertTriangle size={11} aria-hidden="true" />{warnings}</span>}
+                <span className="flex items-center gap-0.5" title={ui.logsTraceStepsCount.replace('{count}', String(trace.span_count))}><Layers size={11} aria-hidden="true" />{trace.span_count}</span>
+                <span className="flex items-center gap-0.5" title={ui.logsTraceLogsCount.replace('{count}', String(trace.log_count))}><FileText size={11} aria-hidden="true" />{trace.log_count}</span>
+                <span>{formatDurationMs(computeDurationMs(trace.started_at, trace.ended_at, live ? now : null))}</span>
+              </span>}
+            </span>
           </span>
-        </div>
-      )}
-
-      {/* 待刷新实时更新提示条 */}
-      {pendingUpdates > 0 && (
-        <button
-          type="button"
-          className="alona-trace-new-updates-banner"
-          onClick={onRefreshUpdates}
-        >
-          <RefreshCw size={12} aria-hidden="true" />
-          <span>{ui.logsTraceNewUpdates.replace('{count}', String(pendingUpdates))}</span>
         </button>
-      )}
-
-      {/* 列表主体 */}
-      <div className="alona-trace-stream-scroll" onScroll={handleScroll}>
-        {traceUnavailable ? (
-          <div className="alona-trace-empty-state" role="status">
-            <Activity size={18} className="text-[var(--color-ink-muted)]" aria-hidden="true" />
-            <p className="max-w-sm text-center text-xs text-[var(--color-ink-muted)]">{ui.logsTraceDisabled}</p>
-          </div>
-        ) : error ? (
-          <div className="alona-trace-empty-state">
-            <AlertCircle size={18} className="text-[var(--color-danger)]" aria-hidden="true" />
-            <p className="text-center text-xs text-[var(--color-ink-muted)]">{error}</p>
-            <button type="button" className="alona-trace-inline-action" onClick={onRetry}>
-              <RefreshCw size={12} aria-hidden="true" />
-              <span>{ui.logsReconnect}</span>
-            </button>
-          </div>
-        ) : loading && visibleRows.length === 0 ? (
-          <div className="alona-trace-skeleton-list" aria-busy="true">
-            {[0, 1, 2, 3, 4, 5].map(idx => (
-              <div key={idx} className="alona-trace-skeleton-row">
-                <div className="alona-trace-skeleton-bar w-3/4" />
-                <div className="alona-trace-skeleton-bar w-1/2" />
-              </div>
-            ))}
-          </div>
-        ) : visibleRows.length === 0 ? (
-          <div className="alona-trace-empty-state">
-            <Activity size={18} className="text-[var(--color-ink-muted)]" aria-hidden="true" />
-            <p className="text-center text-xs text-[var(--color-ink-muted)]">
-              {hasFilterActive ? ui.logsTraceNoMatching : ui.logsTraceEmpty}
-            </p>
-            {!showStandalone && rows.length > 0 && (
-              <p className="text-center text-[11px] text-[var(--color-ink-muted)]/80">
-                {ui.logsTraceShowStandaloneHint}
-              </p>
-            )}
-          </div>
-        ) : (
-          <div className="alona-trace-stream-items" role="listbox" aria-label={ui.logsTraceStreamTitle}>
-            {visibleRows.map((row) => {
-              if (row.trace) {
-                const trace = row.trace;
-                const isSelected = selected?.kind === 'trace' && selected.traceId === trace.trace_id;
-                const errCount = (trace.logs_by_level?.error ?? 0) + (trace.logs_by_level?.critical ?? 0);
-                const warnCount = trace.logs_by_level?.warn ?? 0;
-                const durationMs = computeDurationMs(trace.started_at, trace.ended_at);
-                const isRunning = trace.status === 'running';
-                const liveCall = liveCalls.get(trace.trace_id);
-                const livePhase = liveCall && liveCallPhase(liveCall);
-                const durationText = isRunning && durationMs === null
-                  ? ui.logsStatusRunning
-                  : formatDurationMs(durationMs);
-                const isAbnormal = isAbnormalStatus(trace.status) || errCount > 0;
-                const entryCategory = resolveTraceEntryCategory(trace, agentPackageIds);
-                const entryBadgeCategory = entryCategory === 'logs_only' ? null : entryCategory;
-                // 去重并剔除已由入口徽标表达的根类别，收束为一条安静的链路微轨
-                const pipelineCats = Array.from(new Set(trace.categories))
-                  .filter(cat => cat !== trace.root_category)
-                  .slice(0, 5);
-                const friendlySource = formatFriendlySource(trace.source, packages);
-
-                return (
-                  <button
-                    key={`trace:${trace.trace_id}`}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    className={`alona-trace-list-row alona-is-kind-${entryCategory} ${isSelected ? 'alona-is-selected' : ''}`}
-                    onClick={() => onSelectTrace(trace)}
-                  >
-                    <div className="alona-trace-list-row-top">
-                      <span
-                        className={`alona-trace-cat-icon-badge ${getCategoryClass(entryBadgeCategory)}`}
-                        title={getCategoryLabel(entryBadgeCategory, ui)}
-                        aria-label={getCategoryLabel(entryBadgeCategory, ui)}
-                      >
-                        <CategoryIcon category={entryBadgeCategory} size={13} />
-                      </span>
-                      <span className="alona-trace-list-title" title={trace.title || trace.trace_id}>
-                        {trace.title || trace.trace_id}
-                      </span>
-                      <span className="alona-trace-list-timing">
-                        {livePhase && (
-                          <span className={cn('alona-trace-running-pill', livePhase === 'confirming' && 'bg-[var(--color-warning-soft)] text-[var(--color-warning-ink)]')}>
-                            {phaseLabels[livePhase]}
-                          </span>
-                        )}
-                        {isRunning && durationMs === null ? (
-                          !livePhase && <span className="alona-trace-running-pill">{durationText}</span>
-                        ) : (
-                          <span
-                            className={`alona-trace-list-dur ${
-                              isRunning ? 'alona-is-running' : isAbnormal ? 'alona-is-slow' : ''
-                            }`}
-                          >
-                            {durationText}
-                          </span>
-                        )}
-                        <span className="alona-trace-list-clock">{formatCompactClock(trace.started_at)}</span>
-                      </span>
-                    </div>
-
-                    <div className="alona-trace-list-row-bottom">
-                      <div className="alona-trace-list-meta-left">
-                        <TraceStatusIcon
-                          status={trace.status}
-                          hasErrors={errCount > 0}
-                          hasWarnings={warnCount > 0}
-                          size={13}
-                        />
-                        <span className="alona-trace-source-chip" title={trace.source}>
-                          <span className="truncate">{friendlySource}</span>
-                        </span>
-                        {pipelineCats.length > 0 && (
-                          <span
-                            className="alona-trace-pipeline-rail"
-                            title={pipelineCats.map(cat => getCategoryLabel(cat, ui)).join(' → ')}
-                          >
-                            {pipelineCats.map(cat => (
-                              <span
-                                key={cat}
-                                className={`alona-trace-pipeline-node ${getCategoryClass(cat)}`}
-                                title={getCategoryLabel(cat, ui)}
-                              >
-                                <CategoryIcon category={cat} size={10} />
-                              </span>
-                            ))}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="alona-trace-list-meta-right">
-                        <span className="alona-trace-meta-stat" title={ui.logsTraceStepsCount.replace('{count}', String(trace.span_count))}>
-                          <Layers size={11} aria-hidden="true" />
-                          <span>{trace.span_count}</span>
-                        </span>
-                        <span className="alona-trace-meta-stat" title={ui.logsTraceLogsCount.replace('{count}', String(trace.log_count))}>
-                          <FileText size={11} aria-hidden="true" />
-                          <span>{trace.log_count}</span>
-                        </span>
-                        {errCount > 0 && (
-                          <span className="alona-trace-badge-err">
-                            <AlertCircle size={10} aria-hidden="true" />
-                            <span>{errCount}</span>
-                          </span>
-                        )}
-                        {warnCount > 0 && (
-                          <span className="alona-trace-badge-warn">
-                            <AlertTriangle size={10} aria-hidden="true" />
-                            <span>{warnCount}</span>
-                          </span>
-                        )}
-                        {(trace.partial_expired || trace.incomplete) && (
-                          <span
-                            className="alona-trace-badge-flag"
-                            title={trace.incomplete ? ui.logsTraceIncomplete : ui.logsTracePartialExpired}
-                          >
-                            <AlertTriangle size={10} aria-hidden="true" />
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
-                );
-              }
-
-              const record = row.log;
-              const isSelected = selected?.kind === 'log' && selected.record.record_id === record.record_id;
-              const levelInfo = formatLogLevel(record.level);
-              const friendlyLogSource = formatFriendlySource(record.source, packages);
-
-              return (
-                <button
-                  key={`log:${record.record_id}`}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  className={`alona-trace-standalone-row ${levelInfo.colorClass} ${isSelected ? 'alona-is-selected' : ''}`}
-                  onClick={() => onSelectStandalone(record)}
-                >
-                  <Terminal size={12} className="alona-trace-standalone-icon" aria-hidden="true" />
-                  <span className="alona-trace-standalone-time">{formatCompactClock(record.time)}</span>
-                  <span className={`alona-trace-standalone-dot ${levelInfo.colorClass}`} aria-hidden="true" />
-                  <span className="alona-trace-standalone-src" title={record.source}>{friendlyLogSource}</span>
-                  <span className="alona-trace-standalone-msg" title={record.message}>{record.message}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* 底部游标分页栏 */}
-      {(prevCursor || nextCursor) && (
-        <div className="alona-trace-pagination-bar">
-          <button
-            type="button"
-            className="alona-trace-page-btn"
-            disabled={!prevCursor || loading}
-            onClick={() => prevCursor && onLoadPage(prevCursor)}
-          >
-            <ChevronLeft size={13} aria-hidden="true" />
-            <span>{ui.logsTraceLoadPrev}</span>
-          </button>
-          <button
-            type="button"
-            className="alona-trace-page-btn"
-            disabled={!nextCursor || loading}
-            onClick={() => nextCursor && onLoadPage(nextCursor)}
-          >
-            <span>{ui.logsTraceLoadMore}</span>
-            <ChevronRight size={13} aria-hidden="true" />
-          </button>
-        </div>
-      )}
-    </div>
-  );
+        {open && <div className="pr-2 pb-2 pl-[46px]">
+          {groups.map(([run, nodes], index) => <section key={run}>
+            {groups.length > 1 && <h4 className="py-2 text-[var(--color-ink-muted)]">{ui.executionRunId} · {run}</h4>}
+            <StepTree nodes={index === groups.length - 1 ? [...nodes, ...pending] : nodes} activeStep={activeStep} onStep={onStep} />
+          </section>)}
+        </div>}
+      </li>;
+    })}
+  </ul>;
 }

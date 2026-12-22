@@ -1,24 +1,21 @@
 import type { JSX } from 'react';
 import {
-  AlertTriangle,
   Anchor,
-  Ban,
   Bot,
-  CheckCircle2,
   Clock,
   CornerDownRight,
   Cpu,
   History,
-  Loader2,
   MessageSquare,
   Send,
-  ShieldBan,
+  ShieldCheck,
   Terminal,
-  Unplug,
   Wrench,
-  XCircle,
 } from 'lucide-react';
+import type { SpanSummary } from '../../api/logs';
+import type { Package } from '../../api/packages';
 import type { useUI } from '../../i18n/UI';
+import { formatFriendlySource } from './traceFormat';
 
 type UIMessages = ReturnType<typeof useUI>;
 
@@ -75,7 +72,7 @@ export function getCategoryClass(category: string | null | undefined, isError = 
   }
 }
 
-/** 渲染 8 类步骤与历史分组的线性图标。 */
+/** 渲染调用与执行阶段图标。 */
 export function CategoryIcon(props: { category: string | null | undefined; size?: number }): JSX.Element {
   const { category, size = 12 } = props;
   switch (category) {
@@ -87,12 +84,19 @@ export function CategoryIcon(props: { category: string | null | undefined; size?
       return <Terminal size={size} aria-hidden="true" />;
     case 'hook':
       return <Anchor size={size} aria-hidden="true" />;
+    case 'model':
     case 'service':
       return <Cpu size={size} aria-hidden="true" />;
     case 'tool':
       return <Wrench size={size} aria-hidden="true" />;
+    case 'delivery':
     case 'send':
       return <Send size={size} aria-hidden="true" />;
+    case 'context':
+      return <MessageSquare size={size} aria-hidden="true" />;
+    case 'confirmation':
+      return <ShieldCheck size={size} aria-hidden="true" />;
+    case 'queue':
     case 'wait':
       return <Clock size={size} aria-hidden="true" />;
     case 'continuation':
@@ -102,36 +106,28 @@ export function CategoryIcon(props: { category: string | null | undefined; size?
   }
 }
 
-/** 返回调用状态对应的语义图标。 */
-export function TraceStatusIcon(props: {
-  status: string | null | undefined;
-  hasErrors?: boolean;
-  hasWarnings?: boolean;
-  size?: number;
-}): JSX.Element {
-  const { status, hasErrors, hasWarnings, size = 15 } = props;
-  if (status === 'running') {
-    return <Loader2 size={size} className="alona-trace-status-icon alona-is-running animate-spin" aria-hidden="true" />;
-  }
-  if (status === 'failed') {
-    return <XCircle size={size} className="alona-trace-status-icon alona-is-failed" aria-hidden="true" />;
-  }
-  if (status === 'denied') {
-    return <ShieldBan size={size} className="alona-trace-status-icon alona-is-denied" aria-hidden="true" />;
-  }
-  if (status === 'canceled') {
-    return <Ban size={size} className="alona-trace-status-icon alona-is-canceled" aria-hidden="true" />;
-  }
-  if (status === 'interrupted') {
-    return <Unplug size={size} className="alona-trace-status-icon alona-is-interrupted" aria-hidden="true" />;
-  }
-  if (hasErrors || hasWarnings) {
-    return <AlertTriangle size={size} className="alona-trace-status-icon alona-is-warning" aria-hidden="true" />;
-  }
-  if (status === 'succeeded') {
-    return <CheckCircle2 size={size} className="alona-trace-status-icon alona-is-succeeded" aria-hidden="true" />;
-  }
-  return <History size={size} className="alona-trace-status-icon alona-is-muted" aria-hidden="true" />;
+export function callTitle(category: string | undefined, title: string | undefined, ui: UIMessages): string {
+  if (category === 'agent') return ui.agentConversation;
+  if (!title) return getCategoryLabel(category, ui);
+  if (category === 'command') return '/' + title.replace(/^(?:cmd\.)?\/?/, '');
+  return title === 'message.created' ? ui.receivedMessage : title;
+}
+
+export function statusClass(status?: string | null): string {
+  if (status === 'failed' || status === 'denied') return 'text-[var(--color-danger)]';
+  if (status === 'waiting_confirmation' || status === 'unknown' || status === 'expired') return 'text-[var(--color-warning-ink)]';
+  return 'text-[var(--color-ink-muted)]';
+}
+
+/** spanTitle 返回步骤的显示名称，处理步骤显示负责处理的组件。 */
+export function spanTitle(span: SpanSummary, ui: UIMessages, packages?: Package[]): string {
+  if (span.operation === 'handler.run') return formatFriendlySource(span.source, packages);
+  return span.category === 'send' ? ui.logsCatSend : callTitle(span.category, span.name || span.operation, ui);
+}
+
+/** isNormalStatus 判断状态是否为正常结束，界面只标出其他状态。 */
+export function isNormalStatus(status?: string | null): boolean {
+  return status === 'succeeded' || status === 'executed';
 }
 
 /** 返回状态的本地化标签。 */
@@ -162,8 +158,8 @@ export function getStatusLabel(
 
 /** 返回瀑布条对应的语义色类名。 */
 export function getWaterfallBarClass(category: string, status: string): string {
-  if (status === 'failed') return 'alona-trace-bar-failed';
-  if (status === 'denied' || status === 'interrupted') return 'alona-trace-bar-warning';
+  if (status === 'failed' || status === 'denied') return 'alona-trace-bar-failed';
+  if (status === 'interrupted') return 'alona-trace-bar-warning';
   if (status === 'canceled') return 'alona-trace-bar-canceled';
   switch (category) {
     case 'event':
