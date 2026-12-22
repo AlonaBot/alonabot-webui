@@ -5,7 +5,7 @@ const ARC_D =
   'M 33.90 6.60 L 50.32 16.08 Q 54.95 18.75 54.95 24.10 L 54.95 43.06 L 44.56 37.06 L 44.56 26.23 Q 44.56 24.75 43.28 24.01 L 33.90 18.60 Z';
 
 /**
- * AlonaBot 矢量标识（供侧栏与移动端顶栏使用，与 src/assets/mark.svg 保持一致）。
+ * AlonaBot 矢量标识（供侧栏、顶栏、关于弹窗和登录页使用，与 src/assets/mark.svg 保持一致）。
  */
 export function BrandMark({
   size = 28,

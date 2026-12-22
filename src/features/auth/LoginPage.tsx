@@ -8,14 +8,18 @@ import { LanguageSwitch } from '../../components/LanguageSwitch';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
 import type { ThemeChoice } from '../../theme/theme';
+import { BrandMark } from '../../ui/BrandMark';
 import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 import { Tooltip } from '../../ui/Tooltip';
 import { toast } from '../../ui/toast';
-import { version } from '../../../package.json';
+import manifest from '../../../plugin.yaml?raw';
 import { NetworkBackground } from './NetworkBackground';
 import { TokenRevealDialog } from './TokenRevealDialog';
+
+// 发布版本只写在 plugin.yaml，登录前无法从 Core 读取，构建时直接带入。
+const version = manifest.match(/^version: (.+)$/m)?.[1];
 
 /**
  * 克制极简登录页：强调色正交点阵背景 + 干净居中表单卡片 + 按需展开 CLI 令牌气泡。
@@ -182,6 +186,7 @@ export function LoginPage({
         className="relative z-10 w-full max-w-[384px]"
       >
         <SpotlightCard className="alona-glass-elevated rounded-[18px] p-7">
+          <BrandMark size={56} className="mx-auto mb-3" />
           <h1 className="mb-5 text-center text-[19px] font-bold tracking-tight text-[var(--color-ink)]">
             {ui.loginHeading}
           </h1>
