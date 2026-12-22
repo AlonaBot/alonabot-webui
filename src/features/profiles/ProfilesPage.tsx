@@ -26,6 +26,7 @@ import {
   type Profile,
   type ProfilePlugin,
 } from '../../api/profiles';
+import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraftScope } from '../../components/UnsavedChanges';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
 import { navigate } from '../../shell/router';
@@ -47,9 +48,20 @@ import { ProfilePluginsSection } from './ProfilePluginsSection';
 
 /** ProfilesPage 提供桌面端 Master-Detail 与移动端下拉切换的配置文件管理工作区。 */
 export function ProfilesPage(): JSX.Element {
+  const drafts = useDraftScope();
+  return (
+    <DraftScopeProvider scope={drafts}>
+      <ProfilesWorkspace />
+    </DraftScopeProvider>
+  );
+}
+
+function ProfilesWorkspace(): JSX.Element {
   const ui = useUI();
   const reduced = useReducedMotion();
   const { register } = useContext(SearchContext);
+  const drafts = useCurrentDraftScope();
+  const guard = drafts.guard;
 
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [selectedProfileID, setSelectedProfileID] = useState(
@@ -90,7 +102,6 @@ export function ProfilesPage(): JSX.Element {
   }, []);
 
   const handleSelectProfile = useCallback((id: string) => {
-    setSelectedProfileID(id);
     setMobileMenuOpen(false);
     const url = new URL(window.location.href);
     if (id === 'default') {
@@ -98,6 +109,7 @@ export function ProfilesPage(): JSX.Element {
     } else {
       url.searchParams.set('profile', id);
     }
+    // 地址变化后由 popstate 监听切换；有未保存修改时用户可能选择留下。
     navigate(url.pathname + url.search);
   }, []);
 
@@ -148,6 +160,17 @@ export function ProfilesPage(): JSX.Element {
 
   const agentProfilePlugin = profilePlugins.find(p => p.plugin_id === agentPackage?.ID);
 
+  const openCreateDialog = useCallback(
+    () =>
+      guard(() => {
+        setDialogName('');
+        setDialogColor('teal');
+        setDialogError(null);
+        setCreateDialogOpen(true);
+      }),
+    [guard],
+  );
+
   useEffect(() => {
     return register([
       ...profiles.map(p => ({
@@ -162,22 +185,10 @@ export function ProfilesPage(): JSX.Element {
         title: ui.newProfile,
         section: ui.profiles,
         keywords: ['new', 'create', 'profile'],
-        run: () => {
-          setDialogName('');
-          setDialogColor('teal');
-          setDialogError(null);
-          setCreateDialogOpen(true);
-        },
+        run: openCreateDialog,
       },
     ]);
-  }, [profiles, register, ui, handleSelectProfile]);
-
-  const openCreateDialog = (): void => {
-    setDialogName('');
-    setDialogColor('teal');
-    setDialogError(null);
-    setCreateDialogOpen(true);
-  };
+  }, [profiles, register, ui, handleSelectProfile, openCreateDialog]);
 
   const handleCreateSubmit = async (e: FormEvent): Promise<void> => {
     e.preventDefault();
@@ -338,10 +349,10 @@ export function ProfilesPage(): JSX.Element {
               aria-checked={active}
               onClick={() => setDialogColor(color)}
               className={cn(
-                'flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition-all duration-150',
+                'flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition-all duration-150 cursor-pointer',
                 active
                   ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent-strong)] shadow-xs'
-                  : 'border-[var(--color-line)] bg-[var(--color-surface-2)] text-[var(--color-ink-muted)] hover:border-[var(--color-accent)]/50 hover:text-[var(--color-ink)]',
+                  : 'border-[var(--color-control-line)] bg-[var(--color-surface-2)] text-[var(--color-ink-muted)] hover:border-[var(--color-accent)]/50 hover:text-[var(--color-ink)]',
               )}
             >
               <span
@@ -394,7 +405,7 @@ export function ProfilesPage(): JSX.Element {
                 placeholder={ui.searchProfiles}
                 value={profileQuery}
                 onChange={event => setProfileQuery(event.target.value)}
-                className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none transition-all focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--color-accent)_20%,transparent)]"
+                className="h-9 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none transition-all focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--color-accent)_20%,transparent)]"
               />
             </div>
           )}
@@ -410,7 +421,7 @@ export function ProfilesPage(): JSX.Element {
                   onClick={() => handleSelectProfile(profile.id)}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150',
+                    'relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 cursor-pointer',
                     active
                       ? 'text-[var(--color-ink)]'
                       : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-2)]/70 hover:text-[var(--color-ink)]',
@@ -467,7 +478,7 @@ export function ProfilesPage(): JSX.Element {
                   trigger={
                     <button
                       type="button"
-                      className="inline-flex max-w-full items-center gap-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/80 px-3 py-2 text-left transition-colors hover:border-[var(--color-accent)]/50"
+                      className="inline-flex max-w-full items-center gap-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/80 px-3 py-2 text-left transition-colors hover:border-[var(--color-accent)]/50 cursor-pointer"
                     >
                       <span
                         className="h-3 w-3 shrink-0 rounded-full"
@@ -526,7 +537,7 @@ export function ProfilesPage(): JSX.Element {
               <button
                 type="button"
                 onClick={() => setScopeDialogOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)]/85 px-3 py-1.5 text-xs font-medium text-[var(--color-ink)] transition-all hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent-strong)]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)]/85 px-3 py-1.5 text-xs font-medium text-[var(--color-ink)] transition-all hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent-strong)] cursor-pointer"
               >
                 <Users size={13} aria-hidden="true" />
                 <span className="tabular-nums">
@@ -566,12 +577,14 @@ export function ProfilesPage(): JSX.Element {
                 </MenuItem>
                 <MenuItem
                   icon={<Copy size={15} />}
-                  onSelect={() => {
-                    setDialogName(ui.profileCopyName.replace('{name}', currentProfile.name));
-                    setDialogColor(currentProfile.color);
-                    setDialogError(null);
-                    setCopyDialogOpen(true);
-                  }}
+                  onSelect={() =>
+                    guard(() => {
+                      setDialogName(ui.profileCopyName.replace('{name}', currentProfile.name));
+                      setDialogColor(currentProfile.color);
+                      setDialogError(null);
+                      setCopyDialogOpen(true);
+                    })
+                  }
                 >
                   {ui.copyProfile}
                 </MenuItem>
@@ -582,8 +595,10 @@ export function ProfilesPage(): JSX.Element {
                   disabled={currentProfile.id === 'default'}
                   onSelect={() => {
                     if (currentProfile.id === 'default') return;
-                    setDialogError(null);
-                    setDeleteDialogOpen(true);
+                    guard(() => {
+                      setDialogError(null);
+                      setDeleteDialogOpen(true);
+                    });
                   }}
                 >
                   {ui.deleteProfile}
@@ -596,7 +611,7 @@ export function ProfilesPage(): JSX.Element {
           <div className="mt-4">
             <TabBar
               value={activeTab}
-              onValueChange={value => setActiveTab(value as typeof activeTab)}
+              onValueChange={value => guard(() => setActiveTab(value as typeof activeTab))}
               aria-label={ui.profiles}
               items={tabItems}
             />
@@ -655,6 +670,7 @@ export function ProfilesPage(): JSX.Element {
             />
           )}
         </motion.div>
+        <SaveBar scope={drafts} floating />
       </div>
 
       {/* 使用范围弹窗 */}
@@ -694,7 +710,7 @@ export function ProfilesPage(): JSX.Element {
             >
               <form id="profile-name-form" className="space-y-4" onSubmit={e => void onSubmit(e)}>
                 {dialogError && (
-                  <p className="form-error mb-0" role="alert">
+                  <p className="alona-form-error mb-0" role="alert">
                     {dialogError}
                   </p>
                 )}
@@ -707,7 +723,7 @@ export function ProfilesPage(): JSX.Element {
                     value={dialogName}
                     autoFocus
                     onChange={e => setDialogName(e.currentTarget.value)}
-                    className="h-10 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3.5 text-sm text-[var(--color-ink)] outline-none transition-all focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--color-accent)_22%,transparent)]"
+                    className="h-10 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] px-3.5 text-sm text-[var(--color-ink)] outline-none transition-all focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--color-accent)_22%,transparent)]"
                   />
                 </label>
                 {colorPicker}
@@ -732,7 +748,7 @@ export function ProfilesPage(): JSX.Element {
               .replace('{count}', String(currentProfile.sessions))}
           </p>
           {dialogError && (
-            <p className="form-error mt-3 mb-0" role="alert">
+            <p className="alona-form-error mt-3 mb-0" role="alert">
               {dialogError}
             </p>
           )}

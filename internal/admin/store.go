@@ -28,7 +28,7 @@ var repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 const (
 	remoteFetchTimeout   = 20 * time.Second
 	remoteMetadataBytes  = 1 << 20
-	remoteSnapshotBytes  = 32 << 20 // store.json 内联各条目至多 1 MiB 的图标
+	remoteSnapshotBytes  = 32 << 20 // 轻量搜索索引的读取上限
 	remoteArchiveBytes   = 64 << 20
 	archiveExpandedBytes = 256 << 20
 	archiveFileBytes     = 128 << 20
@@ -40,6 +40,7 @@ const (
 type catalog struct{ client *http.Client }
 
 type storeEntry struct {
+	AdapterID   string   `json:"adapter_id,omitempty"`
 	Repo        string   `json:"repo"`
 	Role        string   `json:"role"`
 	Tags        []string `json:"tags"`
@@ -226,17 +227,17 @@ func (c *catalog) cached(ctx context.Context, key string, fetch func(context.Con
 	return raw, at, true, fetchErr, nil
 }
 
-// storeSnapshot 是插件源仓库 index 分支上的 store.json，由插件源的 CI 生成。
+// storeSnapshot 是插件源仓库 index 分支上的 search.json，由插件源的 CI 生成。
 type storeSnapshot struct {
 	Version int          `json:"version"`
 	Items   []storeEntry `json:"items"`
 }
 
-// snapshotURLs 返回按镜像设置读取 store.json 的地址；auto 同时尝试 GitHub 与 jsDelivr。
+// snapshotURLs 返回按镜像设置读取 search.json 的地址；auto 同时尝试 GitHub 与 jsDelivr。
 // 自定义镜像是 GitHub 加速前缀，拼在 raw.githubusercontent.com 地址之前。
 func snapshotURLs(source, mirror string) ([]string, error) {
-	raw := "https://raw.githubusercontent.com/" + source + "/index/store.json"
-	jsdelivr := "https://cdn.jsdelivr.net/gh/" + source + "@index/store.json"
+	raw := "https://raw.githubusercontent.com/" + source + "/index/search.json"
+	jsdelivr := "https://cdn.jsdelivr.net/gh/" + source + "@index/search.json"
 	switch mirror {
 	case "", "auto":
 		return []string{raw, jsdelivr}, nil
@@ -283,7 +284,7 @@ func (c *catalog) refreshStore(ctx context.Context, source, mirror string) ([]by
 	return nil, errors.Join(errs...)
 }
 
-// fetchSnapshot 读取一个镜像的商店快照，返回过滤后的版本 1 JSON。
+// fetchSnapshot 读取一个镜像的商店快照，返回过滤后的版本 2 JSON。
 // 请求随 ctx 取消，网络、HTTP 和解析错误均返回调用方。
 func (c *catalog) fetchSnapshot(ctx context.Context, address string) ([]byte, error) {
 	// 1. 在调用期限内读取镜像响应；只有 HTTP 200 进入快照解析。
@@ -308,10 +309,10 @@ func (c *catalog) fetchSnapshot(ctx context.Context, address string) ([]byte, er
 	// 2. 核对快照版本，只保留格式正确、仓库与角色合法的条目。
 	var snapshot storeSnapshot
 	if err := json.Unmarshal(raw, &snapshot); err != nil {
-		return nil, fmt.Errorf("GET %s: parse store.json: %w", address, err)
+		return nil, fmt.Errorf("GET %s: parse search.json: %w", address, err)
 	}
-	if snapshot.Version != 1 {
-		return nil, fmt.Errorf("GET %s: unsupported store.json version %d", address, snapshot.Version)
+	if snapshot.Version != 2 {
+		return nil, fmt.Errorf("GET %s: unsupported search.json version %d", address, snapshot.Version)
 	}
 	items := make([]storeEntry, 0, len(snapshot.Items))
 	for _, entry := range snapshot.Items {
@@ -323,7 +324,7 @@ func (c *catalog) fetchSnapshot(ctx context.Context, address string) ([]byte, er
 		if !validRepo(entry.Repo) || entry.ID == "" {
 			continue
 		}
-		if !strings.HasPrefix(entry.IconURL, "data:image/") {
+		if !strings.HasPrefix(entry.IconURL, "https://raw.githubusercontent.com/"+entry.Repo+"/") {
 			entry.IconURL = ""
 		}
 		if entry.Tags == nil {
@@ -331,7 +332,7 @@ func (c *catalog) fetchSnapshot(ctx context.Context, address string) ([]byte, er
 		}
 		items = append(items, entry)
 	}
-	return json.Marshal(storeSnapshot{Version: 1, Items: items})
+	return json.Marshal(storeSnapshot{Version: 2, Items: items})
 }
 
 // snapshot 只读已持久化的成功快照；没有记录时 found 为 false，不触发任何远端请求。
@@ -414,7 +415,7 @@ func (c *catalog) storeHTTP(w http.ResponseWriter, r *http.Request) {
 	// 2. 按 refresh 参数选择缓存或抓取快照，并保留刷新错误。
 	// refresh 只接受字面量 true/false；省略等价于 true，空串是非法值。
 	// refresh=false 有成功快照时直接在该快照上筛选，不发远端请求。
-	key := "store:" + strings.ToLower(source)
+	key := "store:v2:" + strings.ToLower(source)
 	var raw []byte
 	var at string
 	var stale bool
@@ -448,7 +449,7 @@ func (c *catalog) storeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		var upstream *upstreamError
-		if errors.As(err, &upstream) && upstream.status == http.StatusNotFound && strings.HasSuffix(upstream.address, "/store.json") {
+		if errors.As(err, &upstream) && upstream.status == http.StatusNotFound && strings.HasSuffix(upstream.address, "/search.json") {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusNotFound)
 			respond(w, map[string]string{"code": "SOURCE_INDEX_MISSING", "safe_message": err.Error()}, nil)

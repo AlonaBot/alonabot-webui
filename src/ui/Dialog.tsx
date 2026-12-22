@@ -27,6 +27,7 @@ export function Dialog({
   footer,
   size = 'md',
   dismissible = true,
+  raised = false,
   returnFocusRef,
 }: {
   open: boolean;
@@ -37,10 +38,13 @@ export function Dialog({
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   dismissible?: boolean;
+  /** 显示在嵌套抽屉之上，用于任何界面都可能弹出的确认。 */
+  raised?: boolean;
   returnFocusRef?: RefObject<HTMLElement | null>;
 }): JSX.Element {
   const ui = useUI();
   const reduced = useReducedMotion();
+  const layerClass = raised ? 'z-[calc(var(--z-dialog)+6)]' : 'z-[var(--z-dialog)]';
   const block = (event: Event): void => {
     if (!dismissible) {
       event.preventDefault();
@@ -54,14 +58,14 @@ export function Dialog({
           <RadixDialog.Portal forceMount>
             <RadixDialog.Overlay asChild forceMount>
               <motion.div
-                className="fixed inset-0 z-[var(--z-dialog)] bg-black/55 backdrop-blur-[4px]"
+                className={cn('fixed inset-0 bg-black/55 backdrop-blur-[4px]', layerClass)}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: reduced ? 0.01 : 0.16 }}
               />
             </RadixDialog.Overlay>
-            <div className="pointer-events-none fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center p-4">
+            <div className={cn('pointer-events-none fixed inset-0 flex items-center justify-center p-4', layerClass)}>
               <RadixDialog.Content
                 asChild
                 forceMount
@@ -100,7 +104,7 @@ export function Dialog({
                           {description}
                         </RadixDialog.Description>
                       ) : (
-                        <RadixDialog.Description className="visually-hidden">{title}</RadixDialog.Description>
+                        <RadixDialog.Description className="sr-only">{title}</RadixDialog.Description>
                       )}
                     </div>
                     {dismissible && (

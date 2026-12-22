@@ -36,7 +36,7 @@ export function EmptyState({
       )}
       <p className="text-sm font-semibold text-[var(--color-ink)]">{title}</p>
       {description && (
-        <div className="mt-1.5 max-w-[420px] text-xs leading-relaxed text-[var(--color-ink-muted)] [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1 [&_a]:font-medium [&_a]:text-[var(--color-accent)] [&_a]:hover:underline">
+        <div className="mt-1.5 max-w-[420px] text-xs leading-relaxed text-[var(--color-ink-muted)]">
           {description}
         </div>
       )}

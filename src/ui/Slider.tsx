@@ -23,7 +23,7 @@ export function RangeSlider({ id, value, labels, min, max, step, onChange, ...ar
       <div className="relative flex h-9 items-center">
         <div className="absolute inset-x-[9px] h-1.5 rounded-full bg-[var(--color-line)]" />
         <div className="absolute inset-x-[18px] h-1.5">
-          <div className="absolute -mx-[9px] h-full bg-[var(--color-accent)]" style={{ left: percent(low), right: `calc(100% - ${percent(high)})` }} />
+          <div className="absolute -mx-[9px] h-full bg-[var(--color-accent-bright)]" style={{ left: percent(low), right: `calc(100% - ${percent(high)})` }} />
         </div>
         {value.map((current, index) => (
           <input
@@ -109,7 +109,7 @@ export function Slider({
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-0 h-1.5 rounded-full bg-[var(--color-accent)] transition-[width] duration-75"
+          className="pointer-events-none absolute left-0 h-1.5 rounded-full bg-[var(--color-accent-bright)] transition-[width] duration-75"
           style={{ width: `${percent}%` }}
         />
         <input

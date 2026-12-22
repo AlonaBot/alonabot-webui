@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useContext, type JSX } from 'react';
 import {
-  ChartColumn,
-  ListChecks,
   Radio,
   Trash2,
   Search,
@@ -53,9 +51,6 @@ import { LogFilterPopover } from './LogFilterPopover';
 import { DiagnosticsDialog } from './DiagnosticsDialog';
 import { LogsSkeleton } from './LogsSkeleton';
 import { cn } from '../../lib/cn';
-import { LiveTasksView } from './LiveTasksView';
-import type { LiveOperation } from './liveTasksFormat';
-import { UsageStatisticsView } from './UsageStatisticsView';
 import { TraceWorkbench } from './TraceWorkbench';
 import { Tooltip as Hint } from '../../ui/Tooltip';
 import { Button } from '../../ui/Button';
@@ -71,29 +66,14 @@ export function LogsPage(): JSX.Element {
     const param = new URLSearchParams(window.location.search).get('trace');
     return normalizeTraceId(param);
   });
-  const [viewMode, setViewMode] = useState<LogsViewMode>(() => {
-    if (initialTraceParam) return 'trace';
-    const saved = loadLogsViewMode();
-    return (saved === 'usage' || saved === 'tasks') && new URLSearchParams(window.location.search).get('source') ? 'console' : saved;
-  });
-  const [operations, setOperations] = useState<LiveOperation[]>([]);
-  const [traceUnavailable, setTraceUnavailable] = useState(false);
-  const [traceFallbackNotice, setTraceFallbackNotice] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<LogsViewMode>(() => initialTraceParam ? 'trace' : loadLogsViewMode());
   const [traceCounts, setTraceCounts] = useState<TraceQueryCounts | null>(null);
   const [traceStreamState, setTraceStreamState] = useState<'waiting' | 'live' | 'paused' | 'disconnected'>('waiting');
 
   const handleSelectViewMode = (nextMode: LogsViewMode): void => {
-    if (nextMode === 'trace' && traceUnavailable) return;
     setViewMode(nextMode);
     saveLogsViewMode(nextMode);
-    if (nextMode === 'trace') setTraceFallbackNotice(null);
   };
-
-  const handleTraceUnavailable = useCallback((): void => {
-    setTraceUnavailable(true);
-    setViewMode(current => current === 'trace' ? 'console' : current);
-    setTraceFallbackNotice(ui.logsTraceDisabledFallback);
-  }, [ui.logsTraceDisabledFallback]);
 
   const handleConsumeInitialTraceId = useCallback((): void => {
     setInitialTraceParam(null);
@@ -309,7 +289,6 @@ export function LogsPage(): JSX.Element {
 
   // 7. 注册全局搜索操作
   useEffect(() => {
-    if (viewMode === 'usage' || viewMode === 'tasks') return;
     const searchItems: SearchItem[] = [
       {
         id: 'logs-reconnect',
@@ -350,7 +329,7 @@ export function LogsPage(): JSX.Element {
       },
     ];
     return register(searchItems.filter(item => filter.date === 'today' || item.id !== 'logs-toggle-live'));
-  }, [register, ui, isLive, filter.date, viewMode]);
+  }, [register, ui, isLive, filter.date]);
 
   // 8. 清空记录操作
   const handleClearLogs = () => {
@@ -413,69 +392,33 @@ export function LogsPage(): JSX.Element {
           : ui.logsLivePaused;
 
   const modes = (
-    <div className="logs-mode-segmented" role="group" aria-label={ui.logsViewMode}>
+    <div className="alona-logs-mode-segmented" role="group" aria-label={ui.logsViewMode}>
       <button
         type="button"
         aria-pressed={viewMode === 'console'}
-        className={cn('logs-mode-btn', viewMode === 'console' && 'is-active')}
+        className={cn('alona-logs-mode-btn', viewMode === 'console' && 'alona-is-active')}
         onClick={() => handleSelectViewMode('console')}
       >
-        <Terminal size={14} aria-hidden="true" />
+        <Terminal size={14} className="alona-logs-mode-icon" aria-hidden="true" />
         <span>{ui.logsModeConsole}</span>
       </button>
-      <Hint content={traceUnavailable ? ui.logsTraceDisabledTip : ui.logsModeTrace}>
-        <button
-          type="button"
-          aria-pressed={viewMode === 'trace'}
-          disabled={traceUnavailable}
-          className={cn('logs-mode-btn', viewMode === 'trace' && 'is-active')}
-          onClick={() => handleSelectViewMode('trace')}
-        >
-          <GitBranch size={14} aria-hidden="true" />
-          <span>{ui.logsModeTrace}</span>
-        </button>
-      </Hint>
       <button
         type="button"
-        aria-pressed={viewMode === 'usage'}
-        className={cn('logs-mode-btn', viewMode === 'usage' && 'is-active')}
-        onClick={() => handleSelectViewMode('usage')}
+        aria-pressed={viewMode === 'trace'}
+        className={cn('alona-logs-mode-btn', viewMode === 'trace' && 'alona-is-active')}
+        onClick={() => handleSelectViewMode('trace')}
       >
-        <ChartColumn size={14} aria-hidden="true" />
-        <span>{ui.logsModeUsage}</span>
-      </button>
-      <button type="button" aria-pressed={viewMode === 'tasks'}
-        className={cn('logs-mode-btn', viewMode === 'tasks' && 'is-active')}
-        onClick={() => handleSelectViewMode('tasks')}>
-        <ListChecks size={14} aria-hidden="true" />
-        <span>{ui.logsModeTasks}</span>
+        <GitBranch size={14} className="alona-logs-mode-icon" aria-hidden="true" />
+        <span>{ui.logsModeTrace}</span>
       </button>
     </div>
   );
 
-  if (viewMode === 'usage' || viewMode === 'tasks') {
-    return (
-      <div className="logs-page">
-        <div className="logs-toolbar">
-          <div className="logs-toolbar-left">{modes}</div>
-        </div>
-        {viewMode === 'usage' ? <UsageStatisticsView /> : <LiveTasksView
-          operations={operations}
-          onRecord={entry => setOperations(previous => [entry, ...previous])}
-          onTrace={traceUnavailable ? undefined : id => {
-            setInitialTraceParam(id);
-            handleSelectViewMode('trace');
-          }}
-        />}
-      </div>
-    );
-  }
-
   return (
-    <div className="logs-page">
+    <div className="alona-logs-page">
       {/* 桌面端与移动端工具栏 */}
-      <div className="logs-toolbar">
-        <div className="logs-toolbar-left">
+      <div className="alona-logs-toolbar">
+        <div className="alona-logs-toolbar-left">
           {modes}
 
           {/* 筛选弹层 */}
@@ -489,50 +432,52 @@ export function LogsPage(): JSX.Element {
             viewMode={viewMode}
           />
 
-          {/* 级别计数 Pill */}
-          <div className="logs-level-pills">
-            <button
-              type="button"
-              className={`logs-level-pill pill-critical ${filter.levels.critical && !filter.levels.error && !filter.levels.warning && !filter.levels.info && !filter.levels.debug ? 'is-selected' : ''}`}
-              onClick={() => handleLevelPillClick('critical')}
-              aria-label={`CRITICAL: ${counts.critical}`}
-            >
-              <AlertOctagon size={12} aria-hidden="true" />
-              <span>CRITICAL</span>
-              <span className="logs-pill-badge">{counts.critical}</span>
-            </button>
+          {/* 级别计数 Pill：调用视图的级别与计数在筛选弹层里 */}
+          {viewMode === 'console' && (
+            <div className="alona-logs-level-pills">
+              <button
+                type="button"
+                className={`alona-logs-level-pill alona-pill-critical ${filter.levels.critical && !filter.levels.error && !filter.levels.warning && !filter.levels.info && !filter.levels.debug ? 'alona-is-selected' : ''}`}
+                onClick={() => handleLevelPillClick('critical')}
+                aria-label={`CRITICAL: ${counts.critical}`}
+              >
+                <AlertOctagon size={12} aria-hidden="true" />
+                <span>CRITICAL</span>
+                <span className="alona-logs-pill-badge">{counts.critical}</span>
+              </button>
 
-            <button
-              type="button"
-              className={`logs-level-pill pill-error ${filter.levels.error && !filter.levels.critical && !filter.levels.warning && !filter.levels.info && !filter.levels.debug ? 'is-selected' : ''}`}
-              onClick={() => handleLevelPillClick('error')}
-              aria-label={`ERROR: ${counts.error}`}
-            >
-              <XCircle size={12} aria-hidden="true" />
-              <span>ERROR</span>
-              <span className="logs-pill-badge">{counts.error}</span>
-            </button>
+              <button
+                type="button"
+                className={`alona-logs-level-pill alona-pill-error ${filter.levels.error && !filter.levels.critical && !filter.levels.warning && !filter.levels.info && !filter.levels.debug ? 'alona-is-selected' : ''}`}
+                onClick={() => handleLevelPillClick('error')}
+                aria-label={`ERROR: ${counts.error}`}
+              >
+                <XCircle size={12} aria-hidden="true" />
+                <span>ERROR</span>
+                <span className="alona-logs-pill-badge">{counts.error}</span>
+              </button>
 
-            <button
-              type="button"
-              className={`logs-level-pill pill-warning ${filter.levels.warning && !filter.levels.critical && !filter.levels.error && !filter.levels.info && !filter.levels.debug ? 'is-selected' : ''}`}
-              onClick={() => handleLevelPillClick('warning')}
-              aria-label={`WARNING: ${counts.warning}`}
-            >
-              <AlertTriangle size={12} aria-hidden="true" />
-              <span>WARNING</span>
-              <span className="logs-pill-badge">{counts.warning}</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                className={`alona-logs-level-pill alona-pill-warning ${filter.levels.warning && !filter.levels.critical && !filter.levels.error && !filter.levels.info && !filter.levels.debug ? 'alona-is-selected' : ''}`}
+                onClick={() => handleLevelPillClick('warning')}
+                aria-label={`WARNING: ${counts.warning}`}
+              >
+                <AlertTriangle size={12} aria-hidden="true" />
+                <span>WARNING</span>
+                <span className="alona-logs-pill-badge">{counts.warning}</span>
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className="logs-toolbar-center">
+        <div className="alona-logs-toolbar-center">
           {/* 搜索内容或 trace */}
-          <div className="logs-search-wrapper">
-            <Search size={15} className="logs-search-icon" />
+          <div className="alona-logs-search-wrapper">
+            <Search size={15} className="alona-logs-search-icon" />
             <input
               type="text"
-              className="logs-search-input"
+              className="alona-logs-search-input"
               placeholder={viewMode === 'trace' ? ui.logsTraceSearchPlaceholder : ui.logsSearchPlaceholder}
               aria-label={viewMode === 'trace' ? ui.logsTraceSearchPlaceholder : ui.logsSearchPlaceholder}
               value={filter.query}
@@ -541,7 +486,7 @@ export function LogsPage(): JSX.Element {
             {filter.query && (
               <button
                 type="button"
-                className="logs-search-clear"
+                className="alona-logs-search-clear"
                 onClick={() => setFilter({ ...filter, query: '' })}
                 aria-label={ui.clear}
               >
@@ -551,14 +496,14 @@ export function LogsPage(): JSX.Element {
           </div>
         </div>
 
-        <div className="logs-toolbar-right logs-desktop-only">
+        <div className="alona-logs-toolbar-right alona-logs-desktop-only">
           {/* 实时开关 */}
           {filter.date === 'today' && (
             viewMode === 'trace' ? (
               <Hint content={liveLabel}>
                 <button
                   type="button"
-                  className={`logs-live-pill ${effectiveStreamState === 'live' ? 'is-live-active' : ''}`}
+                  className={`alona-logs-live-pill ${effectiveStreamState === 'live' ? 'alona-is-live-active' : ''}`}
                   onClick={() => setIsLive(!isLive)}
                   aria-label={liveLabel}
                   aria-pressed={isLive}
@@ -570,7 +515,7 @@ export function LogsPage(): JSX.Element {
             ) : (
               <Hint content={liveLabel}><button
                 type="button"
-                className={`logs-icon-button ${effectiveStreamState === 'live' ? 'is-live-active' : ''}`}
+                className={`alona-logs-icon-button ${effectiveStreamState === 'live' ? 'alona-is-live-active' : ''}`}
                 onClick={() => setIsLive(!isLive)}
                 aria-label={liveLabel}
                 aria-pressed={isLive}
@@ -584,7 +529,7 @@ export function LogsPage(): JSX.Element {
           {viewMode === 'console' && (
             <Hint content={ui.logsClearTip}><button
               type="button"
-              className="logs-icon-button"
+              className="alona-logs-icon-button"
               onClick={handleClearLogs}
               aria-label={ui.logsClear}
             >
@@ -595,31 +540,31 @@ export function LogsPage(): JSX.Element {
           {/* 导出诊断包按钮 */}
           <button
             type="button"
-            className="logs-export-button"
+            className="alona-logs-export-button"
             onClick={() => setDiagnosticsOpen(true)}
           >
-            <Download size={16} className="logs-export-icon" />
-            <span className="logs-export-label">{ui.logsExport}</span>
+            <Download size={16} />
+            <span>{ui.logsExport}</span>
           </button>
         </div>
 
         {/* 移动端操作按钮收纳到 ⋯ */}
-        <div className="logs-toolbar-mobile logs-mobile-only">
+        <div className="alona-logs-toolbar-mobile alona-logs-mobile-only">
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>
               <button
                 type="button"
-                className="logs-icon-button"
+                className="alona-logs-icon-button"
                 aria-label={ui.logsMoreOptions}
               >
                 <MoreHorizontal size={18} />
               </button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
-              <DropdownMenu.Content className="dropdown-menu-content" sideOffset={6} align="end">
+              <DropdownMenu.Content className="alona-dropdown-menu-content" sideOffset={6} align="end">
                 {filter.date === 'today' && (
                   <DropdownMenu.Item
-                    className="dropdown-menu-item"
+                    className="alona-dropdown-menu-item"
                     onSelect={() => setIsLive(!isLive)}
                   >
                     <Radio size={16} />
@@ -628,7 +573,7 @@ export function LogsPage(): JSX.Element {
                 )}
                 {viewMode === 'console' && (
                   <DropdownMenu.Item
-                    className="dropdown-menu-item"
+                    className="alona-dropdown-menu-item"
                     onSelect={handleClearLogs}
                   >
                     <Trash2 size={16} />
@@ -636,7 +581,7 @@ export function LogsPage(): JSX.Element {
                   </DropdownMenu.Item>
                 )}
                 <DropdownMenu.Item
-                  className="dropdown-menu-item"
+                  className="alona-dropdown-menu-item"
                   onSelect={() => setDiagnosticsOpen(true)}
                 >
                   <span>{ui.logsExport}</span>
@@ -647,25 +592,10 @@ export function LogsPage(): JSX.Element {
         </div>
       </div>
 
-      {traceFallbackNotice && (
-        <div className="logs-fallback-banner" role="status">
-          <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
-          <span className="flex-1">{traceFallbackNotice}</span>
-          <button
-            type="button"
-            className="logs-search-clear"
-            aria-label={ui.close}
-            onClick={() => setTraceFallbackNotice(null)}
-          >
-            <X size={13} />
-          </button>
-        </div>
-      )}
-
       {[storageError && `${ui.logsStorageError}: ${storageError}`,
         sourcesError && `${ui.logsSourcesError}: ${sourcesError}`,
         copyError && `${ui.logsCopyError}: ${copyError}`].filter(Boolean).map(message => (
-          <div key={message as string} className="diagnostics-error-banner" role="alert">{message}</div>
+          <div key={message as string} className="alona-diagnostics-error-banner" role="alert">{message}</div>
         ))}
 
       {/* 主视图区域：调用视图 / 终端日志 */}
@@ -679,21 +609,20 @@ export function LogsPage(): JSX.Element {
           onConsumeInitialTraceId={handleConsumeInitialTraceId}
           onCountsChange={setTraceCounts}
           onStreamStateChange={setTraceStreamState}
-          onTraceUnavailable={handleTraceUnavailable}
           onCopyError={setCopyError}
         />
       ) : (
       <Tooltip.Provider delayDuration={150}>
-        <div className="logs-terminal-viewport" ref={viewportRef} tabIndex={0}
+        <div className="alona-logs-terminal-viewport" ref={viewportRef} tabIndex={0}
           onScroll={event => {
             const viewport = event.currentTarget;
             followRef.current = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1;
           }}>
           {/* 异常断流或 overflow 状态横幅 */}
           {(streamError || gap) && (
-            <div className="logs-status-banner" role="alert">
-              <AlertCircle size={16} className="logs-status-icon" />
-              <span className="logs-status-text">
+            <div className="alona-logs-status-banner" role="alert">
+              <AlertCircle size={16} className="alona-logs-status-icon" />
+              <span className="alona-logs-status-text">
                 {streamError ? `${gap ? ui.logsDisconnected : ui.logsLoadFailed}: ${streamError}`
                   : overflowTime ? ui.logsOverflow.replace('{time}', overflowTime) : ui.logsInterruption}
                 {gap && <>
@@ -703,7 +632,7 @@ export function LogsPage(): JSX.Element {
               </span>
               <button
                 type="button"
-                className="logs-reconnect-button"
+                className="alona-logs-reconnect-button"
                 onClick={() => {
                   if (filter.date === 'today') setIsLive(true);
                   setReload(value => value + 1);
@@ -717,12 +646,12 @@ export function LogsPage(): JSX.Element {
 
           {/* 记录列表 */}
           {filteredLogs.length === 0 ? (
-            loading ? <div className="logs-loading"><LogsSkeleton /></div> : <div className="logs-empty-view">
+            loading ? <div className="alona-logs-loading"><LogsSkeleton /></div> : <div className="alona-logs-empty-view">
               <span>{logs.length === 0 ? ui.logsEmpty : ui.logsNoMatching}</span>
               {logs.length > 0 && <Button size="sm" variant="soft" onClick={() => setFilter(createDefaultFilterState(filter.date))}>{ui.logsReset}</Button>}
             </div>
           ) : (
-            <div className="logs-record-list" role="log">
+            <div className="alona-logs-record-list" role="log">
               {filteredLogs.map((record, index) => {
                 const { display: levelDisplay, colorClass } = formatLogLevel(record.level);
                 const sourceTag = getRecordSourceTag(record);
@@ -734,12 +663,12 @@ export function LogsPage(): JSX.Element {
                 const expanded = expandedRows.has(rowKey);
 
                 return (
-                  <div key={rowKey} className={`log-row ${colorClass} ${expanded ? 'is-expanded' : ''}`}>
+                  <div key={rowKey} className={`alona-log-row ${colorClass} ${expanded ? 'alona-is-expanded' : ''}`}>
                     {/* 桌面端紧凑单行终端布局 */}
-                    <div className="log-row-desktop logs-desktop-only">
+                    <div className="alona-log-row-desktop alona-logs-desktop-only">
                       <button
                         type="button"
-                        className="log-expand-btn"
+                        className="alona-log-expand-btn"
                         aria-expanded={expanded}
                         aria-label={ui.logsDetails}
                         title={ui.logsDetails}
@@ -747,11 +676,11 @@ export function LogsPage(): JSX.Element {
                       >
                         {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                       </button>
-                      <span className="log-col log-col-time">[{desktopTime}]</span>
-                      <span className="log-col log-col-source" title={sourceTag}>
+                      <span className="alona-log-col-time">[{desktopTime}]</span>
+                      <span className="alona-log-col-source" title={sourceTag}>
                         [{sourceTag}]
                       </span>
-                      <span className="log-col log-col-level">[{levelDisplay}]</span>
+                      <span className="alona-log-col-level">[{levelDisplay}]</span>
 
                       {/* 源码位置：悬停展示函数与完整路径，点击复制 */}
                       {location ? (
@@ -759,7 +688,7 @@ export function LogsPage(): JSX.Element {
                           <Tooltip.Trigger asChild>
                             <button
                               type="button"
-                              className="log-col log-col-location"
+                              className="alona-log-col-location"
                               onClick={() => void handleCopyLocation(location.fullPath)}
                             >
                               [{location.display}]
@@ -767,15 +696,15 @@ export function LogsPage(): JSX.Element {
                           </Tooltip.Trigger>
                           <Tooltip.Portal>
                             <Tooltip.Content
-                              className="logs-tooltip-content"
+                              className="alona-logs-tooltip-content"
                               side="top"
                               sideOffset={4}
                             >
                               {location.func && (
-                                <div className="logs-tooltip-func">{location.func}</div>
+                                <div className="alona-logs-tooltip-func">{location.func}</div>
                               )}
-                              <div className="logs-tooltip-path">{location.fullPath}</div>
-                              <div className="logs-tooltip-tip">
+                              <div className="alona-logs-tooltip-path">{location.fullPath}</div>
+                              <div className="alona-logs-tooltip-tip">
                                 {copiedLocation === location.fullPath ? (
                                   <>
                                     <Check size={12} /> {ui.logsSourceLocationCopied}
@@ -790,43 +719,43 @@ export function LogsPage(): JSX.Element {
                           </Tooltip.Portal>
                         </Tooltip.Root>
                       ) : (
-                        <span className="log-col log-col-location" />
+                        <span className="alona-log-col-location" />
                       )}
 
                       {/* 消息正文：紧凑单行与换行对齐 */}
-                      <span className="log-col log-col-msg">{message}</span>
+                      <span className="alona-log-col-msg">{message}</span>
                     </div>
 
                     {/* 移动端紧凑布局 */}
-                    <div className="log-row-mobile logs-mobile-only">
-                      <div className="log-mobile-header">
+                    <div className="alona-log-row-mobile alona-logs-mobile-only">
+                      <div className="alona-log-mobile-header">
                         <button
                           type="button"
-                          className="log-expand-btn"
+                          className="alona-log-expand-btn"
                           aria-expanded={expanded}
                           aria-label={ui.logsDetails}
                           onClick={() => toggleRowDetails(rowKey)}
                         >
                           {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                         </button>
-                        <span className="log-mobile-time">{mobileTime}</span>
-                        <span className="log-mobile-level">{levelDisplay}</span>
-                        <span className="log-mobile-source">{sourceTag}</span>
+                        <span className="alona-log-mobile-time">{mobileTime}</span>
+                        <span className="alona-log-mobile-level">{levelDisplay}</span>
+                        <span className="alona-log-mobile-source">{sourceTag}</span>
                         {location && (
                           <button
                             type="button"
-                            className="log-mobile-location"
+                            className="alona-log-mobile-location"
                             onClick={() => void handleCopyLocation(location.fullPath)}
                           >
                             {location.display}
                           </button>
                         )}
                       </div>
-                      <div className="log-mobile-message">{message}</div>
+                      <div className="alona-log-mobile-message">{message}</div>
                     </div>
 
                     {expanded && (
-                      <pre className="log-details-pre">{JSON.stringify(record, null, 2)}</pre>
+                      <pre className="alona-log-details-pre">{JSON.stringify(record, null, 2)}</pre>
                     )}
                   </div>
                 );

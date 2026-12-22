@@ -62,13 +62,32 @@ export function FallbackModelsEditor({ value, mainModel, candidates, onChange }:
 
   return (
     <div
-      className="space-y-2"
+      className="space-y-2 py-4 first:pt-1 last:pb-1"
       role="group"
       aria-label={ui.fallbackModels}
       aria-invalid={invalid || undefined}
       aria-describedby={invalid ? hintID : undefined}
     >
-      {value.length === 0 && <p className="m-0 text-xs text-[var(--color-ink-muted)]">{ui.fallbackModelsEmpty}</p>}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <div className="min-w-0 flex-1 space-y-1">
+          <span className="text-sm font-medium text-[var(--color-ink)]">{ui.fallbackModels}</span>
+          <p className="text-xs leading-relaxed text-[var(--color-ink-muted)]">{ui.fallbackModelsDesc}</p>
+        </div>
+        <Select
+          variant="filled"
+          className="w-full min-w-[200px] shrink-0 sm:w-[240px]"
+          value=""
+          disabled={addable.length === 0}
+          aria-label={ui.fallbackModelAdd}
+          options={[
+            { value: '', label: addable.length > 0 ? ui.fallbackModelAdd : ui.fallbackModelsNoneAvailable },
+            ...addable.map(name => ({ value: name, label: name })),
+          ]}
+          onValueChange={next => {
+            if (next !== '') onChange([...value, next]);
+          }}
+        />
+      </div>
       {value.map((name, index) => (
         <div
           key={index}
@@ -95,6 +114,7 @@ export function FallbackModelsEditor({ value, mainModel, candidates, onChange }:
           >
             <GripVertical size={15} />
           </span>
+          <span className="w-4 shrink-0 text-center text-xs tabular-nums text-[var(--color-ink-muted)]">{index + 1}</span>
           <span className="min-w-0 flex-1 truncate font-mono text-xs text-[var(--color-ink)]">
             {candidates.includes(name) ? name : `${name} · ${ui.optionNotFound}`}
           </span>
@@ -105,33 +125,16 @@ export function FallbackModelsEditor({ value, mainModel, candidates, onChange }:
       {invalid && (
         <div id={hintID} className="space-y-2">
           {issues.mainModel && (
-            <p role="alert" className="form-error-inline m-0">
+            <p role="alert" className="alona-form-error-inline m-0">
               {ui.fallbackMainModelIncluded.replace('{model}', mainModel)}
             </p>
           )}
           {issues.duplicates.length > 0 && (
-            <p role="alert" className="form-error-inline m-0">
+            <p role="alert" className="alona-form-error-inline m-0">
               {ui.fallbackDuplicates.replace('{models}', issues.duplicates.join(', '))}
             </p>
           )}
         </div>
-      )}
-
-      {addable.length > 0 ? (
-        <Select
-          size="sm"
-          variant="filled"
-          className="w-full"
-          value=""
-          aria-label={ui.fallbackModelAdd}
-          placeholder={ui.fallbackModelAdd}
-          options={[{ value: '', label: ui.fallbackModelAdd }, ...addable.map(name => ({ value: name, label: name }))]}
-          onValueChange={next => {
-            if (next !== '') onChange([...value, next]);
-          }}
-        />
-      ) : (
-        <p className="m-0 text-xs text-[var(--color-ink-muted)]">{ui.fallbackModelsNoneAvailable}</p>
       )}
     </div>
   );

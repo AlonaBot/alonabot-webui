@@ -104,7 +104,7 @@ export function GlobalSearch({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={ui.searchPlaceholder}
-        className="group inline-flex h-9 items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface)]/85 px-3 text-xs text-[var(--color-ink-muted)] shadow-xs transition-all hover:border-[var(--color-accent)] hover:text-[var(--color-ink)] hover:shadow-[var(--shadow-glow-accent)]"
+        className="group inline-flex h-9 items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface)]/85 px-3 text-xs text-[var(--color-ink-muted)] shadow-xs transition-all hover:border-[var(--color-accent)] hover:text-[var(--color-ink)] hover:shadow-[var(--shadow-glow-accent)] cursor-pointer"
       >
         <Search size={14} className="text-[var(--color-accent)] transition-transform group-hover:scale-110" aria-hidden="true" />
         <span className="hidden sm:inline">{ui.commandPaletteTrigger}</span>
@@ -135,8 +135,8 @@ export function GlobalSearch({
                     transition={reduced ? { duration: 0.01 } : { type: 'spring', stiffness: 460, damping: 34 }}
                     className="alona-glass-elevated pointer-events-auto w-full max-w-[600px] overflow-hidden rounded-[20px] outline-none"
                   >
-                    <RadixDialog.Title className="visually-hidden">{ui.commandPaletteTrigger}</RadixDialog.Title>
-                    <RadixDialog.Description className="visually-hidden">{ui.searchPlaceholder}</RadixDialog.Description>
+                    <RadixDialog.Title className="sr-only">{ui.commandPaletteTrigger}</RadixDialog.Title>
+                    <RadixDialog.Description className="sr-only">{ui.searchPlaceholder}</RadixDialog.Description>
                     <div className="flex items-center gap-3 border-b border-[var(--color-line)]/80 px-4 py-3.5">
                       <Search size={18} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
                       <input

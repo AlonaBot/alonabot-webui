@@ -41,7 +41,7 @@ export function TopBar({
         {onLogout ? (
           <Menu
             trigger={
-              <button type="button" aria-label={ui.brandMenu} className="inline-flex items-center">
+              <button type="button" aria-label={ui.brandMenu} className="inline-flex items-center cursor-pointer">
                 <BrandMark size={30} badge />
               </button>
             }
@@ -65,7 +65,7 @@ export function TopBar({
             type="button"
             onClick={toggleTheme}
             aria-label={isDark ? ui.themeLight : ui.themeDark}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--color-line)] bg-[var(--color-surface)]/85 text-[var(--color-ink-muted)] transition-all hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--color-line)] bg-[var(--color-surface)]/85 text-[var(--color-ink-muted)] transition-all hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] cursor-pointer"
           >
             {isDark ? <Sun size={16} /> : <Moon size={16} />}
           </button>

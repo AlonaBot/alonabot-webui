@@ -103,7 +103,7 @@ export function ChangelogDialog({
       size="lg"
     >
       {error && (
-        <pre role="alert" className="form-error whitespace-pre-wrap break-words">
+        <pre role="alert" className="alona-form-error whitespace-pre-wrap break-words">
           {error}
         </pre>
       )}
@@ -175,7 +175,7 @@ export function ReleasePreview({
         </span>
       </div>
       {failed && (
-        <p role="alert" className="form-error mb-0">
+        <p role="alert" className="alona-form-error mb-0">
           {ui.updateCheckFailed}
           <br />
           {failed}
@@ -196,7 +196,7 @@ export function ReleasePreview({
                 href={release.release_url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline"
+                className="alona-link inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline"
               >
                 <span>GitHub</span>
                 <ExternalLink size={12} aria-hidden="true" />

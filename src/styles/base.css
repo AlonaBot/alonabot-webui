@@ -1,5 +1,5 @@
 /*
- * 全局基础重置、Alona 清透点阵底纹与现代无障碍焦点环。
+ * 全局基础重置、点阵底纹与现代无障碍焦点环。
  */
 @layer base {
   *,
@@ -28,7 +28,7 @@
     overflow-x: clip;
   }
 
-  /* 独立固定清透底纹层：极淡冰青微点网格与顶部冷白柔光，避免滚动抖动 */
+  /* 独立固定底纹层：极淡微点网格与顶部强调色柔光，避免滚动抖动 */
   body::before {
     content: '';
     position: fixed;
@@ -37,76 +37,25 @@
     pointer-events: none;
     background-color: var(--color-bg);
     background-image:
-      radial-gradient(ellipse 68% 42% at 50% -12%, rgba(34, 184, 207, 0.08), transparent 68%),
-      radial-gradient(circle, rgba(31, 42, 68, 0.06) 1px, transparent 1px);
+      radial-gradient(ellipse 68% 42% at 50% -12%, color-mix(in srgb, var(--color-accent-bright) 8%, transparent), transparent 68%),
+      radial-gradient(circle, color-mix(in srgb, var(--color-ink) 6%, transparent) 1px, transparent 1px);
     background-size: 100% 100%, 24px 24px;
     transform: translateZ(0);
-  }
-
-  :root[data-theme="dark"] body::before {
-    background-image:
-      radial-gradient(ellipse 68% 42% at 50% -12%, rgba(34, 184, 207, 0.1), transparent 68%),
-      radial-gradient(circle, rgba(143, 162, 191, 0.07) 1px, transparent 1px);
-    background-size: 100% 100%, 24px 24px;
   }
 
   #root {
     min-height: 100dvh;
   }
 
-  button,
-  input,
-  select,
-  textarea {
-    font: inherit;
-    color: inherit;
-  }
-
-  button {
-    cursor: pointer;
-  }
-
-  button:disabled {
-    cursor: not-allowed;
-  }
-
-  a {
-    color: var(--color-accent-strong);
-    text-decoration-thickness: 1px;
-    text-underline-offset: 3px;
-  }
-
-  :focus-visible:not(input):not(textarea),
-  input[type="checkbox"]:focus-visible,
-  input[type="radio"]:focus-visible {
+  /* 键盘焦点兜底：不针对标签，自带焦点样式的控件用 outline-none 等更高层的规则关闭 */
+  :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
-  }
-
-  input:not([type="checkbox"]):not([type="radio"]):focus-visible,
-  textarea:focus-visible {
-    outline: none;
   }
 
   ::selection {
     background: color-mix(in srgb, var(--color-accent) 24%, transparent);
   }
-}
-
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
 }
 
 /* 骨架屏占位块扫光动画 */
@@ -144,7 +93,7 @@
     min-width: 0;
     height: 36px;
     padding: 0 12px;
-    border: 1px solid var(--color-line);
+    border: 1px solid var(--color-control-line);
     border-radius: var(--radius-sm);
     background: var(--color-input-bg);
     color: var(--color-ink);
@@ -155,7 +104,7 @@
   }
 
   .alona-input:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--color-ink-muted) 42%, var(--color-line));
+    border-color: color-mix(in srgb, var(--color-ink-muted) 42%, var(--color-control-line));
   }
 
   .alona-input::placeholder {
@@ -175,6 +124,13 @@
     cursor: not-allowed;
   }
 
+  /* 正文与元信息中的文字链接，悬停或常显的下划线统一为细线 */
+  .alona-link {
+    color: var(--color-accent-strong);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
   /* 自定义滑块原生 range 覆盖层（轨道由外层绘制，此处仅定制手柄与焦点环） */
   .alona-slider-input {
     -webkit-appearance: none;
@@ -183,6 +139,7 @@
     margin: 0;
     padding: 0;
     border: 0;
+    outline: none;
   }
 
   .alona-slider-input::-webkit-slider-runnable-track {
@@ -251,7 +208,7 @@
     animation: alona-shimmer 1.6s ease-in-out infinite;
   }
 
-  /* 暗底终端专用骨架占位条：低对比冷灰半透明扫光，适配 #0C1322 终端背景 */
+  /* 暗底终端专用骨架占位条：低对比灰色半透明扫光，适配终端背景 */
   .alona-skeleton-console {
     background: linear-gradient(
       90deg,
@@ -266,9 +223,9 @@
   .alona-skeleton-console-accent {
     background: linear-gradient(
       90deg,
-      rgba(34, 184, 207, 0.12) 25%,
-      rgba(34, 184, 207, 0.22) 50%,
-      rgba(34, 184, 207, 0.12) 75%
+      color-mix(in srgb, var(--color-console-accent) 12%, transparent) 25%,
+      color-mix(in srgb, var(--color-console-accent) 22%, transparent) 50%,
+      color-mix(in srgb, var(--color-console-accent) 12%, transparent) 75%
     );
     background-size: 200% 100%;
     animation: alona-shimmer 1.8s ease-in-out infinite;
@@ -287,7 +244,7 @@
 
     .alona-skeleton-console-accent {
       animation: none;
-      background: rgba(34, 184, 207, 0.15);
+      background: color-mix(in srgb, var(--color-console-accent) 15%, transparent);
     }
   }
 }

@@ -19,7 +19,7 @@ export interface ConfigOperation {
   readonly error_message?: string;
 }
 
-/** ConfigApplyError 携带已保存配置的自动应用结果。 */
+/** ConfigApplyError 携带已保存配置的应用结果。 */
 export class ConfigApplyError extends Error {
   constructor(readonly operation: ConfigOperation) {
     super(operation.error_message ?? operation.state);
@@ -110,7 +110,8 @@ export function encodeSecretPath(segments: (string | number)[]): string {
   return segments.map(s => String(s).replace(/~/g, '~0').replace(/\./g, '~1')).join('.');
 }
 
-export async function revealPluginSecret(id: string, path: string, token: string): Promise<{ value: string }> {
+/** 读取组件配置中已保存的密钥；未开启直接查看时须提交管理令牌。 */
+export async function revealPluginSecret(id: string, path: string, token?: string): Promise<{ value: string }> {
   return request<{ value: string }>(`/api/v2/secrets/${encodeURIComponent(id)}/${encodeURIComponent(path)}/reveal`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
   });

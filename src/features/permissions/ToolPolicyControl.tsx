@@ -94,7 +94,7 @@ export function ToolPolicyControl({
               if (busy) return;
               onChange('inherit', event.currentTarget);
             }}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] transition-colors hover:border-[color-mix(in_srgb,var(--color-accent)_55%,var(--color-line))] hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent-strong)] disabled:opacity-45 aria-disabled:opacity-45"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] transition-colors hover:border-[color-mix(in_srgb,var(--color-accent)_55%,var(--color-line))] hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent-strong)] disabled:opacity-45 aria-disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
           >
             <RotateCcw size={13} aria-hidden="true" />
           </button>
@@ -120,7 +120,7 @@ export function ToolPolicyControl({
                 onChange(policy, event.currentTarget);
               }}
               className={cn(
-                'inline-flex h-7 items-center justify-center rounded-lg px-2.5 text-xs font-medium whitespace-nowrap transition-all disabled:opacity-50 aria-disabled:opacity-50',
+                'inline-flex h-7 items-center justify-center rounded-lg px-2.5 text-xs font-medium whitespace-nowrap transition-all disabled:opacity-50 aria-disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed',
                 segmentClass(policy, active),
               )}
             >

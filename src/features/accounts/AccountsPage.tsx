@@ -18,9 +18,10 @@ import {
   Users,
 } from 'lucide-react';
 import { listChats, type Chat } from '../../api/conversations';
-import { changeInstance, getInstanceConfig, getInstanceSchema, pruneInstanceConfig, updateInstanceConfig, type AdapterInstance } from '../../api/instances';
+import { changeInstance, getInstanceConfig, getInstanceSchema, pruneInstanceConfig, revealInstanceSecret, updateInstanceConfig, type AdapterInstance } from '../../api/instances';
 import { listInstanceOptions, resolveInstanceOptions } from '../../api/config';
 import { ConfigForm } from '../../components/ConfigForm';
+import { useSecretReveal } from '../../components/SecretReveal';
 import { applyMergePatch } from '../plugins/pluginConfig';
 import { useUISettings } from '../../shell/settings';
 import { changePackage, pluginExampleURL, type Package } from '../../api/packages';
@@ -43,7 +44,7 @@ import { Switch } from '../../ui/Switch';
 import { toast } from '../../ui/toast';
 import { usePackageActions } from '../plugins/usePackageActions';
 import { AccountSettingsPage } from './AccountSettingsPage';
-import { AddAccountDialog, AdapterIcon, adapterBrandTone, adapterFieldMessages, officialAdapters } from './AddAccountDialog';
+import { AddAccountDialog, AdapterIcon, adapterBrandTone, adapterFieldMessages, adapterLabel, officialAdapters } from './AddAccountDialog';
 import { withoutSecretMarkers } from './instanceConfig';
 import styles from './Accounts.module.css';
 
@@ -101,14 +102,14 @@ export function AccountsPage(): JSX.Element {
 
   /** 适配器组件停用或未安装时的提示与一键处理。 */
   const adapterIssue = (instance: AdapterInstance) => {
-    const label = instance.adapter_id === 'telegram' ? ui.adapterTelegram : instance.adapter_id === 'onebot11' ? ui.adapterOneBot : instance.adapter_id;
+    const label = adapterLabel(ui, instance.adapter_id);
     if (instance.package_state === 'disabled') {
       const pkg = packages.find(item => item.ID === instance.package_id);
-      return { text: ui.adapterDisabledNotice.replace('{name}', label), action: pkg && <Button size="sm" variant="soft" icon={<Power size={14} />} onClick={() => void actions.toggle(pkg)}>{ui.actionEnable}</Button> };
+      return { text: ui.adapterDisabledNotice.replace('{name}', label), action: pkg && <Button size="sm" variant="soft" icon={<Power size={14} className={styles.issueIcon} />} onClick={() => void actions.toggle(pkg)}>{ui.actionEnable}</Button> };
     }
     if (instance.package_state === 'not_installed') {
       const repo = officialAdapters.find(item => item.adapterID === instance.adapter_id)?.repo;
-      return { text: ui.adapterMissingNotice.replace('{name}', label), action: repo && <Button size="sm" variant="soft" icon={<Download size={14} />} loading={actions.busy.has(repo)} onClick={() => void reinstall(repo, instance.package_id)}>{ui.actionInstall}</Button> };
+      return { text: ui.adapterMissingNotice.replace('{name}', label), action: repo && <Button size="sm" variant="soft" icon={<Download size={14} className={styles.issueIcon} />} loading={actions.busy.has(repo)} onClick={() => void reinstall(repo, instance.package_id)}>{ui.actionInstall}</Button> };
     }
     return null;
   };
@@ -126,8 +127,14 @@ export function AccountsPage(): JSX.Element {
           const tone = issue ? 'warning' : instance.state === 'running' ? 'running' : instance.state === 'failed' ? 'danger' : 'off';
           const pulseTone: PulseTone = tone === 'warning' ? 'waking' : tone;
           const brand = adapterBrandTone(instance.adapter_id);
-          const adapterLabel = instance.adapter_id === 'telegram' ? ui.adapterTelegram : instance.adapter_id === 'onebot11' ? ui.adapterOneBot : instance.adapter_id;
-          return <article key={instance.instance_id} className={styles.card} data-tone={tone} data-platform={brand}>
+          const platform = adapterLabel(ui, instance.adapter_id);
+          return <article key={instance.instance_id} className={styles.card} data-tone={tone} data-platform={brand}
+            onClick={event => {
+              const target = event.target as Element;
+              // 菜单等 Portal 内容的点击也会沿 React 树冒泡到这里，须排除卡片 DOM 之外的目标。
+              if (!event.currentTarget.contains(target) || target.closest('a, button')) return;
+              setInspecting(instance);
+            }}>
             <div className={styles.cardBackdrop} aria-hidden="true">
               <div className={styles.cardTexture} />
               <svg className={styles.signalArcs} viewBox="0 0 196 148" fill="none">
@@ -141,9 +148,9 @@ export function AccountsPage(): JSX.Element {
             <header className={styles.head}>
               <div className={styles.avatar}><AdapterIcon adapterID={instance.adapter_id} /></div>
               <div className={styles.title}>
-                <strong>{instance.instance_id}</strong>
+                <strong className={styles.accountName}>{instance.instance_id}</strong>
                 <div className={styles.meta}>
-                  <span className={styles.platformLabel}>{adapterLabel}</span>
+                  <span className={styles.platformLabel}>{platform}</span>
                   {instance.default && (
                     <span className={styles.defaultBadge}>
                       <Star size={10} aria-hidden />
@@ -156,7 +163,7 @@ export function AccountsPage(): JSX.Element {
                 onCheckedChange={on => void change(on ? 'start' : 'stop', instance)} aria-label={`${instance.instance_id} ${ui.actionStart}`} />
             </header>
             <div className={styles.chats}>
-              {issue ? <div className={styles.issue}><AlertTriangle size={16} aria-hidden /><span>{issue.text}</span>{issue.action}</div>
+              {issue ? <div className={styles.issue}><AlertTriangle size={16} className={styles.issueIcon} aria-hidden /><span className={styles.issueText}>{issue.text}</span>{issue.action}</div>
                 : instance.state === 'stopped' ? (
                   <div className={styles.quietRow}>
                     <span className={styles.quietIcon} aria-hidden><PauseCircle size={15} /></span>
@@ -171,7 +178,7 @@ export function AccountsPage(): JSX.Element {
                   </div>
                 )
                 : <>
-                  <ul>{recent.slice(0, 3).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments.data ? chatProfile(assignments.data, chat) : undefined} profileName={profileName} />)}</ul>
+                  <ul className={styles.chatRows}>{recent.slice(0, 3).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments.data ? chatProfile(assignments.data, chat) : undefined} profileName={profileName} />)}</ul>
                   <button type="button" className={styles.allChats} onClick={() => setChatList(instance)}>
                     <span>{ui.allAccountChats.replace('{count}', String(recent.length))}</span>
                     <ChevronRight size={14} aria-hidden />
@@ -232,7 +239,7 @@ function AddAccountCard({ label, hint, onClick }: { label: string; hint?: string
         </span>
       </span>
       <span className={styles.addLabel}>{label}</span>
-      {hint && <small>{hint}</small>}
+      {hint && <small className={styles.addHint}>{hint}</small>}
     </button>
   );
 }
@@ -273,7 +280,7 @@ function ChatsDialog({ instance, chats, assignments, profileName, onClose }: {
   </Dialog>;
 }
 
-/** 账号配置抽屉：与添加账号复用同一套表单，保存后 Core 以新配置重启该账号。 */
+/** 账号设置弹窗：与添加账号复用同一套表单，保存后 Core 以新配置重启该账号。 */
 function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; pkg?: Package; onClose: () => void }): JSX.Element {
   const ui = useUI();
   const { locale } = useUISettings();
@@ -281,6 +288,7 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
   const formId = useId();
   const config = useQuery({ queryKey: ['instance-config', instance.instance_id], queryFn: () => getInstanceConfig(instance.adapter_id, instance.instance_id) });
   const schema = useQuery({ queryKey: ['instance-schema', instance.adapter_id], queryFn: () => getInstanceSchema(instance.adapter_id) });
+  const secrets = useSecretReveal(instance.instance_id, (path, token) => revealInstanceSecret(instance.adapter_id, instance.instance_id, path, token));
   const [busy, setBusy] = useState(false);
   const run = async (action: () => Promise<void>, done: string): Promise<void> => {
     setBusy(true);
@@ -295,14 +303,14 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
     resolve: (path: string, values: string[]) => resolveInstanceOptions(instance.adapter_id, instance.instance_id, path, values, locale),
   }), [instance.adapter_id, instance.instance_id, locale]);
   const error = config.error ?? schema.error;
-  const adapterLabel = instance.adapter_id === 'telegram' ? ui.adapterTelegram : instance.adapter_id === 'onebot11' ? ui.adapterOneBot : instance.adapter_id;
+  const platform = adapterLabel(ui, instance.adapter_id);
   const ready = Boolean(data && schema.data && !error);
 
   return (
     <Sheet
       open
       onOpenChange={open => { if (!open && !busy) onClose(); }}
-      width="lg"
+      centered
       dismissible={!busy}
       title={
         <span className="inline-flex items-center gap-2.5">
@@ -312,7 +320,7 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
           <span className="truncate">{instance.instance_id}</span>
         </span>
       }
-      description={`${ui.accountSettings} · ${adapterLabel}${instance.default ? ` · ${ui.defaultAccount}` : ''}`}
+      description={`${ui.accountSettings} · ${platform}${instance.default ? ` · ${ui.defaultAccount}` : ''}`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
@@ -337,7 +345,7 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
           {data.corrections.length > 0 && (
             <div className={styles.notice} data-tone="warning">
               <strong>{ui.corrections}</strong>
-              <ul>
+              <ul className={styles.noticeList}>
                 {data.corrections.map(item => (
                   <li key={item.path}>
                     <code>{item.path}</code> {ui[item.reason]}
@@ -349,7 +357,7 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
           {data.unknown.length > 0 && (
             <div className={styles.notice} data-tone="danger">
               <strong>{ui.unknownKeys}</strong>
-              <ul>
+              <ul className={styles.noticeList}>
                 {data.unknown.map(key => (
                   <li key={key}>
                     <code>{key}</code>
@@ -372,6 +380,8 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
               messages={adapterFieldMessages(ui, instance.adapter_id)}
               options={options}
               exampleImageURL={image => pluginExampleURL(instance.package_id, image)}
+              onReveal={secrets.reveal}
+              onRevealMany={secrets.revealMany}
               draftAction={
                 settingsPage &&
                 ((draft, applyPatch) => (
@@ -401,6 +411,7 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
           </fieldset>
         </div>
       )}
+      {secrets.dialog}
     </Sheet>
   );
 }

@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent, type JSX, type ReactNode } from 'react';
+import { FactorSettings } from '../auth/FactorForm';
+import { useEffect, useState, type FormEvent, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Globe, HardDrive, KeyRound, Laptop, LogOut, Moon, Palette, Shield, Sliders, Sun, Trash2, Wrench } from 'lucide-react';
+import { ClipboardList, Globe, HardDrive, KeyRound, Laptop, LogOut, Moon, Palette, Shield, Sliders, Sun, Trash2, Wrench } from 'lucide-react';
 import { rotateAdminToken } from '../../api/auth';
 import {
   clearBuildEnvironment,
@@ -11,11 +12,14 @@ import {
   getDefaultLocale,
   getDownloadSettings,
   getGitHubSettings,
+  getSecretReveal,
   pruneCoreConfig,
   setCoreSleep,
   setDefaultLocale,
   setDownloadSettings,
   setGitHubSettings,
+  secretRevealKey,
+  setSecretReveal,
   type CoreSleep,
   type DownloadSettings,
   type GitHubSettings,
@@ -24,7 +28,10 @@ import { getLogLevels, getLogMessageContent, setGlobalLogLevel, setLogMessageCon
 import type { GlobalLogLevel } from '../../api/logs';
 import { getLatestRelease } from '../../api/webui';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
+import { DurationInput } from '../../components/DurationInput';
+import { ReauthDialog } from '../../components/SecretReveal';
 import { useUI } from '../../i18n/UI';
+import { isPositiveDuration } from '../../lib/duration';
 import { Link } from '../../shell/router';
 import { useUISettings } from '../../shell/settings';
 import { Button } from '../../ui/Button';
@@ -39,21 +46,10 @@ import { toast } from '../../ui/toast';
 import { CoreLifecycleSection } from './CoreLifecycleSection';
 import { ExecutionSettingsSection } from './ExecutionSettingsSection';
 import { RenderServiceSection } from './RenderServiceSection';
+import { Row } from './Row';
 
 const storeMirrorKey = 'alonabot.webui.storeMirror';
 const custom = '\u0000custom';
-
-function Row({ title, description, children }: { title: ReactNode; description?: ReactNode; children: ReactNode }): JSX.Element {
-  return (
-    <div className="flex flex-col justify-between gap-3 border-t border-[var(--color-line)]/70 py-3.5 first:border-t-0 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
-      <div className="min-w-0 flex-1">
-        <strong className="block text-sm font-semibold text-[var(--color-ink)]">{title}</strong>
-        {description && <span className="mt-0.5 block text-xs leading-relaxed text-[var(--color-ink-muted)]">{description}</span>}
-      </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">{children}</div>
-    </div>
-  );
-}
 
 function PresetField({
   value,
@@ -131,7 +127,7 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
-/** 系统设置：左侧快速锚点 + 外观、Core 版本与生命周期、安全、网络与下载、系统运行卡片。 */
+/** 系统设置：左侧快速锚点 + 外观、Core 版本与生命周期、安全、网络与下载、系统运行、执行记录卡片。 */
 export function SettingsPage(): JSX.Element {
   const ui = useUI();
   const client = useQueryClient();
@@ -145,21 +141,25 @@ export function SettingsPage(): JSX.Element {
   const diagnostics = useQuery({ queryKey: ['core-diagnostics'], queryFn: getCoreConfigDiagnostics });
   const sleep = useQuery({ queryKey: ['core-sleep'], queryFn: getCoreSleep });
   const downloads = useQuery({ queryKey: ['core-downloads'], queryFn: getDownloadSettings });
+  const secretReveal = useQuery({ queryKey: secretRevealKey, queryFn: getSecretReveal, retry: false });
   const github = useQuery({ queryKey: ['core-github'], queryFn: getGitHubSettings });
   const build = useQuery({ queryKey: ['build-environment'], queryFn: getBuildEnvironment });
 
   const [storeMirror, setStoreMirror] = useState(() => localStorage.getItem(storeMirrorKey) ?? 'auto');
   const [sleepDraft, setSleepDraft] = useState<Pick<CoreSleep, 'mode' | 'idle_timeout'> | null>(null);
   const [rotating, setRotating] = useState(false);
+  const [enablingReveal, setEnablingReveal] = useState(false);
+  const [revealPending, setRevealPending] = useState(false);
   const [pruning, setPruning] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [messageContentPending, setMessageContentPending] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
 
-  const write = async (action: () => Promise<unknown>, keys: string[][], success = ui.saveSuccess): Promise<void> => {
+  // 开关与下拉框的新值就是保存结果，不传 success；由按钮提交或需要后续操作时才提示。
+  const write = async (action: () => Promise<unknown>, keys: string[][], success?: string): Promise<void> => {
     try {
       await action();
-      toast.success(success);
+      if (success) toast.success(success);
     } catch (error: unknown) {
       toast.error(error);
       throw error;
@@ -181,6 +181,7 @@ export function SettingsPage(): JSX.Element {
     { id: 'security', label: ui.security, icon: Shield },
     { id: 'network', label: ui.networkAndDownloads, icon: Globe },
     { id: 'system', label: ui.system, icon: Sliders },
+    { id: 'execution', label: ui.executionSettings, icon: ClipboardList },
   ];
 
   return (
@@ -242,13 +243,33 @@ export function SettingsPage(): JSX.Element {
 
         <SpotlightCard id="security" className="scroll-mt-20 p-5 sm:p-6">
           <h2 className="mb-4 text-base font-bold tracking-tight text-[var(--color-ink)]">{ui.security}</h2>
+          <Row title={ui.totpTitle} description={ui.totpDescription}><FactorSettings /></Row>
           <Row title={ui.rotateToken} description={ui.rotateTokenDesc}>
             <Button size="sm" icon={<KeyRound size={14} />} onClick={() => setRotating(true)}>
               {ui.rotateTokenButton}
             </Button>
           </Row>
+          {secretReveal.data && (
+            <Row title={ui.directSecretReveal} description={ui.directSecretRevealDesc}>
+              <Switch
+                aria-label={ui.directSecretReveal}
+                checked={secretReveal.data.direct}
+                pending={revealPending}
+                onCheckedChange={checked => {
+                  if (checked) {
+                    setEnablingReveal(true);
+                    return;
+                  }
+                  setRevealPending(true);
+                  void write(() => setSecretReveal(false), [secretRevealKey])
+                    .catch(() => undefined)
+                    .finally(() => setRevealPending(false));
+                }}
+              />
+            </Row>
+          )}
           <Row title={ui.accessControl} description={ui.accessControlDesc}>
-            <Link to="/permissions/users" className="text-sm font-semibold text-[var(--color-accent)] hover:underline">
+            <Link to="/permissions/users" className="alona-link text-sm font-semibold text-[var(--color-accent)] hover:underline">
               {ui.manageUsers}
             </Link>
           </Row>
@@ -309,7 +330,6 @@ export function SettingsPage(): JSX.Element {
                   onValueChange={value => {
                     localStorage.setItem(storeMirrorKey, value);
                     setStoreMirror(value);
-                    toast.success(ui.saveSuccess);
                   }}
                   options={[
                     { value: 'auto', label: ui.mirrorAuto },
@@ -403,7 +423,6 @@ export function SettingsPage(): JSX.Element {
               />
             ) : !messageContent.error && <Skeleton width={44} height={24} />}
           </Row>
-          <ExecutionSettingsSection />
           <Row title={ui.coreDefaultLocale} description={ui.coreDefaultLocaleDesc}>
             {(() => {
               const currentLocale = coreLocale.data?.default_locale ?? '';
@@ -446,13 +465,10 @@ export function SettingsPage(): JSX.Element {
                 />
               </Row>
               <Row title={ui.sleepGlobalTimeout} description={ui.sleepGlobalTimeoutDesc}>
-                <input
-                  className="alona-input w-40 font-mono text-xs"
+                <DurationInput
                   aria-label={ui.sleepGlobalTimeout}
                   value={sleepValue.idle_timeout}
-                  placeholder="10m"
-                  title={ui.sleepDurationHint}
-                  onChange={event => setSleepDraft({ ...sleepValue, idle_timeout: event.target.value })}
+                  onChange={value => setSleepDraft({ ...sleepValue, idle_timeout: value })}
                 />
               </Row>
               {sleepDraft && (
@@ -463,8 +479,9 @@ export function SettingsPage(): JSX.Element {
                   <Button
                     size="sm"
                     variant="primary"
+                    disabled={!isPositiveDuration(sleepDraft.idle_timeout)}
                     onClick={() =>
-                      void write(() => setCoreSleep(sleepDraft), [['core-sleep']])
+                      void write(() => setCoreSleep(sleepDraft), [['core-sleep']], ui.saveSuccess)
                         .then(() => setSleepDraft(null))
                         .catch(() => undefined)
                     }
@@ -483,12 +500,26 @@ export function SettingsPage(): JSX.Element {
             </Row>
           )}
         </SpotlightCard>
+
+        <ExecutionSettingsSection />
       </div>
 
       {core.data && (
         <ChangelogDialog component="core" version={core.data.version} open={changelogOpen} onClose={() => setChangelogOpen(false)} />
       )}
       {rotating && <RotateDialog onClose={() => setRotating(false)} onRotated={tokenRotated} />}
+      {enablingReveal && (
+        <ReauthDialog
+          title={ui.directSecretReveal}
+          description={ui.directSecretRevealConfirm}
+          onClose={() => setEnablingReveal(false)}
+          onConfirm={async token => {
+            await setSecretReveal(true, token);
+            client.setQueryData(secretRevealKey, { direct: true });
+            setEnablingReveal(false);
+          }}
+        />
+      )}
       {pruning && (
         <ConfirmDialog
           open
@@ -498,7 +529,7 @@ export function SettingsPage(): JSX.Element {
           onOpenChange={setPruning}
           onConfirm={() => {
             setPruning(false);
-            void write(pruneCoreConfig, [['core-diagnostics']]).catch(() => undefined);
+            void write(pruneCoreConfig, [['core-diagnostics']], ui.pruneDone).catch(() => undefined);
           }}
         >
           <ul className="list-disc pl-5 font-mono text-xs text-[var(--color-ink-muted)]">
