@@ -5,7 +5,16 @@ import { waitTask } from './tasks';
 
 export type PackagePage = { path: string; title: string; purpose?: string };
 
+export type InstallTarget = Pick<Package, 'ID' | 'Role' | 'Source' | 'Version' | 'AdapterID'> & {
+  Commit: string;
+  Platforms: string[] | null;
+  Adapters: { AdapterID: string; Source: string; Version: string }[] | null;
+};
+
 export type Package = {
+  Target?: InstallTarget;
+  Incompatible?: string[];
+  Affected?: string[];
   ID: string;
   Role: string;
   AdapterID: string;
@@ -57,31 +66,33 @@ export function packageIconURL(id: string): string {
 
 /** 安装组件（远程 Source: "owner/repo" 或浏览器本地上传 FormData）。 */
 export async function installPackage(
-  input: { Source: string; Replace?: boolean; Confirm?: boolean; Build?: boolean; Ref?: string } | FormData,
+  input: { Source: string; Replace?: boolean; Confirm?: boolean; Build?: boolean; Ref?: string; Expected?: InstallTarget; RecommendedVersion?: string } | FormData,
   onLog?: (log: string) => void,
+  preview = false,
 ): Promise<Package> {
+  const endpoint = preview ? '/api/v2/packages/install/preview' : '/api/v2/packages/install';
   let pkg: Package;
   if (!(input instanceof FormData) && input.Build) {
     // 源码构建在 Core 里作为后台任务运行，返回任务 ID，这里等它结束。
-    const accepted = await request<{ task_id: string }>('/api/v2/packages/install', {
+    const accepted = await request<{ task_id: string }>(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     });
     pkg = await waitTask<Package>(accepted.task_id, onLog);
   } else if (input instanceof FormData) {
-    pkg = await request<Package>('/api/v2/packages/install', {
+    pkg = await request<Package>(endpoint, {
       method: 'POST',
       body: input,
     });
   } else {
-    pkg = await request<Package>('/api/v2/packages/install', {
+    pkg = await request<Package>(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     });
   }
-  notifyPackagesChanged();
+  if (!preview) notifyPackagesChanged();
   return pkg;
 }
 

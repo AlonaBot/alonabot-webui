@@ -2,7 +2,7 @@
 
 [简体中文](usage.zh-CN.md)
 
-For WebUI built from this source tree, use Core 0.6 with component protocol 2 and Admin API 2. Open the Core address (default `http://127.0.0.1:7650`), and sign in with its management token. See [settings documentation](https://alonabot.github.io/en/docs/usage/settings) for authentication, listen addresses, proxies, and deployment settings.
+For WebUI built from this source tree, use Core with installation previews, component protocol 3 and Admin API 2. Open the Core address (default `http://127.0.0.1:7650`), and sign in with its management token. See [settings documentation](https://alonabot.github.io/en/docs/usage/settings) for authentication, listen addresses, proxies, and deployment settings.
 
 ### WebUI two-factor authentication
 
@@ -31,6 +31,8 @@ In **Conversations**, clear a topic from its own history row. Clearing the paren
 To clean up a Profile’s access list, select the entries and choose **Remove selected**. The WebUI saves the remaining entries together, so you can remove obsolete instances or bring a migrated list within Core’s limit in one operation.
 
 In **System settings → System → Render service**, enable the service, enter an HTTP(S) address reachable from Core and plugin processes, and save. Switching the service off retains the address and token. The token field shows whether a token is set. Leave it blank to keep the saved token, enter a replacement, or select **Clear token** and **Save** to remove it. The changes apply to the next render. The health check only reports service capabilities. After saving, select **Test render** to verify restricted rendering with the saved credentials and preview the image.
+
+Check the source, version and platform in the preview before installing from a store, repository, source build or upload. Choose at most one adapter per platform, or select **Install plugin only**. Existing adapters show their version and status. Verify the actual version before confirming a repository outside your stores. Once the plugin is installed, you can retry individual adapters that failed.
 
 Filter the plugin store by category and tags. When editing command prefixes or reply preferences in **Platform & Messages**, use the save bar to save or discard the draft.
 

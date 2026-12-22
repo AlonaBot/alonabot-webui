@@ -19,16 +19,9 @@ import { TabBar } from '../../ui/Tabs';
 import { toast } from '../../ui/toast';
 import { InstallDialog, UpdateDialog, type InstallMode } from './PluginDialogs';
 import { usePackageActions } from './usePackageActions';
+import { loadSources, mirrorKey, sourcesKey, officialSource, validRepository } from './storeSources';
 
-const sourcesKey = 'alonabot.webui.sources';
-const mirrorKey = 'alonabot.webui.storeMirror';
-const officialSource = 'AlonaBot/plugin-store';
 const pageSize = 9;
-const repositoryPattern = /^[\w.-]+\/[\w.-]+$/;
-
-const validRepository = (value: string): boolean =>
-  repositoryPattern.test(value) && !value.split('/').some(part => part === '.' || part === '..');
-
 /** 将用户粘贴的 GitHub 仓库 URL 或 owner/repo 规范化为 owner/repo。 */
 export function normalizeRepository(raw: string): string {
   let value = raw.trim();
@@ -48,16 +41,6 @@ const roleBadgeStyles: Record<string, string> = {
   agent: 'border-[var(--color-success)]/25 bg-[var(--color-success-soft)] text-[var(--color-success)]',
   webui: 'border-[var(--color-line)] bg-[var(--color-surface-2)] text-[var(--color-ink)]',
 };
-
-function loadSources(): string[] {
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(sourcesKey) ?? 'null');
-    if (Array.isArray(parsed) && parsed.every(value => typeof value === 'string')) return parsed;
-  } catch {
-    // 存储内容损坏时回到官方源。
-  }
-  return [officialSource];
-}
 
 function persist(key: string, value: string): void {
   try {
@@ -159,7 +142,7 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
             <Menu
               align="end"
               trigger={
-                <Button size="sm" icon={<Download size={15} />}>
+                <Button size="sm" disabled={actions.installing} icon={<Download size={15} />}>
                   {ui.manualInstall}
                   <ChevronDown size={13} aria-hidden="true" />
                 </Button>
@@ -365,6 +348,7 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
               entry={entry}
               packages={packages}
               busy={actions.busy.has(entry.repo)}
+              installing={actions.installing}
               selectedTags={selectedTagSet}
               onToggleTag={toggleTag}
               onInstall={replace => void actions.install({ Source: entry.repo, Replace: replace })}
@@ -414,6 +398,7 @@ interface StoreCardProps {
   readonly entry: StoreEntry;
   readonly packages: readonly Package[];
   readonly busy: boolean;
+  readonly installing: boolean;
   readonly selectedTags: ReadonlySet<string>;
   readonly onToggleTag: (tag: string) => void;
   readonly onInstall: (replace: boolean) => void;
@@ -424,6 +409,7 @@ function StoreCard({
   entry,
   packages,
   busy,
+  installing,
   selectedTags,
   onToggleTag,
   onInstall,
@@ -539,11 +525,11 @@ function StoreCard({
               {ui.installed}
             </button>
           ) : occupant ? (
-            <Button size="sm" variant="secondary" icon={<Repeat size={13} />} loading={busy} onClick={() => onInstall(true)}>
+            <Button size="sm" variant="secondary" icon={<Repeat size={13} />} loading={busy} disabled={installing} onClick={() => onInstall(true)}>
               {entry.role === 'agent' ? ui.replaceCurrentAgent : ui.replaceComponent}
             </Button>
           ) : (
-            <Button size="sm" variant="primary" icon={<Download size={13} />} loading={busy} onClick={() => onInstall(false)}>
+            <Button size="sm" variant="primary" icon={<Download size={13} />} loading={busy} disabled={installing} onClick={() => onInstall(false)}>
               {ui.actionInstall}
             </Button>
           )}
