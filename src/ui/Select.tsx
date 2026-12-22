@@ -12,7 +12,7 @@ const decode = (value: string): string => (value === empty ? '' : value);
 
 // 所有变体共享与输入框一致的清透表面，避免 filled 变体落回浑浊灰底。
 const triggerSurface =
-  'border border-[var(--color-line)] bg-[var(--color-input-bg)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))] disabled:bg-[var(--color-input-bg-disabled)]';
+  'border border-[var(--color-control-line)] bg-[var(--color-input-bg)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-control-line))] disabled:bg-[var(--color-input-bg-disabled)]';
 
 /**
  * 下拉选择。当前值不在 options 中时仍显示 value 原文，避免静默丢失已保存的值。
@@ -52,7 +52,7 @@ export function Select({
         data-variant={variant}
         data-size={size}
         className={cn(
-          'inline-flex min-w-[120px] items-center justify-between gap-2 text-sm text-[var(--color-ink)] transition-all duration-150 outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--color-accent)_22%,transparent)] disabled:pointer-events-none disabled:opacity-50',
+          'inline-flex min-w-[120px] items-center justify-between gap-2 text-sm text-[var(--color-ink)] transition-all duration-150 outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--color-accent)_22%,transparent)] disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
           size === 'sm' && 'h-8 px-2.5 text-xs',
           size === 'md' && 'h-9 px-3 text-sm',
           size === 'lg' && 'h-11 px-3.5 text-sm',
@@ -73,7 +73,7 @@ export function Select({
           position="popper"
           sideOffset={6}
           collisionPadding={12}
-          className="alona-glass-elevated z-[var(--z-popover)] max-h-[300px] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[14px] p-1 text-sm text-[var(--color-ink)] shadow-[var(--shadow-popover)]"
+          className="alona-glass-elevated z-[var(--z-popover)] max-h-[300px] max-w-[var(--radix-select-content-available-width)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[14px] p-1 text-sm text-[var(--color-ink)] shadow-[var(--shadow-popover)]"
         >
           <RadixSelect.Viewport className="p-0.5">
             {options.map(option => (
@@ -83,7 +83,7 @@ export function Select({
                 disabled={option.disabled}
                 className="relative flex cursor-pointer items-center justify-between gap-3 rounded-[10px] px-2.5 py-2 outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-45 data-[highlighted]:bg-[var(--color-accent-soft)] data-[highlighted]:text-[var(--color-accent-strong)]"
               >
-                <span className="flex min-w-0 flex-col">
+                <span className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
                   <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
                   {option.description && <span className="text-xs text-[var(--color-ink-muted)]">{option.description}</span>}
                 </span>

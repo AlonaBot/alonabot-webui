@@ -212,6 +212,8 @@ func (s *Session) Call(ctx context.Context, req Request) (Response, error) {
   - 对象形状用 `interface`，联合类型用 `type`；导出函数和公共 API 写明返回类型；优先命名导出，只读数据标 `readonly`。
   - 用语义化标签，补齐无障碍属性（ARIA、`label` 关联、键盘焦点）。
   - 样式沿用 Tailwind 工具类（条件类名经 `src/lib/cn.ts`）和 `src/styles/theme.css` 的设计变量；同目录已有 `*.module.css` 的沿用 CSS Modules；类名表达用途，不表达外观。
+  - 全局样式里的自定义类名和 `@keyframes` 名一律以 `alona-` 开头（状态类同样，如 `alona-is-active`）；`*.module.css` 的类名已由构建隔离，不加前缀；`public/page/page.css` 的 `ab-` 类是插件页面的公开接口，不受此条约束。
+  - 默认不修改原生 HTML 标签的样式：任何样式表都不写标签选择器，包括 `.alona-foo button` 这类后代选择器；需要的样式写在目标元素自己的类上。例外只有 Tailwind preflight、`*` 及其伪元素的 `box-sizing`、`html` / `body` / `#root` 的页面级样式、`::selection`，以及 `src/styles/base.css` 中保证键盘焦点可见的 `:focus-visible` 兜底。元素去掉兜底轮廓时，须提供自己的焦点样式。
   - React 组件文件用 `UpperCamelCase`，其他文件沿用所在目录的命名。
   - `npm run lint`（Biome，见 [biome.json](../biome.json)）检查 `any`、非空断言、`var`、`const` 与 `import type`；其余条目由审查者检查。
 - 检查命令以[开发指南](development.zh-CN.md)为准。

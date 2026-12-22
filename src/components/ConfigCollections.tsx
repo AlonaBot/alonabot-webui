@@ -1,5 +1,5 @@
-import { useId, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, FormEvent, JSX, KeyboardEvent, ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { ChangeEvent, JSX, KeyboardEvent, ReactNode, RefObject } from 'react';
 import { AlertTriangle, ChevronRight, Plus, Search, Trash2, X } from 'lucide-react';
 import { fieldText, templateText } from '../i18n/catalog';
 import { useUI } from '../i18n/UI';
@@ -11,6 +11,7 @@ import { Input } from '../ui/Input';
 import { OptionSelect } from '../ui/NativeAdapters';
 import { Sheet } from '../ui/Sheet';
 import { Textarea } from '../ui/Textarea';
+import { PendingEditsProvider, usePendingEdit, usePendingEdits } from './UnsavedChanges';
 
 export const COLLAPSED_TAG_LIMIT = 6;
 export const TAG_SEARCH_THRESHOLD = 12;
@@ -61,6 +62,11 @@ export function TagListControl({
     onChange([...values, value]);
     setDraft('');
   };
+  // 没按回车的文字也算未保存修改，保存时一并加入列表。
+  usePendingEdit(!disabled && draft.trim() !== '', () => {
+    commitDraft();
+    return true;
+  });
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === 'Enter') {
@@ -76,7 +82,7 @@ export function TagListControl({
     <div id={id} className="w-full space-y-2">
       <div
         className={cn(
-          'rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-input-bg)] p-2 shadow-[0_1px_2px_rgba(31,42,68,0.04)] transition-[border-color,background-color,box-shadow] duration-150 hover:border-[color-mix(in_srgb,var(--color-ink-muted)_42%,var(--color-line))] focus-within:border-[var(--color-accent)] focus-within:bg-[var(--color-surface)] focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-accent)_16%,transparent)]',
+          'rounded-[var(--radius-sm)] border border-[var(--color-control-line)] bg-[var(--color-input-bg)] p-2 shadow-[0_1px_2px_rgba(31,42,68,0.04)] transition-[border-color,background-color,box-shadow] duration-150 hover:border-[color-mix(in_srgb,var(--color-ink-muted)_42%,var(--color-line))] focus-within:border-[var(--color-accent)] focus-within:bg-[var(--color-surface)] focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-accent)_16%,transparent)]',
           disabled && 'bg-[var(--color-input-bg-disabled)] opacity-70',
         )}
       >
@@ -96,7 +102,7 @@ export function TagListControl({
                 type="button"
                 aria-label={ui.clearFilter}
                 onClick={() => setFilter('')}
-                className="inline-flex h-5 w-5 items-center justify-center rounded text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)]"
+                className="inline-flex h-5 w-5 items-center justify-center rounded text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)] cursor-pointer disabled:cursor-not-allowed"
               >
                 <X size={12} />
               </button>
@@ -122,7 +128,7 @@ export function TagListControl({
                     type="button"
                     aria-label={`${ui.removeRow} ${entry}`}
                     onClick={() => onChange(values.filter((_, at) => at !== index))}
-                    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)]"
+                    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer disabled:cursor-not-allowed"
                   >
                     <X size={11} />
                   </button>
@@ -134,7 +140,7 @@ export function TagListControl({
               <button
                 type="button"
                 onClick={() => setExpanded(true)}
-                className="inline-flex items-center rounded-md bg-[var(--color-accent-soft)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--color-accent-strong)] transition-colors hover:brightness-95"
+                className="inline-flex items-center rounded-md bg-[var(--color-accent-soft)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--color-accent-strong)] transition-colors hover:brightness-95 cursor-pointer disabled:cursor-not-allowed"
               >
                 {ui.moreItems.replace('{count}', String(overflowCount))}
               </button>
@@ -147,7 +153,7 @@ export function TagListControl({
                   setExpanded(false);
                   setFilter('');
                 }}
-                className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)]"
+                className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)] cursor-pointer disabled:cursor-not-allowed"
               >
                 {ui.collapseItems}
               </button>
@@ -171,7 +177,7 @@ export function TagListControl({
             disabled={disabled || draft.trim() === ''}
             aria-label={ui.addItem}
             onClick={commitDraft}
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2 text-xs font-medium text-[var(--color-ink)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent-strong)] disabled:opacity-45"
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2 text-xs font-medium text-[var(--color-ink)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent-strong)] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
           >
             <Plus size={12} aria-hidden="true" />
             <span>{ui.addItem}</span>
@@ -179,17 +185,31 @@ export function TagListControl({
         </div>
       </div>
 
-      {required && values.length === 0 && (
+      {required && values.length === 0 && draft.trim() === '' && (
         <input
           required
           value=""
           aria-label={ui.emptyCollection}
           onChange={() => {}}
-          className="visually-hidden"
+          className="sr-only"
         />
       )}
     </div>
   );
+}
+
+// 抽屉里的修改登记为未并入的编辑；返回的函数供「完成」与外层保存共用，未通过校验时返回 false。
+function useCollectionDraft(
+  modified: boolean,
+  edits: ReturnType<typeof usePendingEdits>,
+  form: RefObject<HTMLFormElement | null>,
+  accept: () => boolean,
+): () => boolean {
+  const latest = useRef(accept);
+  useLayoutEffect(() => { latest.current = accept; });
+  const apply = (): boolean => edits.commit() && form.current !== null && form.current.reportValidity() && latest.current();
+  usePendingEdit(modified || edits.active, apply);
+  return apply;
 }
 
 interface AccordionRowProps {
@@ -238,7 +258,7 @@ function CollectionRowCard({
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={onToggle}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-medium text-[var(--color-ink)]"
+          className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-medium text-[var(--color-ink)] cursor-pointer disabled:cursor-not-allowed"
         >
           <ChevronRight
             size={15}
@@ -270,7 +290,7 @@ function CollectionRowCard({
             aria-label={ui.removeRow}
             title={ui.removeRow}
             onClick={onRemove}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)]"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer disabled:cursor-not-allowed"
           >
             <Trash2 size={14} aria-hidden="true" />
           </button>
@@ -389,7 +409,7 @@ function CollectionSummaryBar({
           value=""
           aria-label={ui.emptyCollection}
           onChange={() => {}}
-          className="visually-hidden"
+          className="sr-only"
         />
       )}
     </div>
@@ -527,12 +547,19 @@ export function ObjectListSheetControl({
   const text = fieldText(messages, field);
   const children = field.children ?? [];
   const formId = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const edits = usePendingEdits();
   const serial = useRef(0);
 
   const [open, setOpen] = useState(false);
   const [draftRows, setDraftRows] = useState<{ rowId: number; value: Record<string, unknown> }[]>([]);
+  const [openedRows, setOpenedRows] = useState(draftRows);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const [query, setQuery] = useState('');
+  const search = (next: string): void => {
+    // 被筛掉的行会卸载，先并入其中没按回车的文字。
+    if (edits.commit()) setQuery(next);
+  };
 
   const hasError = values.some((_, index) => hasMissingInRow(index));
   const previews = useMemo(
@@ -552,6 +579,7 @@ export function ObjectListSheetControl({
       openSet.add(added.rowId);
     }
     setDraftRows(initial);
+    setOpenedRows(initial);
     setExpanded(openSet);
     setQuery('');
     setOpen(true);
@@ -587,16 +615,14 @@ export function ObjectListSheetControl({
       });
   }, [draftRows, children, query, ui.itemLabelFallback]);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!event.currentTarget.reportValidity()) return;
+  const apply = useCollectionDraft(open && draftRows !== openedRows, edits, form, () => {
     onChange(draftRows.map(entry => entry.value));
     setOpen(false);
-  };
+    return true;
+  });
 
   return (
-    <>
+    <PendingEditsProvider value={edits}>
       <CollectionSummaryBar
         id={id}
         count={values.length}
@@ -636,8 +662,13 @@ export function ObjectListSheetControl({
         }
       >
         <form
+          ref={form}
           id={formId}
-          onSubmit={handleSubmit}
+          onSubmit={event => {
+            event.preventDefault();
+            event.stopPropagation();
+            apply();
+          }}
           onInvalidCapture={event => {
             const container = (event.target as HTMLElement).closest<HTMLElement>('[data-collection-row-id]');
             const rawId = container?.dataset.collectionRowId;
@@ -661,7 +692,7 @@ export function ObjectListSheetControl({
                   value={query}
                   placeholder={ui.searchCollectionItems}
                   aria-label={ui.searchCollectionItems}
-                  onChange={event => setQuery(event.currentTarget.value)}
+                  onChange={event => search(event.currentTarget.value)}
                   className="pl-8 pr-7"
                 />
                 {query && (
@@ -669,7 +700,7 @@ export function ObjectListSheetControl({
                     type="button"
                     aria-label={ui.clearFilter}
                     onClick={() => setQuery('')}
-                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] cursor-pointer disabled:cursor-not-allowed"
                   >
                     <X size={12} />
                   </button>
@@ -705,7 +736,7 @@ export function ObjectListSheetControl({
                   disabled={disabled}
                   onRemove={() => setDraftRows(prev => prev.filter(item => item.rowId !== entry.rowId))}
                 >
-                  <div className="config-nested-fields">
+                  <div className="alona-config-nested-fields">
                     {renderRowFields({
                       fields: children,
                       value: entry.value,
@@ -730,12 +761,12 @@ export function ObjectListSheetControl({
               value=""
               aria-label={ui.emptyCollection}
               onChange={() => {}}
-              className="visually-hidden"
+              className="sr-only"
             />
           )}
         </form>
       </Sheet>
-    </>
+    </PendingEditsProvider>
   );
 }
 
@@ -782,12 +813,19 @@ export function TemplateListSheetControl({
   const text = fieldText(messages, field);
   const templates = field.templates ?? [];
   const formId = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const edits = usePendingEdits();
   const serial = useRef(0);
 
   const [open, setOpen] = useState(false);
   const [draftRows, setDraftRows] = useState<{ rowId: number; value: Record<string, unknown> }[]>([]);
+  const [openedRows, setOpenedRows] = useState(draftRows);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const [query, setQuery] = useState('');
+  const search = (next: string): void => {
+    // 被筛掉的行会卸载，先并入其中没按回车的文字。
+    if (edits.commit()) setQuery(next);
+  };
 
   const hasError = values.some((_, index) => hasMissingInRow(index));
   const previews = useMemo(
@@ -808,6 +846,7 @@ export function TemplateListSheetControl({
       openSet.add(added.rowId);
     }
     setDraftRows(initial);
+    setOpenedRows(initial);
     setExpanded(openSet);
     setQuery('');
     setOpen(true);
@@ -853,16 +892,14 @@ export function TemplateListSheetControl({
       });
   }, [draftRows, field, messages, query, ui.chooseTemplate]);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!event.currentTarget.reportValidity()) return;
+  const apply = useCollectionDraft(open && draftRows !== openedRows, edits, form, () => {
     onChange(draftRows.map(entry => entry.value));
     setOpen(false);
-  };
+    return true;
+  });
 
   return (
-    <>
+    <PendingEditsProvider value={edits}>
       <CollectionSummaryBar
         id={id}
         count={values.length}
@@ -902,8 +939,13 @@ export function TemplateListSheetControl({
         }
       >
         <form
+          ref={form}
           id={formId}
-          onSubmit={handleSubmit}
+          onSubmit={event => {
+            event.preventDefault();
+            event.stopPropagation();
+            apply();
+          }}
           onInvalidCapture={event => {
             const container = (event.target as HTMLElement).closest<HTMLElement>('[data-collection-row-id]');
             const rawId = container?.dataset.collectionRowId;
@@ -927,7 +969,7 @@ export function TemplateListSheetControl({
                   value={query}
                   placeholder={ui.searchCollectionItems}
                   aria-label={ui.searchCollectionItems}
-                  onChange={event => setQuery(event.currentTarget.value)}
+                  onChange={event => search(event.currentTarget.value)}
                   className="pl-8 pr-7"
                 />
                 {query && (
@@ -935,7 +977,7 @@ export function TemplateListSheetControl({
                     type="button"
                     aria-label={ui.clearFilter}
                     onClick={() => setQuery('')}
-                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] cursor-pointer disabled:cursor-not-allowed"
                   >
                     <X size={12} />
                   </button>
@@ -995,10 +1037,10 @@ export function TemplateListSheetControl({
                         ))}
                       </OptionSelect>
 
-                      {chosenText?.hint && <p className="field-hint m-0">{chosenText.hint}</p>}
+                      {chosenText?.hint && <p className="alona-field-hint m-0">{chosenText.hint}</p>}
 
                       {chosen && (
-                        <div className="config-nested-fields">
+                        <div className="alona-config-nested-fields">
                           {renderTemplateFields({
                             template: chosen,
                             value: entry.value[chosen.key] as Record<string, unknown> | undefined,
@@ -1023,12 +1065,12 @@ export function TemplateListSheetControl({
               value=""
               aria-label={ui.emptyCollection}
               onChange={() => {}}
-              className="visually-hidden"
+              className="sr-only"
             />
           )}
         </form>
       </Sheet>
-    </>
+    </PendingEditsProvider>
   );
 }
 
@@ -1103,12 +1145,19 @@ export function DictSheetControl({
   const ui = useUI();
   const text = fieldText(messages, field);
   const formId = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const edits = usePendingEdits();
   const serial = useRef(0);
 
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<DictRow[]>([]);
+  const [openedRows, setOpenedRows] = useState(rows);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const [query, setQuery] = useState('');
+  const search = (next: string): void => {
+    // 被筛掉的行会卸载，先并入其中没按回车的文字。
+    if (edits.commit()) setQuery(next);
+  };
 
   const entries = Object.entries(value ?? {});
   const previews = useMemo(() => entries.map(([key]) => key || '(empty)'), [entries]);
@@ -1124,6 +1173,7 @@ export function DictSheetControl({
       openSet.add(added.id);
     }
     setRows(initial);
+    setOpenedRows(initial);
     setExpanded(openSet);
     setQuery('');
     setOpen(true);
@@ -1176,26 +1226,24 @@ export function DictSheetControl({
       });
   }, [rows, query]);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!event.currentTarget.reportValidity()) return;
-    if (rows.some((row, index) => rows.findIndex(other => other.key === row.key) !== index)) return;
+  const apply = useCollectionDraft(open && rows !== openedRows, edits, form, () => {
+    if (rows.some((row, index) => rows.findIndex(other => other.key === row.key) !== index)) return false;
     const output: [string, unknown][] = [];
     for (const row of rows) {
       try {
         output.push([row.key, parseDictValue(row)]);
       } catch (err) {
         if (!(err instanceof Error)) throw err;
-        return;
+        return false;
       }
     }
     onChange(Object.fromEntries(output));
     setOpen(false);
-  };
+    return true;
+  });
 
   return (
-    <>
+    <PendingEditsProvider value={edits}>
       <CollectionSummaryBar
         id={id}
         count={entries.length}
@@ -1235,8 +1283,13 @@ export function DictSheetControl({
         }
       >
         <form
+          ref={form}
           id={formId}
-          onSubmit={handleSubmit}
+          onSubmit={event => {
+            event.preventDefault();
+            event.stopPropagation();
+            apply();
+          }}
           onInvalidCapture={event => {
             const container = (event.target as HTMLElement).closest<HTMLElement>('[data-collection-row-id]');
             const rawId = container?.dataset.collectionRowId;
@@ -1260,7 +1313,7 @@ export function DictSheetControl({
                   value={query}
                   placeholder={ui.searchCollectionItems}
                   aria-label={ui.searchCollectionItems}
-                  onChange={event => setQuery(event.currentTarget.value)}
+                  onChange={event => search(event.currentTarget.value)}
                   className="pl-8 pr-7"
                 />
                 {query && (
@@ -1268,7 +1321,7 @@ export function DictSheetControl({
                     type="button"
                     aria-label={ui.clearFilter}
                     onClick={() => setQuery('')}
-                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] cursor-pointer disabled:cursor-not-allowed"
                   >
                     <X size={12} />
                   </button>
@@ -1363,7 +1416,7 @@ export function DictSheetControl({
                       </div>
 
                       {duplicate && (
-                        <p role="alert" className="form-error-inline m-0">
+                        <p role="alert" className="alona-form-error-inline m-0">
                           {ui.duplicateKey}
                         </p>
                       )}
@@ -1438,7 +1491,7 @@ export function DictSheetControl({
                       )}
 
                       {parseError && (
-                        <p role="alert" className="form-error-inline m-0">
+                        <p role="alert" className="alona-form-error-inline m-0">
                           {row.kind === 'number' ? ui.invalidNumber : ui.invalidJSON} <code>{parseError}</code>
                         </p>
                       )}
@@ -1455,11 +1508,11 @@ export function DictSheetControl({
               value=""
               aria-label={ui.emptyCollection}
               onChange={() => {}}
-              className="visually-hidden"
+              className="sr-only"
             />
           )}
         </form>
       </Sheet>
-    </>
+    </PendingEditsProvider>
   );
 }

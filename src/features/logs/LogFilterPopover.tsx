@@ -117,14 +117,14 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
       <Popover.Trigger asChild>
         <button
           type="button"
-          className={cn('logs-toolbar-button logs-filter-trigger', isFilterActive && 'is-active')}
+          className={cn('alona-logs-filter-trigger', isFilterActive && 'alona-is-active')}
           aria-label={ui.logsFilter}
           title={ui.logsFilter}
         >
           <Filter size={15} aria-hidden="true" />
           <span>{ui.logsFilter}</span>
           {isFilterActive && (
-            <span className="logs-filter-count-badge" aria-hidden="true">{activeFilterCount}</span>
+            <span className="alona-logs-filter-count-badge" aria-hidden="true">{activeFilterCount}</span>
           )}
         </button>
       </Popover.Trigger>
@@ -143,7 +143,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--color-accent)] transition-colors hover:bg-[var(--color-accent-soft)]"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--color-accent)] transition-colors hover:bg-[var(--color-accent-soft)] cursor-pointer"
             >
               <RotateCcw size={12} aria-hidden="true" />
               <span>{ui.logsReset}</span>
@@ -198,7 +198,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
                   placeholder={ui.logsSearchPluginOrAccount}
                   value={sourceSearch}
                   onChange={e => setSourceSearch(e.target.value)}
-                  className="h-8 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] pr-2.5 pl-8 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+                  className="h-8 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] pr-2.5 pl-8 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
                 />
               </div>
 
@@ -218,7 +218,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
                         onClick={() => setPluginsExpanded(!pluginsExpanded)}
                         aria-label={pluginsExpanded ? ui.logsCollapsePlugins : ui.logsExpandPlugins}
                         aria-expanded={pluginsExpanded}
-                        className="inline-flex h-5 w-5 items-center justify-center rounded text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+                        className="inline-flex h-5 w-5 items-center justify-center rounded text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] cursor-pointer"
                       >
                         {pluginsExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                       </button>
@@ -260,7 +260,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
                         onClick={() => setAccountsExpanded(!accountsExpanded)}
                         aria-label={accountsExpanded ? ui.logsCollapseAccounts : ui.logsExpandAccounts}
                         aria-expanded={accountsExpanded}
-                        className="inline-flex h-5 w-5 items-center justify-center rounded text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+                        className="inline-flex h-5 w-5 items-center justify-center rounded text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] cursor-pointer"
                       >
                         {accountsExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                       </button>
@@ -304,7 +304,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
                         onClick={() => setOtherExpanded(!otherExpanded)}
                         aria-label={otherExpanded ? ui.logsCollapseOther : ui.logsExpandOther}
                         aria-expanded={otherExpanded}
-                        className="inline-flex h-5 w-5 items-center justify-center rounded text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+                        className="inline-flex h-5 w-5 items-center justify-center rounded text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] cursor-pointer"
                       >
                         {otherExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                       </button>
@@ -331,46 +331,12 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
               </div>
             </div>
 
-            {/* 调用视图专属筛选（入口类别、包含步骤类别、是否包含独立日志） */}
+            {/* 按调用包含的步骤类别筛选 */}
             {viewMode === 'trace' && (
               <div className="space-y-2.5 border-t border-[var(--color-line)]/70 pt-3">
                 <span className="block text-[11px] font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
                   {ui.logsTraceFilterSection}
                 </span>
-
-                <label className="flex cursor-pointer items-center justify-between rounded-lg px-1.5 py-1 text-xs hover:bg-[var(--color-surface-2)]/70">
-                  <span className="font-medium text-[var(--color-ink)]">{ui.logsTraceIncludeStandalone}</span>
-                  <Checkbox
-                    checked={filter.showStandalone ?? true}
-                    onCheckedChange={(checked) =>
-                      onFilterChange({ ...filter, showStandalone: Boolean(checked) })
-                    }
-                  />
-                </label>
-
-                <label className="block space-y-1 text-xs text-[var(--color-ink-muted)]">
-                  <span>{ui.logsTraceRootCategory}</span>
-                  <Select
-                    size="sm"
-                    variant="filled"
-                    className="w-full"
-                    aria-label={ui.logsTraceRootCategory}
-                    value={filter.rootCategory || '__all__'}
-                    onValueChange={(next) =>
-                      onFilterChange({
-                        ...filter,
-                        rootCategory: next === '__all__' ? '' : (next as SpanCategory),
-                      })
-                    }
-                    options={[
-                      { value: '__all__', label: ui.logsTraceCategoryAll },
-                      ...ALL_SPAN_CATEGORIES.map(cat => ({
-                        value: cat,
-                        label: getCategoryLabel(cat, ui),
-                      })),
-                    ]}
-                  />
-                </label>
 
                 <label className="block space-y-1 text-xs text-[var(--color-ink-muted)]">
                   <span>{ui.logsTraceContainsCategory}</span>
@@ -433,7 +399,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
                     onChange={e => {
                       if (e.target.value) handleDateSelect(e.target.value);
                     }}
-                    className="h-8 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-2.5 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                    className="h-8 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] px-2.5 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   />
                 </label>
               )}

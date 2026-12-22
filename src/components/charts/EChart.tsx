@@ -37,27 +37,21 @@ export function readThemeColors(): {
   readonly line: string;
   readonly surface: string;
   readonly accent: string;
-  readonly cyan: string;
-  readonly indigo: string;
-  readonly success: string;
-  readonly warning: string;
+  readonly series: readonly string[];
   readonly danger: string;
   readonly fontMono: string;
 } {
   const style = getComputedStyle(document.documentElement);
-  const pick = (name: string, fallback: string): string => style.getPropertyValue(name).trim() || fallback;
+  const pick = (name: string): string => style.getPropertyValue(name).trim();
   return {
-    ink: pick('--color-ink', '#1F2A44'),
-    muted: pick('--color-ink-muted', '#5A6B86'),
-    line: pick('--color-line', '#DCE5F0'),
-    surface: pick('--color-surface', '#FFFFFF'),
-    accent: pick('--color-accent', '#18A7BE'),
-    cyan: pick('--color-cyan', '#22B8CF'),
-    indigo: pick('--color-indigo', '#3B5588'),
-    success: pick('--color-success', '#129463'),
-    warning: pick('--color-warning', '#C97A00'),
-    danger: pick('--color-danger', '#DC3545'),
-    fontMono: pick('--font-mono', 'monospace'),
+    ink: pick('--color-ink'),
+    muted: pick('--color-ink-muted'),
+    line: pick('--color-line'),
+    surface: pick('--color-surface'),
+    accent: pick('--color-accent'),
+    series: [1, 2, 3, 4, 5].map(slot => pick(`--color-chart-${slot}`)),
+    danger: pick('--color-danger'),
+    fontMono: pick('--font-mono'),
   };
 }
 

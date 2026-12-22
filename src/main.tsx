@@ -14,6 +14,7 @@ import { routes } from './routes';
 import { AppShell } from './shell/AppShell';
 import { navigate, usePath } from './shell/router';
 import { UISettingsContext, type UISettings } from './shell/settings';
+import { checkFactor } from './api/totp';
 import { logout, restoreSession } from './api/auth';
 import { AdminAPIError, onSessionExpired, setClientLocale } from './api/client';
 import { getCore } from './api/core';
@@ -46,7 +47,7 @@ function AdminApp() {
   const ui = catalogs[locale as keyof typeof catalogs].messages;
   const currentPath = usePath();
 
-  const [sessionState, setSessionState] = useState<'checking' | 'authenticated' | 'unauthenticated' | 'failed'>('checking');
+  const [sessionState, setSessionState] = useState<'checking' | 'authenticated' | 'unauthenticated' | 'factor' | 'failed'>('checking');
   // 外壳和页面共用 Core 快照，重连刷新后同时更新版本、运行时间与更新提示。
   const coreQuery = useQuery({ queryKey: ['core-info'], queryFn: getCore, enabled: sessionState === 'authenticated', retry: false, throwOnError: false });
   const coreInfo = sessionState === 'authenticated' ? coreQuery.data : undefined;
@@ -62,12 +63,18 @@ function AdminApp() {
   // 登录成功后短暂触发主界面平滑入场动效
   const [justAuthenticated, setJustAuthenticated] = useState(false);
 
-  const restore = async () => {
-    setSessionState('checking');
+  const restore = async (onVerified?: () => void): Promise<boolean> => {
+    if (!onVerified) setSessionState('checking');
     setAppError(null);
     try {
       const session = await restoreSession();
-      setSessionState(session.bootstrap_pending ? 'unauthenticated' : 'authenticated');
+      if (session.bootstrap_pending) setSessionState('unauthenticated');
+      else if (!(await checkFactor(session.expires_at_unix_ms))) {
+        setSessionState('factor');
+        return true;
+      }
+      else if (onVerified) onVerified();
+      else setSessionState('authenticated');
     } catch (error) {
       if (error instanceof AdminAPIError && error.status === 401) {
         setSessionState('unauthenticated');
@@ -76,6 +83,7 @@ function AdminApp() {
         setSessionState('failed');
       }
     }
+    return false;
   };
 
   useEffect(() => {
@@ -102,7 +110,7 @@ function AdminApp() {
       if (currentPath === '/' || currentPath === '' || currentPath === '/login') {
         navigate('/overview', { replace: true });
       }
-    } else if (sessionState === 'unauthenticated') {
+    } else if (sessionState === 'unauthenticated' || sessionState === 'factor') {
       if (currentPath !== '/login') {
         navigate('/login', { replace: true });
       }
@@ -127,6 +135,26 @@ function AdminApp() {
     }
   }, [locale, currentPath, ui]);
 
+  useEffect(() => {
+    if (sessionState !== 'authenticated') return;
+    const refresh = () => { void checkFactorStatus(); };
+    let active = true;
+    async function checkFactorStatus() {
+      try {
+        const session = await restoreSession();
+        if (!active) return;
+        const verified = await checkFactor(session.expires_at_unix_ms);
+        if (active && !verified) setSessionState('factor');
+      } catch { if (active) void restore(); }
+    }
+    window.addEventListener('focus', refresh);
+    const timer = window.setInterval(refresh, 30000);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refresh);
+      window.clearInterval(timer);
+    };
+  }, [sessionState]);
   const handleAuthenticated = () => {
     setAppError(null);
     setJustAuthenticated(true);
@@ -170,11 +198,11 @@ function AdminApp() {
   const renderContent = () => {
     if (sessionState === 'checking' || sessionState === 'failed') {
       return (
-        <div className="shell-empty-view">
+        <div className="alona-shell-empty-view">
           {appError ? (
             <>
               <p role="alert">{appError}</p>
-              <button type="button" onClick={() => void restore()}>{ui.refresh}</button>
+              <button type="button" className="cursor-pointer" onClick={() => void restore()}>{ui.refresh}</button>
             </>
           ) : (
             <Spinner size={28} />
@@ -183,9 +211,8 @@ function AdminApp() {
       );
     }
 
-    // 未登录时显示登录页。
-    if (sessionState === 'unauthenticated') {
-      return <LoginPage onAuthenticated={handleAuthenticated} locale={locale} onLocaleChange={handleSetLocale} theme={theme} onThemeChange={setTheme} />;
+    if (sessionState === 'factor' || sessionState === 'unauthenticated') {
+      return <LoginPage needsFactor={sessionState === 'factor'} onTokenAccepted={restore} onAuthenticated={handleAuthenticated} onBack={handleLogout} locale={locale} onLocaleChange={handleSetLocale} theme={theme} onThemeChange={setTheme} />;
     }
 
     const matchedRoute = routes.find(r => r.path === currentPath);
@@ -205,13 +232,13 @@ function AdminApp() {
         >
           {coreInfo && <ChangelogDialog component="core" version={coreInfo.version} open={showCoreContent} automatic onClose={() => setShowCoreContent(false)} />}
           {(appError || coreError) && (
-            <div className="plugins-error-banner" role="alert">
+            <div className="alona-plugins-error-banner" role="alert">
               <span>{appError || coreError}</span>
-              <button type="button" onClick={() => { setAppError(null); void coreQuery.refetch(); }}>{ui.refresh}</button>
+              <button type="button" className="cursor-pointer" onClick={() => { setAppError(null); void coreQuery.refetch(); }}>{ui.refresh}</button>
             </div>
           )}
           {import.meta.env.DEV && matchedRoute?.id === 'dev-forms' ? (
-            <div className="dev-form-toolbar">
+            <div className="alona-dev-form-toolbar">
               <LanguageSwitch
                 value={locale}
                 onChange={handleSetLocale}

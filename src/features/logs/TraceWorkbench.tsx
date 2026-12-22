@@ -1,75 +1,29 @@
+import { useQueries, useQuery, skipToken, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import {
-  AlertCircle,
-  AlertTriangle,
-  ArrowLeft,
-  Check,
-  Clock,
-  Copy,
-  FileText,
-  GitBranch,
-  Hash,
-  Layers,
-  Loader2,
-  PanelRightClose,
-  Server,
-  Terminal,
-  Zap,
-} from 'lucide-react';
+import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { AdminAPIError } from '../../api/client';
-import {
-  getTraceDetail,
-  getTraceLogs,
-  getTraceSpans,
-  locateTraceSpan,
-  queryTraceLogs,
-  subscribeTraceStream,
-  type CaptureStatus,
-  type SpanSummary,
-  type TraceDetailResponse,
-  type TraceLogRecord,
-  type TraceQueryCounts,
-  type TraceQueryRow,
-  type TraceSummary,
-} from '../../api/logs';
+import { getTraceDetail, getTraceSpans, getTraceExecutions, queryTraceLogs, subscribeTraceStream,
+  type ExecutionReport, type SpanSummary, type TraceSummary, type CaptureStatus, type TraceQueryCounts } from '../../api/logs';
 import type { AdapterInstance } from '../../api/instances';
 import type { Package } from '../../api/packages';
 import { useUI } from '../../i18n/UI';
-import { formatLogLevel, formatLogTimeDesktop, type LogFilterState } from './logsFormat';
-import { SpanWaterfallTree } from './SpanWaterfallTree';
-import {
-  StepInspectorPanel,
-  type StepInspectorTab,
-  type StepLogScope,
-} from './StepInspectorPanel';
-import {
-  buildSpanTreeRows,
-  buildTraceQueryParams,
-  clampSplitRatio,
-  compareSeq,
-  computeDurationMs,
-  computeWaterfallScale,
-  countActiveTraceFilters,
-  DEFAULT_SPLIT_RATIO,
-  formatDurationMs,
-  isAbnormalStatus,
-  loadSplitRatio,
-  MAX_SPLIT_RATIO,
-  MIN_SPLIT_RATIO,
-  parseIsoMs,
-  pickDefaultFocusSpan,
-  resolveTraceEntryCategory,
-  saveSplitRatio,
-  shortenTraceId,
-  type TraceEntryFilter,
-} from './traceFormat';
-import {
-  CategoryIcon,
-  getCategoryClass,
-  getStatusLabel,
-  TraceStatusIcon,
-} from './traceIcons';
-import { TraceStreamList, type SelectedStreamEntry } from './TraceStreamList';
+import { cn } from '../../lib/cn';
+import { Button } from '../../ui/Button';
+import { TabBar } from '../../ui/Tabs';
+import { Fields, Pager, type Field } from './DetailBlocks';
+import { ExecutionDetails } from './ExecutionDetails';
+import { executionSteps, executionStatus, stepStatus, stepTabs, stepTitle, userMessage, type DetailTab } from './executionFormat';
+import { LiveControls } from './LiveControls';
+import { callRows, liveCallPhase } from './liveTasksFormat';
+import type { LogFilterState } from './logsFormat';
+import { spanFields } from './spanFields';
+import { TechnicalDetails } from './TechnicalDetails';
+import { TraceStreamList } from './TraceStreamList';
+import { useLiveTasks } from './useLiveTasks';
+import { callTitle, getStatusLabel, isNormalStatus, spanTitle, statusClass } from './traceIcons';
+import { buildTraceQueryParams, clampSplitRatio, compareSeq, computeDurationMs, DEFAULT_SPLIT_RATIO, formatDurationMs,
+  loadSplitRatio, MAX_SPLIT_RATIO, MIN_SPLIT_RATIO, normalizeTraceId, resolveTraceEntryCategory, ROOT_BUCKET, saveSplitRatio,
+  TRACE_PAGE_SIZE, type SpanTree, type TraceEntryFilter } from './traceFormat';
 
 interface TraceWorkbenchProps {
   readonly filter: LogFilterState;
@@ -80,11 +34,28 @@ interface TraceWorkbenchProps {
   readonly onConsumeInitialTraceId: () => void;
   readonly onCountsChange: (counts: TraceQueryCounts | null) => void;
   readonly onStreamStateChange: (state: 'waiting' | 'live' | 'paused' | 'disconnected') => void;
-  readonly onTraceUnavailable: (reason: string) => void;
   readonly onCopyError: (error: string | null) => void;
 }
 
-const ROOT_BUCKET = '__root__';
+const messagePollMs = 2000;
+
+/** loadSpanTree 读取调用步骤树。Agent 调用的步骤很多，只展开到第一处分叉，其余由调用链按需读取。 */
+async function loadSpanTree(traceId: string, agent: boolean, signal: AbortSignal): Promise<{ seq: string; tree: SpanTree }> {
+  const tree: SpanTree = {};
+  async function load(parentSpanId?: string): Promise<string> {
+    const spans: SpanSummary[] = [];
+    let page = await getTraceSpans(traceId, { parentSpanId, limit: 100 }, signal);
+    spans.push(...page.spans);
+    while (page.next_cursor) {
+      page = await getTraceSpans(traceId, { parentSpanId, cursor: page.next_cursor, limit: 100 }, signal);
+      spans.push(...page.spans);
+    }
+    tree[parentSpanId ?? ROOT_BUCKET] = spans;
+    if (!agent || spans.length === 1) await Promise.all(spans.filter(span => span.child_count > 0).map(span => load(span.span_id)));
+    return page.snapshot_seq;
+  }
+  return { seq: await load(), tree };
+}
 
 function isTraceUnavailableError(err: unknown): boolean {
   if (!(err instanceof AdminAPIError)) return false;
@@ -103,7 +74,6 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     onConsumeInitialTraceId,
     onCountsChange,
     onStreamStateChange,
-    onTraceUnavailable,
     onCopyError,
   } = props;
   const ui = useUI();
@@ -121,40 +91,32 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   );
 
   // 2. 主列表状态
-  const [rows, setRows] = useState<TraceQueryRow[]>([]);
+  const [rows, setRows] = useState<TraceSummary[]>([]);
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
+  const [traceUnavailable, setTraceUnavailable] = useState(false);
   const [capture, setCapture] = useState<CaptureStatus | null>(null);
   const [prevCursor, setPrevCursor] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [pageCursor, setPageCursor] = useState<string | undefined>(undefined);
+  const [{ page, cursor: pageCursor }, setPosition] = useState<{ page: number; cursor?: string }>({ page: 1 });
+  const [total, setTotal] = useState<number>();
   const [resumeCursor, setResumeCursor] = useState<string | null>(null);
   const [pendingUpdates, setPendingUpdates] = useState(0);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [countsMeta, setCountsMeta] = useState<TraceQueryCounts | null>(null);
-
-  const isAtTopRef = useRef(true);
-  const resumeCursorRef = useRef<string | null>(null);
-  const pendingTrace = useRef(initialTraceId);
-  const selectedRef = useRef<SelectedStreamEntry | null>(null);
-
-  // 3. 选中项、快捷分类、分屏拖拽比例与右侧收缩态
-  const [selected, setSelected] = useState<SelectedStreamEntry | null>(null);
-  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const linkedTrace = useRef(initialTraceId);
+  const [selected, setSelected] = useState(initialTraceId);
+  const [activeStep, setActiveStep] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(!!initialTraceId);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(!!initialTraceId);
+  const [tab, setTab] = useState<DetailTab | null>(null);
+  const [copiedValue, setCopiedValue] = useState<string | null>(null);
+  const live = useLiveTasks();
+  const [isResizing, setIsResizing] = useState(false);
   const [entryFilter, setEntryFilter] = useState<TraceEntryFilter>('all');
   const [splitRatio, setSplitRatio] = useState<number>(() => loadSplitRatio());
-  const [isResizing, setIsResizing] = useState(false);
-  const [rightCollapsed, setRightCollapsed] = useState(false);
-
   const workbenchRef = useRef<HTMLDivElement>(null);
   const splitRatioRef = useRef(splitRatio);
   splitRatioRef.current = splitRatio;
-
-  const agentPackageIds = useMemo(
-    () => new Set(packages.filter(pkg => pkg.Role === 'agent').map(pkg => pkg.ID)),
-    [packages],
-  );
-
   const handleSplitterPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0 || !workbenchRef.current) return;
     event.preventDefault();
@@ -201,526 +163,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     }
   };
 
-  useEffect(() => {
-    selectedRef.current = selected;
-  }, [selected]);
-
-  // 4. 右侧 Trace 详情与 Span 树状态
-  const [detail, setDetail] = useState<TraceDetailResponse | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState<string | null>(null);
-  const [spansById, setSpansById] = useState<Map<string, SpanSummary>>(() => new Map());
-  const [childrenOrder, setChildrenOrder] = useState<Map<string, string[]>>(() => new Map());
-  const [moreCursorByParent, setMoreCursorByParent] = useState<Map<string, string | null>>(() => new Map());
-  const [expandedSpanIds, setExpandedSpanIds] = useState<Set<string>>(() => new Set());
-  const [loadingParents, setLoadingParents] = useState<Set<string>>(() => new Set());
-
-  // 5. 步骤检查器状态（选中 Span、Tab、日志作用域与关联日志）
-  const [selectedSpanId, setSelectedSpanId] = useState<string | null>(null);
-  const [inspectorTab, setInspectorTab] = useState<StepInspectorTab>('logs');
-  const [logScope, setLogScope] = useState<StepLogScope>('direct');
-  const [stepLogs, setStepLogs] = useState<TraceLogRecord[]>([]);
-  const [stepLogsLoading, setStepLogsLoading] = useState(false);
-  const [stepLogsError, setStepLogsError] = useState<string | null>(null);
-  const [stepLogsNextCursor, setStepLogsNextCursor] = useState<string | null>(null);
-  const [copiedValue, setCopiedValue] = useState<string | null>(null);
-
-  const querySpec = useMemo(
-    () => buildTraceQueryParams(effectiveFilter, packages, instances, { cursor: pageCursor }),
-    [effectiveFilter, packages, instances, pageCursor],
-  );
-
-  // 筛选维度变化时回到第一页
-  const filterSignature = useMemo(
-    () => JSON.stringify({
-      levels: effectiveFilter.levels,
-      sources: effectiveFilter.sources,
-      date: effectiveFilter.date,
-      query: effectiveFilter.query,
-      rootCategory: effectiveFilter.rootCategory ?? '',
-      containsCategory: effectiveFilter.containsCategory ?? '',
-    }),
-    [effectiveFilter],
-  );
-  const prevFilterSigRef = useRef(filterSignature);
-  useEffect(() => {
-    if (prevFilterSigRef.current !== filterSignature) {
-      prevFilterSigRef.current = filterSignature;
-      setPageCursor(undefined);
-    }
-  }, [filterSignature]);
-
-  // 6. 拉取主列表快照
-  useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
-
-    if (querySpec.empty) {
-      setRows([]);
-      setPrevCursor(null);
-      setNextCursor(null);
-      setListLoading(false);
-      setListError(null);
-      setPendingUpdates(0);
-      const zeroCounts: TraceQueryCounts = {
-        logs: 0,
-        traces: 0,
-        logs_by_level: { debug: 0, info: 0, warn: 0, error: 0, critical: 0 },
-      };
-      setCountsMeta(zeroCounts);
-      onCountsChange(zeroCounts);
-      return () => controller.abort();
-    }
-
-    setListLoading(true);
-    setListError(null);
-
-    void queryTraceLogs(querySpec.params, controller.signal)
-      .then((res) => {
-        if (!active) return;
-        setRows(res.rows);
-        setPrevCursor(res.prev_cursor);
-        setNextCursor(res.next_cursor);
-        setCapture(res.capture);
-        setPendingUpdates(0);
-        if (res.counts) {
-          setCountsMeta(res.counts);
-          onCountsChange(res.counts);
-        }
-        if (!pageCursor) {
-          resumeCursorRef.current = res.resume_cursor;
-          setResumeCursor(res.resume_cursor);
-        }
-        setListLoading(false);
-
-        // 初始定位只消费一次，避免清除参数时重新查询并选中首行。
-        if (pendingTrace.current) {
-          setSelected({ kind: 'trace', traceId: pendingTrace.current });
-          pendingTrace.current = null;
-          setMobileDetailOpen(true);
-          onConsumeInitialTraceId();
-          return;
-        }
-
-        // 桌面端首次加载自动选中首条 Trace（若无 Trace 则选中首条独立日志）
-        const currentSel = selectedRef.current;
-        const stillPresent = currentSel && res.rows.some(row => (
-          currentSel.kind === 'trace'
-            ? row.trace?.trace_id === currentSel.traceId
-            : row.log?.record_id === currentSel.record.record_id
-        ));
-        if (!stillPresent && res.rows.length > 0) {
-          const isDesktop = typeof window === 'undefined' || window.innerWidth >= 1024;
-          if (isDesktop) {
-            const firstTrace = res.rows.find(row => Boolean(row.trace))?.trace;
-            if (firstTrace) {
-              setSelected({ kind: 'trace', traceId: firstTrace.trace_id });
-            } else if (res.rows[0]?.log) {
-              setSelected({ kind: 'log', record: res.rows[0].log });
-            }
-          }
-        }
-      })
-      .catch((err: unknown) => {
-        if (!active || controller.signal.aborted) return;
-        if (isTraceUnavailableError(err)) {
-          onTraceUnavailable(err instanceof AdminAPIError ? err.message : String(err));
-          return;
-        }
-        if (err instanceof AdminAPIError && err.status === 409 && err.reason === 'cursor_expired') {
-          // 游标过期自动清空并刷新首屏快照
-          setPageCursor(undefined);
-          setReloadNonce(n => n + 1);
-          return;
-        }
-        setListLoading(false);
-        setListError(err instanceof Error ? err.message : String(err));
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [
-    querySpec,
-    pageCursor,
-    reloadNonce,
-    onConsumeInitialTraceId,
-    onCountsChange,
-    onTraceUnavailable,
-  ]);
-
-  // 7. 订阅追踪实时 SSE（仅今日、开启实时且位于第一页）
-  useEffect(() => {
-    if (filter.date !== 'today' || !isLive || pageCursor || !resumeCursor) {
-      onStreamStateChange(filter.date === 'today' && isLive && !pageCursor ? 'waiting' : 'paused');
-      return;
-    }
-
-    let active = true;
-    onStreamStateChange('waiting');
-
-    const cancel = subscribeTraceStream({
-      cursor: resumeCursor,
-      onReady: (payload, cursor) => {
-        if (!active) return;
-        if (cursor) resumeCursorRef.current = cursor;
-        setCapture(payload.capture);
-        onStreamStateChange('live');
-      },
-      onCapture: (payload, cursor) => {
-        if (!active) return;
-        if (cursor) resumeCursorRef.current = cursor;
-        setCapture(payload.capture);
-      },
-      onTrace: (incoming, cursor) => {
-        if (!active) return;
-        if (cursor) resumeCursorRef.current = cursor;
-        onStreamStateChange('live');
-
-        // 若正在查看该 Trace，原地刷新摘要
-        setDetail(current => {
-          if (!current || current.trace.trace_id !== incoming.trace_id) return current;
-          if (compareSeq(incoming.seq, current.trace.seq) <= 0) return current;
-          return { ...current, trace: incoming };
-        });
-
-        setRows(current => {
-          const existingIdx = current.findIndex(r => r.trace?.trace_id === incoming.trace_id);
-          if (existingIdx >= 0) {
-            const existing = current[existingIdx]?.trace;
-            if (existing && compareSeq(incoming.seq, existing.seq) <= 0) return current;
-            const next = [...current];
-            next[existingIdx] = { trace: incoming };
-            return next;
-          }
-          if (!querySpec.hasServerFilter && isAtTopRef.current) {
-            return [{ trace: incoming }, ...current].slice(0, 120);
-          }
-          setPendingUpdates(count => count + 1);
-          return current;
-        });
-      },
-      onSpan: (incoming, cursor) => {
-        if (!active) return;
-        if (cursor) resumeCursorRef.current = cursor;
-        onStreamStateChange('live');
-
-        const currentSel = selectedRef.current;
-        if (currentSel?.kind !== 'trace' || incoming.trace_id !== currentSel.traceId) return;
-
-        setSpansById(prev => {
-          const existing = prev.get(incoming.span_id);
-          if (existing && compareSeq(incoming.seq, existing.seq) <= 0) return prev;
-          const next = new Map(prev);
-          next.set(incoming.span_id, incoming);
-          return next;
-        });
-      },
-      onLog: (incoming, cursor) => {
-        if (!active) return;
-        if (cursor) resumeCursorRef.current = cursor;
-        onStreamStateChange('live');
-
-        setRows(current => {
-          const idx = current.findIndex(r => r.log?.record_id === incoming.record_id);
-          // 若原本是独立日志、晚到关联到了某条 Trace，则从独立行移除
-          if (incoming.trace_id) {
-            if (idx >= 0) {
-              const next = [...current];
-              next.splice(idx, 1);
-              return next;
-            }
-            return current;
-          }
-          if (idx >= 0) {
-            const existing = current[idx]?.log;
-            if (existing && compareSeq(incoming.seq, existing.seq) <= 0) return current;
-            const next = [...current];
-            next[idx] = { log: incoming };
-            return next;
-          }
-          if (!querySpec.hasServerFilter && isAtTopRef.current) {
-            return [{ log: incoming }, ...current].slice(0, 120);
-          }
-          setPendingUpdates(count => count + 1);
-          return current;
-        });
-      },
-      onReset: () => {
-        if (!active) return;
-        setPageCursor(undefined);
-        setReloadNonce(n => n + 1);
-      },
-      onError: () => {
-        if (!active) return;
-        onStreamStateChange('disconnected');
-      },
-    });
-
-    return () => {
-      active = false;
-      cancel();
-    };
-  }, [filter.date, isLive, pageCursor, resumeCursor, querySpec.hasServerFilter, onStreamStateChange]);
-
-  // 8. 选中 Trace 后加载详情与第一层（以及紧凑链路的浅层）Span 树
-  const selectedTraceId = selected?.kind === 'trace' ? selected.traceId : null;
-
-  useEffect(() => {
-    if (!selectedTraceId) {
-      setDetail(null);
-      setDetailError(null);
-      setDetailLoading(false);
-      setSpansById(new Map());
-      setChildrenOrder(new Map());
-      setMoreCursorByParent(new Map());
-      setExpandedSpanIds(new Set());
-      setSelectedSpanId(null);
-      return;
-    }
-
-    const controller = new AbortController();
-    let active = true;
-    setDetailLoading(true);
-    setDetailError(null);
-    setSpansById(new Map());
-    setChildrenOrder(new Map());
-    setMoreCursorByParent(new Map());
-    setExpandedSpanIds(new Set());
-    setSelectedSpanId(null);
-
-    void Promise.all([
-      getTraceDetail(selectedTraceId, controller.signal),
-      getTraceSpans(selectedTraceId, { limit: 100 }, controller.signal),
-    ])
-      .then(async ([detailRes, firstLayer]) => {
-        if (!active) return;
-
-        const nextMap = new Map<string, SpanSummary>();
-        const nextOrder = new Map<string, string[]>();
-        const nextMore = new Map<string, string | null>();
-        const nextExpanded = new Set<string>();
-
-        if (detailRes.root_span) {
-          nextMap.set(detailRes.root_span.span_id, detailRes.root_span);
-          nextExpanded.add(detailRes.root_span.span_id);
-        }
-        nextOrder.set(ROOT_BUCKET, firstLayer.spans.map(s => s.span_id));
-        nextMore.set(ROOT_BUCKET, firstLayer.next_cursor);
-        for (const span of firstLayer.spans) {
-          nextMap.set(span.span_id, span);
-        }
-
-        // 对于常见紧凑调用链（<= 30 步），自动预展开第一层含子步骤的节点（最多 4 个），首屏即见完整树
-        const autoExpandCandidates = detailRes.trace.span_count <= 30
-          ? firstLayer.spans.filter(s => s.child_count > 0).slice(0, 4)
-          : [];
-
-        if (autoExpandCandidates.length > 0) {
-          const childResults = await Promise.allSettled(
-            autoExpandCandidates.map(parent =>
-              getTraceSpans(selectedTraceId, { parentSpanId: parent.span_id, limit: 100 }, controller.signal)
-                .then(res => ({ parentId: parent.span_id, res })),
-            ),
-          );
-          if (!active) return;
-          for (const item of childResults) {
-            if (item.status === 'fulfilled') {
-              const { parentId, res } = item.value;
-              nextExpanded.add(parentId);
-              nextOrder.set(parentId, res.spans.map(s => s.span_id));
-              nextMore.set(parentId, res.next_cursor);
-              for (const child of res.spans) {
-                nextMap.set(child.span_id, child);
-              }
-            }
-          }
-        }
-
-        const loadedList = Array.from(nextMap.values());
-        const focusSpan = pickDefaultFocusSpan(detailRes.root_span, loadedList);
-
-        setDetail(detailRes);
-        setSpansById(nextMap);
-        setChildrenOrder(nextOrder);
-        setMoreCursorByParent(nextMore);
-        setExpandedSpanIds(nextExpanded);
-        setSelectedSpanId(focusSpan?.span_id ?? null);
-        setLogScope(focusSpan ? 'direct' : 'all');
-        setInspectorTab('logs');
-        setDetailLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (!active || controller.signal.aborted) return;
-        setDetailLoading(false);
-        if (err instanceof AdminAPIError && err.status === 503 && err.reason === 'index_catching_up') {
-          setDetailError(ui.logsTraceUnavailableRetry);
-        } else {
-          setDetailError(err instanceof Error ? err.message : String(err));
-        }
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [selectedTraceId, ui.logsTraceUnavailableRetry]);
-
-  // 9. 懒加载某步骤的子节点
-  const handleToggleExpandSpan = useCallback((span: SpanSummary): void => {
-    if (!selectedTraceId) return;
-    if (expandedSpanIds.has(span.span_id)) {
-      setExpandedSpanIds(prev => {
-        const next = new Set(prev);
-        next.delete(span.span_id);
-        return next;
-      });
-      return;
-    }
-
-    setExpandedSpanIds(prev => {
-      const next = new Set(prev);
-      next.add(span.span_id);
-      return next;
-    });
-
-    if (childrenOrder.has(span.span_id) || span.child_count === 0) return;
-
-    setLoadingParents(prev => new Set(prev).add(span.span_id));
-    void getTraceSpans(selectedTraceId, { parentSpanId: span.span_id, limit: 100 })
-      .then((res) => {
-        setSpansById(prev => {
-          const next = new Map(prev);
-          for (const child of res.spans) next.set(child.span_id, child);
-          return next;
-        });
-        setChildrenOrder(prev => {
-          const next = new Map(prev);
-          next.set(span.span_id, res.spans.map(s => s.span_id));
-          return next;
-        });
-        setMoreCursorByParent(prev => {
-          const next = new Map(prev);
-          next.set(span.span_id, res.next_cursor);
-          return next;
-        });
-      })
-      .finally(() => {
-        setLoadingParents(prev => {
-          const next = new Set(prev);
-          next.delete(span.span_id);
-          return next;
-        });
-      });
-  }, [selectedTraceId, expandedSpanIds, childrenOrder]);
-
-  // 加载某层更多子步骤
-  const handleLoadMoreChildren = useCallback((parentKey: string): void => {
-    if (!selectedTraceId) return;
-    const cursor = moreCursorByParent.get(parentKey);
-    if (!cursor) return;
-    const parentSpanId = parentKey === ROOT_BUCKET ? undefined : parentKey;
-    void getTraceSpans(selectedTraceId, { parentSpanId, limit: 100, cursor })
-      .then((res) => {
-        setSpansById(prev => {
-          const next = new Map(prev);
-          for (const child of res.spans) next.set(child.span_id, child);
-          return next;
-        });
-        setChildrenOrder(prev => {
-          const next = new Map(prev);
-          const existing = next.get(parentKey) ?? [];
-          next.set(parentKey, [...existing, ...res.spans.map(s => s.span_id)]);
-          return next;
-        });
-        setMoreCursorByParent(prev => {
-          const next = new Map(prev);
-          next.set(parentKey, res.next_cursor);
-          return next;
-        });
-      });
-  }, [selectedTraceId, moreCursorByParent]);
-
-  // 定位并选中父步骤
-  const handleSelectParentSpan = useCallback((parentSpanId: string): void => {
-    if (spansById.has(parentSpanId)) {
-      setSelectedSpanId(parentSpanId);
-      return;
-    }
-    if (!selectedTraceId) return;
-    void locateTraceSpan(selectedTraceId, parentSpanId).then((res) => {
-      setSpansById(prev => {
-        const next = new Map(prev);
-        for (const s of res.path) next.set(s.span_id, s);
-        return next;
-      });
-      setExpandedSpanIds(prev => {
-        const next = new Set(prev);
-        for (const s of res.path) next.add(s.span_id);
-        return next;
-      });
-      setSelectedSpanId(parentSpanId);
-    });
-  }, [selectedTraceId, spansById]);
-
-  // 10. 拉取选中步骤/作用域的关联日志
-  useEffect(() => {
-    if (!selectedTraceId) {
-      setStepLogs([]);
-      setStepLogsNextCursor(null);
-      setStepLogsError(null);
-      setStepLogsLoading(false);
-      return;
-    }
-    const controller = new AbortController();
-    let active = true;
-    setStepLogsLoading(true);
-    setStepLogsError(null);
-
-    const reqParams = logScope === 'all' || !selectedSpanId
-      ? { limit: 100 }
-      : { spanId: selectedSpanId, scope: logScope, limit: 100 };
-
-    void getTraceLogs(selectedTraceId, reqParams, controller.signal)
-      .then((res) => {
-        if (!active) return;
-        setStepLogs(res.logs);
-        setStepLogsNextCursor(res.next_cursor);
-        setStepLogsLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (!active || controller.signal.aborted) return;
-        setStepLogsLoading(false);
-        setStepLogsError(err instanceof Error ? err.message : String(err));
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [selectedTraceId, selectedSpanId, logScope]);
-
-  const handleLoadMoreStepLogs = useCallback((): void => {
-    if (!selectedTraceId || !stepLogsNextCursor || stepLogsLoading) return;
-    setStepLogsLoading(true);
-    const reqParams = logScope === 'all' || !selectedSpanId
-      ? { limit: 100, cursor: stepLogsNextCursor }
-      : { spanId: selectedSpanId, scope: logScope, limit: 100, cursor: stepLogsNextCursor };
-
-    void getTraceLogs(selectedTraceId, reqParams)
-      .then((res) => {
-        setStepLogs(prev => [...prev, ...res.logs]);
-        setStepLogsNextCursor(res.next_cursor);
-        setStepLogsLoading(false);
-      })
-      .catch((err: unknown) => {
-        setStepLogsLoading(false);
-        setStepLogsError(err instanceof Error ? err.message : String(err));
-      });
-  }, [selectedTraceId, selectedSpanId, logScope, stepLogsNextCursor, stepLogsLoading]);
-
-  // 11. 剪贴板复制工具
+  // 3. 复制调用编号与正文
   const handleCopyText = useCallback((value: string): void => {
     onCopyError(null);
     if (!navigator.clipboard) {
@@ -739,376 +182,264 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
       });
   }, [onCopyError, ui.logsClipboardUnavailable]);
 
-  // 12. 派生视图数据
-  const loadedSpans = useMemo(() => Array.from(spansById.values()), [spansById]);
-  const waterfallScale = useMemo(
-    () => computeWaterfallScale(detail?.trace ?? null, loadedSpans),
-    [detail, loadedSpans],
-  );
-  const treeRows = useMemo(
-    () => buildSpanTreeRows({
-      rootSpan: detail?.root_span ?? null,
-      spansById,
-      childrenOrderByParent: childrenOrder,
-      expandedIds: expandedSpanIds,
-      loadingParents,
-      moreCursorByParent,
-    }),
-    [detail, spansById, childrenOrder, expandedSpanIds, loadingParents, moreCursorByParent],
-  );
-
-  const selectedSpan = selectedSpanId ? (spansById.get(selectedSpanId) ?? null) : null;
-  const totalTracesCount = countsMeta?.traces ?? rows.filter(r => Boolean(r.trace)).length;
-  const totalStandaloneCount = rows.filter(r => Boolean(r.log)).length;
-  const hasFilterActive = countActiveTraceFilters(effectiveFilter, packages, instances, 'trace') > 0
-    || Boolean(effectiveFilter.query.trim())
-    || entryFilter !== 'all';
-
-  const handleSelectTrace = (trace: TraceSummary): void => {
-    setSelected({ kind: 'trace', traceId: trace.trace_id });
-    setRightCollapsed(false);
-    setMobileDetailOpen(true);
-  };
-
-  const handleSelectStandalone = (record: TraceLogRecord): void => {
-    setSelected({ kind: 'log', record });
-    setRightCollapsed(false);
-    setMobileDetailOpen(true);
-  };
-
-  const handleRefreshUpdates = (): void => {
+  // 4. 筛选先于分页，跳转指定的调用独立读取。
+  useEffect(() => {
+    if (initialTraceId) onConsumeInitialTraceId();
+  }, [initialTraceId, onConsumeInitialTraceId]);
+  const spec = useMemo(() => buildTraceQueryParams(effectiveFilter, packages, instances, entryFilter),
+    [effectiveFilter, packages, instances, entryFilter]);
+  useEffect(() => {
+    setPosition({ page: 1 });
+    setTotal(undefined);
+  }, [spec]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setRows([]);
+    setCapture(null);
+    setResumeCursor(null);
+    setListError(null);
+    setTraceUnavailable(false);
     setPendingUpdates(0);
-    setPageCursor(undefined);
-    setReloadNonce(n => n + 1);
-  };
+    setPrevCursor(null);
+    setNextCursor(null);
+    if (!pageCursor) onCountsChange(null);
+    setListLoading(!spec.empty);
+    if (spec.empty) return;
+    void queryTraceLogs({ ...spec.params, cursor: pageCursor }, signal).then(page => {
+      if (signal.aborted) return;
+      setRows(page.rows.map(row => row.trace));
+      setCapture(page.capture);
+      setResumeCursor(page.resume_cursor);
+      setPrevCursor(page.prev_cursor);
+      setNextCursor(page.next_cursor);
+      // 只有第一页带总数。
+      if (page.counts) {
+        setTotal(page.counts.traces);
+        onCountsChange(page.counts);
+      }
+    }).catch(error => {
+      if (signal.aborted) return;
+      if (isTraceUnavailableError(error)) setTraceUnavailable(true);
+      else if (pageCursor && error instanceof AdminAPIError && error.status === 409 && error.reason === 'cursor_expired') setPosition({ page: 1 });
+      else setListError(error.message);
+    }).finally(() => { if (!signal.aborted) setListLoading(false); });
+    return () => controller.abort();
+  }, [spec, pageCursor, reloadNonce, onCountsChange]);
 
-  const detailTrace = detail && detail.trace.trace_id === selectedTraceId ? detail.trace : null;
-  const detailErrCount = (detailTrace?.logs_by_level?.error ?? 0) + (detailTrace?.logs_by_level?.critical ?? 0);
-  const detailWarnCount = detailTrace?.logs_by_level?.warn ?? 0;
-  const detailDurationMs = detailTrace
-    ? computeDurationMs(detailTrace.started_at, detailTrace.ended_at, parseIsoMs(detail?.observed_at))
-    : null;
-  const detailStatusAbnormal = isAbnormalStatus(detailTrace?.status) || detailErrCount > 0;
-  const detailEntryKind = detailTrace ? resolveTraceEntryCategory(detailTrace, agentPackageIds) : null;
-  const detailEntryCategory = detailEntryKind && detailEntryKind !== 'logs_only' ? detailEntryKind : null;
+  async function changePage(next: number): Promise<void> {
+    if (next === 1) return setPosition({ page: 1 });
+    if (page > 1) return setPosition({ page: next, cursor: (next > page ? nextCursor : prevCursor) ?? undefined });
+    // 实时插入的新调用会把旧的挤出第一页，翻页前重新取第一页的游标才不会漏掉它们。
+    try {
+      const first = await queryTraceLogs(spec.params);
+      if (first.next_cursor) setPosition({ page: next, cursor: first.next_cursor });
+    } catch (error) {
+      setListError(error instanceof Error ? error.message : String(error));
+    }
+  }
 
-  return (
-    <div
-      ref={workbenchRef}
-      className={`trace-workbench ${mobileDetailOpen ? 'is-mobile-detail' : ''} ${rightCollapsed ? 'is-right-collapsed' : ''} ${isResizing ? 'is-resizing' : ''}`}
-    >
-      {/* 左栏：调用流与独立日志 */}
-      <TraceStreamList
-        rows={rows}
-        packages={packages}
-        showStandalone={filter.showStandalone ?? true}
-        agentPackageIds={agentPackageIds}
-        entryFilter={entryFilter}
-        onEntryFilterChange={setEntryFilter}
-        rightCollapsed={rightCollapsed}
-        onExpandRight={() => setRightCollapsed(false)}
-        paneStyle={rightCollapsed ? undefined : { flexBasis: `${splitRatio}%` }}
-        selected={selected}
-        onSelectTrace={handleSelectTrace}
-        onSelectStandalone={handleSelectStandalone}
-        loading={listLoading}
-        error={listError}
-        onRetry={handleRefreshUpdates}
-        capture={capture}
-        pendingUpdates={pendingUpdates}
-        onRefreshUpdates={handleRefreshUpdates}
-        prevCursor={prevCursor}
-        nextCursor={nextCursor}
-        onLoadPage={(cursor) => setPageCursor(cursor)}
-        onScrollChange={(atTop) => {
-          isAtTopRef.current = atTop;
-        }}
-        totalTracesCount={totalTracesCount}
-        totalStandaloneCount={totalStandaloneCount}
-        hasFilterActive={hasFilterActive}
-      />
+  const atTop = useRef(true);
+  useEffect(() => {
+    if (!isLive || filter.date !== 'today' || pageCursor || !resumeCursor) {
+      onStreamStateChange(listLoading && isLive ? 'waiting' : 'paused');
+      return;
+    }
+    onStreamStateChange('waiting');
+    return subscribeTraceStream({
+      cursor: resumeCursor,
+      onReady: payload => { setCapture(payload.capture); onStreamStateChange('live'); },
+      onCapture: payload => setCapture(payload.capture),
+      onTrace: incoming => {
+        if (incoming.root_category !== 'event' && incoming.root_category !== 'command') return;
+        if (spec.hasServerFilter || !atTop.current) {
+          setPendingUpdates(count => count + 1);
+          return;
+        }
+        setRows(current => {
+          const existing = current.find(row => row.trace_id === incoming.trace_id);
+          if (!existing) {
+            setTotal(count => count === undefined ? undefined : count + 1);
+            return [incoming, ...current].slice(0, TRACE_PAGE_SIZE);
+          }
+          if (compareSeq(incoming.seq, existing.seq) <= 0) return current;
+          return current.map(row => row === existing ? incoming : row);
+        });
+      },
+      onReset: () => setReloadNonce(n => n + 1),
+      onError: () => onStreamStateChange('disconnected'),
+    });
+  }, [isLive, filter.date, pageCursor, resumeCursor, listLoading, spec.hasServerFilter, onStreamStateChange]);
 
-      {/* 可拖拽侧分割栏（桌面端展开右栏时显示） */}
-      {!rightCollapsed && (
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label={ui.logsTraceResizeSplitter}
-          aria-valuemin={MIN_SPLIT_RATIO}
-          aria-valuemax={MAX_SPLIT_RATIO}
-          aria-valuenow={Math.round(splitRatio)}
-          tabIndex={0}
-          title={ui.logsTraceResizeSplitter}
-          className={`trace-splitter ${isResizing ? 'is-active' : ''}`}
-          onPointerDown={handleSplitterPointerDown}
-          onPointerMove={handleSplitterPointerMove}
-          onPointerUp={handleSplitterPointerUp}
-          onPointerCancel={handleSplitterPointerUp}
-          onDoubleClick={handleSplitterDoubleClick}
-          onKeyDown={handleSplitterKeyDown}
-        >
-          <span className="trace-splitter-line" aria-hidden="true" />
-          <span className="trace-splitter-grip" aria-hidden="true" />
-        </div>
-      )}
-
-      {/* 右栏：调用链检查器 / 独立日志详情 */}
-      {!rightCollapsed && (
-      <div className="trace-detail-pane">
-        {/* 移动端返回列表条 */}
-        {mobileDetailOpen && (
-          <div className="trace-mobile-backbar">
-            <button
-              type="button"
-              className="trace-mobile-back-btn"
-              onClick={() => setMobileDetailOpen(false)}
-            >
-              <ArrowLeft size={14} aria-hidden="true" />
-              <span>{ui.logsTraceBackToList}</span>
-            </button>
-          </div>
-        )}
-
-        {!selected ? (
-          <div className="trace-detail-empty">
-            <GitBranch size={24} className="text-[var(--color-ink-muted)]/60" aria-hidden="true" />
-            <p>{ui.logsTraceSelectPrompt}</p>
-          </div>
-        ) : selected.kind === 'log' ? (
-          /* 独立日志详情检查视图 */
-          <div className="trace-standalone-detail">
-            <div className="trace-detail-header">
-              <div className="trace-detail-header-top">
-                <div className="trace-detail-title-wrap">
-                  <div className="trace-detail-cat-icon trace-cat-default">
-                    <Terminal size={15} aria-hidden="true" />
-                  </div>
-                  <h2 className="trace-detail-title">{ui.logsTraceStandaloneTitle}</h2>
-                  <span className={`trace-lvl-badge ${formatLogLevel(selected.record.level).colorClass}`}>
-                    {formatLogLevel(selected.record.level).display}
-                  </span>
-                </div>
-                <div className="trace-detail-header-actions">
-                  {selected.record.trace_id && (
-                    <button
-                      type="button"
-                      className="trace-inline-action"
-                      onClick={() => {
-                        if (selected.record.trace_id) {
-                          setSelected({ kind: 'trace', traceId: selected.record.trace_id });
-                        }
-                      }}
-                    >
-                      <GitBranch size={13} aria-hidden="true" />
-                      <span>{ui.logsTraceJumpToTrace}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="trace-pane-collapse-btn"
-                    title={ui.logsTraceCollapseDetail}
-                    aria-label={ui.logsTraceCollapseDetail}
-                    onClick={() => setRightCollapsed(true)}
-                  >
-                    <PanelRightClose size={15} aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-              <div className="trace-detail-meta-row">
-                <span className="trace-meta-item">
-                  <Clock size={12} aria-hidden="true" />
-                  <span className="trace-meta-mono">{formatLogTimeDesktop(selected.record.time)}</span>
-                </span>
-                <span className="trace-meta-item">
-                  <Server size={12} aria-hidden="true" />
-                  <span className="trace-meta-mono">{selected.record.source}</span>
-                </span>
-                <button
-                  type="button"
-                  className="trace-copy-tag"
-                  onClick={() => handleCopyText(selected.record.record_id)}
-                >
-                  <Hash size={11} aria-hidden="true" />
-                  <span>{shortenTraceId(selected.record.record_id)}</span>
-                  {copiedValue === selected.record.record_id ? (
-                    <Check size={11} className="text-[var(--color-success)]" />
-                  ) : (
-                    <Copy size={11} className="text-[var(--color-accent)]" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <div className="trace-standalone-detail-body">
-              <div className="trace-standalone-message-card">
-                {selected.record.message}
-              </div>
-              <pre className="trace-step-log-pre trace-standalone-json">
-                {JSON.stringify(selected.record, null, 2)}
-              </pre>
-            </div>
-          </div>
-        ) : detailError ? (
-          <div className="trace-detail-empty">
-            <AlertCircle size={20} className="text-[var(--color-danger)]" aria-hidden="true" />
-            <p>{detailError}</p>
-            <button
-              type="button"
-              className="trace-inline-action"
-              onClick={() => setSelected({ kind: 'trace', traceId: selected.traceId })}
-            >
-              <span>{ui.logsReconnect}</span>
-            </button>
-          </div>
-        ) : !detail || !detailTrace ? (
-          <div className="trace-detail-empty">
-            <Loader2 size={18} className="animate-spin text-[var(--color-accent)]" aria-hidden="true" />
-            <p>{ui.logsTraceLoadingDetail}</p>
-          </div>
-        ) : (
-          <>
-            {/* 顶部 Trace 摘要头（带类别细光带与微光底，强化 Alona 视觉辨识度） */}
-            <div className={`trace-detail-header ${detailEntryKind ? `is-kind-${detailEntryKind}` : ''}`}>
-              <div className="trace-detail-header-top">
-                <div className="trace-detail-title-wrap">
-                  <div className={`trace-detail-cat-icon ${getCategoryClass(detailEntryCategory)}`}>
-                    <CategoryIcon category={detailEntryCategory} size={16} />
-                  </div>
-                  <h2 className="trace-detail-title" title={detailTrace.title || detailTrace.trace_id}>
-                    {detailTrace.title || detailTrace.trace_id}
-                  </h2>
-                  <span
-                    className={`trace-header-status-pill ${
-                      detailTrace.status === 'failed'
-                        ? 'is-failed'
-                        : detailStatusAbnormal || detailWarnCount > 0
-                          ? 'is-warning'
-                          : detailTrace.status === 'running'
-                            ? 'is-running'
-                            : 'is-succeeded'
-                    }`}
-                  >
-                    <TraceStatusIcon
-                      status={detailTrace.status}
-                      hasErrors={detailErrCount > 0}
-                      hasWarnings={detailWarnCount > 0}
-                      size={12}
-                    />
-                    <span>
-                      {getStatusLabel(detailTrace.status, detail.reason, detailErrCount > 0, ui)}
-                    </span>
-                  </span>
-                </div>
-
-                <div className="trace-detail-header-actions">
-                  <div className="trace-total-dur">
-                    <Clock size={14} className="text-[var(--color-ink-muted)]" aria-hidden="true" />
-                    <span>{formatDurationMs(detailDurationMs)}</span>
-                  </div>
-                  <button
-                    type="button"
-                    className="trace-pane-collapse-btn"
-                    title={ui.logsTraceCollapseDetail}
-                    aria-label={ui.logsTraceCollapseDetail}
-                    onClick={() => setRightCollapsed(true)}
-                  >
-                    <PanelRightClose size={15} aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="trace-detail-meta-row">
-                <button
-                  type="button"
-                  className="trace-copy-tag"
-                  title={`${ui.logsTraceCopyId}: ${detailTrace.trace_id}`}
-                  onClick={() => handleCopyText(detailTrace.trace_id)}
-                >
-                  <Hash size={11} aria-hidden="true" />
-                  <span>{shortenTraceId(detailTrace.trace_id)}</span>
-                  {copiedValue === detailTrace.trace_id ? (
-                    <Check size={11} className="text-[var(--color-success)]" aria-hidden="true" />
-                  ) : (
-                    <Copy size={11} className="text-[var(--color-accent)]" aria-hidden="true" />
-                  )}
-                </button>
-
-                {detail.event_type && (
-                  <span className="trace-meta-item">
-                    <Zap size={12} aria-hidden="true" />
-                    <span className="trace-meta-mono">{detail.event_type}</span>
-                  </span>
-                )}
-
-                <span className="trace-meta-item">
-                  <Layers size={12} aria-hidden="true" />
-                  <span>{ui.logsTraceStepsCount.replace('{count}', String(detailTrace.span_count))}</span>
-                </span>
-
-                <span className="trace-meta-item">
-                  <FileText size={12} aria-hidden="true" />
-                  <span>{ui.logsTraceLogsCount.replace('{count}', String(detailTrace.log_count))}</span>
-                </span>
-
-                {detailTrace.source && (
-                  <span className="trace-meta-item">
-                    <Server size={12} aria-hidden="true" />
-                    <span className="trace-meta-mono">{detailTrace.source}</span>
-                  </span>
-                )}
-              </div>
-
-              {(detailTrace.partial_expired || detailTrace.incomplete || detail.gaps.length > 0) && (
-                <div className="trace-detail-notice">
-                  <AlertTriangle size={12} className="shrink-0" aria-hidden="true" />
-                  <span>
-                    {[
-                      detailTrace.partial_expired ? ui.logsTracePartialExpired : null,
-                      detailTrace.incomplete ? ui.logsTraceIncomplete : null,
-                      detail.gaps.length > 0 ? ui.logsTraceGapsCount.replace('{count}', String(detail.gaps.length)) : null,
-                    ].filter(Boolean).join(' · ')}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* 上半区：Span 调用树 + 时间瀑布 */}
-            <SpanWaterfallTree
-              rows={treeRows}
-              scale={waterfallScale}
-              selectedSpanId={selectedSpanId}
-              onSelectSpan={(span) => {
-                setSelectedSpanId(span.span_id);
-                if (logScope === 'all') setLogScope('direct');
-              }}
-              onToggleExpand={handleToggleExpandSpan}
-              onLoadMoreChildren={handleLoadMoreChildren}
-              logsOnly={detail.coverage.spans === 'logs_only'}
-              loading={detailLoading}
-            />
-
-            {/* 下半区：选中步骤的关联日志 & 步骤详情 */}
-            <StepInspectorPanel
-              detail={detail}
-              selectedSpan={selectedSpan}
-              scale={waterfallScale}
-              activeTab={inspectorTab}
-              onTabChange={setInspectorTab}
-              logScope={logScope}
-              onLogScopeChange={setLogScope}
-              logs={stepLogs}
-              logsLoading={stepLogsLoading}
-              logsError={stepLogsError}
-              logsNextCursor={stepLogsNextCursor}
-              onLoadMoreLogs={handleLoadMoreStepLogs}
-              onSelectParentSpan={handleSelectParentSpan}
-              onCopyText={handleCopyText}
-              copiedValue={copiedValue}
-            />
-          </>
-        )}
+  // 5. 实时任务与历史快照分开加载，任一查询失败仍可使用另一侧数据。
+  const showLive = entryFilter === 'all' || entryFilter === 'agent';
+  const merged = callRows(live.data, rows);
+  const calls = showLive ? merged : merged.filter(row => !row.live);
+  const current = calls.find(row => row.id === selected);
+  const firstId = calls[0]?.id;
+  useEffect(() => {
+    if (selected || !firstId || (showLive && live.query.isPending) || window.innerWidth <= 860) return;
+    setSelected(firstId);
+    setExpanded(true);
+  }, [firstId, selected, showLive, live.query.isPending]);
+  function changeEntry(key: TraceEntryFilter): void {
+    if (entryFilter === key) return;
+    linkedTrace.current = null;
+    setSelected(null);
+    setActiveStep(null);
+    setRows([]);
+    setEntryFilter(key);
+  }
+  const traceId = normalizeTraceId(selected);
+  const running = current?.live;
+  const client = useQueryClient();
+  const version = running
+    ? JSON.stringify([running.tasks.map(task => task.updated_at_ms), running.confirmations.map(request => request.id)])
+    : current?.trace?.seq;
+  const previous = useRef({ traceId, version, reloadNonce, running: !!running });
+  useEffect(() => {
+    const last = previous.current;
+    previous.current = { traceId, version, reloadNonce, running: !!running };
+    if (!traceId || last.traceId !== traceId) return;
+    if (last.running && !running && live.data) {
+      linkedTrace.current = traceId;
+      setReloadNonce(n => n + 1);
+    }
+    else if (last.reloadNonce !== reloadNonce || (version && last.version && last.version !== version)) {
+      void client.invalidateQueries({ queryKey: ['trace', traceId] });
+    }
+  }, [client, traceId, version, reloadNonce, running, live.data]);
+  const detail = useQuery({ queryKey: ['trace', traceId, 'detail'], throwOnError: false,
+    queryFn: traceId ? ({ signal }) => getTraceDetail(traceId, signal) : skipToken });
+  const agents = new Set(packages.filter(pkg => pkg.Role === 'agent').map(pkg => pkg.ID));
+  const agentCall = !!detail.data && resolveTraceEntryCategory(detail.data.trace, agents) === 'agent';
+  const layer = useQuery({ queryKey: ['trace', traceId, 'spans', agentCall], throwOnError: false,
+    queryFn: traceId && detail.data ? ({ signal }) => loadSpanTree(traceId, agentCall, signal) : skipToken });
+  const executions = useQuery({ queryKey: ['trace', traceId, 'executions'], throwOnError: false,
+    queryFn: traceId ? ({ signal }) => getTraceExecutions(traceId, signal) : skipToken });
+  // 列表标题取自执行记录里的用户消息，读到后不再变。刚开始的调用可能还没写入，等到写入为止。
+  const agentCalls = calls.filter(row => normalizeTraceId(row.id) && (row.live || (row.trace && resolveTraceEntryCategory(row.trace, agents) === 'agent')));
+  const agentRecords = useQueries({ queries: agentCalls.map(({ id, live }) => ({ queryKey: ['trace', id, 'executions'], staleTime: Infinity, throwOnError: false,
+    queryFn: ({ signal }: { signal: AbortSignal }) => getTraceExecutions(id, signal),
+    refetchInterval: (query: { state: { data?: ExecutionReport[] } }) => live && !userMessage(query.state.data ?? []) ? messagePollMs : false })) });
+  const messages = new Map(agentRecords.flatMap(({ data }, index) => {
+    const message = data && userMessage(data)?.trim();
+    return message ? [[agentCalls[index].id, message.split(/\r?\n/, 1)[0]] as const] : [];
+  }));
+  const trace = detail.data?.trace ?? current?.trace;
+  const livePendingCount = live.data?.confirmations.length ?? 0;
+  if (page === 1 && !current && trace && selected && selected === linkedTrace.current) {
+    calls.splice(calls.filter(row => row.live).length, 0, { id: selected, trace });
+  }
+  const reports = executions.data ?? [];
+  const steps = executionSteps(reports, !!running?.confirmations.length);
+  const step = steps.find(step => step.report.id === activeStep);
+  const pending = running?.confirmations.find(request => 'pending:' + request.id === activeStep);
+  const spanTree = layer.data?.tree ?? {};
+  const span = Object.values(spanTree).flat().find(span => 'span:' + span.span_id === activeStep);
+  const report = step?.report;
+  const callCategory = running ? 'agent' : trace && resolveTraceEntryCategory(trace, agents);
+  const callMessage = userMessage(reports);
+  const operation = span ?? (!running && executions.isSuccess && !steps.length ? detail.data?.root_span : null);
+  const duration = pending ? live.query.dataUpdatedAt - pending.started_at_ms : report ? report.duration_ms : span ? computeDurationMs(span.started_at, span.ended_at)
+    : trace && computeDurationMs(trace.started_at, trace.ended_at, running ? live.query.dataUpdatedAt : Date.parse(detail.data?.observed_at ?? ''));
+  const title = step ? stepTitle(step, ui) : (span && spanTitle(span, ui, packages)) || pending?.tool_name
+    || callMessage?.split(/\r?\n/, 1)[0] || callTitle(callCategory, trace?.title, ui);
+  const status = step ? stepStatus(step) : span ? span.status : running ? liveCallPhase(running) : trace?.status;
+  const failedSteps = !step && !span && !!(trace?.logs_by_level.error || trace?.logs_by_level.critical);
+  function selectStep(id: string | null): void {
+    setActiveStep(id);
+    setMobileDetailOpen(true);
+  }
+  // 切换调用或步骤时停留在同一标签页，目标没有这一页时回到默认页。
+  const tabs: DetailTab[] = pending || !traceId || !detail.data ? [] : operation ? ['overview', 'chain', 'logs']
+    : !steps.length ? ['chain', 'logs'] : report ? stepTabs(report.stage) : ['overview', 'request', 'response', 'chain', 'logs'];
+  // 命令和事件的失败原因只写在关联日志里，默认打开日志。
+  const activeTab = tab && tabs.includes(tab) ? tab : operation?.error_code ? 'logs' : tabs[0];
+  const tabLabels: Record<DetailTab, string> = { overview: ui.callOverview, request: ui.callRequest, response: ui.callResponse,
+    chain: ui.callChain, logs: ui.logs };
+  const startedAt = report ? new Date(report.started_at_ms).toISOString() : span?.started_at ?? trace?.started_at;
+  const facts: Field[] = [];
+  if (startedAt && !operation) facts.push([ui.callStarted, new Date(startedAt).toLocaleString()]);
+  if (!report && !span && traceId) facts.push(['Trace ID', <button key="trace" type="button" className="cursor-pointer text-left font-mono text-xs hover:text-[var(--color-accent-strong)]"
+    aria-label={ui.logsTraceCopyId} onClick={() => handleCopyText(traceId)}>{copiedValue === traceId ? ui.copied : traceId}</button>]);
+  const filters = { all: ui.logsTraceQuickAll, agent: ui.logsCatAgent, command: ui.logsCatCommand, event: ui.logsCatEvent, errors: ui.callErrors };
+  return <div ref={workbenchRef} className={cn('alona-trace-workbench', mobileDetailOpen && 'alona-is-mobile-detail', isResizing && 'alona-is-resizing')}>
+    <section className="alona-trace-stream-pane" style={{ flexBasis: `${splitRatio}%` }}>
+      <div className="flex flex-wrap items-center gap-1 border-b border-[var(--color-line)] bg-[var(--color-surface)] p-2">
+        {(Object.keys(filters) as TraceEntryFilter[]).map(key => <Button key={key} size="sm" variant={entryFilter === key ? 'soft' : 'ghost'}
+          aria-pressed={entryFilter === key} onClick={() => changeEntry(key)}>{filters[key]}</Button>)}
+        <Button size="sm" className="ml-auto" variant="ghost" iconOnly aria-label={ui.refresh} onClick={() => { setReloadNonce(n => n + 1); void live.query.refetch(); }}><RefreshCw size={14} /></Button>
       </div>
-      )}
+      <div className="min-h-0 flex-1 overflow-auto text-xs" onScroll={event => { atTop.current = event.currentTarget.scrollTop === 0; }}>
+        {live.query.error && <p role="alert" className="p-3">{ui.liveLoadError} · {live.query.error.message}</p>}
+        {live.data && !live.data.agent_online && <p className="p-3">{ui.liveOffline}</p>}
+        {pendingUpdates > 0 && <Button size="sm" onClick={() => setReloadNonce(n => n + 1)}>{ui.logsTraceNewUpdates.replace('{count}', String(pendingUpdates))}</Button>}
+        {capture && (capture.index === 'catching_up' || capture.write === 'stopped' || capture.has_gaps) && <p className="p-3 text-[var(--color-warning-ink)]">
+          {capture.write === 'stopped' ? ui.logsTraceWriteStopped : capture.index === 'catching_up' ? ui.logsTraceCatchingUp : ui.logsTraceHasGaps}</p>}
+        {!showLive && livePendingCount > 0 && <Button size="sm" className="m-2" variant="soft" onClick={() => changeEntry('agent')}>{ui.pendingCalls.replace('{count}', String(livePendingCount))}</Button>}
+        <TraceStreamList rows={calls} packages={packages} now={live.query.dataUpdatedAt} selected={selected} expanded={expanded} activeStep={activeStep}
+          steps={steps} spanTree={spanTree} messages={messages} onCall={id => { if (id !== selected) linkedTrace.current = null; setExpanded(id !== selected || !expanded); setSelected(id); selectStep(null); }} onStep={selectStep} />
+        {traceUnavailable ? <p className="p-3">{ui.logsTraceDisabled}</p> : listError ? <p role="alert" className="p-3">{listError}</p>
+          : listLoading ? <p className="p-3">{ui.loading}</p> : !calls.length && <p className="p-3">{ui.logsTraceEmpty}</p>}
+      </div>
+      {(page > 1 || nextCursor) && <div className="border-t border-[var(--color-line)] bg-[var(--color-surface)] p-1.5">
+        <Pager page={page} count={total === undefined ? undefined : Math.ceil(total / TRACE_PAGE_SIZE)} hasNext={!!nextCursor} onChange={next => void changePage(next)} />
+      </div>}
+    </section>
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={ui.logsTraceResizeSplitter}
+      aria-valuemin={MIN_SPLIT_RATIO}
+      aria-valuemax={MAX_SPLIT_RATIO}
+      aria-valuenow={Math.round(splitRatio)}
+      tabIndex={0}
+      title={ui.logsTraceResizeSplitter}
+      className={`alona-trace-splitter ${isResizing ? 'alona-is-active' : ''}`}
+      onPointerDown={handleSplitterPointerDown}
+      onPointerMove={handleSplitterPointerMove}
+      onPointerUp={handleSplitterPointerUp}
+      onPointerCancel={handleSplitterPointerUp}
+      onDoubleClick={handleSplitterDoubleClick}
+      onKeyDown={handleSplitterKeyDown}
+    >
+      <span className="alona-trace-splitter-line" aria-hidden="true" />
+      <span className="alona-trace-splitter-grip" aria-hidden="true" />
     </div>
-  );
+    <section className="alona-trace-detail-pane">
+      <div className="alona-trace-mobile-backbar">
+        <Button size="sm" variant="ghost" icon={<ArrowLeft size={14} />} onClick={() => setMobileDetailOpen(false)}>{ui.logsTraceBackToList}</Button>
+      </div>
+      {!selected ? <div className="alona-trace-detail-empty">{ui.logsTraceSelectPrompt}</div> :
+        <>
+          <header className="flex shrink-0 flex-wrap items-center gap-2 px-5 pt-4 pb-2 text-sm [overflow-wrap:anywhere]">
+            <h2 className="line-clamp-2 min-w-0 flex-[1_1_10rem] text-base font-semibold">{title}</h2>
+            {status && (failedSteps || !isNormalStatus(status)) && <span className={statusClass(status)}>{step || (running && !span) ? executionStatus(status, ui)
+              : getStatusLabel(status, span ? span.reason : detail.data?.reason, failedSteps, ui)}</span>}
+            {duration != null && <span className="text-xs tabular-nums text-[var(--color-ink-muted)]" title={ui.executionDuration}>{formatDurationMs(duration)}</span>}
+          </header>
+          {running && !step && !span && <div className="max-h-[60%] shrink-0 overflow-auto px-5 py-2 text-sm [overflow-wrap:anywhere]">
+            <LiveControls live={live} call={pending ? { tasks: running.tasks, confirmations: [pending] } : running} />
+          </div>}
+          {activeTab && <div className="shrink-0 border-b border-[var(--color-line)] px-3">
+            <TabBar value={activeTab} onValueChange={value => setTab(value as DetailTab)} className="border-b-0" aria-label={title}
+              items={tabs.map(value => ({ value, label: tabLabels[value] }))} />
+          </div>}
+          <div key={`${selected}:${activeStep}:${activeTab === 'logs' ? 'chain' : activeTab}`} className="min-h-0 flex-1 space-y-4 overflow-auto bg-[var(--color-bg)] p-4 text-sm [overflow-wrap:anywhere]">
+            {!traceId && !running && <p>{live.query.error?.message || ui.liveEnded}</p>}
+            {traceId && [detail, executions, layer].map((query, index) => query.error && <p role="alert" key={index}>{query.error.message} <Button size="sm" onClick={() => void query.refetch()}>{ui.retry}</Button></p>)}
+            {traceId && !running && (detail.isLoading || executions.isLoading) && <p role="status">{ui.logsTraceLoadingDetail}</p>}
+            {activeTab === 'overview' && operation && <Fields rows={[...spanFields(operation, ui), ...facts]} />}
+            {!operation && (activeTab === 'overview' || activeTab === 'request' || activeTab === 'response')
+              && <ExecutionDetails tab={activeTab} message={callMessage} reason={detail.data?.reason} steps={steps} selected={step} running={!!running}
+                facts={facts} copy={handleCopyText} copied={copiedValue} />}
+            {(activeTab === 'chain' || activeTab === 'logs') && detail.data && layer.data
+              && <TechnicalDetails key={layer.data.seq} view={activeTab} detail={detail.data} spanTree={layer.data.tree} span={span} report={report}
+                onCopyText={handleCopyText} copiedValue={copiedValue} />}
+          </div>
+        </>}
+    </section>
+    {live.dialog}
+  </div>;
 }

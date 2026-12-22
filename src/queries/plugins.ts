@@ -1,6 +1,6 @@
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { listInstances } from '../api/instances';
-import type { Package } from '../api/packages';
+import { getPluginSleepPolicy, type Package } from '../api/packages';
 import { getLatestRelease, getStatistics, getStore, type StatisticsRange, type StoreQueryInput } from '../api/webui';
 import { repository } from '../features/plugins/versions';
 
@@ -11,6 +11,11 @@ export function useStatistics(range: StatisticsRange) {
 
 export function useInstances() {
   return useQuery({ queryKey: ['instances'], queryFn: listInstances });
+}
+
+/** 组件的休眠策略与手动休眠资格；策略可在详情页修改，每次挂载都重新读取。 */
+export function useSleepPolicy(id: string) {
+  return useQuery({ queryKey: ['sleep-policy', id], queryFn: () => getPluginSleepPolicy(id), staleTime: 0 });
 }
 
 /**

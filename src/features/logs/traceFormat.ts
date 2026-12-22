@@ -8,20 +8,19 @@ import type {
   SpanCategory,
   SpanSummary,
   TraceLogQueryParams,
-  TraceQueryRow,
   TraceSummary,
 } from '../../api/logs';
 import type { Package } from '../../api/packages';
-import type { LogFilterState, LogLevelKey } from './logsFormat';
+import { createDefaultFilterState, type LogFilterState, type LogLevelKey } from './logsFormat';
 
-export type LogsViewMode = 'console' | 'trace' | 'usage' | 'tasks';
+export type LogsViewMode = 'console' | 'trace';
 
 export function normalizeTraceId(id: string | null): string | null {
   return id && /^[0-9a-f]{32}$/i.test(id) ? id.toLowerCase() : null;
 }
 
-export type TraceEntryCategory = 'agent' | 'command' | 'event' | 'logs_only';
-export type TraceEntryFilter = 'all' | 'agent' | 'command' | 'event';
+export type TraceEntryCategory = 'agent' | 'command' | 'event';
+export type TraceEntryFilter = 'all' | TraceEntryCategory | 'errors';
 
 export const VIEW_MODE_STORAGE_KEY = 'alonabot.webui.logs.viewMode';
 export const SPLIT_RATIO_STORAGE_KEY = 'alonabot.webui.logs.splitRatio';
@@ -54,7 +53,7 @@ const ALL_LEVEL_KEYS: readonly LogLevelKey[] = ['critical', 'error', 'warning', 
 export function loadLogsViewMode(storage?: Pick<Storage, 'getItem'> | null): LogsViewMode {
   try {
     const raw = (storage ?? globalThis.localStorage)?.getItem(VIEW_MODE_STORAGE_KEY);
-    if (raw === 'console' || raw === 'trace' || raw === 'usage' || raw === 'tasks') return raw;
+    if (raw === 'console' || raw === 'trace') return raw;
   } catch {
     // 忽略受限存储环境错误，回退默认值。
   }
@@ -112,26 +111,8 @@ export function resolveTraceEntryCategory(
   trace: TraceSummary,
   agentPackageIds: ReadonlySet<string>,
 ): TraceEntryCategory {
-  if (!trace.root_category) return 'logs_only';
-  if (trace.root_category === 'command') return 'command';
-  if (
-    agentPackageIds.has(trace.source)
-    || (trace.root_category === 'event' && /\bagent\b|alonabot-agent/i.test(trace.source))
-  ) {
-    return 'agent';
-  }
-  return 'event';
-}
-
-/** 判断列表行是否命中左栏顶部的快捷类型筛选。 */
-export function matchesEntryFilter(
-  row: TraceQueryRow,
-  entryFilter: TraceEntryFilter,
-  agentPackageIds: ReadonlySet<string>,
-): boolean {
-  if (entryFilter === 'all') return true;
-  if (!row.trace) return false;
-  return resolveTraceEntryCategory(row.trace, agentPackageIds) === entryFilter;
+  if (agentPackageIds.has(trace.source) && trace.categories.includes('continuation')) return 'agent';
+  return trace.root_category === 'command' ? 'command' : 'event';
 }
 
 /** 将组件 ID / 适配器来源缩短为高可读显示名，避免在窄栏中被前缀截断。 */
@@ -209,12 +190,15 @@ export function shortenTraceId(id: string | null | undefined): string {
   return `${id.slice(0, 8)}…${id.slice(-4)}`;
 }
 
-/** 从 RFC3339 中提取简洁时间 HH:mm:ss（用于左栏紧凑显示）。 */
+/** 把追踪时间换成本地时区的 HH:mm:ss，追踪接口返回的是 UTC。 */
 export function formatCompactClock(iso: string): string {
-  const match = /T(\d{2}:\d{2}:\d{2})/.exec(iso);
-  return match ? match[1] : iso;
+  return new Date(iso).toLocaleTimeString('en-GB');
 }
 
+/** 把追踪时间换成本地时区的 HH:mm:ss.SSS。 */
+export function formatPreciseClock(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 });
+}
 /** 计算调用树瀑布时间轴的范围与 5 档刻度标签。 */
 export interface WaterfallScale {
   originMs: number;
@@ -322,7 +306,10 @@ export interface SpanTreeRow {
   hasMoreChildren: boolean;
 }
 
-const ROOT_BUCKET = '__root__';
+export const ROOT_BUCKET = '__root__';
+
+/** SpanTree 按父步骤编号存放已加载的子步骤，根步骤的子步骤放在 ROOT_BUCKET。 */
+export type SpanTree = Record<string, SpanSummary[]>;
 
 /**
  * 将已加载的 Span 节点组织为扁平树行列表，保留正交连接线掩码与孤儿分支标记。
@@ -445,21 +432,6 @@ export function isAbnormalStatus(status: string | null | undefined): boolean {
   return Boolean(status && ABNORMAL_STATUSES.has(status));
 }
 
-/** 打开 Trace 时自动挑选默认聚焦步骤：优先首个异常步骤，其次根步骤。 */
-export function pickDefaultFocusSpan(
-  rootSpan: SpanSummary | null,
-  loadedSpans: SpanSummary[],
-): SpanSummary | null {
-  const ordered = rootSpan
-    ? [rootSpan, ...loadedSpans.filter(s => s.span_id !== rootSpan.span_id)]
-    : loadedSpans;
-  const abnormalChild = ordered.find(span => span.span_id !== rootSpan?.span_id && isAbnormalStatus(span.status));
-  if (abnormalChild) return abnormalChild;
-  const abnormalAny = ordered.find(span => isAbnormalStatus(span.status));
-  if (abnormalAny) return abnormalAny;
-  return rootSpan ?? loadedSpans[0] ?? null;
-}
-
 export interface SpanReceiptMetrics {
   receipt: string;
   accepted: number;
@@ -484,35 +456,22 @@ export function extractSpanReceipt(attrs: Record<string, unknown> | undefined): 
   };
 }
 
-export interface SpanExtraAttrs {
-  phase: string | null;
-  matchedEventId: string | null;
-  ackCount: number | null;
-}
-
-/** 提取步骤结构化执行属性（阶段、匹配事件 ID、确认计数）。 */
-export function extractSpanExtraAttrs(attrs: Record<string, unknown> | undefined): SpanExtraAttrs {
-  if (!attrs) return { phase: null, matchedEventId: null, ackCount: null };
-  return {
-    phase: typeof attrs.phase === 'string' && attrs.phase ? attrs.phase : null,
-    matchedEventId: typeof attrs.matched_event_id === 'string' && attrs.matched_event_id ? attrs.matched_event_id : null,
-    ackCount: typeof attrs.ack_count === 'number' && Number.isFinite(attrs.ack_count) ? attrs.ack_count : null,
-  };
-}
+export const TRACE_PAGE_SIZE = 10;
 
 /** 将前端 LogFilterState 转换为 /api/v2/logs/query 的请求参数；若来源全部取消勾选则返回 empty=true。 */
 export function buildTraceQueryParams(
   filter: LogFilterState,
   packages: Package[],
   instances: AdapterInstance[],
-  options: { cursor?: string; limit?: number; traceId?: string; spanId?: string } = {},
+  entry: TraceEntryFilter,
 ): { params: TraceLogQueryParams; empty: boolean; hasServerFilter: boolean } {
   // 1. 级别筛选：全选时省略 level 参数以减少 URL 体积；全不选短路为空。
-  const enabledLevels = ALL_LEVEL_KEYS.filter(key => filter.levels[key]);
+  const enabledLevels = entry === 'errors' ? ['error', 'critical'] as const : ALL_LEVEL_KEYS.filter(key => filter.levels[key]);
   if (enabledLevels.length === 0) {
     return { params: { view: 'trace' }, empty: true, hasServerFilter: true };
   }
-  const allLevelsEnabled = enabledLevels.length === ALL_LEVEL_KEYS.length;
+  const defaultLevels = createDefaultFilterState().levels;
+  const filterLevels = entry === 'errors' || (enabledLevels.length !== ALL_LEVEL_KEYS.length && ALL_LEVEL_KEYS.some(key => filter.levels[key] !== defaultLevels[key]));
 
   // 2. 来源筛选：检查是否有任何显式关闭的来源项。
   const pluginIds = Array.from(new Set([...packages.map(pkg => pkg.ID), ...Object.keys(filter.sources.plugins)]));
@@ -547,28 +506,29 @@ export function buildTraceQueryParams(
   const trimmedQuery = filter.query.trim();
   const params: TraceLogQueryParams = {
     view: 'trace',
-    limit: options.limit ?? 50,
+    limit: TRACE_PAGE_SIZE,
+    rootCategory: entry === 'command' || entry === 'event' ? [entry] : ['event', 'command'],
   };
   if (filter.date !== 'today') params.date = filter.date;
-  if (!allLevelsEnabled) params.levels = enabledLevels.map(key => LEVEL_KEY_TO_API[key]);
+  if (filterLevels) params.levels = enabledLevels.map(key => LEVEL_KEY_TO_API[key]);
   if (sources && sources.length > 0) params.sources = sources;
   if (instanceIds && instanceIds.length > 0) params.instanceIds = instanceIds;
   if (trimmedQuery) params.q = trimmedQuery;
-  if (options.traceId) params.traceId = options.traceId;
-  if (options.spanId) params.spanId = options.spanId;
-  if (filter.rootCategory) params.rootCategory = filter.rootCategory;
+  if (entry === 'agent') {
+    params.sources = packages.filter(pkg => pkg.Role === 'agent' && filter.sources.plugins[pkg.ID] !== false).map(pkg => pkg.ID);
+    if (!params.sources.length) return { params, empty: true, hasServerFilter: true };
+    delete params.instanceIds;
+    params.containsCategory = 'continuation';
+  }
   if (filter.containsCategory) params.containsCategory = filter.containsCategory;
-  if (options.cursor) params.cursor = options.cursor;
 
   const hasServerFilter = Boolean(
     filter.date !== 'today'
     || anySourceDisabled
     || trimmedQuery
-    || options.traceId
-    || options.spanId
-    || filter.rootCategory
+    || entry !== 'all'
     || filter.containsCategory
-    || !allLevelsEnabled,
+    || filterLevels,
   );
 
   return { params, empty: false, hasServerFilter };
@@ -594,9 +554,7 @@ export function countActiveTraceFilters(
 
   if (filter.date !== 'today') count++;
   if (viewMode === 'trace') {
-    if (filter.rootCategory) count++;
     if (filter.containsCategory) count++;
-    if (filter.showStandalone === false) count++;
   }
   return count;
 }

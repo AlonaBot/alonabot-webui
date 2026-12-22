@@ -1,6 +1,8 @@
 import { useState, type FormEvent, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getRenderSettings, getRenderStatus, setRenderSettings, testRender, type RenderSettings, type RenderTestResult } from '../../api/core';
+import { getRenderSettings, getRenderStatus, revealRenderToken, setRenderSettings, testRender, type RenderSettings, type RenderTestResult } from '../../api/core';
+import { SecretInput } from '../../components/SecretInput';
+import { useSecretReveal } from '../../components/SecretReveal';
 import { useUI } from '../../i18n/UI';
 import { isSecretSet } from '../../schema/patch';
 import { Button } from '../../ui/Button';
@@ -18,6 +20,8 @@ export function RenderServiceSection(): JSX.Element {
   const [enabled, setEnabled] = useState<boolean>();
   const [endpoint, setEndpoint] = useState<string>();
   const [token, setToken] = useState('');
+  const [revealedToken, setRevealedToken] = useState<string>();
+  const secrets = useSecretReveal('render', (_, secret) => revealRenderToken(secret));
   const [clearToken, setClearToken] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -56,6 +60,7 @@ export function RenderServiceSection(): JSX.Element {
       });
       setResult(undefined);
       setToken('');
+      setRevealedToken(undefined);
       setClearToken(false);
       setEnabled(undefined);
       setEndpoint(undefined);
@@ -102,18 +107,22 @@ export function RenderServiceSection(): JSX.Element {
                 onChange={event => setEndpoint(event.target.value)}
               />
             </label>
-            <label className="block space-y-1 text-xs text-[var(--color-ink-muted)]">
+            <div className="space-y-1 text-xs text-[var(--color-ink-muted)]">
               <span className="block">{ui.renderToken} · {tokenSet ? ui.secretSet : ui.secretUnset}</span>
-              <input
+              <SecretInput
+                label={ui.renderToken}
                 className="alona-input w-full font-mono text-xs"
-                type="password"
-                autoComplete="new-password"
-                value={clearToken ? '' : token}
-                placeholder={clearToken ? ui.renderTokenWillClear : tokenSet ? ui.secretKeepPlaceholder : undefined}
+                value={clearToken ? '' : token || render.data.token}
+                revealed={revealedToken}
+                placeholder={clearToken ? ui.renderTokenWillClear : undefined}
                 disabled={clearToken}
-                onChange={event => setToken(event.target.value)}
+                onReveal={async () => setRevealedToken(await secrets.reveal([]))}
+                onChange={value => {
+                  setRevealedToken(undefined);
+                  setToken(value);
+                }}
               />
-            </label>
+            </div>
             <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
               {tokenSet && (
                 <Button type="button" size="sm" onClick={() => setClearToken(current => !current)}>
@@ -172,6 +181,7 @@ export function RenderServiceSection(): JSX.Element {
           </>
         )}
       </div>
+      {secrets.dialog}
     </section>
   );
 }

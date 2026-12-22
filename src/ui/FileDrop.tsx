@@ -30,7 +30,7 @@ export function FileDrop({
         <span className="tabular-nums shrink-0 font-mono text-xs text-[var(--color-ink-muted)]">{formatSize(file.size)}</span>
         <button
           type="button"
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-danger)] disabled:opacity-45"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-danger)] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
           aria-label={ui.removeFile}
           disabled={disabled}
           onClick={() => onFileChange(null)}
@@ -78,7 +78,7 @@ export function FileDrop({
         type="file"
         accept={accept}
         disabled={disabled}
-        className="visually-hidden"
+        className="sr-only"
         onChange={event => {
           onFileChange(event.target.files?.[0] ?? null);
           event.target.value = '';

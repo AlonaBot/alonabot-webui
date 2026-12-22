@@ -166,7 +166,7 @@ export function ConversationsPage(): JSX.Element {
         onClick={() =>
           navigate(profileID === 'default' ? '/profiles' : `/profiles?profile=${encodeURIComponent(profileID)}`)
         }
-        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)]/85 px-2.5 py-0.5 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent-strong)]"
+        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)]/85 px-2.5 py-0.5 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent-strong)] cursor-pointer"
       >
         <span
           className="h-2 w-2 shrink-0 rounded-full"
@@ -288,7 +288,7 @@ export function ConversationsPage(): JSX.Element {
               aria-label={ui.searchConversations}
               value={query}
               onChange={event => reset(() => setQuery(event.target.value))}
-              className="h-8 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+              className="h-8 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
             />
           </div>
         </div>

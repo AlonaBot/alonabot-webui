@@ -44,7 +44,7 @@ export function CoreStatusPill({
             onClick={coreUpdate ? () => navigate('/settings#core-lifecycle') : onOpenAbout}
             aria-label={coreUpdate ? `${ui.newVersionAvailable}: ${cleanUpdateVersion}` : `${ui.about} (${cleanVersion})`}
             className={cn(
-              'relative flex h-8 w-full items-center justify-center rounded-xl px-1 transition-colors hover:bg-[var(--color-surface-2)]',
+              'relative flex h-8 w-full items-center justify-center rounded-xl px-1 transition-colors hover:bg-[var(--color-surface-2)] cursor-pointer',
               coreUpdateFailed && !coreUpdate
                 ? 'text-[var(--color-warning-ink)]'
                 : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]',
@@ -69,7 +69,7 @@ export function CoreStatusPill({
         type="button"
         onClick={onOpenAbout}
         aria-label={`${ui.about} (${cleanVersion})`}
-        className="group inline-flex min-w-0 items-center rounded-lg px-2 py-1 text-left transition-colors hover:bg-[var(--color-surface-2)]/85"
+        className="group inline-flex min-w-0 items-center rounded-lg px-2 py-1 text-left transition-colors hover:bg-[var(--color-surface-2)]/85 cursor-pointer"
       >
         <span className="tabular-nums truncate font-mono text-[11.5px] font-medium text-[var(--color-ink-muted)] transition-colors group-hover:text-[var(--color-ink)]">
           {cleanVersion}
@@ -81,7 +81,7 @@ export function CoreStatusPill({
           <button
             type="button"
             onClick={() => navigate('/settings#core-lifecycle')}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--color-accent)_38%,transparent)] bg-[var(--color-accent-soft)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--color-accent-strong)] transition-all hover:brightness-105"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--color-accent)_38%,transparent)] bg-[var(--color-accent-soft)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--color-accent-strong)] transition-all hover:brightness-105 cursor-pointer"
             aria-label={`${ui.newVersionAvailable}: ${cleanUpdateVersion}`}
           >
             <ArrowUpCircle size={12} aria-hidden="true" />

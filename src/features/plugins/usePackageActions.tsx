@@ -1,20 +1,22 @@
 import { useState, type JSX } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AdminAPIError, isConfirmationError } from '../../api/client';
-import { changePackage, installPackage, listPackages, uninstallPackage, updatePackage, type InstallTarget, type Package } from '../../api/packages';
+import { changePackage, installPackage, listPackages, suspendPlugin, uninstallPackage, updatePackage, type InstallTarget, type Package } from '../../api/packages';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
 import { useUI } from '../../i18n/UI';
 import { packagesKey } from '../../queries/packages';
+import { useUISettings } from '../../shell/settings';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { toast } from '../../ui/toast';
 import { AdapterChoices, adapterEntries, githubPrefix, type Review } from './AdapterChoices';
+import { summarizeWarnings } from './sleepText';
 
 interface AdapterResult { target: InstallTarget; installed: boolean }
 
 export type InstallInput = { Source: string; Replace?: boolean; Build?: boolean; Ref?: string } | { archive: File; replace?: boolean };
 
-type Confirmation = { title: string; affected: string[]; run: () => Promise<unknown> };
+type Confirmation = { title: string; description?: string; affected: string[]; run: () => Promise<unknown> };
 /** 排队中的确认：确认后 run 的结果或取消时的 false 交还给最初的调用方。 */
 type Pending = Confirmation & { settle: (done: boolean) => void };
 
@@ -32,6 +34,8 @@ export function usePackageActions(): {
   toggle: (pkg: Package) => Promise<void>;
   restart: (pkg: Package) => Promise<void>;
   reload: (pkg: Package) => Promise<void>;
+  /** 立即休眠；warnings 非空时先说明影响并等待确认。 */
+  suspend: (pkg: Package, warnings: readonly string[]) => Promise<void>;
   install: (input: InstallInput, onLog?: (log: string) => void) => Promise<boolean>;
   update: (pkg: Package, archive?: File) => Promise<boolean>;
   uninstall: (pkg: Package, purge: 0 | 1 | 2) => Promise<boolean>;
@@ -41,6 +45,7 @@ export function usePackageActions(): {
 } {
   const ui = useUI();
   const client = useQueryClient();
+  const { locale } = useUISettings();
   const [confirmation, setConfirmation] = useState<Pending | null>(null);
   const [warnings, setWarnings] = useState<string[] | null>(null);
   const [changelog, setChangelog] = useState<{ id: string; name: string; version: string } | null>(null);
@@ -104,6 +109,26 @@ export function usePackageActions(): {
     await withConfirm(pkg.ID, async () => {
       await changePackage('reload', pkg.ID);
       toast.success(ui.packageReloaded.replace('{name}', packageName(pkg)));
+    });
+  }
+
+  async function suspend(pkg: Package, warnings: readonly string[]) {
+    const run = () => withConfirm(pkg.ID, async () => {
+      await suspendPlugin(pkg.ID);
+      toast.success(ui.packageSuspended.replace('{name}', packageName(pkg)));
+      void client.invalidateQueries({ queryKey: ['core-telemetry'] });
+      void client.invalidateQueries({ queryKey: ['sleep-policy', pkg.ID] });
+    });
+    if (!warnings.length) {
+      await run();
+      return;
+    }
+    setConfirmation({
+      title: ui.suspendConfirmTitle.replace('{name}', packageName(pkg)),
+      description: ui.suspendConfirmDesc,
+      affected: summarizeWarnings(warnings, ui, locale),
+      run,
+      settle: () => {},
     });
   }
 
@@ -218,7 +243,7 @@ export function usePackageActions(): {
       </div>)}
     </Dialog>}
     {confirmation && <ConfirmDialog open onOpenChange={open => { if (!open) { confirmation.settle(false); setConfirmation(null); } }} title={confirmation.title}
-      description={ui.confirmAffectedDesc} confirmLabel={ui.confirmContinue}
+      description={confirmation.description ?? ui.confirmAffectedDesc} confirmLabel={ui.confirmContinue}
       onConfirm={() => { const { run, settle } = confirmation; setConfirmation(null); void run().then(result => settle(result !== false), () => settle(false)); }}>
       <ul className="list-disc space-y-1 rounded-xl bg-[var(--color-surface-2)] py-3 pr-4 pl-7 font-mono text-xs text-[var(--color-ink)]">{confirmation.affected.map(item => <li key={item}>{item}</li>)}</ul>
     </ConfirmDialog>}
@@ -229,5 +254,5 @@ export function usePackageActions(): {
     {changelog && <ChangelogDialog component={changelog.id} name={changelog.name} version={changelog.version} open automatic onClose={() => setChangelog(null)} />}
   </>;
 
-  return { toggle, restart, reload, install, installing, update, uninstall, busy, dialogs };
+  return { toggle, restart, reload, suspend, install, installing, update, uninstall, busy, dialogs };
 }

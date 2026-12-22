@@ -1,8 +1,11 @@
-import { useId, type JSX } from 'react';
+import type { JSX } from 'react';
 import { cn } from '../lib/cn';
 
+const ARC_D =
+  'M 33.90 6.60 L 50.32 16.08 Q 54.95 18.75 54.95 24.10 L 54.95 43.06 L 44.56 37.06 L 44.56 26.23 Q 44.56 24.75 43.28 24.01 L 33.90 18.60 Z';
+
 /**
- * AlonaBot 矢量标识（供侧栏与移动端顶栏使用，与 src/assets/mark.svg 保持一致）。
+ * AlonaBot 矢量标识（供侧栏、顶栏、关于弹窗和登录页使用，与 src/assets/mark.svg 保持一致）。
  */
 export function BrandMark({
   size = 28,
@@ -13,8 +16,7 @@ export function BrandMark({
   badge?: boolean;
   className?: string;
 }): JSX.Element {
-  const gradID = useId();
-  const glyphSize = badge ? Math.round(size * 0.64) : size;
+  const glyphSize = badge ? Math.round(size * 0.68) : size;
 
   const svg = (
     <svg
@@ -23,21 +25,11 @@ export function BrandMark({
       viewBox="0 0 64 64"
       fill="none"
       aria-hidden="true"
-      className={cn('block shrink-0', badge && 'translate-y-[0.5px]', !badge && className)}
+      className={cn('block shrink-0', !badge && className)}
     >
-      <defs>
-        <linearGradient id={gradID} x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="var(--color-cyan)" />
-          <stop offset="100%" stopColor="var(--color-ink)" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M7.73328 58C16.3999 38.9333 24.1999 22.4667 31.1333 8.6C32.8666 5.13333 34.5999 5.13333 36.3333 8.6C43.2666 22.4667 49.3333 35.4667 54.5333 47.6C57.9999 54.5333 56.2666 57.1333 49.3333 55.4C40.6666 51.9333 31.1333 47.6 20.7333 42.4"
-        stroke={`url(#${gradID})`}
-        strokeWidth="7.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <path d={ARC_D} fill="#22B8CF" />
+      <path d={ARC_D} fill="var(--color-ink)" transform="rotate(120 32 32)" />
+      <path d={ARC_D} fill="#FF8A2B" transform="rotate(240 32 32)" />
     </svg>
   );
 
@@ -46,7 +38,7 @@ export function BrandMark({
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-[10px] border border-[color-mix(in_srgb,var(--color-accent)_28%,var(--color-line))] bg-[linear-gradient(145deg,color-mix(in_srgb,var(--color-cyan)_14%,var(--color-surface)),var(--color-surface))] shadow-[0_1px_2px_rgba(31,42,68,0.06),0_4px_12px_-6px_rgba(24,167,190,0.28)]',
+        'inline-flex shrink-0 items-center justify-center rounded-[10px] border border-[color-mix(in_srgb,var(--color-accent)_28%,var(--color-line))] bg-[linear-gradient(145deg,color-mix(in_srgb,var(--color-accent-bright)_14%,var(--color-surface)),var(--color-surface))] shadow-[0_1px_2px_rgba(31,42,68,0.06),0_4px_12px_-6px_color-mix(in_srgb,var(--color-accent-bright)_28%,transparent)]',
         className,
       )}
       style={{ width: size, height: size }}

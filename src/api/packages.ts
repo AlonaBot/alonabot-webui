@@ -226,7 +226,7 @@ export async function requestPluginPage(
   return { status: response.status, headers: Object.fromEntries(response.headers), body_base64: btoa(binary) };
 }
 
-/** SleepPolicy 返回原始覆盖、生效策略与当前准入原因。 */
+/** SleepPolicy 返回原始覆盖、生效策略与自动休眠的准入原因，suspension 单独说明手动休眠。 */
 export type SleepPolicy = {
   policy: string | null;
   effective_policy: string;
@@ -234,6 +234,7 @@ export type SleepPolicy = {
   eligible: boolean;
   reason: string;
   warnings?: string[];
+  suspension: { eligible: boolean; reason: string; warnings?: string[] };
 };
 
 /** RuntimeState 描述插件或 Agent 的实际运行状态。 */
@@ -258,6 +259,11 @@ export function getPluginSleepPolicy(id: string): Promise<SleepPolicy> {
 /** setPluginSleepPolicy 保存原始策略，null 删除覆盖并跟随全局。 */
 export async function setPluginSleepPolicy(id: string, policy: string | null): Promise<void> {
   await request(`${pluginPath(id)}/sleep-policy`, policy === null ? { method: 'DELETE' } : jsonBody({ policy }, 'PUT'));
+}
+
+/** suspendPlugin 让空闲的插件或 Agent 立即休眠，已休眠时同样成功；忙碌或资格不符时抛出 Core 给出的原因。 */
+export async function suspendPlugin(id: string): Promise<void> {
+  await request(`${pluginPath(id)}/suspend`, { method: 'POST' });
 }
 
 /** getPluginRuntime 只读运行状态与实际事件时间。 */
