@@ -25,9 +25,7 @@ export interface LogFilterState {
   };
   query: string;
   date: string; // 'today' 或 'YYYY-MM-DD'
-  rootCategory?: SpanCategory | '';
   containsCategory?: SpanCategory | '';
-  showStandalone?: boolean;
 }
 
 /** 格式化桌面终端时间，保留 YYYY-MM-DD HH:mm:ss.SSS 毫秒精度。 */
@@ -260,22 +258,13 @@ export function parseLogFilter(saved: string | null): LogFilterState {
     || (value.date !== 'today' && !/^\d{4}-\d{2}-\d{2}$/.test(value.date))) {
     throw new Error('Invalid saved log filters');
   }
-  if (value.rootCategory !== undefined && typeof value.rootCategory !== 'string') {
-    throw new Error('Invalid saved log filters');
-  }
   if (value.containsCategory !== undefined && typeof value.containsCategory !== 'string') {
     throw new Error('Invalid saved log filters');
   }
-  if (value.showStandalone !== undefined && typeof value.showStandalone !== 'boolean') {
-    throw new Error('Invalid saved log filters');
-  }
-  const base = createDefaultFilterState();
+  const { sources, query, date } = value;
   return {
-    ...base,
-    ...(value as unknown as LogFilterState),
-    rootCategory: typeof value.rootCategory === 'string' ? value.rootCategory as SpanCategory | '' : '',
+    levels: levels as LogFilterState['levels'], sources: sources as LogFilterState['sources'], query, date,
     containsCategory: typeof value.containsCategory === 'string' ? value.containsCategory as SpanCategory | '' : '',
-    showStandalone: typeof value.showStandalone === 'boolean' ? value.showStandalone : true,
   };
 }
 
@@ -297,8 +286,6 @@ export function createDefaultFilterState(date = 'today'): LogFilterState {
     },
     query: '',
     date,
-    rootCategory: '',
     containsCategory: '',
-    showStandalone: true,
   };
 }

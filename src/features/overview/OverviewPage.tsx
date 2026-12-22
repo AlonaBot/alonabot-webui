@@ -1,8 +1,8 @@
 import { useMemo, useState, type JSX } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
 import { Activity, AlertTriangle, ArrowRight, BarChart3, Cpu, HardDrive, HeartPulse, MessageSquare, Moon, Puzzle, RefreshCw, Sparkles, Terminal, Timer, Wrench } from 'lucide-react';
-import { getAgentModelUsage } from '../../api/agent';
+import { todayUsage } from '../models/usageFormat';
 import { getCore } from '../../api/core';
 import {
   bytesToMiB,
@@ -79,9 +79,9 @@ export function OverviewPage(): JSX.Element {
   });
   const agent = packages.find(item => item.Role === 'agent' && item.Enabled);
   const usage = useQuery({
-    queryKey: ['model-usage', agent?.ID],
-    queryFn: () => (agent ? getAgentModelUsage(agent.ID) : Promise.reject(new Error('no agent'))),
-    enabled: agent !== undefined,
+    queryKey: ['model-usage'],
+    queryFn: agent ? ({ signal }) => todayUsage(signal) : skipToken,
+    throwOnError: false,
     retry: false,
   });
 
@@ -119,8 +119,7 @@ export function OverviewPage(): JSX.Element {
   const warnings = countLevels(['WARN']);
   const errorTotal = errors.reduce((a, b) => a + b, 0);
   const warningTotal = warnings.reduce((a, b) => a + b, 0);
-  const tokens = (usage.data?.models ?? [])
-    .map(model => ({ name: model.model, total: model.input_tokens + model.output_tokens }))
+  const tokens = Array.from(usage.data ?? [], ([name, total]) => ({ name, total }))
     .sort((a, b) => b.total - a.total);
   const tokenTotal = tokens.reduce((a, b) => a + b.total, 0);
   const maxCommand = Math.max(1, ...commands.map(([, n]) => n));
@@ -573,7 +572,7 @@ export function OverviewPage(): JSX.Element {
               <Sparkles size={15} className={errorTotal > 0 ? 'text-[var(--color-danger)]' : 'text-[var(--color-accent)]'} />
             </div>
             <div className="mt-2.5 flex items-baseline gap-2">
-              {agent && !usage.isError ? (
+              {agent && usage.isError ? <span role="alert" title={usage.error.message}>{ui.usageUnavailable}</span> : agent ? (
                 <>
                   <AnimatedNumber value={tokenTotal} format={v => compact.format(v)} className="font-mono text-3xl font-bold tracking-tight text-[var(--color-ink)]" />
                   <span className="text-xs text-[var(--color-ink-muted)]">tokens</span>

@@ -1,14 +1,16 @@
+import { todayUsage } from './usageFormat';
+import { UsageStatisticsView } from './UsageStatisticsView';
 import { useContext, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Bot, Download, MoreVertical, Pencil, Plus, Power, Trash2 } from 'lucide-react';
-import { getAgentModelCapabilities, getAgentModelUsage, testAgentModel } from '../../api/agent';
+import { getAgentModelCapabilities, testAgentModel } from '../../api/agent';
 import { applyPluginConfig, ConfigApplyError, discardPluginConfig, getPluginConfig } from '../../api/config';
 import type { PluginConfig } from '../../api/config';
 import english from '../../../i18n/en-US.json';
 import { ConfigForm } from '../../components/ConfigForm';
 import { useUI } from '../../i18n/UI';
 import { pickLocale } from '../../i18n/catalog';
-import { buildAddModelPatch, buildDefaultModelPatch, buildDeleteModelPatch, checkModelReferences, editingConfig, filterModelsByType, groupModelsByProvider, hasProviderKey, isGenerationConflict, isMissingModelRoute, modelFieldKeys, modelSchema, modelsForPluginConfig, parseProviders, supportsModelType, usageByModel, MODEL_TYPES, type ConfiguredModel, type ConfiguredProvider, type ModelType } from './modelConfig';
+import { buildAddModelPatch, buildDefaultModelPatch, buildDeleteModelPatch, checkModelReferences, editingConfig, filterModelsByType, groupModelsByProvider, hasProviderKey, isGenerationConflict, isMissingModelRoute, modelFieldKeys, modelSchema, modelsForPluginConfig, parseProviders, supportsModelType, MODEL_TYPES, type ConfiguredModel, type ConfiguredProvider, type ModelType } from './modelConfig';
 import { ModelPickerDialog } from './ModelPickerDialog';
 import { checkModelConfig, invalidatedProfileModelReferences, saveModelConfig, StaleConfigError } from './modelSave';
 import { installed, usePackages } from '../../queries/packages';
@@ -71,7 +73,7 @@ export function ModelsPage(): JSX.Element {
   const agent = installed(packages.data).find(item => item.Role === 'agent');
   const ready = !!agent?.Enabled;
   const config = useQuery({ queryKey: ['plugin-config', agent?.ID], queryFn: ready && agent ? () => getPluginConfig(agent.ID) : skipToken });
-  const usage = useQuery({ queryKey: ['model-usage', agent?.ID], queryFn: ready && agent && config.data ? () => getAgentModelUsage(agent.ID) : skipToken, retry: false });
+  const usage = useQuery({ queryKey: ['model-usage'], queryFn: ready && agent && config.data ? ({ signal }) => todayUsage(signal) : skipToken, retry: false, throwOnError: false });
   const capabilities = useQuery({
     queryKey: ['model-capabilities', agent?.ID],
     queryFn: ready && agent && config.data ? () => getAgentModelCapabilities(agent.ID) : skipToken,
@@ -84,9 +86,10 @@ export function ModelsPage(): JSX.Element {
     return entry?.provider === model.provider && entry.model === model.model ? entry : undefined;
   };
   const pluginConfig = config.data;
-  const hasRoutes = !(usage.error && isMissingModelRoute(usage.error));
+  const hasRoutes = !(capabilities.error && isMissingModelRoute(capabilities.error));
   const [tests, setTests] = useState<Record<string, ModelTestResult>>({});
-  const [type, setType] = useState<ModelType | 'all'>('all');
+  const [tab, setTab] = useState<ModelType | 'all' | 'usage'>('all');
+  const type = tab === 'usage' ? 'all' : tab;
   const [providerDialog, setProviderDialog] = useState<{ config: PluginConfig; provider?: ConfiguredProvider; deleting?: boolean } | null>(null);
   const [picking, setPicking] = useState<{ type: ModelType; provider: ConfiguredProvider; config: PluginConfig } | null>(null);
   const [editing, setEditing] = useState<{ model: ConfiguredModel; config: PluginConfig } | null>(null);
@@ -112,7 +115,6 @@ export function ModelsPage(): JSX.Element {
   const rows = current ? grouped.get(current.name) ?? [] : [];
   const canAddModel = !!current && (type === 'all' || supportsModelType(current.protocol, type));
   const EmptyIcon = type === 'all' ? Bot : modelTypeIcons[type];
-  const used = useMemo(() => usageByModel(usage.data?.models ?? []), [usage.data]);
   const labels = { all: ui.tabAll, chat: ui.tabChat, speech_to_text: ui.tabSpeechToText, text_to_speech: ui.tabTextToSpeech, embedding: ui.tabEmbedding, rerank: ui.tabRerank, decision: ui.tabDecision };
   const unsupportedType = current && ui.protocolTypeUnsupported.replace('{protocol}', current.protocol).replace('{type}', labels[type]);
   const counts = Object.fromEntries(['all', ...MODEL_TYPES].map(key => [key, filterModelsByType(models, key).length]));
@@ -120,8 +122,8 @@ export function ModelsPage(): JSX.Element {
   useEffect(() => {
     const items: SearchItem[] = [];
     if (pluginConfig && hasRoutes) {
-      items.push({ id: 'models-add-provider', title: ui.addProvider, section: ui.searchActions, icon: Plus, run: () => setProviderDialog({ config: pluginConfig }) });
-      for (const model of models) items.push({ id: 'models-' + model.name, title: model.name, section: ui.models, context: `${model.provider} · ${labels[model.type]}`, keywords: [model.model, model.provider], run: () => { setType('all'); selectProvider(model.provider); } });
+      items.push({ id: 'models-add-provider', title: ui.addProvider, section: ui.searchActions, icon: Plus, run: () => { setTab('all'); setProviderDialog({ config: pluginConfig }); } });
+      for (const model of models) items.push({ id: 'models-' + model.name, title: model.name, section: ui.models, context: `${model.provider} · ${labels[model.type]}`, keywords: [model.model, model.provider], run: () => { setTab('all'); selectProvider(model.provider); } });
     }
     return register(items);
   }, [pluginConfig, models, hasRoutes, ui, register]);
@@ -186,7 +188,7 @@ export function ModelsPage(): JSX.Element {
       setApplyingSave(false);
       void client.invalidateQueries({ queryKey: ['plugin-config', agent.ID] });
       void client.invalidateQueries({ queryKey: ['model-capabilities', agent.ID] });
-      void client.invalidateQueries({ queryKey: ['model-usage', agent.ID] });
+      void client.invalidateQueries({ queryKey: ['model-usage'] });
     }
     return persisted;
   };
@@ -251,16 +253,20 @@ export function ModelsPage(): JSX.Element {
     }
   };
 
+  const header = <PageHeader left={<TabBar variant="pill" value={tab} onValueChange={next => setTab(next as typeof tab)} aria-label={ui.modelType}
+    items={[...(hasRoutes && ready ? (['all', ...MODEL_TYPES] as const).map(key => ({ value: key, label: labels[key], count: counts[key] }))
+      : [{ value: 'all', label: ui.models }]), { value: 'usage', label: ui.usageTitle }]} />} />;
+  if (tab === 'usage') return <>{header}<UsageStatisticsView /></>;
   if (packages.isPending) return <div className={styles.list}><Skeleton height={64} /><Skeleton height={64} /></div>;
-  if (!agent) return <EmptyState icon={<Bot size={22} />} title={ui.noAgentInstalled} description={ui.noAgentDesc}
-    action={<Button variant="primary" icon={<Download size={16} />} loading={actions.busy.has(officialAgent)} onClick={() => void actions.install({ Source: officialAgent })}>{ui.installAgent}</Button>} />;
-  if (!agent.Enabled) return <>
+  if (!agent) return <>{header}<EmptyState icon={<Bot size={22} />} title={ui.noAgentInstalled} description={ui.noAgentDesc}
+    action={<Button variant="primary" icon={<Download size={16} />} loading={actions.busy.has(officialAgent)} onClick={() => void actions.install({ Source: officialAgent })}>{ui.installAgent}</Button>} /></>;
+  if (!agent.Enabled) return <>{header}
     <EmptyState icon={<Power size={22} />} title={ui.agentDisabledTitle} description={ui.agentDisabledDesc}
       action={<Button variant="primary" icon={<Power size={16} />} loading={actions.busy.has(agent.ID)} onClick={() => void actions.toggle(agent)}>{ui.enableAgent}</Button>} />
     {actions.dialogs}
   </>;
-  if (config.isError) return <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.modelsLoadFailed} description={config.error.message}
-    action={<Button variant="primary" onClick={() => void config.refetch()}>{ui.retry}</Button>} />;
+  if (config.isError) return <>{header}<EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.modelsLoadFailed} description={config.error.message}
+    action={<Button variant="primary" onClick={() => void config.refetch()}>{ui.retry}</Button>} /></>;
   if (!pluginConfig) return <div className={styles.list}><Skeleton height={64} /><Skeleton height={64} /></div>;
 
   const configEditor = <fieldset disabled={busy} className={styles.fieldset}>
@@ -268,9 +274,7 @@ export function ModelsPage(): JSX.Element {
   </fieldset>;
 
   return <>
-    <PageHeader
-      left={hasRoutes ? <TabBar variant="pill" value={type} onValueChange={next => setType(next as ModelType | 'all')} aria-label={ui.modelType}
-        items={(['all', ...MODEL_TYPES] as const).map(key => ({ value: key, label: labels[key], count: counts[key] }))} /> : undefined} />
+    {header}
 
     {pluginConfig.pending && !applyingSave && (
       <div className="mb-4">
@@ -321,7 +325,7 @@ export function ModelsPage(): JSX.Element {
             isDefault={model.type === 'chat' && value.chat_model === model.name}
             capability={capabilityFor(model)}
             canWarn={supportsContextWindow && capabilities.isSuccess && capabilities.fetchStatus === 'idle'}
-            usageText={usage.isError ? ui.usageUnavailable : ui.todayUsage.replace('{tokens}', new Intl.NumberFormat(locale, { notation: 'compact' }).format(used.get(model.name) ?? 0))}
+            usageText={usage.isError ? ui.usageUnavailable : usage.isPending ? ui.loading : ui.todayUsage.replace('{tokens}', new Intl.NumberFormat(locale, { notation: 'compact' }).format(usage.data?.get(model.name) ?? 0))}
             result={tests[model.name]}
             busy={busy}
             onTest={() => void test(model)}

@@ -32,12 +32,6 @@ export type DiscoveredModel = {
   type: string;
 };
 
-export type ModelUsage = {
-  model: string;
-  input_tokens: number;
-  output_tokens: number;
-};
-
 /** discoverAgentModels 调用 Agent 的 POST discover 路由发现远端可用模型；signal 用于放弃等待。 */
 export async function discoverAgentModels(
   id: string,
@@ -66,18 +60,6 @@ export async function testAgentModel(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model }),
-    },
-  );
-}
-
-/** getAgentModelUsage 调用 Agent 的 GET usage 路由读取当天用量记录。 */
-export async function getAgentModelUsage(
-  id: string,
-): Promise<{ models: ModelUsage[] }> {
-  return request<{ models: ModelUsage[] }>(
-    `/plugins/${encodeURIComponent(id)}/models/usage`,
-    {
-      method: 'GET',
     },
   );
 }

@@ -8,12 +8,12 @@ import {
 import { useUI } from '../../i18n/UI';
 import { ConfirmDialog } from '../../ui/Dialog';
 import { toast } from '../../ui/toast';
-import { liveResult, type LiveOperation } from './liveTasksFormat';
+import { Payload } from './DetailBlocks';
+import { liveResult } from './liveTasksFormat';
 
 const tasksKey = ['live-tasks'];
 const mutationKey = ['live-task-action'];
 const pollInterval = 3000;
-export const detailStyle = 'whitespace-pre-wrap rounded-lg bg-[var(--color-surface-2)] p-3 font-mono text-xs [overflow-wrap:anywhere]';
 
 export interface LiveAction {
   readonly choice: 'cancel' | ConfirmationDecisionResponse['decision'];
@@ -26,8 +26,6 @@ export interface LiveTasks {
   readonly query: UseQueryResult<LiveTasksResponse>;
   /** 最近一次成功读取的快照；读取失败时为空，避免对过期任务操作。 */
   readonly data: LiveTasksResponse | undefined;
-  readonly auto: boolean;
-  readonly setAuto: (auto: boolean) => void;
   readonly labels: Record<LiveAction['choice'], string>;
   readonly isActing: (action: Pick<LiveAction, 'choice' | 'id'>) => boolean;
   /** 打开二次确认框，确认后才提交。 */
@@ -40,7 +38,7 @@ function actionKey({ choice, id }: Pick<LiveAction, 'choice' | 'id'>): string {
 }
 
 /** useReturnFocus 在弹层关闭后把焦点还给打开它的控件；返回的函数须在打开前调用。 */
-export function useReturnFocus(open: boolean): () => void {
+function useReturnFocus(open: boolean): () => void {
   const opener = useRef<Element | null>(null);
   useEffect(() => {
     // Radix 只会还给 Dialog.Trigger，这些弹层由状态控制，没有 Trigger。
@@ -52,12 +50,11 @@ export function useReturnFocus(open: boolean): () => void {
 /**
  * useLiveTasks 轮询实时任务并提供取消与确认操作。
  *
- * 每个使用者都会各自计时，因此整个调用视图只调用一次，再把结果传给列表、详情和面板。
+ * 每个使用者都会各自计时，因此整个调用视图只调用一次，再把结果传给列表和详情。
  */
-export function useLiveTasks(onRecord: (entry: LiveOperation) => void): LiveTasks {
+export function useLiveTasks(): LiveTasks {
   const ui = useUI();
   const client = useQueryClient();
-  const [auto, setAuto] = useState(true);
   const [action, setAction] = useState<LiveAction | null>(null);
   const rememberFocus = useReturnFocus(action !== null);
   const labels = { allow: ui.liveAllow, deny: ui.liveDeny, cancel: ui.liveCancel };
@@ -67,7 +64,7 @@ export function useLiveTasks(onRecord: (entry: LiveOperation) => void): LiveTask
   }));
   const query = useQuery({
     queryKey: tasksKey, queryFn: ({ signal }) => getLiveTasks(signal), staleTime: 0,
-    refetchInterval: auto ? pollInterval : false, refetchOnWindowFocus: auto,
+    refetchInterval: pollInterval, refetchOnWindowFocus: true,
     // 任务接口无权访问时只影响任务入口，调用记录仍可查看。
     throwOnError: false,
   });
@@ -76,7 +73,6 @@ export function useLiveTasks(onRecord: (entry: LiveOperation) => void): LiveTask
     meta: { toast: false },
     mutationFn: async ({ choice, id }: LiveAction) => choice === 'cancel' ? cancelLiveTask(id) : decideConfirmation(id, choice),
     onSuccess: (result, { target, choice }) => {
-      onRecord({ target, result });
       toast.success(`${result.operator} · ${labels[choice]} · ${liveResult(result.status, ui)}`, target);
     },
     onError: (error, { choice }) => {
@@ -94,7 +90,7 @@ export function useLiveTasks(onRecord: (entry: LiveOperation) => void): LiveTask
   });
   const isActing: LiveTasks['isActing'] = target => actingKeys.has(actionKey(target));
   return {
-    query, data: query.isError ? undefined : query.data, auto, setAuto, labels, isActing,
+    query, data: query.isError ? undefined : query.data, labels, isActing,
     request: next => {
       rememberFocus();
       setAction(next);
@@ -105,8 +101,8 @@ export function useLiveTasks(onRecord: (entry: LiveOperation) => void): LiveTask
         setAction(null);
         mutation.mutate(action);
       }}>
-      <p className="mb-2 font-mono [overflow-wrap:anywhere]">{action.target}{action.choice !== 'cancel' && ` (${action.id})`}</p>
-      <pre className={detailStyle}>{action.detail}</pre>
+      {action.choice === 'cancel' ? <p className="whitespace-pre-wrap">{action.detail}</p>
+        : <div className="space-y-3 text-sm [overflow-wrap:anywhere]"><p className="font-semibold">{action.target}</p><Payload text={action.detail} /></div>}
     </ConfirmDialog>,
   };
 }

@@ -331,46 +331,12 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
               </div>
             </div>
 
-            {/* 调用视图专属筛选（入口类别、包含步骤类别、是否包含独立日志） */}
+            {/* 按调用包含的步骤类别筛选 */}
             {viewMode === 'trace' && (
               <div className="space-y-2.5 border-t border-[var(--color-line)]/70 pt-3">
                 <span className="block text-[11px] font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
                   {ui.logsTraceFilterSection}
                 </span>
-
-                <label className="flex cursor-pointer items-center justify-between rounded-lg px-1.5 py-1 text-xs hover:bg-[var(--color-surface-2)]/70">
-                  <span className="font-medium text-[var(--color-ink)]">{ui.logsTraceIncludeStandalone}</span>
-                  <Checkbox
-                    checked={filter.showStandalone ?? true}
-                    onCheckedChange={(checked) =>
-                      onFilterChange({ ...filter, showStandalone: Boolean(checked) })
-                    }
-                  />
-                </label>
-
-                <label className="block space-y-1 text-xs text-[var(--color-ink-muted)]">
-                  <span>{ui.logsTraceRootCategory}</span>
-                  <Select
-                    size="sm"
-                    variant="filled"
-                    className="w-full"
-                    aria-label={ui.logsTraceRootCategory}
-                    value={filter.rootCategory || '__all__'}
-                    onValueChange={(next) =>
-                      onFilterChange({
-                        ...filter,
-                        rootCategory: next === '__all__' ? '' : (next as SpanCategory),
-                      })
-                    }
-                    options={[
-                      { value: '__all__', label: ui.logsTraceCategoryAll },
-                      ...ALL_SPAN_CATEGORIES.map(cat => ({
-                        value: cat,
-                        label: getCategoryLabel(cat, ui),
-                      })),
-                    ]}
-                  />
-                </label>
 
                 <label className="block space-y-1 text-xs text-[var(--color-ink-muted)]">
                   <span>{ui.logsTraceContainsCategory}</span>

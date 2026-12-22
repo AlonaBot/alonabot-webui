@@ -1,4 +1,4 @@
-import type { ExecutionAttempt, UsageBucketMetrics, UsageQueryParams } from '../../api/logs';
+import { getUsageStatistics, type ExecutionAttempt, type UsageBucketMetrics, type UsageQueryParams } from '../../api/logs';
 
 export type UsagePreset = 'today' | 'week' | 'custom';
 export type Bucket = UsageQueryParams['bucket'];
@@ -75,13 +75,36 @@ export function attemptMetrics(attempts: readonly ExecutionAttempt[]): TokenMetr
   return { requests: attempts.length, tokens };
 }
 
-/** attemptFilters 只在各次尝试的取值一致时预填，混用多个模型时留空。 */
-export function attemptFilters(attempts: readonly ExecutionAttempt[]): UsageFilters {
-  const shared = (field: 'provider' | 'model'): string | undefined => {
-    const values = new Set(attempts.map(attempt => attempt[field]));
-    return values.size === 1 ? attempts[0][field] : undefined;
-  };
-  return { provider: shared('provider'), model: shared('model') };
+export async function todayUsage(signal: AbortSignal): Promise<Map<string, number>> {
+  const { models } = await getUsageStatistics(presetRange('today'), signal);
+  const totals = new Map<string, number>();
+  for (const { model, tokens } of models) {
+    totals.set(model, (totals.get(model) ?? 0) + tokens.input + tokens.output);
+  }
+  return totals;
+}
+
+const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
+
+/** cacheHitRate 只累计上报缓存读取的请求或模型行，输入已包含缓存读取。 */
+export function cacheHitRate(rows: readonly (ExecutionAttempt | TokenMetrics)[]): string | null {
+  let input = 0;
+  let read = 0;
+  let reported = false;
+  for (const row of rows) {
+    if ('tokens' in row) {
+      if (!row.tokens.cache_read_reported) continue;
+      input += row.tokens.input;
+      read += row.tokens.cache_read;
+    } else {
+      if (row.cache_read_tokens == null || row.input_tokens == null) continue;
+      input += row.input_tokens;
+      read += row.cache_read_tokens;
+    }
+    reported = true;
+  }
+  if (!reported) return null;
+  return input > 0 ? percent.format(read / input) : read === 0 ? percent.format(0) : '—';
 }
 
 export function tokenMetric({ tokens, requests }: TokenMetrics, field: TokenField): {
@@ -94,5 +117,5 @@ export function tokenMetric({ tokens, requests }: TokenMetrics, field: TokenFiel
 }
 
 export function latency(ms: number | null): string {
-  return ms === null ? '—' : `${ms.toLocaleString()} ms`;
+  return ms === null ? '—' : `${Math.round(ms).toLocaleString()} ms`;
 }

@@ -51,7 +51,6 @@ import { LogFilterPopover } from './LogFilterPopover';
 import { DiagnosticsDialog } from './DiagnosticsDialog';
 import { LogsSkeleton } from './LogsSkeleton';
 import { cn } from '../../lib/cn';
-import type { LiveOperation } from './liveTasksFormat';
 import { TraceWorkbench } from './TraceWorkbench';
 import { Tooltip as Hint } from '../../ui/Tooltip';
 import { Button } from '../../ui/Button';
@@ -68,7 +67,6 @@ export function LogsPage(): JSX.Element {
     return normalizeTraceId(param);
   });
   const [viewMode, setViewMode] = useState<LogsViewMode>(() => initialTraceParam ? 'trace' : loadLogsViewMode());
-  const [operations, setOperations] = useState<LiveOperation[]>([]);
   const [traceCounts, setTraceCounts] = useState<TraceQueryCounts | null>(null);
   const [traceStreamState, setTraceStreamState] = useState<'waiting' | 'live' | 'paused' | 'disconnected'>('waiting');
 
@@ -434,41 +432,43 @@ export function LogsPage(): JSX.Element {
             viewMode={viewMode}
           />
 
-          {/* 级别计数 Pill */}
-          <div className="alona-logs-level-pills">
-            <button
-              type="button"
-              className={`alona-logs-level-pill alona-pill-critical ${filter.levels.critical && !filter.levels.error && !filter.levels.warning && !filter.levels.info && !filter.levels.debug ? 'alona-is-selected' : ''}`}
-              onClick={() => handleLevelPillClick('critical')}
-              aria-label={`CRITICAL: ${counts.critical}`}
-            >
-              <AlertOctagon size={12} aria-hidden="true" />
-              <span>CRITICAL</span>
-              <span className="alona-logs-pill-badge">{counts.critical}</span>
-            </button>
+          {/* 级别计数 Pill：调用视图的级别与计数在筛选弹层里 */}
+          {viewMode === 'console' && (
+            <div className="alona-logs-level-pills">
+              <button
+                type="button"
+                className={`alona-logs-level-pill alona-pill-critical ${filter.levels.critical && !filter.levels.error && !filter.levels.warning && !filter.levels.info && !filter.levels.debug ? 'alona-is-selected' : ''}`}
+                onClick={() => handleLevelPillClick('critical')}
+                aria-label={`CRITICAL: ${counts.critical}`}
+              >
+                <AlertOctagon size={12} aria-hidden="true" />
+                <span>CRITICAL</span>
+                <span className="alona-logs-pill-badge">{counts.critical}</span>
+              </button>
 
-            <button
-              type="button"
-              className={`alona-logs-level-pill alona-pill-error ${filter.levels.error && !filter.levels.critical && !filter.levels.warning && !filter.levels.info && !filter.levels.debug ? 'alona-is-selected' : ''}`}
-              onClick={() => handleLevelPillClick('error')}
-              aria-label={`ERROR: ${counts.error}`}
-            >
-              <XCircle size={12} aria-hidden="true" />
-              <span>ERROR</span>
-              <span className="alona-logs-pill-badge">{counts.error}</span>
-            </button>
+              <button
+                type="button"
+                className={`alona-logs-level-pill alona-pill-error ${filter.levels.error && !filter.levels.critical && !filter.levels.warning && !filter.levels.info && !filter.levels.debug ? 'alona-is-selected' : ''}`}
+                onClick={() => handleLevelPillClick('error')}
+                aria-label={`ERROR: ${counts.error}`}
+              >
+                <XCircle size={12} aria-hidden="true" />
+                <span>ERROR</span>
+                <span className="alona-logs-pill-badge">{counts.error}</span>
+              </button>
 
-            <button
-              type="button"
-              className={`alona-logs-level-pill alona-pill-warning ${filter.levels.warning && !filter.levels.critical && !filter.levels.error && !filter.levels.info && !filter.levels.debug ? 'alona-is-selected' : ''}`}
-              onClick={() => handleLevelPillClick('warning')}
-              aria-label={`WARNING: ${counts.warning}`}
-            >
-              <AlertTriangle size={12} aria-hidden="true" />
-              <span>WARNING</span>
-              <span className="alona-logs-pill-badge">{counts.warning}</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                className={`alona-logs-level-pill alona-pill-warning ${filter.levels.warning && !filter.levels.critical && !filter.levels.error && !filter.levels.info && !filter.levels.debug ? 'alona-is-selected' : ''}`}
+                onClick={() => handleLevelPillClick('warning')}
+                aria-label={`WARNING: ${counts.warning}`}
+              >
+                <AlertTriangle size={12} aria-hidden="true" />
+                <span>WARNING</span>
+                <span className="alona-logs-pill-badge">{counts.warning}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="alona-logs-toolbar-center">
@@ -610,8 +610,6 @@ export function LogsPage(): JSX.Element {
           onCountsChange={setTraceCounts}
           onStreamStateChange={setTraceStreamState}
           onCopyError={setCopyError}
-          operations={operations}
-          onOperation={entry => setOperations(previous => [entry, ...previous])}
         />
       ) : (
       <Tooltip.Provider delayDuration={150}>

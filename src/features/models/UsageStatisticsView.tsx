@@ -8,11 +8,11 @@ import { EmptyState, LoadingRows } from '../../ui/EmptyState';
 import { Input } from '../../ui/Input';
 import { ModelDistribution, TokenTrend } from './UsageCharts';
 import {
-  customRange, latency, localDateTime, presetRange, tokenMetric, usageFilterFields, usageRate,
+  cacheHitRate, customRange, latency, localDateTime, presetRange, tokenMetric, usageFilterFields, usageRate,
   type Bucket, type TokenField, type TokenMetrics, type UsageFilters, type UsagePreset,
 } from './usageFormat';
 
-const panel = 'rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-surface)] p-4';
+const usagePanel = 'rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-surface)] p-4';
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
 
 function rate(count: number, requests: number): string {
@@ -20,7 +20,8 @@ function rate(count: number, requests: number): string {
   return ratio === null ? '—' : percent.format(ratio);
 }
 
-function Tokens({ metrics, field }: { metrics: TokenMetrics; field: TokenField }): JSX.Element {
+/** Tokens 显示一项 Token 数，全部未上报时显示未知，部分上报时注明覆盖的请求数。 */
+export function Tokens({ metrics, field }: { metrics: TokenMetrics; field: TokenField }): JSX.Element {
   const ui = useUI();
   const { value, reported, partial } = tokenMetric(metrics, field);
   return <span>
@@ -32,18 +33,19 @@ function Tokens({ metrics, field }: { metrics: TokenMetrics; field: TokenField }
 }
 
 /** TokenCards 显示输入与输出总量及其子项，未知与 0 分开，部分上报时注明覆盖的请求数。 */
-export function TokenCards({ metrics }: { metrics: TokenMetrics }): JSX.Element {
+function TokenCards({ metrics, hitRate }: { metrics: TokenMetrics; hitRate?: string | null }): JSX.Element {
   const ui = useUI();
   return (
     <dl className="grid gap-3 tabular-nums @md:grid-cols-2">
       {(['input', 'output'] as const).map(field => (
-        <div key={field} className={panel}>
+        <div key={field} className={usagePanel}>
           <dt className="text-xs text-[var(--color-ink-muted)]">{field === 'input' ? ui.executionInput : ui.executionOutput}</dt>
           <dd className="mt-1 text-xl font-semibold"><Tokens metrics={metrics} field={field} /></dd>
           <dd className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
             {field === 'input' ? <>
               <span>{ui.usageRead} · <Tokens metrics={metrics} field="cache_read" /></span>
-              <span>{ui.usageWrite} · <Tokens metrics={metrics} field="cache_write" /></span>
+              {hitRate !== undefined && <span>{ui.cacheHitRate} · {hitRate ?? ui.cacheUnreported}</span>}
+              {metrics.tokens.cache_write_reported > 0 && <span>{ui.usageWrite} · <Tokens metrics={metrics} field="cache_write" /></span>}
             </> : <span>{ui.usageReasoning} · <Tokens metrics={metrics} field="reasoning" /></span>}
           </dd>
         </div>
@@ -52,7 +54,7 @@ export function TokenCards({ metrics }: { metrics: TokenMetrics }): JSX.Element 
   );
 }
 
-function Summary({ totals }: { totals: UsageBucketMetrics }): JSX.Element {
+function Summary({ totals, models }: UsageStatisticsResponse): JSX.Element {
   const ui = useUI();
   const metrics = [
     [ui.usageRequests, totals.requests.toLocaleString()],
@@ -64,12 +66,12 @@ function Summary({ totals }: { totals: UsageBucketMetrics }): JSX.Element {
   ];
   return <>
     <dl className="grid grid-cols-2 gap-3 tabular-nums @lg:grid-cols-3">
-      {metrics.map(([label, value]) => <div className={panel} key={label}>
+      {metrics.map(([label, value]) => <div className={usagePanel} key={label}>
         <dt className="text-xs text-[var(--color-ink-muted)]">{label}</dt>
         <dd className="mt-1 text-lg font-semibold">{value}</dd>
       </div>)}
     </dl>
-    <TokenCards metrics={totals} />
+    <TokenCards metrics={totals} hitRate={cacheHitRate(models)} />
   </>;
 }
 
@@ -79,10 +81,10 @@ interface MetricRow {
   select?: () => void;
 }
 
-function MetricsTable({ title, rows, keys = false }: { title: string; rows: MetricRow[]; keys?: boolean }): JSX.Element {
+function MetricsTable({ title, rows, keys = false, models = false }: { models?: boolean; title: string; rows: MetricRow[]; keys?: boolean }): JSX.Element {
   const ui = useUI();
   const columns = [title, ui.usageRequests, ui.usageSuccess, keys ? ui.usageLimits : ui.usageFallback,
-    ui.usageDuration, ...(keys ? [ui.usageFirst] : [ui.executionInput, ui.executionOutput])];
+    ui.usageDuration, ...(keys ? [ui.usageFirst] : [ui.executionInput, ui.executionOutput]), ...(models ? [ui.cacheHitRate] : [])];
   if (!rows.length) return <EmptyState title={ui.usageEmpty} />;
   return (
     <table aria-label={title} className="block w-full table-fixed text-xs tabular-nums @2xl:table">
@@ -96,7 +98,8 @@ function MetricsTable({ title, rows, keys = false }: { title: string; rows: Metr
               {select ? <button type="button" className="cursor-pointer text-left text-[var(--color-accent-strong)] hover:underline" onClick={select}>{label}</button> : label}
             </th>
             {[m.requests.toLocaleString(), rate(m.succeeded, m.requests), keys ? `${m.rate_limited} / ${m.cooldowns}` : rate(m.fallbacks, m.requests),
-              latency(m.duration_ms), ...(keys ? [latency(m.first_delta_ms)] : [<Tokens key="input" metrics={m} field="input" />, <Tokens key="output" metrics={m} field="output" />])]
+              latency(m.duration_ms), ...(keys ? [latency(m.first_delta_ms)] : [<Tokens key="input" metrics={m} field="input" />, <Tokens key="output" metrics={m} field="output" />]),
+              ...(models ? [cacheHitRate([m]) ?? ui.cacheUnreported] : [])]
               .map((value, i) => <td key={columns[i + 1]} className="@2xl:p-2 @2xl:text-right">
                 <span className="block text-[var(--color-ink-muted)] @2xl:hidden">{columns[i + 1]}</span>{value}
               </td>)}
@@ -121,7 +124,7 @@ function Rankings({ data }: { data: UsageStatisticsResponse }): JSX.Element {
     }
     return { metrics, label };
   }).sort((a, b) => b.metrics.requests - a.metrics.requests);
-  return <section className={panel}>
+  return <section className={usagePanel}>
     <div className="mb-3 flex flex-wrap gap-1">
       {(['users', 'chats', 'plugins', 'keys'] as const).map(key => (
         <Button key={key} size="sm" variant={tab === key ? 'soft' : 'ghost'} aria-pressed={tab === key} onClick={() => setTab(key)}>{titles[key]}</Button>
@@ -131,7 +134,7 @@ function Rankings({ data }: { data: UsageStatisticsResponse }): JSX.Element {
   </section>;
 }
 
-export function UsageResults({ data, bucket, select }: {
+function UsageResults({ data, bucket, select }: {
   data: UsageStatisticsResponse;
   bucket: Bucket;
   select: (model: UsageModelItem) => void;
@@ -140,8 +143,8 @@ export function UsageResults({ data, bucket, select }: {
   if (!data.totals.requests) return <EmptyState icon={<ChartColumn />} title={ui.usageEmpty} description={ui.usageHint} />;
   const models = [...data.models].sort((a, b) => b.requests - a.requests);
   return <>
-    <Summary totals={data.totals} />
-    <section className={panel}>
+    <Summary {...data} />
+    <section className={usagePanel}>
       <div className="grid gap-5 @2xl:grid-cols-[3fr_2fr]">
         <div className="min-w-0">
           {data.trend.length ? <TokenTrend points={data.trend} bucket={bucket} /> : <EmptyState title={ui.usageEmpty} />}
@@ -153,7 +156,7 @@ export function UsageResults({ data, bucket, select }: {
         </div>
       </div>
       <div className="mt-4">
-        <MetricsTable title={ui.usageModels} rows={models.map(metrics => ({
+        <MetricsTable models title={ui.usageModels} rows={models.map(metrics => ({
           label: `${metrics.provider} / ${metrics.model}`, metrics, select: () => select(metrics),
         }))} />
       </div>
@@ -162,20 +165,14 @@ export function UsageResults({ data, bucket, select }: {
   </>;
 }
 
-interface UsageStatisticsViewProps {
-  readonly initialFilters?: UsageFilters;
-  /** 需要包含在初始时间范围内的时刻；早于今天时默认显示近 7 天。 */
-  readonly since?: number;
-}
-
-export function UsageStatisticsView({ initialFilters = {}, since }: UsageStatisticsViewProps): JSX.Element {
+export function UsageStatisticsView(): JSX.Element {
   const ui = useUI();
-  const [preset, setPreset] = useState<UsagePreset>(() => since !== undefined && since < presetRange('today').from ? 'week' : 'today');
+  const [preset, setPreset] = useState<UsagePreset>('today');
   const [start, setStart] = useState(() => localDateTime(presetRange('today').from));
   const [end, setEnd] = useState(() => localDateTime(Date.now()));
   const [granularity, setGranularity] = useState<Bucket>();
-  const [filters, setFilters] = useState(initialFilters);
-  const [draft, setDraft] = useState(initialFilters);
+  const [filters, setFilters] = useState<UsageFilters>({});
+  const [draft, setDraft] = useState<UsageFilters>({});
   function apply(next: UsageFilters): void {
     setFilters(next);
     setDraft(next);
@@ -185,6 +182,7 @@ export function UsageStatisticsView({ initialFilters = {}, since }: UsageStatist
   const query = useQuery({
     queryKey: ['usage-statistics', preset, preset === 'custom' ? range : range?.from, timezone, filters],
     enabled: range !== null,
+    throwOnError: false,
     queryFn: ({ signal }) => {
       if (!range) throw new Error(ui.usageInvalid);
       return getUsageStatistics({ ...(preset === 'custom' ? range : presetRange(preset)), timezone, ...filters }, signal);
@@ -201,7 +199,7 @@ export function UsageStatisticsView({ initialFilters = {}, since }: UsageStatist
   const presets = { today: ui.usageToday, week: ui.usageWeek, custom: ui.usageCustom };
   return (
     <div className="@container space-y-3 text-[var(--color-ink)] [overflow-wrap:anywhere]">
-      <section className={panel}>
+      <section className={usagePanel}>
         <div className="flex flex-wrap items-center gap-1">
           {(['today', 'week', 'custom'] as const).map(key => (
             <Button key={key} size="sm" variant={preset === key ? 'soft' : 'ghost'} aria-pressed={preset === key}

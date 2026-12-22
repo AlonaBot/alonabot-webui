@@ -1040,7 +1040,6 @@
     color: var(--color-accent-strong);
   }
 
-  /* 左右分屏工作台主体 */
   .alona-trace-workbench {
     flex: 1;
     min-height: 0;
@@ -1057,51 +1056,16 @@
     cursor: col-resize;
   }
 
-  /* 左栏：调用流与独立日志 */
   .alona-trace-stream-pane {
     flex: 0 0 41%;
-    min-width: 280px;
-    max-width: 72%;
+    min-width: 320px;
+    max-width: min(72%, calc(100% - 320px));
     display: flex;
     flex-direction: column;
     min-height: 0;
     background: color-mix(in srgb, var(--color-bg) 78%, var(--color-surface));
   }
 
-  .alona-trace-workbench.alona-is-right-collapsed .alona-trace-stream-pane {
-    flex: 1 1 100%;
-    max-width: none;
-    min-width: 0;
-  }
-
-  .alona-trace-workbench.alona-is-right-collapsed .alona-trace-source-chip {
-    max-width: 260px;
-  }
-
-  /* 左栏合并单行顶栏 */
-  .alona-trace-stream-header {
-    height: 40px;
-    flex: none;
-    padding: 0 10px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    background: var(--color-surface);
-    border-bottom: 1px solid var(--color-line);
-  }
-
-  .alona-trace-pane-subbar-compact {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 11px;
-    color: var(--color-ink-muted);
-    padding: 2px 6px;
-    border-radius: 6px;
-    background: var(--color-surface-2);
-  }
-
-  /* 中间可拖拽侧分割栏 */
   .alona-trace-splitter {
     position: relative;
     width: 9px;
@@ -1152,498 +1116,6 @@
     height: 44px;
   }
 
-  .alona-trace-pane-subbar-right {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .alona-trace-pane-expand-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 7px;
-    border: 1px solid color-mix(in srgb, var(--color-accent) 36%, var(--color-line));
-    background: var(--color-accent-soft);
-    color: var(--color-accent-strong);
-    font-size: 11.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all var(--dur-fast);
-  }
-
-  .alona-trace-pane-expand-btn:hover {
-    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface));
-  }
-
-  .alona-trace-detail-header-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    flex: none;
-  }
-
-  .alona-trace-pane-collapse-btn {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface);
-    color: var(--color-ink-muted);
-    display: inline-grid;
-    place-items: center;
-    cursor: pointer;
-    transition: all var(--dur-fast);
-  }
-
-  .alona-trace-pane-collapse-btn:hover {
-    border-color: var(--color-accent);
-    color: var(--color-accent-strong);
-    background: var(--color-accent-soft);
-  }
-
-  /* 左栏快捷分类条：全部 / Agent / 命令 / 事件 */
-  .alona-trace-quick-bar {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    overflow-x: auto;
-  }
-
-  .alona-trace-quick-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 25px;
-    padding: 0 9px;
-    border-radius: 8px;
-    border: 1px solid transparent;
-    background: color-mix(in srgb, var(--color-surface-2) 60%, var(--color-surface));
-    color: var(--color-ink-muted);
-    font-size: 11.5px;
-    font-weight: 500;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: all var(--dur-fast);
-  }
-
-  .alona-trace-quick-pill:hover:not(.alona-is-active) {
-    color: var(--color-ink);
-    background: var(--color-surface-2);
-  }
-
-  .alona-trace-quick-pill:focus-visible {
-    outline-offset: -2px;
-  }
-
-  .alona-trace-quick-pill.alona-is-active {
-    background: var(--color-accent-soft);
-    border-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
-    color: var(--color-accent-strong);
-    font-weight: 600;
-  }
-
-  .alona-trace-quick-pill.alona-is-agent.alona-is-active {
-    background: #EFE9FF;
-    border-color: rgba(109, 40, 217, 0.28);
-    color: #6D28D9;
-  }
-
-  .alona-trace-quick-pill.alona-is-command.alona-is-active {
-    background: #E5F7FA;
-    border-color: rgba(14, 116, 144, 0.28);
-    color: #0E7490;
-  }
-
-  .alona-trace-quick-pill.alona-is-event.alona-is-active {
-    background: #EBF3FF;
-    border-color: rgba(37, 99, 235, 0.28);
-    color: #2563EB;
-  }
-
-  :root[data-theme="dark"] .alona-trace-quick-pill.alona-is-agent.alona-is-active {
-    background: rgba(139, 92, 246, 0.22);
-    border-color: rgba(196, 181, 253, 0.35);
-    color: #DDD6FE;
-  }
-
-  :root[data-theme="dark"] .alona-trace-quick-pill.alona-is-command.alona-is-active {
-    background: rgba(34, 184, 207, 0.22);
-    border-color: rgba(103, 232, 249, 0.35);
-    color: #67E8F9;
-  }
-
-  :root[data-theme="dark"] .alona-trace-quick-pill.alona-is-event.alona-is-active {
-    background: rgba(59, 130, 246, 0.22);
-    border-color: rgba(147, 197, 253, 0.35);
-    color: #93C5FD;
-  }
-
-  .alona-trace-quick-count {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 10.5px;
-    padding: 0 5px;
-    border-radius: 999px;
-    background: rgba(31, 42, 68, 0.08);
-  }
-
-  :root[data-theme="dark"] .alona-trace-quick-count {
-    background: rgba(255, 255, 255, 0.1);
-  }
-
-  .alona-trace-capture-banner {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 7px 12px;
-    background: var(--color-warning-soft);
-    border-bottom: 1px solid color-mix(in srgb, var(--color-warning) 28%, transparent);
-    color: var(--color-warning-ink);
-    font-size: 11.5px;
-    line-height: 1.4;
-  }
-
-  .alona-trace-new-updates-banner {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    width: 100%;
-    padding: 7px 12px;
-    border: 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
-    background: var(--color-accent-soft);
-    color: var(--color-accent-strong);
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .alona-trace-new-updates-banner:hover {
-    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface));
-  }
-
-  .alona-trace-stream-scroll {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 8px 10px;
-  }
-
-  .alona-trace-stream-items {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .alona-trace-list-row {
-    width: 100%;
-    text-align: left;
-    border: 1px solid color-mix(in srgb, var(--color-line) 85%, transparent);
-    border-radius: 12px;
-    background: var(--color-surface);
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    position: relative;
-    overflow: hidden;
-    cursor: pointer;
-    box-shadow: 0 1px 2px rgba(31, 42, 68, 0.04);
-    transition: border-color var(--dur-fast), background var(--dur-fast), box-shadow var(--dur-fast);
-  }
-
-  .alona-trace-list-row:hover {
-    border-color: color-mix(in srgb, var(--color-accent) 42%, var(--color-line));
-    box-shadow: 0 2px 8px -4px rgba(31, 42, 68, 0.1);
-  }
-
-  .alona-trace-list-row.alona-is-selected {
-    border-color: color-mix(in srgb, var(--color-accent) 52%, transparent);
-    background: linear-gradient(90deg, color-mix(in srgb, var(--color-accent-soft) 72%, var(--color-surface)) 0%, var(--color-surface) 100%);
-    box-shadow: 0 2px 10px -6px color-mix(in srgb, var(--color-accent) 28%, transparent);
-  }
-
-  .alona-trace-list-row.alona-is-selected::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 3px;
-    background: var(--color-accent-bright);
-  }
-
-  .alona-trace-list-row.alona-is-kind-agent.alona-is-selected::before {
-    background: #7C3AED;
-  }
-
-  .alona-trace-list-row.alona-is-kind-command.alona-is-selected::before {
-    background: #18A0B4;
-  }
-
-  .alona-trace-list-row.alona-is-kind-event.alona-is-selected::before {
-    background: #2563EB;
-  }
-
-  .alona-trace-running-pill {
-    display: inline-flex;
-    align-items: center;
-    height: 19px;
-    padding: 0 6px;
-    border-radius: 999px;
-    background: var(--color-accent-soft);
-    color: var(--color-accent-strong);
-    font-family: var(--font-sans);
-    font-size: 10.5px;
-    font-weight: 600;
-  }
-
-  .alona-trace-list-row-top {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    min-width: 0;
-  }
-
-  .alona-trace-list-title {
-    flex: 1;
-    min-width: 0;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--color-ink);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .alona-trace-list-timing {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 11.5px;
-  }
-
-  .alona-trace-list-dur {
-    font-weight: 600;
-    color: var(--color-ink);
-  }
-
-  .alona-trace-list-dur.alona-is-slow {
-    color: var(--color-danger);
-  }
-
-  .alona-trace-list-dur.alona-is-running {
-    color: var(--color-accent-strong);
-  }
-
-  .alona-trace-list-clock {
-    color: var(--color-ink-muted);
-    opacity: 0.78;
-  }
-
-  .alona-trace-list-row-bottom {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding-left: 29px;
-    font-size: 11.5px;
-    color: var(--color-ink-muted);
-  }
-
-  .alona-trace-list-meta-left,
-  .alona-trace-list-meta-right {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
-
-  .alona-trace-list-meta-right {
-    flex: none;
-  }
-
-  .alona-trace-source-chip {
-    display: inline-flex;
-    align-items: center;
-    font-size: 11.5px;
-    font-weight: 500;
-    color: var(--color-ink-muted);
-    max-width: 150px;
-    min-width: 0;
-  }
-
-  /* 统一收束的链路环节微轨（取代分散彩色方块） */
-  .alona-trace-pipeline-rail {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 2px 5px;
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--color-surface-2) 72%, var(--color-surface));
-    border: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent);
-    flex: none;
-  }
-
-  .alona-trace-pipeline-node {
-    width: 15px;
-    height: 15px;
-    border-radius: 4px;
-    display: inline-grid;
-    place-items: center;
-    background: transparent !important;
-  }
-
-  .alona-trace-meta-stat {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 11px;
-  }
-
-  .alona-trace-badge-err,
-  .alona-trace-badge-warn,
-  .alona-trace-badge-flag {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    padding: 1px 6px;
-    border-radius: 6px;
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    font-weight: 600;
-  }
-
-  .alona-trace-badge-err {
-    background: var(--color-danger-soft);
-    color: var(--color-danger);
-  }
-
-  .alona-trace-badge-warn,
-  .alona-trace-badge-flag {
-    background: var(--color-warning-soft);
-    color: var(--color-warning-ink);
-  }
-
-  /* 独立日志行（直接嵌在雾底的时间线轻行，与白底调用链卡片拉开层次） */
-  .alona-trace-standalone-row {
-    width: 100%;
-    text-align: left;
-    border: 1px solid transparent;
-    border-radius: 9px;
-    border-left: 2px solid color-mix(in srgb, var(--color-ink-muted) 35%, transparent);
-    background: transparent;
-    padding: 5px 10px 5px 9px;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 11.5px;
-    color: var(--color-ink-muted);
-    cursor: pointer;
-    transition: background var(--dur-fast), border-color var(--dur-fast);
-  }
-
-  .alona-trace-standalone-row:hover {
-    background: color-mix(in srgb, var(--color-surface) 72%, transparent);
-    border-color: color-mix(in srgb, var(--color-line) 75%, transparent);
-  }
-
-  .alona-trace-standalone-row.alona-is-selected {
-    background: var(--color-surface);
-    border-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
-    border-left-color: var(--color-accent);
-  }
-
-  .alona-trace-standalone-icon {
-    flex: none;
-    opacity: 0.72;
-  }
-
-  .alona-trace-standalone-time {
-    flex: none;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 11px;
-    opacity: 0.78;
-  }
-
-  .alona-trace-standalone-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    flex: none;
-    background: var(--color-success);
-  }
-
-  .alona-trace-standalone-dot.alona-level-warning { background: var(--color-warning); }
-  .alona-trace-standalone-dot.alona-level-error { background: var(--color-danger); }
-  .alona-trace-standalone-dot.alona-level-critical { background: var(--color-critical); }
-  .alona-trace-standalone-dot.alona-level-debug { background: var(--color-ink-muted); }
-
-  .alona-trace-standalone-src {
-    flex: none;
-    max-width: 120px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    padding: 1px 6px;
-    border-radius: 5px;
-    background: color-mix(in srgb, var(--color-surface-2) 95%, var(--color-line));
-    color: var(--color-ink);
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-  }
-
-  .alona-trace-standalone-msg {
-    flex: 1;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .alona-trace-pagination-bar {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 12px;
-    border-top: 1px solid var(--color-line);
-    background: color-mix(in srgb, var(--color-surface-2) 45%, var(--color-surface));
-  }
-
-  .alona-trace-page-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 28px;
-    padding: 0 10px;
-    border-radius: 8px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface);
-    color: var(--color-ink);
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-
-  .alona-trace-page-btn:disabled {
-    opacity: 0.42;
-    cursor: not-allowed;
-  }
-
-  /* 类别徽章语义色（浅色 & 深色） */
   .alona-trace-cat-icon-badge {
     width: 22px;
     height: 22px;
@@ -1675,17 +1147,6 @@
   :root[data-theme="dark"] .alona-trace-cat-wait { background: rgba(99, 102, 241, 0.22); color: #A5B4FC; }
   :root[data-theme="dark"] .alona-trace-cat-continuation { background: rgba(148, 163, 184, 0.18); color: #CBD5E1; }
 
-  .alona-trace-status-icon { flex: none; }
-  .alona-trace-status-icon.alona-is-running { color: var(--color-accent); }
-  .alona-trace-status-icon.alona-is-succeeded { color: var(--color-success); }
-  .alona-trace-status-icon.alona-is-warning { color: var(--color-warning); }
-  .alona-trace-status-icon.alona-is-failed { color: var(--color-danger); }
-  .alona-trace-status-icon.alona-is-denied { color: var(--color-warning); }
-  .alona-trace-status-icon.alona-is-canceled { color: var(--color-ink-muted); }
-  .alona-trace-status-icon.alona-is-interrupted { color: var(--color-danger); }
-  .alona-trace-status-icon.alona-is-muted { color: var(--color-ink-muted); }
-
-  /* 右栏：详情检查器 */
   .alona-trace-detail-pane {
     flex: 1;
     min-width: 0;
@@ -1699,8 +1160,7 @@
     display: none;
   }
 
-  .alona-trace-detail-empty,
-  .alona-trace-empty-state {
+  .alona-trace-detail-empty {
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -1712,170 +1172,6 @@
     font-size: 12.5px;
   }
 
-  .alona-trace-inline-action {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 30px;
-    padding: 0 12px;
-    border-radius: 9px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface);
-    color: var(--color-ink);
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-
-  .alona-trace-inline-action:hover {
-    border-color: var(--color-accent);
-    color: var(--color-accent-strong);
-  }
-
-  .alona-trace-detail-header {
-    flex: none;
-    position: relative;
-    padding: 15px 18px 12px;
-    border-bottom: 1px solid var(--color-line);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    background: var(--color-surface);
-  }
-
-  .alona-trace-detail-header::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: transparent;
-  }
-
-  .alona-trace-detail-header.alona-is-kind-agent {
-    background: linear-gradient(180deg, rgba(124, 58, 237, 0.05) 0%, var(--color-surface) 78%);
-  }
-
-  .alona-trace-detail-header.alona-is-kind-agent::before {
-    background: linear-gradient(90deg, #7C3AED 0%, #A78BFA 60%, transparent 100%);
-  }
-
-  .alona-trace-detail-header.alona-is-kind-command {
-    background: linear-gradient(180deg, rgba(24, 160, 180, 0.06) 0%, var(--color-surface) 78%);
-  }
-
-  .alona-trace-detail-header.alona-is-kind-command::before {
-    background: linear-gradient(90deg, #18A0B4 0%, #67E8F9 60%, transparent 100%);
-  }
-
-  .alona-trace-detail-header.alona-is-kind-event {
-    background: linear-gradient(180deg, rgba(37, 99, 235, 0.05) 0%, var(--color-surface) 78%);
-  }
-
-  .alona-trace-detail-header.alona-is-kind-event::before {
-    background: linear-gradient(90deg, #2563EB 0%, #93C5FD 60%, transparent 100%);
-  }
-
-  .alona-trace-detail-header-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .alona-trace-detail-title-wrap {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-
-  .alona-trace-detail-cat-icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
-    display: grid;
-    place-items: center;
-    flex: none;
-  }
-
-  .alona-trace-detail-title {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--color-ink);
-    letter-spacing: -0.01em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .alona-trace-header-status-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 999px;
-    font-size: 11.5px;
-    font-weight: 600;
-    flex: none;
-  }
-
-  .alona-trace-header-status-pill.alona-is-succeeded {
-    background: var(--color-success-soft);
-    color: var(--color-success);
-  }
-
-  .alona-trace-header-status-pill.alona-is-warning {
-    background: var(--color-warning-soft);
-    color: var(--color-warning-ink);
-  }
-
-  .alona-trace-header-status-pill.alona-is-failed {
-    background: var(--color-danger-soft);
-    color: var(--color-danger);
-  }
-
-  .alona-trace-header-status-pill.alona-is-running {
-    background: var(--color-accent-soft);
-    color: var(--color-accent-strong);
-  }
-
-  .alona-trace-total-dur {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--color-ink);
-    flex: none;
-  }
-
-  .alona-trace-detail-meta-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding-left: 40px;
-    font-size: 11.5px;
-    color: var(--color-ink-muted);
-  }
-
-  .alona-trace-meta-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-
-  .alona-trace-meta-item.alona-is-danger-text {
-    color: var(--color-danger);
-    font-weight: 600;
-  }
-
   .alona-trace-meta-mono {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
@@ -1883,45 +1179,10 @@
     color: var(--color-ink);
   }
 
-  .alona-trace-copy-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 2px 7px;
-    border-radius: 6px;
-    border: 1px solid var(--color-line);
-    background: color-mix(in srgb, var(--color-surface-2) 55%, var(--color-surface));
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--color-ink);
-    cursor: pointer;
-  }
-
-  .alona-trace-copy-tag:hover {
-    border-color: var(--color-accent);
-  }
-
-  .alona-trace-detail-notice {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: 40px;
-    padding: 5px 10px;
-    border-radius: 8px;
-    background: var(--color-warning-soft);
-    color: var(--color-warning-ink);
-    font-size: 11.5px;
-    width: fit-content;
-  }
-
-  /* 上半区：Span 调用树与时间瀑布（自适应步数高度，短链不留惨白空洞） */
   .alona-trace-waterfall-section {
-    flex: 0 1 auto;
-    max-height: 52%;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    border-bottom: 1px solid var(--color-line);
   }
 
   .alona-trace-waterfall-logs-only {
@@ -1973,19 +1234,8 @@
   }
 
   .alona-trace-wf-rows {
-    flex: 1;
-    min-height: 0;
+    max-height: 340px;
     overflow-y: auto;
-  }
-
-  .alona-trace-wf-loading {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    height: 100%;
-    color: var(--color-ink-muted);
-    font-size: 12px;
   }
 
   .alona-trace-wf-row {
@@ -2109,13 +1359,13 @@
     flex: none;
   }
 
+  .alona-trace-span-status-tag.alona-is-denied,
   .alona-trace-span-status-tag.alona-is-failed,
   .alona-trace-span-status-tag.alona-is-interrupted {
     background: var(--color-danger-soft);
     color: var(--color-danger);
   }
 
-  .alona-trace-span-status-tag.alona-is-denied,
   .alona-trace-span-orphan-tag {
     background: var(--color-warning-soft);
     color: var(--color-warning-ink);
@@ -2185,7 +1435,6 @@
     font-size: 10.5px;
   }
 
-  /* 条太窄时标签会溢出到深色背景上，浅色字加描影在条内外都能读 */
   :root[data-theme="dark"] .alona-trace-wf-bar-label.alona-is-inside {
     color: #FFFFFF;
     text-shadow: 0 0 2px #000, 0 0 3px #000;
@@ -2207,82 +1456,6 @@
     font-size: 11.5px;
     font-weight: 600;
     cursor: pointer;
-  }
-
-  /* 下半区：步骤检查器 */
-  .alona-trace-inspector-section {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    background: var(--color-surface);
-  }
-
-  .alona-trace-inspector-tabbar {
-    height: 42px;
-    flex: none;
-    padding: 0 16px;
-    background: color-mix(in srgb, var(--color-surface-2) 48%, var(--color-surface));
-    border-bottom: 1px solid var(--color-line);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-  }
-
-  .alona-trace-inspector-tabs-left {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-    height: 100%;
-  }
-
-  .alona-trace-inspector-tab {
-    height: 100%;
-    border: 0;
-    border-bottom: 2.5px solid transparent;
-    background: transparent;
-    padding: 0 2px;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--color-ink-muted);
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  .alona-trace-inspector-tab.alona-is-active {
-    color: var(--color-ink);
-    font-weight: 600;
-    border-bottom-color: var(--color-accent-bright);
-  }
-
-  .alona-trace-inspector-tab.alona-is-active .alona-trace-inspector-tab-icon {
-    color: var(--color-accent);
-  }
-
-  .alona-trace-tab-count {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 11px;
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: var(--color-accent-soft);
-    color: var(--color-accent-strong);
-    font-weight: 600;
-  }
-
-  .alona-trace-tab-count.alona-is-muted {
-    background: var(--color-surface-2);
-    color: var(--color-ink-muted);
-  }
-
-  .alona-trace-inspector-tabs-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
   }
 
   .alona-trace-scope-seg {
@@ -2314,60 +1487,6 @@
     box-shadow: 0 1px 2px rgba(31, 42, 68, 0.08);
   }
 
-  .alona-trace-error-code-pill,
-  .alona-trace-step-status-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 7px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 600;
-  }
-
-  .alona-trace-error-code-pill,
-  .alona-trace-step-status-pill.alona-is-abnormal {
-    background: var(--color-danger-soft);
-    color: var(--color-danger);
-    border: 1px solid color-mix(in srgb, var(--color-danger) 28%, transparent);
-  }
-
-  .alona-trace-step-status-pill.alona-is-ok {
-    background: var(--color-success-soft);
-    color: var(--color-success);
-    border: 1px solid color-mix(in srgb, var(--color-success) 28%, transparent);
-  }
-
-  .alona-trace-inspector-body {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 12px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .alona-trace-step-summary-strip {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 6px 10px;
-    border-radius: 9px;
-    background: color-mix(in srgb, var(--color-surface-2) 48%, var(--color-surface));
-    border: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent);
-    font-size: 11.5px;
-    color: var(--color-ink-muted);
-  }
-
-  .alona-trace-step-summary-strip.alona-is-abnormal {
-    background: color-mix(in srgb, var(--color-danger-soft) 55%, var(--color-surface));
-    border-color: color-mix(in srgb, var(--color-danger) 25%, transparent);
-  }
-
   .alona-trace-step-empty {
     display: flex;
     align-items: center;
@@ -2395,10 +1514,9 @@
     border-bottom: 0;
   }
 
-  /* 紧贴流式日志行，彻底消除无源码位置时的大片列空白洞 */
   .alona-trace-step-log-row {
     display: flex;
-    align-items: baseline;
+    align-items: flex-start;
     flex-wrap: nowrap;
     gap: 8px;
     padding: 8px 4px;
@@ -2418,7 +1536,6 @@
     display: inline-grid;
     place-items: center;
     cursor: pointer;
-    align-self: center;
   }
 
   .alona-trace-step-log-expand:hover {
@@ -2461,8 +1578,8 @@
     gap: 4px;
     border: 0;
     border-radius: 5px;
-    background: color-mix(in srgb, var(--color-surface-2) 72%, var(--color-surface));
-    padding: 1px 6px;
+    background: transparent;
+    padding: 1px 4px;
     color: var(--color-ink-muted);
     font-family: var(--font-mono);
     font-size: 11px;
@@ -2488,219 +1605,6 @@
     word-break: break-word;
   }
 
-  .alona-trace-step-log-pre {
-    margin: 2px 0 8px 26px;
-    padding: 8px 10px;
-    border-radius: 8px;
-    border: 1px solid var(--color-line);
-    background: color-mix(in srgb, var(--color-surface-2) 65%, var(--color-surface));
-    color: var(--color-ink);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    line-height: 1.45;
-    overflow: auto;
-  }
-
-  .alona-trace-load-more-wrap {
-    display: flex;
-    justify-content: center;
-    padding-top: 8px;
-  }
-
-  /* 步骤详情 Tab */
-  .alona-trace-details-content {
-    display: flex;
-    flex-direction: column;
-    gap: 11px;
-  }
-
-  .alona-trace-detail-kv-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px 18px;
-    padding: 11px 14px;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--color-surface-2) 48%, var(--color-surface));
-    border: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent);
-  }
-
-  .alona-trace-kv-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    min-width: 0;
-  }
-
-  .alona-trace-kv-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 11.5px;
-    color: var(--color-ink-muted);
-    flex: none;
-  }
-
-  .alona-trace-kv-val {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    min-width: 0;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--color-ink);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .alona-trace-kv-copy,
-  .alona-trace-kv-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    border: 0;
-    background: transparent;
-    padding: 0;
-    font-family: var(--font-mono);
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--color-ink);
-    cursor: pointer;
-  }
-
-  .alona-trace-kv-link {
-    color: var(--color-accent-strong);
-  }
-
-  .alona-trace-kv-link:hover {
-    text-decoration: underline;
-  }
-
-  .alona-trace-error-diag-card {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 9px 12px;
-    border-radius: 10px;
-    background: var(--color-danger-soft);
-    border: 1px solid color-mix(in srgb, var(--color-danger) 28%, transparent);
-    font-size: 12px;
-  }
-
-  .alona-trace-error-diag-text {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  /* 发送回执 4 格统计 */
-  .alona-trace-receipt-block {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .alona-trace-receipt-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .alona-trace-receipt-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--color-ink);
-  }
-
-  .alona-trace-receipt-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-family: var(--font-mono);
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--color-success);
-  }
-
-  .alona-trace-receipt-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .alona-trace-receipt-card {
-    padding: 10px 12px;
-    border-radius: 12px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface);
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-
-  .alona-trace-receipt-card.alona-is-positive {
-    background: var(--color-success-soft);
-    border-color: color-mix(in srgb, var(--color-success) 35%, transparent);
-  }
-
-  .alona-trace-receipt-card.alona-is-negative {
-    background: var(--color-danger-soft);
-    border-color: color-mix(in srgb, var(--color-danger) 35%, transparent);
-  }
-
-  .alona-trace-receipt-card.alona-is-warning {
-    background: var(--color-warning-soft);
-    border-color: color-mix(in srgb, var(--color-warning) 35%, transparent);
-  }
-
-  .alona-trace-receipt-card-top {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--color-ink-muted);
-  }
-
-  .alona-trace-receipt-card.alona-is-positive .alona-trace-receipt-card-top,
-  .alona-trace-receipt-card.alona-is-positive .alona-trace-receipt-num {
-    color: var(--color-success);
-  }
-
-  .alona-trace-receipt-card.alona-is-negative .alona-trace-receipt-card-top,
-  .alona-trace-receipt-card.alona-is-negative .alona-trace-receipt-num {
-    color: var(--color-danger);
-  }
-
-  .alona-trace-receipt-card.alona-is-warning .alona-trace-receipt-card-top,
-  .alona-trace-receipt-card.alona-is-warning .alona-trace-receipt-num {
-    color: var(--color-warning-ink);
-  }
-
-  .alona-trace-receipt-num {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--color-ink-muted);
-    line-height: 1.1;
-  }
-
-  .alona-trace-receipt-sub {
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    color: var(--color-ink-muted);
-    opacity: 0.78;
-  }
-
-  /* 采集完整度与缺口 */
   .alona-trace-coverage-block {
     display: flex;
     flex-direction: column;
@@ -2744,63 +1648,7 @@
     font-size: 11.5px;
   }
 
-  /* 独立日志右侧详情视图 */
-  .alona-trace-standalone-detail {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .alona-trace-standalone-detail-body {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 16px 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .alona-trace-standalone-message-card {
-    padding: 12px 14px;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--color-surface-2) 55%, var(--color-surface));
-    border: 1px solid var(--color-line);
-    font-family: var(--font-mono);
-    font-size: 12.5px;
-    line-height: 1.55;
-    color: var(--color-ink);
-    word-break: break-word;
-  }
-
-  .alona-trace-standalone-json {
-    margin: 0;
-  }
-
-  /* 骨架屏 */
-  .alona-trace-skeleton-list {
-    padding: 10px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .alona-trace-skeleton-row {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid color-mix(in srgb, var(--color-line) 50%, transparent);
-  }
-
-  .alona-trace-skeleton-bar {
-    height: 12px;
-    border-radius: 6px;
-    background: var(--color-surface-2);
-  }
-
-  @media (max-width: 1023px) {
+  @media (max-width: 860px) {
     .alona-trace-stream-pane {
       flex: 1 1 100% !important;
       width: 100%;
@@ -2809,9 +1657,7 @@
       border-right: 0;
     }
 
-    .alona-trace-splitter,
-    .alona-trace-pane-collapse-btn,
-    .alona-trace-pane-expand-btn {
+    .alona-trace-splitter {
       display: none !important;
     }
 
@@ -2829,40 +1675,6 @@
       padding: 8px 12px;
       border-bottom: 1px solid var(--color-line);
       background: color-mix(in srgb, var(--color-surface-2) 55%, var(--color-surface));
-    }
-
-    .alona-trace-mobile-back-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      border: 0;
-      background: transparent;
-      color: var(--color-accent-strong);
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .alona-trace-detail-meta-row,
-    .alona-trace-detail-notice {
-      padding-left: 0;
-      margin-left: 0;
-    }
-
-    .alona-trace-detail-header-top {
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .alona-trace-detail-title-wrap {
-      flex: 1 1 100%;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .alona-trace-detail-title {
-      white-space: normal;
-      font-size: 14px;
     }
 
     .alona-trace-wf-col-tree,
@@ -2884,32 +1696,6 @@
 
     .alona-trace-span-src {
       display: none;
-    }
-
-    .alona-trace-inspector-tabbar {
-      height: auto;
-      min-height: 40px;
-      flex-wrap: wrap;
-      padding: 6px 12px;
-      gap: 8px;
-    }
-
-    .alona-trace-inspector-tabs-left {
-      height: 30px;
-      gap: 14px;
-    }
-
-    .alona-trace-inspector-tabs-right {
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .alona-trace-detail-kv-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .alona-trace-receipt-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .alona-trace-step-log-row {
@@ -3007,7 +1793,7 @@
 
     .alona-logs-toolbar-center {
       flex: 1;
-      min-width: 0;
+      min-width: 160px;
       max-width: none;
     }
 
