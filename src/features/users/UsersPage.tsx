@@ -214,7 +214,7 @@ export function UsersPage(): JSX.Element {
                   setQuery(e.target.value);
                   setPage(1);
                 }}
-                className="h-8 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+                className="h-8 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
               />
             </div>
 
@@ -249,7 +249,7 @@ export function UsersPage(): JSX.Element {
       </SpotlightCard>
 
       {error && (
-        <pre role="alert" className="form-error whitespace-pre-wrap">
+        <pre role="alert" className="alona-form-error whitespace-pre-wrap">
           {error}
         </pre>
       )}
@@ -400,7 +400,7 @@ export function UsersPage(): JSX.Element {
                 placeholder="telegram:123"
                 autoFocus
                 onChange={e => setNewUser(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3.5 font-mono text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+                className="h-10 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] px-3.5 font-mono text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
               />
             </label>
             <div className="space-y-1.5">

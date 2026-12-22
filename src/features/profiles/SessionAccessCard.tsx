@@ -166,7 +166,7 @@ export function SessionAccessCard({ profileID }: { profileID: string }): JSX.Ele
                   aria-label={`${ui.removeRow} ${chat}`}
                   disabled={busy}
                   onClick={() => void removeGlobal(chat)}
-                  className="inline-flex h-5 w-5 items-center justify-center rounded text-[var(--color-ink-muted)] transition-colors hover:bg-[color-mix(in_srgb,var(--color-danger)_15%,transparent)] hover:text-[var(--color-danger)]"
+                  className="inline-flex h-5 w-5 items-center justify-center rounded text-[var(--color-ink-muted)] transition-colors hover:bg-[color-mix(in_srgb,var(--color-danger)_15%,transparent)] hover:text-[var(--color-danger)] cursor-pointer disabled:cursor-not-allowed"
                 >
                   <X size={12} />
                 </button>
@@ -259,7 +259,7 @@ function PickSessions({
               aria-label={ui.searchConversations}
               value={query}
               onChange={event => setQuery(event.target.value)}
-              className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+              className="h-9 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
             />
           </div>
           <SelectionTools keys={shown.map(chat => chat.session)} selected={picked} onChange={setPicked} />

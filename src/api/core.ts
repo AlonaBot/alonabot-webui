@@ -43,6 +43,23 @@ export function getRenderStatus(): Promise<RenderStatus> {
   return request<RenderStatus>(`${renderSettingsPath}/status`);
 }
 
+/** 读取设置文件中的渲染令牌原文；未开启直接查看时须提交管理令牌。 */
+export function revealRenderToken(token?: string): Promise<{ value: string }> {
+  return request<{ value: string }>(`${renderSettingsPath}/token/reveal`, jsonBody({ token }));
+}
+
+export const secretRevealKey = ['core-secret-reveal'];
+
+/** 读取是否允许直接查看已保存的密钥。 */
+export function getSecretReveal(): Promise<{ direct: boolean }> {
+  return request<{ direct: boolean }>('/api/v2/core/secret-reveal');
+}
+
+/** 设置是否允许直接查看已保存的密钥；开启时须提交管理令牌。 */
+export async function setSecretReveal(direct: boolean, token?: string): Promise<void> {
+  await request('/api/v2/core/secret-reveal', jsonBody({ direct, token }, 'PUT'));
+}
+
 export function testRender(): Promise<RenderTestResult> {
   return request<RenderTestResult>(`${renderSettingsPath}/test`, jsonBody({}));
 }

@@ -1,35 +1,64 @@
-import { useContext, useEffect, useMemo, useState, type JSX } from 'react';
+import { todayUsage } from './usageFormat';
+import { UsageStatisticsView } from './UsageStatisticsView';
+import { useContext, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Bot, Check, Download, ListChecks, MoreVertical, Pencil, Plus, Power, Trash2 } from 'lucide-react';
-import { getAgentModelUsage, testAgentModel } from '../../api/agent';
+import { AlertTriangle, Bot, Download, MoreVertical, Pencil, Plus, Power, Trash2 } from 'lucide-react';
+import { getAgentModelCapabilities, testAgentModel } from '../../api/agent';
 import { applyPluginConfig, ConfigApplyError, discardPluginConfig, getPluginConfig } from '../../api/config';
 import type { PluginConfig } from '../../api/config';
 import english from '../../../i18n/en-US.json';
 import { ConfigForm } from '../../components/ConfigForm';
-import { fieldsFromSchema } from '../../schema/model';
 import { useUI } from '../../i18n/UI';
 import { pickLocale } from '../../i18n/catalog';
-import { buildDefaultModelPatch, buildDeleteModelPatch, checkModelReferences, editingConfig, filterModelsByType, groupModelsByProvider, isGenerationConflict, isMissingModelRoute, modelSchema, modelsForPluginConfig, parseProviders, usageByModel, MODEL_TYPES, type ConfiguredModel, type ConfiguredProvider } from './modelConfig';
+import { buildAddModelPatch, buildDefaultModelPatch, buildDeleteModelPatch, checkModelReferences, editingConfig, filterModelsByType, groupModelsByProvider, hasProviderKey, isGenerationConflict, isMissingModelRoute, modelFieldKeys, modelSchema, modelsForPluginConfig, parseProviders, supportsModelType, MODEL_TYPES, type ConfiguredModel, type ConfiguredProvider, type ModelType } from './modelConfig';
 import { ModelPickerDialog } from './ModelPickerDialog';
-import { invalidatedProfileModelReferences, saveModelConfig } from './modelSave';
+import { checkModelConfig, invalidatedProfileModelReferences, saveModelConfig, StaleConfigError } from './modelSave';
 import { installed, usePackages } from '../../queries/packages';
 import { PageHeader } from '../../shell/PageHeader';
+import { navigate, useQueryParam } from '../../shell/router';
 import { SearchContext, type SearchItem } from '../../shell/search';
 import { Alert } from '../../ui/Alert';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog } from '../../ui/Dialog';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
-import { Menu, MenuItem, MenuSeparator } from '../../ui/Menu';
+import { Menu, MenuItem } from '../../ui/Menu';
+import { SpotlightCard } from '../../ui/SpotlightCard';
 import { TabBar } from '../../ui/Tabs';
 import { toast } from '../../ui/toast';
-import { Tooltip } from '../../ui/Tooltip';
 import { usePackageActions } from '../plugins/usePackageActions';
 import { ModelDialog } from './ModelDialog';
+import { modelActionsID, modelTypeIcons, ModelRow, type ModelTestResult } from './ModelRow';
 import { ProviderDialog } from './ProviderDialog';
+import { cn } from '../../lib/cn';
+import { ProviderList } from './ProviderList';
+import { ProviderLogo } from './ProviderLogo';
+import { QUICK_ADD_INPUT_ID, QuickAddModel } from './QuickAddModel';
 import styles from './Models.module.css';
 
 const officialAgent = 'AlonaBot/alonabot-agent';
-type TestState = { testing: boolean; ok?: boolean; duration_ms?: number; description?: string };
+
+/** 当前提供商标题与「操作」按钮的元素 id，用于恢复键盘焦点。 */
+const PROVIDER_HEADING_ID = 'model-provider';
+const PROVIDER_ACTIONS_ID = 'model-provider-actions';
+
+/** 当前提供商记在地址里，刷新后仍能恢复。 */
+const PROVIDER_PARAM = 'provider';
+
+function selectProvider(name: string | undefined, options?: { replace?: boolean }): void {
+  const url = new URL(window.location.href);
+  if (name === undefined) url.searchParams.delete(PROVIDER_PARAM);
+  else url.searchParams.set(PROVIDER_PARAM, name);
+  navigate(url.pathname + url.search, options);
+}
+
+interface SaveOutcome {
+  /** 保存后要选中的提供商；undefined 表示没有剩余的提供商，省略时保持当前选择。 */
+  readonly provider?: string | undefined;
+  /** 保存后获得焦点的元素 id，代替打开弹窗的按钮。 */
+  readonly focus?: string;
+  /** 打开编辑时的配置，默认为当前配置。 */
+  readonly base?: PluginConfig;
+}
 
 /**
  * 模型：Agent 的提供商与模型配置、连接测试与当天用量。
@@ -44,20 +73,37 @@ export function ModelsPage(): JSX.Element {
   const agent = installed(packages.data).find(item => item.Role === 'agent');
   const ready = !!agent?.Enabled;
   const config = useQuery({ queryKey: ['plugin-config', agent?.ID], queryFn: ready && agent ? () => getPluginConfig(agent.ID) : skipToken });
-  const usage = useQuery({ queryKey: ['model-usage', agent?.ID], queryFn: ready && agent && config.data ? () => getAgentModelUsage(agent.ID) : skipToken, retry: false });
+  const usage = useQuery({ queryKey: ['model-usage'], queryFn: ready && agent && config.data ? ({ signal }) => todayUsage(signal) : skipToken, retry: false, throwOnError: false });
+  const capabilities = useQuery({
+    queryKey: ['model-capabilities', agent?.ID],
+    queryFn: ready && agent && config.data ? () => getAgentModelCapabilities(agent.ID) : skipToken,
+    retry: false,
+    throwOnError: false,
+  });
+  const byName = useMemo(() => new Map(capabilities.data?.models.map(entry => [entry.name, entry])), [capabilities.data]);
+  const capabilityFor = (model: ConfiguredModel) => {
+    const entry = byName.get(model.name);
+    return entry?.provider === model.provider && entry.model === model.model ? entry : undefined;
+  };
   const pluginConfig = config.data;
-  const hasRoutes = !(usage.error && isMissingModelRoute(usage.error));
-  const [tests, setTests] = useState<Record<string, TestState>>({});
-  const [type, setType] = useState('all');
-  const [providerDialog, setProviderDialog] = useState<{ provider?: ConfiguredProvider; deleting?: boolean } | null>(null);
-  const [picking, setPicking] = useState<string | null>(null);
-  const [editing, setEditing] = useState<ConfiguredModel | null>(null);
-  const [deleting, setDeleting] = useState<ConfiguredModel | null>(null);
-  const [discardingPending, setDiscardingPending] = useState(false);
+  const hasRoutes = !(capabilities.error && isMissingModelRoute(capabilities.error));
+  const [tests, setTests] = useState<Record<string, ModelTestResult>>({});
+  const [tab, setTab] = useState<ModelType | 'all' | 'usage'>('all');
+  const type = tab === 'usage' ? 'all' : tab;
+  const [providerDialog, setProviderDialog] = useState<{ config: PluginConfig; provider?: ConfiguredProvider; deleting?: boolean } | null>(null);
+  const [picking, setPicking] = useState<{ type: ModelType; provider: ConfiguredProvider; config: PluginConfig } | null>(null);
+  const [editing, setEditing] = useState<{ model: ConfiguredModel; config: PluginConfig } | null>(null);
+  const [deleting, setDeleting] = useState<{ model: ConfiguredModel; config: PluginConfig } | null>(null);
+  const [discardingPending, setDiscardingPending] = useState<PluginConfig | null>(null);
   const [busy, setBusy] = useState(false);
+  // 本次保存自己产生、正在自动应用的 Pending 不提示，否则横幅一闪会顶动整页。
+  const [applyingSave, setApplyingSave] = useState(false);
+  const selectedProvider = useQueryParam(PROVIDER_PARAM);
+  const returnFocus = useRef<(() => HTMLElement | null) | null>(null);
+  const mounted = useRef(false);
 
   const schema = useMemo(() => modelSchema(pluginConfig?.schema), [pluginConfig?.schema]);
-  const supportsContextWindow = useMemo(() => fieldsFromSchema(schema).some(field => field.key === 'models' && field.children?.some(child => child.key === 'context_window') === true), [schema]);
+  const supportsContextWindow = useMemo(() => modelFieldKeys(schema).has('context_window'), [schema]);
   const value = useMemo(() => pluginConfig ? editingConfig(pluginConfig) : {}, [pluginConfig]);
   const formValue = useMemo(() => Object.fromEntries(Object.keys(schema).map(key => [key, value[key]])), [schema, value]);
   const locale = ui === english.messages ? 'en-US' : 'zh-CN';
@@ -65,106 +111,162 @@ export function ModelsPage(): JSX.Element {
   const models = useMemo(() => pluginConfig ? modelsForPluginConfig(pluginConfig) : [], [pluginConfig]);
   const grouped = groupModelsByProvider(filterModelsByType(models, type));
   const providers = pluginConfig ? parseProviders(editingConfig(pluginConfig)) : [];
-  // 「全部」下也列出还没有模型的提供商，按类型筛选时只列有匹配模型的。
-  const sections = providers.filter(provider => type === 'all' || grouped.has(provider.name));
-  const pickingProvider = providers.find(provider => provider.name === picking);
-  const used = useMemo(() => usageByModel(usage.data?.models ?? []), [usage.data]);
+  const current = providers.find(provider => provider.name === selectedProvider) ?? providers[0];
+  const rows = current ? grouped.get(current.name) ?? [] : [];
+  const canAddModel = !!current && (type === 'all' || supportsModelType(current.protocol, type));
+  const EmptyIcon = type === 'all' ? Bot : modelTypeIcons[type];
   const labels = { all: ui.tabAll, chat: ui.tabChat, speech_to_text: ui.tabSpeechToText, text_to_speech: ui.tabTextToSpeech, embedding: ui.tabEmbedding, rerank: ui.tabRerank, decision: ui.tabDecision };
+  const unsupportedType = current && ui.protocolTypeUnsupported.replace('{protocol}', current.protocol).replace('{type}', labels[type]);
   const counts = Object.fromEntries(['all', ...MODEL_TYPES].map(key => [key, filterModelsByType(models, key).length]));
 
   useEffect(() => {
     const items: SearchItem[] = [];
     if (pluginConfig && hasRoutes) {
-      items.push({ id: 'models-add-provider', title: ui.addProvider, section: ui.searchActions, icon: Plus, run: () => setProviderDialog({}) });
-      for (const model of models) items.push({ id: 'models-' + model.name, title: model.name, section: ui.models, context: `${model.provider} · ${labels[model.type]}`, keywords: [model.model, model.provider], run: () => setType('all') });
+      items.push({ id: 'models-add-provider', title: ui.addProvider, section: ui.searchActions, icon: Plus, run: () => { setTab('all'); setProviderDialog({ config: pluginConfig }); } });
+      for (const model of models) items.push({ id: 'models-' + model.name, title: model.name, section: ui.models, context: `${model.provider} · ${labels[model.type]}`, keywords: [model.model, model.provider], run: () => { setTab('all'); selectProvider(model.provider); } });
     }
     return register(items);
   }, [pluginConfig, models, hasRoutes, ui, register]);
 
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  /** 记下操作结束后要恢复焦点的元素；从菜单打开弹窗时菜单项已消失，改传菜单按钮的 id。 */
+  const rememberFocus = (id?: string): void => {
+    const opener = document.activeElement;
+    returnFocus.current = () => id ? document.getElementById(id) : opener instanceof HTMLElement ? opener : null;
+  };
+  const dialogOpen = !!providerDialog || !!picking || !!editing || !!deleting || discardingPending;
+  // 保存期间控件禁用，等恢复可用且弹窗关闭后再聚焦。
+  useEffect(() => {
+    if (busy || dialogOpen) return;
+    returnFocus.current?.()?.focus();
+    returnFocus.current = null;
+  }, [busy, dialogOpen]);
+
+  const addProvider = (): void => {
+    if (!pluginConfig) return;
+    rememberFocus();
+    setProviderDialog({ config: pluginConfig });
+  };
+
   const closeDialogs = () => { setProviderDialog(null); setPicking(null); setEditing(null); setDeleting(null); };
 
-  /** 保存补丁后关闭含明文密钥的表单，再确认配置应用结果。 */
-  const save = async (patch: Record<string, unknown>, addedProvider?: string): Promise<void> => {
-    if (!agent || !pluginConfig || Object.keys(patch).length === 0) return;
+  /** 保存补丁后关闭含明文密钥的表单，再确认配置应用结果；返回补丁是否已保存，应用失败时仍为 true。 */
+  const save = async (patch: Record<string, unknown>, outcome?: SaveOutcome): Promise<boolean> => {
+    const base = outcome?.base ?? pluginConfig;
+    if (!agent || !base || Object.keys(patch).length === 0) return false;
+    let persisted = false;
     setBusy(true);
+    setApplyingSave(!base.pending);
     try {
-      const references = await invalidatedProfileModelReferences(agent.ID, pluginConfig, patch);
+      const references = await invalidatedProfileModelReferences(agent.ID, base, patch);
       if (references.length > 0) {
         toast.error(ui.modelReferencesBlocked.replace('{references}', references.join(', ')));
-        return;
+        return false;
       }
-      const next = await saveModelConfig(agent.ID, pluginConfig, patch, saved => {
+      const next = await saveModelConfig(agent.ID, base, patch, saved => {
         closeDialogs();
         // 保存与生效分开记账，操作确认前保留 Pending。
         client.setQueryData<PluginConfig>(['plugin-config', agent.ID], previous => previous && { ...previous, pending: saved });
+        setTests({});
+        persisted = true;
+        if (outcome?.focus) rememberFocus(outcome.focus);
+        // 保存期间用户可能已离开本页，不改动其他页面的地址。
+        if (mounted.current && outcome && Object.hasOwn(outcome, 'provider')) selectProvider(outcome.provider, { replace: true });
       });
       client.setQueryData(['plugin-config', agent.ID], next);
-      setTests({});
       toast.success(ui.modelsConfigSaved);
-      // 新提供商保存后直接进入模型选择。
-      if (addedProvider) setPicking(addedProvider);
     } catch (error) {
-      if (isGenerationConflict(error)) { closeDialogs(); toast.error(error, ui.staleGenerationConflict); }
+      if (error instanceof StaleConfigError || isGenerationConflict(error)) { closeDialogs(); toast.error(error, ui.staleGenerationConflict); }
       else if (error instanceof ConfigApplyError) toast.error(`${error.operation.state === 'unknown' ? ui.configApplyUnknown : error.operation.state === 'applied' ? ui.configAppliedWithError : ui.configApplyFailed} (${error.operation.operation_id}): ${error.message}`);
       else toast.error(error);
     } finally {
       setBusy(false);
+      setApplyingSave(false);
       void client.invalidateQueries({ queryKey: ['plugin-config', agent.ID] });
-      void client.invalidateQueries({ queryKey: ['model-usage', agent.ID] });
+      void client.invalidateQueries({ queryKey: ['model-capabilities', agent.ID] });
+      void client.invalidateQueries({ queryKey: ['model-usage'] });
     }
+    return persisted;
+  };
+
+  const saveProvider = (patch: Record<string, unknown>, name?: string): Promise<boolean> => {
+    const edited = providerDialog?.provider?.name;
+    const index = providers.findIndex(provider => provider.name === edited);
+    // 删除后选中相邻的提供商。
+    const next = name ?? (providers[index + 1] ?? providers[index - 1])?.name;
+    return save(patch, { provider: next, focus: edited === undefined ? QUICK_ADD_INPUT_ID : PROVIDER_HEADING_ID, base: providerDialog?.config });
   };
 
   const apply = async (): Promise<void> => {
     if (!agent || !pluginConfig) return;
     setBusy(true);
     try {
+      await checkModelConfig(agent.ID, pluginConfig);
       const operation = await applyPluginConfig(agent.ID, pluginConfig);
+      setTests({});
       if (operation.state !== 'applied' || operation.error_message) throw new ConfigApplyError(operation);
       toast.success(ui.modelsConfigSaved);
     } catch (error) {
-      toast.error(error);
+      toast.error(error, error instanceof StaleConfigError ? ui.staleGenerationConflict : undefined);
     } finally {
       setBusy(false);
       void client.invalidateQueries({ queryKey: ['plugin-config', agent.ID] });
+      void client.invalidateQueries({ queryKey: ['model-capabilities', agent.ID] });
     }
   };
 
   const discardPending = async (): Promise<void> => {
-    if (!agent) return;
+    if (!agent || !discardingPending) return;
     setBusy(true);
     try {
+      await checkModelConfig(agent.ID, discardingPending);
       await discardPluginConfig(agent.ID);
+      setTests({});
       toast.success(ui.pendingDiscarded);
-      setDiscardingPending(false);
+      setDiscardingPending(null);
     } catch (error) {
-      toast.error(error);
+      if (error instanceof StaleConfigError) setDiscardingPending(null);
+      toast.error(error, error instanceof StaleConfigError ? ui.staleGenerationConflict : undefined);
     } finally {
       setBusy(false);
       void client.invalidateQueries({ queryKey: ['plugin-config', agent.ID] });
+      void client.invalidateQueries({ queryKey: ['model-capabilities', agent.ID] });
     }
   };
 
   const test = async (model: ConfiguredModel) => {
     if (!agent) return;
-    setTests(current => ({ ...current, [model.name]: { testing: true } }));
+    const started = { testing: true };
+    setTests(current => ({ ...current, [model.name]: started }));
+    const finish = (result: ModelTestResult): void => {
+      setTests(current => current[model.name] === started ? { ...current, [model.name]: result } : current);
+    };
     try {
       const result = await testAgentModel(agent.ID, model.name);
-      setTests(current => ({ ...current, [model.name]: { testing: false, ...result } }));
+      finish({ testing: false, ...result });
     } catch (error) {
-      setTests(current => ({ ...current, [model.name]: { testing: false, ok: false, description: error instanceof Error ? error.message : String(error) } }));
+      finish({ testing: false, ok: false, description: error instanceof Error ? error.message : String(error) });
     }
   };
 
+  const header = <PageHeader left={<TabBar variant="pill" value={tab} onValueChange={next => setTab(next as typeof tab)} aria-label={ui.modelType}
+    items={[...(hasRoutes && ready ? (['all', ...MODEL_TYPES] as const).map(key => ({ value: key, label: labels[key], count: counts[key] }))
+      : [{ value: 'all', label: ui.models }]), { value: 'usage', label: ui.usageTitle }]} />} />;
+  if (tab === 'usage') return <>{header}<UsageStatisticsView /></>;
   if (packages.isPending) return <div className={styles.list}><Skeleton height={64} /><Skeleton height={64} /></div>;
-  if (!agent) return <EmptyState icon={<Bot size={22} />} title={ui.noAgentInstalled} description={ui.noAgentDesc}
-    action={<Button variant="primary" icon={<Download size={16} />} loading={actions.busy.has(officialAgent)} onClick={() => void actions.install({ Source: officialAgent })}>{ui.installAgent}</Button>} />;
-  if (!agent.Enabled) return <>
+  if (!agent) return <>{header}<EmptyState icon={<Bot size={22} />} title={ui.noAgentInstalled} description={ui.noAgentDesc}
+    action={<Button variant="primary" icon={<Download size={16} />} loading={actions.busy.has(officialAgent)} onClick={() => void actions.install({ Source: officialAgent })}>{ui.installAgent}</Button>} /></>;
+  if (!agent.Enabled) return <>{header}
     <EmptyState icon={<Power size={22} />} title={ui.agentDisabledTitle} description={ui.agentDisabledDesc}
       action={<Button variant="primary" icon={<Power size={16} />} loading={actions.busy.has(agent.ID)} onClick={() => void actions.toggle(agent)}>{ui.enableAgent}</Button>} />
     {actions.dialogs}
   </>;
-  if (config.isError) return <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.modelsLoadFailed} description={config.error.message}
-    action={<Button variant="primary" onClick={() => void config.refetch()}>{ui.retry}</Button>} />;
+  if (config.isError) return <>{header}<EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.modelsLoadFailed} description={config.error.message}
+    action={<Button variant="primary" onClick={() => void config.refetch()}>{ui.retry}</Button>} /></>;
   if (!pluginConfig) return <div className={styles.list}><Skeleton height={64} /><Skeleton height={64} /></div>;
 
   const configEditor = <fieldset disabled={busy} className={styles.fieldset}>
@@ -172,14 +274,9 @@ export function ModelsPage(): JSX.Element {
   </fieldset>;
 
   return <>
-    <PageHeader
-      left={hasRoutes ? <TabBar variant="pill" value={type} onValueChange={setType} aria-label={ui.modelType}
-        items={(['all', ...MODEL_TYPES] as const).map(key => ({ value: key, label: labels[key], count: counts[key] }))} /> : undefined}
-      right={hasRoutes ? <>
-        <Button variant="primary" icon={<Plus size={16} />} disabled={busy || !schema.providers} onClick={() => setProviderDialog({})}>{ui.addProvider}</Button>
-      </> : undefined} />
+    {header}
 
-    {pluginConfig.pending && (
+    {pluginConfig.pending && !applyingSave && (
       <div className="mb-4">
         <Alert
           compact
@@ -187,7 +284,7 @@ export function ModelsPage(): JSX.Element {
           title={ui.modelsPending}
           action={
             <div className="flex items-center gap-2">
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => setDiscardingPending(true)}>
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => { rememberFocus(); setDiscardingPending(pluginConfig); }}>
                 {ui.discardPending}
               </Button>
               <Button size="sm" variant="soft" loading={busy} onClick={() => void apply()}>
@@ -198,73 +295,62 @@ export function ModelsPage(): JSX.Element {
         />
       </div>
     )}
-    {supportsContextWindow && models.some(model => model.type === 'chat' && !model.context_window) && (
-      <div className="mb-4"><Alert compact tone="warning" title={ui.contextWindowMissing} /></div>
-    )}
 
     {!hasRoutes ? <><p className={styles.hint}>{ui.noModelManagementRoute}</p>{configEditor}</>
-      : sections.length === 0 ? <EmptyState icon={<Bot size={22} />} title={type !== 'all' ? ui.noMatchingModels : ui.noModelsConfigured}
-        description={type === 'all' ? ui.noModelsHint : undefined}
-        action={type === 'all' ? <Button variant="primary" icon={<Plus size={16} />} onClick={() => setProviderDialog({})}>{ui.addProvider}</Button> : undefined} />
-      : <div className={styles.sections}>{sections.map(provider => {
-        const rows = grouped.get(provider.name) ?? [];
-        return <section key={provider.name} className={styles.provider}>
+      : !current ? <EmptyState icon={<Bot size={22} />} title={type === 'all' ? ui.noModelsConfigured : ui.typeTabEmpty.replace('{type}', labels[type])}
+        description={ui.noModelsHint}
+        action={<Button variant="primary" icon={<Plus size={16} />} disabled={busy || !schema.providers} onClick={addProvider}>{ui.addProvider}</Button>} />
+      : <div className={styles.page}><div className={styles.columns}>
+        <ProviderList providers={providers} current={current.name} countOf={name => grouped.get(name)?.length ?? 0}
+          canAdd={!busy && !!schema.providers} onSelect={selectProvider} onAdd={addProvider} />
+        <SpotlightCard className={cn(styles.providerCard, 'overflow-clip')}>
           <header className={styles.providerHead}>
-            <div className={styles.avatar}>{provider.name.charAt(0).toUpperCase()}</div>
-            <div className={styles.meta}>
-              <div className={styles.name}><span>{provider.name}</span></div>
-              <div className={styles.sub}><span className={styles.url}>{provider.base_url}</span> · {ui.modelCount.replace('{count}', String(rows.length))}</div>
+            <div className={styles.providerMeta}>
+              <ProviderLogo provider={current} />
+              <h2 id={PROVIDER_HEADING_ID} tabIndex={-1} className={styles.providerName}>{current.name}</h2>
+              <span className={styles.url}>{current.base_url}</span>
+              <span className={styles.badge}>{current.protocol}</span>
+              {!hasProviderKey(current) && <span className={styles.badge}>{ui.providerNoKey}</span>}
             </div>
-            <Button variant="soft" icon={<ListChecks size={16} />} disabled={busy || !!pluginConfig.pending} onClick={() => setPicking(provider.name)}>{ui.manageModels}</Button>
-            <Menu align="end" trigger={<Button variant="ghost" iconOnly aria-label={ui.actions} disabled={busy}><MoreVertical size={18} /></Button>}>
-              <MenuItem icon={<Pencil size={16} />} onSelect={() => setProviderDialog({ provider })}>{ui.editConnection}</MenuItem>
-              <MenuSeparator />
-              <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => setProviderDialog({ provider, deleting: true })}>{ui.deleteProvider}</MenuItem>
-            </Menu>
-          </header>
-          {rows.length === 0 ? <p className={styles.providerEmpty}>{ui.providerNoModels}</p> : rows.map(model => {
-            const result = tests[model.name];
-            return <div key={model.name} className={styles.row}>
-              <div className={styles.meta}>
-                <div className={styles.name}>
-                  <span>{model.name}</span>
-                  {model.type === 'chat' && value.chat_model === model.name && <span className={styles.badge}>{ui.defaultBadge}</span>}
-                  {model.isPending && <span className={styles.badge} data-tone="warning">{ui.pendingBadge}</span>}
-                </div>
-                <div className={styles.sub}>{[model.name !== model.model ? model.model : null, labels[model.type],
-                  ...(model.type === 'chat' ? model.input_modalities?.map(mode => ui[mode]) ?? [] : []),
-                ].filter(Boolean).join(' · ')}</div>
-              </div>
-              <Tooltip content={result?.description}><div className={styles.status} data-tone={result?.testing ? undefined : result?.ok ? 'ok' : result ? 'failed' : undefined}>
-                {result && <>
-                  <span className={styles.dot} />
-                  {result.testing ? ui.testing : result.ok ? ui.testSuccess : ui.testFailed}
-                  {result.duration_ms !== undefined && ` · ${ui.modelDuration.replace('{ms}', new Intl.NumberFormat(locale).format(result.duration_ms))}`}
-                  {!result.testing && !result.ok && result.description && ` · ${result.description}`}
-                </>}
-              </div></Tooltip>
-              <div className={styles.usage}>{usage.isError ? ui.usageUnavailable : ui.todayUsage.replace('{tokens}', new Intl.NumberFormat(locale, { notation: 'compact' }).format(used.get(model.name) ?? 0))}</div>
-              <Button size="sm" loading={result?.testing} disabled={busy || model.isPending} onClick={() => void test(model)}>{ui.testConnection}</Button>
-              <Menu align="end" trigger={<Button variant="ghost" iconOnly size="sm" aria-label={ui.actions} disabled={busy}><MoreVertical size={16} /></Button>}>
-                <MenuItem icon={<Pencil size={16} />} onSelect={() => setEditing(model)}>{ui.editModel}</MenuItem>
-                {model.type === 'chat' && <MenuItem icon={<Check size={16} />} disabled={value.chat_model === model.name} onSelect={() => void save(buildDefaultModelPatch(pluginConfig, model.name))}>{ui.setDefaultModel}</MenuItem>}
-                <MenuSeparator />
-                <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => setDeleting(model)}>{ui.deleteModel}</MenuItem>
+            <div className={styles.providerActions}>
+              <Button size="sm" icon={<Pencil size={14} />} disabled={busy} onClick={() => { rememberFocus(); setProviderDialog({ config: pluginConfig, provider: current }); }}>{ui.editConnection}</Button>
+              <Menu align="end" trigger={<Button id={PROVIDER_ACTIONS_ID} size="sm" variant="ghost" iconOnly aria-label={`${ui.actions} ${current.name}`} disabled={busy}><MoreVertical size={16} /></Button>}>
+                <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => { rememberFocus(PROVIDER_ACTIONS_ID); setProviderDialog({ config: pluginConfig, provider: current, deleting: true }); }}>{ui.deleteProvider}</MenuItem>
               </Menu>
-            </div>;
-          })}
-        </section>;
-      })}</div>}
+            </div>
+          </header>
+          {rows.length > 0 ? <ul className={styles.models} aria-label={ui.models}>{rows.map(model => <ModelRow key={model.name}
+            model={model}
+            typeLabel={labels[model.type]}
+            isDefault={model.type === 'chat' && value.chat_model === model.name}
+            capability={capabilityFor(model)}
+            canWarn={supportsContextWindow && capabilities.isSuccess && capabilities.fetchStatus === 'idle'}
+            usageText={usage.isError ? ui.usageUnavailable : usage.isPending ? ui.loading : ui.todayUsage.replace('{tokens}', new Intl.NumberFormat(locale, { notation: 'compact' }).format(usage.data?.get(model.name) ?? 0))}
+            result={tests[model.name]}
+            busy={busy}
+            onTest={() => void test(model)}
+            onEdit={() => { rememberFocus(modelActionsID(model.name)); setEditing({ model, config: pluginConfig }); }}
+            onSetDefault={() => { rememberFocus(modelActionsID(model.name)); void save(buildDefaultModelPatch(pluginConfig, model.name)); }}
+            onDelete={() => { rememberFocus(modelActionsID(model.name)); setDeleting({ model, config: pluginConfig }); }}
+          />)}</ul> : <EmptyState icon={<EmptyIcon size={22} />}
+            title={!canAddModel ? unsupportedType : type === 'all' ? ui.providerNoModels : ui.typeTabEmpty.replace('{type}', labels[type])}
+            description={canAddModel ? undefined : ui.protocolTypeUnsupportedHint} />}
+          {canAddModel ? <QuickAddModel key={current.name} provider={current} models={models.filter(model => model.provider === current.name)} tab={type} labels={labels}
+            busy={busy} canPick={!pluginConfig.pending} onPick={picked => { rememberFocus(); setPicking({ type: picked, provider: current, config: pluginConfig }); }}
+            onAdd={choice => save(buildAddModelPatch(pluginConfig, current.name, choice), { focus: QUICK_ADD_INPUT_ID })} />
+            : rows.length > 0 && <p className={styles.modelsNote}>{unsupportedType}</p>}
+        </SpotlightCard>
+      </div></div>}
 
-    {providerDialog && <ProviderDialog agentId={agent.ID} pluginConfig={pluginConfig} messages={messages} provider={providerDialog.provider} deleting={providerDialog.deleting} busy={busy} onClose={() => setProviderDialog(null)} onSave={save} />}
-    {pickingProvider && <ModelPickerDialog agentId={agent.ID} pluginConfig={pluginConfig} provider={pickingProvider} busy={busy} onClose={() => setPicking(null)} onSave={patch => save(patch)} />}
-    {editing && <ModelDialog key={editing.name} model={editing} pluginConfig={pluginConfig} busy={busy} error={null} onClose={() => setEditing(null)} onSave={save} />}
+    {providerDialog && <ProviderDialog agentId={agent.ID} pluginConfig={providerDialog.config} messages={messages} modelType={type} provider={providerDialog.provider} deleting={providerDialog.deleting} busy={busy} onClose={() => setProviderDialog(null)} onSave={saveProvider} />}
+    {picking && <ModelPickerDialog agentId={agent.ID} pluginConfig={picking.config} provider={picking.provider} type={picking.type} labels={labels} busy={busy} onClose={() => setPicking(null)} onSave={patch => save(patch, { base: picking.config })} />}
+    {editing && <ModelDialog key={editing.model.name} model={editing.model} capability={capabilityFor(editing.model)} typeLabel={labels[editing.model.type]} pluginConfig={editing.config} busy={busy} error={null} onClose={() => setEditing(null)} onSave={(patch, name, provider) => save(patch, { base: editing.config, provider, focus: modelActionsID(name) })} />}
     {deleting && <ConfirmDialog open tone="danger" pending={busy} onOpenChange={open => { if (!open) setDeleting(null); }} title={ui.deleteModelConfirmTitle} confirmLabel={ui.deleteModelConfirm}
-      onConfirm={() => void save(buildDeleteModelPatch(pluginConfig, deleting.name))}>
-      <p className={styles.mono}>{deleting.name} ({deleting.model})</p>
-      {checkModelReferences(deleting.name, value).length > 0 && <div className={styles.warning} role="alert">
-        <p>{ui.deleteModelReferencedWarning}</p>
-        <ul>{checkModelReferences(deleting.name, value).map(location => <li key={location}><code>{location}</code></li>)}</ul>
+      onConfirm={() => void save(buildDeleteModelPatch(deleting.config, deleting.model.name), { base: deleting.config, focus: PROVIDER_HEADING_ID })}>
+      <p className={styles.mono}>{deleting.model.name} ({deleting.model.model})</p>
+      {checkModelReferences(deleting.model.name, editingConfig(deleting.config)).length > 0 && <div className={styles.warning} role="alert">
+        <p className={styles.warningText}>{ui.deleteModelReferencedWarning}</p>
+        <ul className={styles.warningList}>{checkModelReferences(deleting.model.name, editingConfig(deleting.config)).map(location => <li key={location}><code>{location}</code></li>)}</ul>
       </div>}
     </ConfirmDialog>}
     {discardingPending && (
@@ -274,7 +360,7 @@ export function ModelsPage(): JSX.Element {
         pending={busy}
         title={ui.discardPending}
         confirmLabel={ui.discardPending}
-        onOpenChange={open => { if (!open && !busy) setDiscardingPending(false); }}
+        onOpenChange={open => { if (!open && !busy) setDiscardingPending(null); }}
         onConfirm={() => void discardPending()}
       >
         <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">{ui.discardPendingConfirm}</p>

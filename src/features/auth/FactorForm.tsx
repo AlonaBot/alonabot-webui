@@ -140,7 +140,7 @@ export function FactorForm({ mode, done, cancel }: Props): JSX.Element {
       )}
       {step !== 'setup' && (
         <label className="block">
-          <span className="visually-hidden">{recovery ? ui.totpRecovery : ui.totpCode}</span>
+          <span className="sr-only">{recovery ? ui.totpRecovery : ui.totpCode}</span>
           <input
             key={step}
             autoFocus={mode === 'recover'}

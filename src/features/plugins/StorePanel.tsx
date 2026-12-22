@@ -187,7 +187,7 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
           trigger={
             <button
               type="button"
-              className="inline-flex h-9 items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] px-3.5 text-xs transition-colors hover:border-[var(--color-accent)]"
+              className="inline-flex h-9 items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] px-3.5 text-xs transition-colors hover:border-[var(--color-accent)] cursor-pointer"
             >
               <Globe size={14} className="text-[var(--color-accent)]" aria-hidden="true" />
               <span className="text-[var(--color-ink-muted)]">{ui.pluginSources}</span>
@@ -243,7 +243,7 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
           aria-label={ui.filterByRole}
         />
         <span className="hidden flex-1 xl:inline" />
-        <label className="flex h-9 min-w-[200px] flex-1 items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] px-3.5 text-sm focus-within:border-[var(--color-accent)] sm:max-w-[260px] sm:flex-initial">
+        <label className="flex h-9 min-w-[200px] flex-1 items-center gap-2 rounded-full border border-[var(--color-control-line)] bg-[var(--color-surface)] px-3.5 text-sm focus-within:border-[var(--color-accent)] sm:max-w-[260px] sm:flex-initial">
           <Search size={14} className="shrink-0 text-[var(--color-ink-muted)]" aria-hidden="true" />
           <input
             value={query}
@@ -456,7 +456,7 @@ function StoreCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 title={ui.openRepository.replace('{repo}', entry.repo)}
-                className="group/repo inline-flex max-w-full items-center gap-1 font-mono text-[11px] text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-accent)] hover:underline"
+                className="alona-link group/repo inline-flex max-w-full items-center gap-1 font-mono text-[11px] text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-accent)] hover:underline"
               >
                 <span className="truncate">{entry.repo}</span>
                 <ExternalLink
@@ -532,7 +532,7 @@ function StoreCard({
           ) : installed ? (
             <button
               type="button"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-success)] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-success)] hover:underline cursor-pointer"
               onClick={() => navigate(`/components/${encodeURIComponent(installed.ID)}`)}
             >
               <CircleCheck size={14} />

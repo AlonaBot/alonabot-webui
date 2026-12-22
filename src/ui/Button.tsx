@@ -15,7 +15,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'border border-transparent bg-[var(--color-accent)] text-white font-semibold shadow-[var(--shadow-glow-accent)] hover:bg-[var(--color-accent-strong)] active:scale-[0.985] dark:text-[#0B1322]',
+    'border border-transparent bg-[var(--color-accent)] text-[var(--color-on-accent)] font-semibold shadow-[var(--shadow-glow-accent)] hover:bg-[var(--color-accent-strong)] active:scale-[0.985]',
   secondary:
     'border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink)] shadow-[0_1px_2px_rgba(31,42,68,0.05)] hover:border-[color-mix(in_srgb,var(--color-accent)_48%,var(--color-line))] hover:bg-[var(--color-surface-2)] active:scale-[0.985]',
   soft:
@@ -23,7 +23,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   ghost:
     'border border-transparent bg-transparent text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)] active:scale-[0.985]',
   danger:
-    'border border-[color-mix(in_srgb,var(--color-danger)_36%,transparent)] bg-[var(--color-danger-soft)] text-[var(--color-danger)] hover:bg-[var(--color-danger)] hover:text-white active:scale-[0.985]',
+    'border border-[color-mix(in_srgb,var(--color-danger)_36%,transparent)] bg-[var(--color-danger-soft)] text-[var(--color-danger)] hover:bg-[var(--color-danger)] hover:text-[var(--color-surface)] active:scale-[0.985]',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -52,7 +52,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-medium transition-all duration-150 ease-[var(--ease-out)] disabled:pointer-events-none disabled:opacity-45',
+        'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-medium transition-all duration-150 ease-[var(--ease-out)] disabled:pointer-events-none disabled:opacity-45 cursor-pointer',
         variantClasses[variant],
         iconOnly ? iconOnlyClasses[size] : sizeClasses[size],
         className,

@@ -52,14 +52,17 @@ export function kvInput(value: string, encoding: string): { text: string } | { v
   return { value_base64: value };
 }
 
-/** hasDatabase 为假时组件还没有数据库文件，读取 KV 失败按空列表显示。 */
-export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDatabase?: boolean }): JSX.Element {
+/** hasDatabase 为假时组件还没有数据库文件，Core 无法读写 KV，因此不提供 KV 入口。 */
+export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boolean }): JSX.Element {
   const ui = useUI();
   const kvSequence = useRef(0);
   const fileSequence = useRef(0);
-  const [view, setView] = useState<'summary' | 'kv' | 'files'>('summary');
+  const [selectedView, setView] = useState<'summary' | 'kv' | 'files'>('summary');
   const [kv, setKV] = useState<Awaited<ReturnType<typeof listPluginKV>> | null>(null);
   const [files, setFiles] = useState<Awaited<ReturnType<typeof listPluginFiles>> | null>(null);
+  // 组件从未运行过时数据目录不存在；目录存在但为空时仍可上传和新建目录。
+  const [filesRoot, setFilesRoot] = useState<'loading' | 'missing' | 'present'>('loading');
+  const view = (selectedView === 'kv' && !hasDatabase) || (selectedView === 'files' && filesRoot === 'missing') ? 'summary' : selectedView;
   const [kvError, setKVError] = useState('');
   const [fileError, setFileError] = useState('');
   const [error, setError] = useState('');
@@ -74,6 +77,7 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
   const [confirm, setConfirm] = useState<{ title: string; text: string; run: () => Promise<void> } | null>(null);
 
   async function loadKV(): Promise<void> {
+    if (!hasDatabase) return;
     const sequence = ++kvSequence.current;
     setKVError('');
     try {
@@ -83,12 +87,8 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
       setPage(current => Math.min(current, Math.max(1, Math.ceil(result.total / 20))));
     } catch (err) {
       if (sequence !== kvSequence.current) return;
-      if (hasDatabase) {
-        setKV(null);
-        setKVError(String(err));
-      } else {
-        setKV({ items: [], total: 0 });
-      }
+      setKV(null);
+      setKVError(String(err));
     }
   }
 
@@ -97,12 +97,18 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
     setFileError('');
     try {
       const result = await listPluginFiles(id, path);
-      if (sequence === fileSequence.current) setFiles(result);
+      if (sequence !== fileSequence.current) return;
+      setFiles(result);
+      setFilesRoot('present');
     } catch (err) {
-      if (sequence === fileSequence.current) {
-        setFiles(null);
-        setFileError(String(err));
+      if (sequence !== fileSequence.current) return;
+      setFiles(null);
+      if (!path && err instanceof AdminAPIError && err.status === 404 && err.code === 'NOT_FOUND') {
+        setFilesRoot('missing');
+        return;
       }
+      setFilesRoot('present');
+      setFileError(String(err));
     }
   }
 
@@ -112,7 +118,7 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
     return () => {
       kvSequence.current++;
     };
-  }, [id, prefix, page]);
+  }, [id, prefix, page, hasDatabase]);
 
   useEffect(() => {
     setFiles(null);
@@ -173,13 +179,13 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
         onValueChange={next => setView(next as typeof view)}
         items={[
           { value: 'summary', label: ui.storage },
-          { value: 'kv', label: 'KV', count: kv?.total },
-          { value: 'files', label: ui.files, count: files?.entries.length },
+          ...(hasDatabase ? [{ value: 'kv', label: 'KV', count: kv?.total }] : []),
+          ...(filesRoot === 'present' ? [{ value: 'files', label: ui.files, count: files?.entries.length }] : []),
         ]}
       />
 
       {error && (
-        <pre className="form-error whitespace-pre-wrap" role="alert">
+        <pre className="alona-form-error whitespace-pre-wrap" role="alert">
           {error}
         </pre>
       )}
@@ -196,16 +202,16 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
                   <div>
                     <h3 className="text-sm font-semibold text-[var(--color-ink)]">KV</h3>
                     <div className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
-                      {kv ? `${kv.total} ${ui.key}` : <Skeleton width={80} height={14} />}
+                      {!hasDatabase ? ui.noKVData : kv ? `${kv.total} ${ui.key}` : <Skeleton width={80} height={14} />}
                     </div>
                   </div>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => setView('kv')}>
+                <Button size="sm" variant="secondary" disabled={!hasDatabase} onClick={() => setView('kv')}>
                   {ui.view}
                 </Button>
               </div>
               {kvError && (
-                <pre role="alert" className="form-error mt-3 mb-0 whitespace-pre-wrap">
+                <pre role="alert" className="alona-form-error mt-3 mb-0 whitespace-pre-wrap">
                   {kvError}
                 </pre>
               )}
@@ -220,16 +226,16 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
                   <div>
                     <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.files}</h3>
                     <div className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
-                      {files ? `${files.entries.length} ${ui.entries}` : <Skeleton width={80} height={14} />}
+                      {filesRoot === 'missing' ? ui.noDataFiles : files ? `${files.entries.length} ${ui.entries}` : <Skeleton width={80} height={14} />}
                     </div>
                   </div>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => setView('files')}>
+                <Button size="sm" variant="secondary" disabled={filesRoot !== 'present'} onClick={() => setView('files')}>
                   {ui.view}
                 </Button>
               </div>
               {fileError && (
-                <pre role="alert" className="form-error mt-3 mb-0 whitespace-pre-wrap">
+                <pre role="alert" className="alona-form-error mt-3 mb-0 whitespace-pre-wrap">
                   {fileError}
                 </pre>
               )}
@@ -309,7 +315,7 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
                     setPrefix(e.target.value);
                     setPage(1);
                   }}
-                  className="h-8 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+                  className="h-8 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
                 />
               </div>
               <div className="flex items-center gap-2">
@@ -329,7 +335,7 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
           </SpotlightCard>
 
           {kvError && (
-            <pre role="alert" className="form-error whitespace-pre-wrap">
+            <pre role="alert" className="alona-form-error whitespace-pre-wrap">
               {kvError}
             </pre>
           )}
@@ -432,7 +438,7 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
                       setFileQuery(e.target.value);
                       setFilePage(1);
                     }}
-                    className="h-8 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+                    className="h-8 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
                   />
                 </div>
               </div>
@@ -444,7 +450,7 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
                 <Button size="sm" variant="secondary" icon={<FolderPlus size={14} />} onClick={() => setDirectory('')}>
                   {ui.newDirectory}
                 </Button>
-                <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--color-accent)] px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[var(--color-accent-strong)] dark:text-[#0B1322]">
+                <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--color-accent)] px-3 text-xs font-semibold text-[var(--color-on-accent)] shadow-xs transition-colors hover:bg-[var(--color-accent-strong)]">
                   <Upload size={14} aria-hidden="true" />
                   <span>{ui.uploadFile}</span>
                   <input
@@ -462,7 +468,7 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
           </SpotlightCard>
 
           {fileError && (
-            <pre role="alert" className="form-error whitespace-pre-wrap">
+            <pre role="alert" className="alona-form-error whitespace-pre-wrap">
               {fileError}
             </pre>
           )}
@@ -486,7 +492,7 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
                           <button
                             type="button"
                             onClick={() => setPath(childPath(entry.name))}
-                            className="inline-flex items-center gap-2 font-medium text-[var(--color-accent)] hover:underline"
+                            className="inline-flex items-center gap-2 font-medium text-[var(--color-accent)] hover:underline cursor-pointer"
                           >
                             <Folder size={14} aria-hidden="true" />
                             <span>{entry.name}</span>
@@ -582,7 +588,7 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
                 value={editing.key}
                 disabled={!editing.new}
                 onChange={e => setEditing({ ...editing, key: e.target.value })}
-                className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] disabled:opacity-60"
+                className="h-9 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] disabled:opacity-60"
               />
             </label>
             <div className="space-y-1.5">
@@ -618,7 +624,7 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
                 rows={4}
                 value={editing.value}
                 onChange={e => setEditing({ ...editing, value: e.target.value })}
-                className="w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 py-2 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                className="w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] px-3 py-2 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
               />
             </label>
           </div>
@@ -640,7 +646,7 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
               value={directory}
               autoFocus
               onChange={e => setDirectory(e.target.value)}
-              className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+              className="h-9 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
             />
           </label>
         </ActionDialog>
@@ -661,7 +667,7 @@ export function StoragePanel({ id, hasDatabase = true }: { id: string; hasDataba
               value={rename.to}
               autoFocus
               onChange={e => setRename({ ...rename, to: e.target.value })}
-              className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+              className="h-9 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
             />
           </label>
         </ActionDialog>

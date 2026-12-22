@@ -1,21 +1,25 @@
 import { useState, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getExecutionSettings, updateExecutionSettings, type ExecutionSettingsPatch } from '../../api/logs';
+import { getExecutionSettings, updateExecutionSettings, type ExecutionSettings, type ExecutionSettingsPatch } from '../../api/logs';
 import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
 import { Skeleton } from '../../ui/EmptyState';
-import { Input } from '../../ui/Input';
+import { NumberInput } from '../../ui/NumberInput';
+import { SpotlightCard } from '../../ui/SpotlightCard';
 import { Switch } from '../../ui/Switch';
 import { toast } from '../../ui/toast';
+import { Row } from './Row';
 
 const queryKey = ['execution-settings'];
 const metadataOnly = { capture_context: false, capture_response: false, capture_tools: false };
 
+/** ExecutionSettingsSection 是执行记录设置卡片：采集开关即时保存，保留天数统一提交。 */
 export function ExecutionSettingsSection(): JSX.Element {
   const ui = useUI();
   const client = useQueryClient();
   const { data, error, refetch } = useQuery({ queryKey, queryFn: getExecutionSettings });
-  const [pending, setPending] = useState(false);
+  // 逐项记录保存状态，切换一项时其他控件保持原样。
+  const [saving, setSaving] = useState<readonly string[]>([]);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const captures = [
     ['capture_context', ui.executionContext, ui.executionContextHint],
@@ -23,23 +27,29 @@ export function ExecutionSettingsSection(): JSX.Element {
     ['capture_tools', ui.executionTools, ui.executionToolsHint],
   ] as const;
   const periods = [
-    ['execution_max_age_days', ui.executionDays],
-    ['body_max_age_days', ui.executionBodyDays],
-    ['preview_max_age_days', ui.executionPreviewDays],
+    ['execution_max_age_days', ui.executionDays, ui.executionUsageHint],
+    ['body_max_age_days', ui.executionBodyDays, undefined],
+    ['preview_max_age_days', ui.executionPreviewDays, undefined],
   ] as const;
 
   async function save(patch: ExecutionSettingsPatch, retention = false): Promise<void> {
-    setPending(true);
+    const keys = Object.keys(patch) as (keyof ExecutionSettings)[];
+    if (keys.some(key => saving.includes(key))) return;
+    setSaving(current => [...current, ...keys]);
     try {
       const saved = await updateExecutionSettings(patch);
       await client.cancelQueries({ queryKey });
-      client.setQueryData(queryKey, saved);
-      if (retention) setDraft({});
-      toast.success(retention ? ui.executionSaved : ui.saveSuccess);
+      // 只合并本次提交的字段，先后返回的响应不会互相覆盖。
+      const applied = Object.fromEntries(keys.map(key => [key, saved[key]]));
+      client.setQueryData<ExecutionSettings>(queryKey, current => current && { ...current, ...applied });
+      if (retention) {
+        setDraft({});
+        toast.success(ui.saveSuccess);
+      }
     } catch (cause) {
       toast.error(cause);
     } finally {
-      setPending(false);
+      setSaving(current => current.filter(key => !keys.includes(key as keyof ExecutionSettings)));
     }
   }
 
@@ -50,91 +60,99 @@ export function ExecutionSettingsSection(): JSX.Element {
     if (days !== data?.[key]) changes[key] = days;
   }
   const values = Object.values(changes);
+  const savingRetention = periods.some(([key]) => saving.includes(key));
   const invalid = values.some(days => !Number.isSafeInteger(days) || days < 1);
 
   return (
-    <section
-      className="space-y-3 border-t border-[var(--color-line)] py-4 text-xs leading-relaxed text-[var(--color-ink-muted)]"
-      aria-label={ui.executionSettings}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.executionSettings}</h3>
-        {data && (
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={pending || captures.every(([key]) => !data[key])}
-            onClick={() => void save(metadataOnly)}
-          >
-            {ui.executionOnly}
-          </Button>
-        )}
-      </div>
+    <SpotlightCard id="execution" className="scroll-mt-20 p-5 sm:p-6">
+      <h2 className="mb-4 text-base font-bold tracking-tight text-[var(--color-ink)]">{ui.executionSettings}</h2>
       {error && (
-        <div role="alert" className="text-[var(--color-danger)]">
+        <div role="alert" className="text-xs text-[var(--color-danger)]">
           {error.message}{' '}
           <Button size="sm" variant="ghost" onClick={() => void refetch()}>
             {ui.retry}
           </Button>
         </div>
       )}
-      {!data && !error && <Skeleton height={120} />}
+      {!data && !error && <Skeleton height={240} />}
       {data && (
-        <>
-          <p>{ui.executionCaptureHint}</p>
-          {captures.map(([key, label, description]) => (
-            <div key={key} className="flex items-center justify-between gap-4">
-              <div>
-                <label htmlFor={key} className="block text-sm font-medium text-[var(--color-ink)]">
-                  {label}
-                </label>
-                {description}
+        <div className="space-y-5">
+          <section aria-labelledby="execution-capture">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <h3 id="execution-capture" className="text-xs font-semibold text-[var(--color-ink-muted)]">
+                  {ui.executionCaptureGroup}
+                </h3>
+                <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-ink-muted)]">{ui.executionCaptureHint}</p>
               </div>
-              <Switch
-                id={key}
-                checked={data[key]}
-                pending={pending}
-                onCheckedChange={checked => void save({ [key]: checked })}
-              />
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={captures.every(([key]) => !data[key])}
+                onClick={() => void save(metadataOnly)}
+              >
+                {ui.executionOnly}
+              </Button>
             </div>
-          ))}
+            <div>
+              {captures.map(([key, label, description]) => (
+                <Row key={key} title={<label htmlFor={key}>{label}</label>} description={description}>
+                  <Switch
+                    id={key}
+                    checked={data[key]}
+                    pending={saving.includes(key)}
+                    onCheckedChange={checked => void save({ [key]: checked })}
+                  />
+                </Row>
+              ))}
+            </div>
+          </section>
+
           <form
-            className="space-y-2 border-t border-[var(--color-line)] pt-3"
+            aria-labelledby="execution-retention"
+            className="border-t border-[var(--color-line)] pt-5"
             onSubmit={event => {
               event.preventDefault();
-              if (!invalid && !pending && values.length) void save(changes, true);
+              if (!invalid && !savingRetention && values.length) void save(changes, true);
             }}
           >
-            <div className="grid gap-3 sm:grid-cols-3">
-              {periods.map(([key, label]) => (
-                <label key={key} className="space-y-1 text-[var(--color-ink)]">
-                  <span>{label}</span>
-                  <Input
-                    type="number"
+            <h3 id="execution-retention" className="text-xs font-semibold text-[var(--color-ink-muted)]">
+              {ui.executionRetentionGroup}
+            </h3>
+            <p className="mt-0.5 mb-3 text-xs leading-relaxed text-[var(--color-ink-muted)]">{ui.executionRetentionHint}</p>
+            <div>
+              {periods.map(([key, label, description]) => (
+                <Row key={key} title={<label htmlFor={key}>{label}</label>} description={description}>
+                  <NumberInput
+                    id={key}
                     required
                     min={1}
                     step={1}
-                    disabled={pending}
+                    className="w-24"
+                    aria-describedby={`${key}-unit`}
+                    disabled={savingRetention}
                     value={draft[key] ?? data[key]}
                     onChange={event => setDraft({ ...draft, [key]: event.target.value })}
                   />
-                </label>
+                  <span id={`${key}-unit`} className="text-sm text-[var(--color-ink-muted)]">
+                    {ui.daysUnit}
+                  </span>
+                </Row>
               ))}
             </div>
-            {invalid && (
-              <p role="alert" className="text-[var(--color-danger)]">
-                {ui.executionInvalidDays}
-              </p>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p>{ui.executionRetentionHint}</p>
-              <Button type="submit" size="sm" disabled={pending || invalid || !values.length}>
+            <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+              {invalid && (
+                <p role="alert" className="text-xs text-[var(--color-danger)]">
+                  {ui.executionInvalidDays}
+                </p>
+              )}
+              <Button type="submit" size="sm" variant="primary" loading={savingRetention} disabled={invalid || !values.length}>
                 {ui.save}
               </Button>
             </div>
           </form>
-        </>
+        </div>
       )}
-    </section>
+    </SpotlightCard>
   );
 }

@@ -617,8 +617,8 @@ export function CoreLifecycleSection({
               <div
                 className={
                   progressPercent !== null
-                    ? 'h-full rounded-full bg-[linear-gradient(90deg,var(--color-accent),var(--color-cyan))] transition-[width] duration-300'
-                    : 'h-full w-2/5 animate-pulse rounded-full bg-[linear-gradient(90deg,var(--color-accent),var(--color-cyan))]'
+                    ? 'h-full rounded-full bg-[var(--color-chart-1)] transition-[width] duration-300'
+                    : 'h-full w-2/5 animate-pulse rounded-full bg-[var(--color-chart-1)]'
                 }
                 style={progressPercent !== null ? { width: `${Math.max(4, progressPercent)}%` } : undefined}
               />

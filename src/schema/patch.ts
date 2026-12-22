@@ -105,6 +105,7 @@ function replacementTemplate(value: Record<string, unknown>, field: Field): Reco
 }
 
 function replacementValue(value: unknown, field: Field): unknown {
+  if (field.secret && isSecretMask(value) && !value.$secret_set) return '';
   if (value === undefined || field.secret) return value;
   switch (field.type) {
     case 'object': return replacementFields(value as Record<string, unknown>, field.children ?? []);

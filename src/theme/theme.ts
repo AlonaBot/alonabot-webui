@@ -20,7 +20,7 @@ function applyTheme(resolved: 'light' | 'dark'): void {
   document.documentElement.dataset.theme = resolved;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute('content', resolved === 'dark' ? '#0D1422' : '#F4F7FB');
+    meta.setAttribute('content', resolved === 'dark' ? '#0F0F10' : '#F6F8FB');
   }
 }
 

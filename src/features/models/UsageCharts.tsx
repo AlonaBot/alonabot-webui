@@ -14,7 +14,7 @@ export function TokenTrend({ points, bucket }: { points: UsageTrendPoint[]; buck
     input: ui.executionInput, output: ui.executionOutput, reasoning: ui.usageReasoning,
     cache_read: ui.usageRead, cache_write: ui.usageWrite,
   };
-  const colors = parts ? [palette.warning, palette.success, palette.indigo] : [palette.accent, palette.indigo];
+  const colors = parts ? palette.series.slice(2) : palette.series.slice(0, 2);
   const fields = parts ? tokenFields.slice(2) : tokenFields.slice(0, 2);
   const option: EChartOption = {
     color: colors,
@@ -84,7 +84,7 @@ export function ModelDistribution({ models, select }: {
     },
     series: [{ type: 'bar', name: ui.usageRequests, data: models.map(row => row.requests), barMaxWidth: 18,
       label: { show: true, position: 'right', color: palette.ink },
-      itemStyle: { color: palette.accent, borderRadius: [0, 5, 5, 0] } }],
+      itemStyle: { color: palette.series[0], borderRadius: [0, 5, 5, 0] } }],
   };
   return (
     <div className="max-h-72 overflow-y-auto">

@@ -1,7 +1,9 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent, type JSX } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type JSX } from 'react';
 import { MessageSquareReply, Plus, RotateCcw, Terminal, X } from 'lucide-react';
 import { getProfilePlatform, putProfilePlatform, type ProfilePlatform } from '../../api/profiles';
+import { useCurrentDraftScope, useDraft } from '../../components/UnsavedChanges';
 import { useUI } from '../../i18n/UI';
+import { equalConfigValue } from '../../schema/patch';
 import { Button } from '../../ui/Button';
 import { Skeleton } from '../../ui/EmptyState';
 import { SpotlightCard } from '../../ui/SpotlightCard';
@@ -11,6 +13,8 @@ import { toast } from '../../ui/toast';
 /** ProfilePlatformSection 负责展示与编辑配置文件的平台命令前缀与消息回复偏好。 */
 export function ProfilePlatformSection({ profileID }: { profileID: string }): JSX.Element {
   const ui = useUI();
+  const drafts = useCurrentDraftScope();
+  const element = useRef<HTMLFormElement>(null);
 
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -26,6 +30,16 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
   const [replyPrefix, setReplyPrefix] = useState<string | null>(null);
   const [forwardThreshold, setForwardThreshold] = useState<number | null>(null);
 
+  const show = (platform: ProfilePlatform): void => {
+    setPrefixError(null);
+    setNewPrefix('');
+    setPrefixes(platform.command_prefixes);
+    setMentionSender(platform.reply.mention_sender);
+    setQuote(platform.reply.quote);
+    setReplyPrefix(platform.reply.prefix);
+    setForwardThreshold(platform.reply.forward_threshold);
+  };
+
   const loadData = async (): Promise<void> => {
     try {
       const current = await getProfilePlatform(profileID);
@@ -37,11 +51,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
       }
       setDefaultPlatform(def);
 
-      setPrefixes(current.command_prefixes);
-      setMentionSender(current.reply.mention_sender);
-      setQuote(current.reply.quote);
-      setReplyPrefix(current.reply.prefix);
-      setForwardThreshold(current.reply.forward_threshold);
+      show(current);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
@@ -84,19 +94,27 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
     setPrefixes(null);
   };
 
-  const handleSubmit = async (e: FormEvent): Promise<void> => {
-    e.preventDefault();
-    if (profileID === 'default' && (!prefixes || prefixes.length === 0)) {
-      setPrefixError(ui.atLeastOnePrefix);
-      return;
-    }
-    if (prefixes !== null && prefixes.length === 0) {
-      setPrefixError(ui.atLeastOnePrefix);
-      return;
-    }
+  // 没按回车的前缀也算未保存修改，保存时一并加入。
+  const typedPrefix = isPrefixOverridden && newPrefix !== '' && !effectivePrefixes.includes(newPrefix);
 
+  const hasChanges =
+    currentPlatform !== null &&
+    (typedPrefix ||
+      !equalConfigValue(prefixes, currentPlatform.command_prefixes) ||
+      mentionSender !== currentPlatform.reply.mention_sender ||
+      quote !== currentPlatform.reply.quote ||
+      replyPrefix !== currentPlatform.reply.prefix ||
+      forwardThreshold !== currentPlatform.reply.forward_threshold);
+
+  const save = async (): Promise<boolean> => {
+    if (!element.current?.reportValidity()) return false;
+    const nextPrefixes = typedPrefix ? [...effectivePrefixes, newPrefix] : prefixes;
+    if (nextPrefixes === null ? profileID === 'default' : nextPrefixes.length === 0) {
+      setPrefixError(ui.atLeastOnePrefix);
+      return false;
+    }
     const payload: ProfilePlatform = {
-      command_prefixes: prefixes,
+      command_prefixes: nextPrefixes,
       reply: {
         mention_sender: mentionSender,
         quote,
@@ -108,14 +126,25 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
     setBusy(true);
     try {
       await putProfilePlatform(profileID, payload);
+      setCurrentPlatform(payload);
+      show(payload);
       toast.success(ui.saveSuccess);
       await loadData();
+      return true;
     } catch (err: unknown) {
       toast.error(err);
+      return false;
     } finally {
       setBusy(false);
     }
   };
+
+  useDraft(hasChanges, {
+    save,
+    discard: () => {
+      if (currentPlatform) show(currentPlatform);
+    },
+  });
 
   if (!currentPlatform || !defaultPlatform) {
     return (
@@ -130,29 +159,6 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
   const defPrefix = defaultPlatform.reply.prefix ?? '';
   const defThreshold = defaultPlatform.reply.forward_threshold ?? 0;
 
-  const prefixesEqual = (left: readonly string[] | null, right: readonly string[] | null): boolean => {
-    if (left === right) return true;
-    if (left === null || right === null || left.length !== right.length) return false;
-    return left.every((value, index) => value === right[index]);
-  };
-
-  const hasChanges =
-    !prefixesEqual(prefixes, currentPlatform.command_prefixes) ||
-    mentionSender !== currentPlatform.reply.mention_sender ||
-    quote !== currentPlatform.reply.quote ||
-    replyPrefix !== currentPlatform.reply.prefix ||
-    forwardThreshold !== currentPlatform.reply.forward_threshold;
-
-  const handleDiscard = (): void => {
-    setPrefixError(null);
-    setNewPrefix('');
-    setPrefixes(currentPlatform.command_prefixes);
-    setMentionSender(currentPlatform.reply.mention_sender);
-    setQuote(currentPlatform.reply.quote);
-    setReplyPrefix(currentPlatform.reply.prefix);
-    setForwardThreshold(currentPlatform.reply.forward_threshold);
-  };
-
   const inheritBadge = (overridden: boolean, onReset: () => void): JSX.Element | null => {
     if (profileID === 'default') return null;
     if (!overridden) {
@@ -166,7 +172,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
       <button
         type="button"
         onClick={onReset}
-        className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--color-accent)_35%,transparent)] bg-[var(--color-accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-accent-strong)] transition-colors hover:brightness-105"
+        className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--color-accent)_35%,transparent)] bg-[var(--color-accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-accent-strong)] transition-colors hover:brightness-105 cursor-pointer disabled:cursor-not-allowed"
       >
         <RotateCcw size={11} aria-hidden="true" />
         {ui.followDefault}
@@ -175,7 +181,13 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
   };
 
   return (
-    <form onSubmit={e => void handleSubmit(e)}>
+    <form
+      ref={element}
+      onSubmit={event => {
+        event.preventDefault();
+        drafts.save();
+      }}
+    >
       <fieldset disabled={busy || loading} className="m-0 space-y-5 border-0 p-0">
         {/* 命令前缀卡片 */}
         <SpotlightCard className="p-5">
@@ -205,7 +217,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
                         type="button"
                         aria-label={`${ui.removeRow} ${prefix || ui.emptyCommandPrefix}`}
                         onClick={() => handleRemovePrefix(prefix)}
-                        className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[var(--color-ink-muted)] transition-colors hover:bg-[color-mix(in_srgb,var(--color-danger)_16%,transparent)] hover:text-[var(--color-danger)]"
+                        className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[var(--color-ink-muted)] transition-colors hover:bg-[color-mix(in_srgb,var(--color-danger)_16%,transparent)] hover:text-[var(--color-danger)] cursor-pointer disabled:cursor-not-allowed"
                       >
                         <X size={11} />
                       </button>
@@ -237,7 +249,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
                         handleAddPrefix();
                       }
                     }}
-                    className="h-9 min-w-[160px] flex-1 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+                    className="h-9 min-w-[160px] flex-1 rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
                   />
                   <Button
                     size="sm"
@@ -254,7 +266,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
           </div>
 
           {prefixError && (
-            <p className="form-error mt-3 mb-0" role="alert">
+            <p className="alona-form-error mt-3 mb-0" role="alert">
               {prefixError}
             </p>
           )}
@@ -309,7 +321,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
                 }
                 value={replyPrefix !== null ? replyPrefix : defPrefix}
                 onChange={e => setReplyPrefix(e.currentTarget.value)}
-                className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] sm:w-[220px]"
+                className="h-9 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] sm:w-[220px]"
               />
             </div>
 
@@ -330,26 +342,11 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
                 onChange={event =>
                   setForwardThreshold(event.target.value === '' ? 0 : Number(event.target.value))
                 }
-                className="tabular-nums h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] sm:w-[140px]"
+                className="tabular-nums h-9 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] sm:w-[140px]"
               />
             </div>
           </div>
         </SpotlightCard>
-
-        {/* 悬浮保存条：仅在存在未保存改动时出现，与其他配置表单保持一致 */}
-        {hasChanges && (
-          <div className="alona-glass-elevated sticky bottom-24 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 shadow-[var(--shadow-popover)] md:bottom-4">
-            <span className="text-xs font-medium text-[var(--color-ink-muted)]">{ui.unsavedChanges}</span>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="secondary" disabled={busy} onClick={handleDiscard}>
-                {ui.discard}
-              </Button>
-              <Button type="submit" size="sm" variant="primary" loading={busy}>
-                {ui.save}
-              </Button>
-            </div>
-          </div>
-        )}
       </fieldset>
     </form>
   );

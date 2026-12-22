@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
-import { AlertTriangle, Check, Loader2 } from 'lucide-react';
+import { flushSync } from 'react-dom';
+import { AlertTriangle } from 'lucide-react';
 import { AdminAPIError } from '../../api/client';
 import {
   applyPluginConfig,
@@ -26,9 +27,12 @@ import {
   type ProfilePlugin,
 } from '../../api/profiles';
 import { ConfigForm, type ConfigFormLayout, type ConfigFormProps } from '../../components/ConfigForm';
+import { useSecretReveal } from '../../components/SecretReveal';
+import { useCurrentDraftScope, useDraft, type FormDraft, type FormDraftOwner } from '../../components/UnsavedChanges';
 import { useUI } from '../../i18n/UI';
 import { pickLocale } from '../../i18n/catalog';
 import { cn } from '../../lib/cn';
+import { equalConfigValue } from '../../schema/patch';
 import { navigate } from '../../shell/router';
 import { useUISettings } from '../../shell/settings';
 import { Button } from '../../ui/Button';
@@ -36,7 +40,6 @@ import { Dialog as SharedDialog } from '../../ui/Dialog';
 import { LoadingRows } from '../../ui/EmptyState';
 import { Select } from '../../ui/Select';
 import { toast } from '../../ui/toast';
-import { ConfigQueue, type ConfigEdit, type ConfigValues } from './configQueue';
 import { invalidatedProfileModelReferences } from '../models/modelSave';
 import {
   applyMergePatch,
@@ -44,6 +47,12 @@ import {
   editableProfilePaths,
   extractProfileOverrides,
 } from './pluginConfig';
+
+class PendingConflict extends Error {
+  constructor(readonly snapshot: PluginConfig) {
+    super('pending configuration changed');
+  }
+}
 
 export function PluginConfigPanel({
   id,
@@ -53,6 +62,7 @@ export function PluginConfigPanel({
   layout?: ConfigFormLayout;
 }): JSX.Element {
   const ui = useUI();
+  const drafts = useCurrentDraftScope();
   const syncURL = layout === 'page';
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [profileID, setProfileID] = useState(() =>
@@ -90,7 +100,7 @@ export function PluginConfigPanel({
               url.searchParams.set('tab', 'config');
               navigate(url.pathname + url.search);
             } else {
-              setProfileID(next);
+              drafts.guard(() => setProfileID(next));
             }
           }}
         />
@@ -100,12 +110,11 @@ export function PluginConfigPanel({
   return (
     <div className={cn(layout === 'page' ? 'flex h-full min-h-0 flex-1 flex-col gap-3' : 'space-y-4')}>
       {error && (
-        <p className="plugins-error-banner shrink-0" role="alert">
+        <p className="alona-plugins-error-banner shrink-0" role="alert">
           {error}
         </p>
       )}
       <ProfileConfigEditor
-        key={`${id}:${profileID}`}
         id={id}
         profileID={profileID}
         layout={layout}
@@ -115,21 +124,31 @@ export function PluginConfigPanel({
   );
 }
 
-export function ProfileConfigEditor({
+/** 编辑器交给表单的属性；草稿由编辑器保存。 */
+export type ConfigEditorForm = ConfigFormProps & { readonly draft: FormDraftOwner };
+
+interface ProfileConfigEditorProps {
+  id: string;
+  profileID: string;
+  layout?: ConfigFormLayout;
+  toolbarLeft?: ReactNode;
+  renderForm?: (form: ConfigEditorForm, pluginConfig: PluginConfig) => JSX.Element;
+  onChanged?: () => void;
+}
+
+/** ProfileConfigEditor 编辑组件在一个 Profile 下的配置；修改留在本地草稿，由所在界面的保存栏提交。 */
+export function ProfileConfigEditor(props: ProfileConfigEditorProps): JSX.Element {
+  return <TargetConfigEditor key={`${props.id}:${props.profileID}`} {...props} />;
+}
+
+function TargetConfigEditor({
   id,
   profileID,
   layout = 'compact',
   toolbarLeft,
   renderForm,
   onChanged,
-}: {
-  id: string;
-  profileID: string;
-  layout?: ConfigFormLayout;
-  toolbarLeft?: ReactNode;
-  renderForm?: (form: ConfigFormProps & { autoApply: ConfigQueue }, pluginConfig: PluginConfig) => JSX.Element;
-  onChanged?: () => void;
-}): JSX.Element {
+}: ProfileConfigEditorProps): JSX.Element {
   const ui = useUI();
   const { locale } = useUISettings();
   const [pluginConfig, setPluginConfig] = useState<PluginConfig | null>(null);
@@ -141,21 +160,21 @@ export function ProfileConfigEditor({
   const [confirmation, setConfirmation] = useState<'prune' | 'discard' | null>(null);
   const [profilePlugin, setProfilePlugin] = useState<ProfilePlugin | null>(null);
   const isDefault = profileID === 'default';
-  const [reauthOpen, setReauthOpen] = useState(false);
-  const [reauthToken, setReauthToken] = useState('');
-  const [reauthError, setReauthError] = useState<string | null>(null);
-  const [revealing, setRevealing] = useState(false);
   const [secretRevision, setSecretRevision] = useState(0);
-  const pendingReveal = useRef<{ paths: string[][]; resolve: (values: string[]) => void; reject: (error: Error) => void } | null>(null);
+  const { reveal, revealMany, dialog: reauthDialog } = useSecretReveal(`${id}/${profileID}`, (path, token) => revealPluginSecret(id, encodeSecretPath(path), token));
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<PluginConfig> => {
     const [value, plugins] = await Promise.all([
       getPluginConfig(id),
       isDefault ? Promise.resolve([]) : getProfilePlugins(profileID),
     ]);
-    setProfilePlugin(plugins.find(plugin => plugin.plugin_id === id) ?? null);
-    setPluginConfig(value);
-    setLatest(null);
+    // 同步重绘，表单随后重置或重试时才以新配置为基线。
+    flushSync(() => {
+      setProfilePlugin(plugins.find(plugin => plugin.plugin_id === id) ?? null);
+      setPluginConfig(value);
+      setLatest(null);
+    });
+    return value;
   }, [id, profileID, isDefault]);
 
   useEffect(() => {
@@ -180,8 +199,6 @@ export function ProfileConfigEditor({
       });
     return () => {
       active = false;
-      pendingReveal.current?.reject(new DOMException('cancelled', 'AbortError'));
-      pendingReveal.current = null;
     };
   }, [id, profileID, isDefault]);
 
@@ -189,13 +206,10 @@ export function ProfileConfigEditor({
     setBusy(true);
     setError(null);
     try {
-      queue.clear();
       await action();
-      setVersion(v => v + 1);
-      setFailed(false);
-      setApplied(false);
-      setOperation(null);
+      settleFailure();
       await load();
+      form.current?.reset();
       toast.success(ui.saveSuccess);
     } catch (err) {
       let message = err instanceof Error ? err.message : String(err);
@@ -211,15 +225,24 @@ export function ProfileConfigEditor({
     }
   };
 
-  const [operation, setOperation] = useState<ConfigOperation | null>(null);
-
+  const drafts = useCurrentDraftScope();
+  const form = useRef<FormDraft | null>(null);
+  const [formDirty, setFormDirty] = useState(false);
   const [applying, setApplying] = useState(false);
-  const [applied, setApplied] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [version, setVersion] = useState(0);
-  const current = useRef<PluginConfig | null>(null);
-  const baseline = useRef<ConfigValues>({});
-  const unresolved = useRef<ConfigOperation | null>(null);
+  const [operation, setOperation] = useState<ConfigOperation | null>(null);
+  /** 结果未知的操作；核对清楚前不再提交新的修改。 */
+  const [unresolved, setUnresolved] = useState<ConfigOperation | null>(null);
+  /** 已写入但未能生效的修改：own 只含本次草稿，放弃时一并撤销；merged 还含更早的待生效配置。 */
+  const [unapplied, setUnapplied] = useState<'own' | 'merged' | null>(null);
+
+  const settleFailure = (): void => {
+    setError(null);
+    setFailed(false);
+    setOperation(null);
+    setUnresolved(null);
+    setUnapplied(null);
+  };
 
   const options = useMemo(
     () => ({
@@ -250,106 +273,137 @@ export function ProfileConfigEditor({
     [pluginConfig?.schema, profilePlugin, isDefault],
   );
 
-  useEffect(() => {
-    current.current = pluginConfig;
-    baseline.current = value;
-  }, [pluginConfig, value]);
+  const describeOperation = (result: ConfigOperation): string =>
+    `(${result.operation_id}): ${result.error_message ?? result.state}`;
 
-  const commit = async (edit: ConfigEdit): Promise<boolean> => {
-    const before = current.current;
-    if (!before) return false;
-    const patch = unresolved.current ? null : edit.patch(baseline.current);
-    if (patch && !Object.keys(patch).length) {
-      setFailed(false);
-      setError(null);
-      return true;
-    }
-    setApplying(true);
-    setFailed(false);
-    setApplied(false);
-    setError(null);
-    setOperation(null);
-    try {
-      let result: ConfigOperation | undefined;
-      if (!patch && unresolved.current) {
-        result = await getConfigOperation(id, unresolved.current.operation_id);
-        unresolved.current = null;
-        if (result.state !== 'applied' || result.error_message) throw new ConfigApplyError(result);
-      } else if (patch && isDefault) {
-        const references = await invalidatedProfileModelReferences(id, before, patch);
-        if (references.length) throw new Error(ui.modelReferencesBlocked.replace('{references}', references.join(', ')));
-        const saved = await patchPluginConfig(id, before.active_generation, patch, before.active_revision);
-        result = saved.operation;
-        if (!result) {
-          const written = await getPluginConfig(id);
-          if (written.pending) result = await applyPluginConfig(id, before);
-        }
-        if (result && (result.state !== 'applied' || result.error_message)) throw new ConfigApplyError(result);
-      } else if (patch && editablePaths) {
+  /** 把一份补丁写入并生效；返回应用结果，Profile 覆盖没有应用操作。 */
+  const submit = async (before: PluginConfig, patch: Record<string, unknown>, onWritten: () => void): Promise<ConfigOperation | undefined> => {
+    if (!isDefault) {
+      if (editablePaths) {
         await patchProfilePlugin(profileID, id, {
-          overrides: extractProfileOverrides(applyMergePatch(baseline.current, patch) as ConfigValues, patch, editablePaths),
+          overrides: extractProfileOverrides(applyMergePatch(value, patch) as Record<string, unknown>, patch, editablePaths),
         });
       }
-      const next = await getPluginConfig(id);
-      const plugin = isDefault ? null : (await getProfilePlugins(profileID)).find(entry => entry.plugin_id === id) ?? null;
-      current.current = next;
-      baseline.current = isDefault ? next.active : applyProfileOverrides(next.active, plugin?.overrides ?? {}, plugin?.invalid.map(entry => entry.path) ?? []);
-      edit.accept(baseline.current);
-      setPluginConfig(next);
-      setProfilePlugin(plugin);
-      setOperation(result ?? null);
-      setApplied(true);
+      return undefined;
+    }
+    // Core 的版本检查只覆盖生效配置，先核对草稿依赖的待生效内容。
+    const current = await getPluginConfig(id);
+    if (!equalConfigValue(current.pending?.config, before.pending?.config)) {
+      throw new PendingConflict(current);
+    }
+    // 上次写入后未能生效时，没有新修改就只重试应用。
+    if (Object.keys(patch).length === 0) return applyPluginConfig(id, before);
+    const references = await invalidatedProfileModelReferences(id, before, patch);
+    if (references.length) throw new Error(ui.modelReferencesBlocked.replace('{references}', references.join(', ')));
+    const saved = await patchPluginConfig(id, before.active_generation, patch, before.active_revision);
+    onWritten();
+    if (saved.operation) return saved.operation;
+    const latest = await getPluginConfig(id);
+    if (!latest.pending) return undefined;
+    if (!equalConfigValue(latest.pending.config, saved.config)) {
+      throw new PendingConflict(latest);
+    }
+    return applyPluginConfig(id, before);
+  };
+
+  const save = async (): Promise<boolean> => {
+    const before = pluginConfig;
+    const patch = unresolved ? {} : form.current?.patch();
+    if (!before || !patch) return false;
+    if (!unresolved && !unapplied && Object.keys(patch).length === 0) {
+      settleFailure();
+      form.current?.reset();
+      return true;
+    }
+    let written = false;
+    setApplying(true);
+    setFailed(false);
+    setError(null);
+    try {
+      let result: ConfigOperation | undefined;
+      try {
+        result = unresolved
+          ? await getConfigOperation(id, unresolved.operation_id)
+          : await submit(before, patch, () => { written = true; });
+      } catch (err) {
+        if (!(err instanceof ConfigApplyError)) throw err;
+        result = err.operation;
+      }
+      if (result && result.state !== 'applied') throw new ConfigApplyError(result);
+      settleFailure();
+      try {
+        await load();
+        form.current?.reset();
+      } catch (readError) {
+        // 配置已经生效，只是读不到新值：收起表单，避免把旧值当作当前配置。
+        setPluginConfig(null);
+        setError(ui.configSavedReadFailed + ' ' + (readError instanceof Error ? readError.message : String(readError)));
+      }
+      if (result?.error_message) toast.error(describeOperation(result), `${id} · ${ui.configAppliedWithError}`);
+      else toast.success(ui.saveSuccess, result?.mode === 'restart' ? ui.configAppliedRestart : ui.configAppliedHot);
       onChanged?.();
       return true;
     } catch (err) {
+      if (err instanceof PendingConflict) {
+        setLatest(err.snapshot);
+        setSecretRevision(previous => previous + 1);
+        setFailed(true);
+        return false;
+      }
+      const result = err instanceof ConfigApplyError ? err.operation : null;
       setFailed(true);
-      if (err instanceof ConfigApplyError) {
-        setOperation(err.operation);
-        if (err.operation.state !== 'failed' && err.operation.state !== 'applied') {
-          unresolved.current = err.operation;
-          queue.checkFirst(edit);
-        }
+      if (result) {
+        setOperation(result);
+        setUnresolved(result.state === 'failed' ? null : result);
       } else {
-        setOperation(unresolved.current);
+        setOperation(unresolved);
         setError(ui.configApplyFailed + ' ' + (err instanceof Error ? err.message : String(err)));
       }
-      if (err instanceof AdminAPIError && err.status === 409 && err.code === 'FAILED_PRECONDITION') {
-        setSecretRevision(previous => previous + 1);
-        try {
+      try {
+        if (err instanceof AdminAPIError && err.status === 409 && err.code === 'FAILED_PRECONDITION') {
+          setSecretRevision(previous => previous + 1);
           setLatest(await getPluginConfig(id));
-        } catch (refreshError) {
-          setError(err.message + '\n' + String(refreshError));
+        } else if (written || result?.state === 'failed') {
+          // 修改已留在待生效配置里：以它为新基线，改回原值时才能覆盖掉失败的内容。
+          const next = await load();
+          setUnapplied(current => (next.pending ? (current ?? (before.pending ? 'merged' : 'own')) : null));
         }
+      } catch (readError) {
+        setError((err instanceof Error ? err.message : String(err)) + '\n' + String(readError));
       }
       return false;
     } finally {
       setApplying(false);
     }
   };
-  const writer = useRef(commit);
-  useEffect(() => { writer.current = commit; });
-  const [queue] = useState(() => new ConfigQueue(edit => writer.current(edit)));
-  useEffect(() => () => queue.clear(), [queue]);
 
-  const revealMany = (paths: string[][]): Promise<string[]> =>
-    new Promise((resolve, reject) => {
-      pendingReveal.current = { paths, resolve, reject };
-      setReauthToken('');
-      setReauthError(null);
-      setReauthOpen(true);
-    });
-
-  const reveal = async (path: string[]): Promise<string> => (await revealMany([path]))[0];
-
-  const closeReauth = (): void => {
-    pendingReveal.current?.reject(new DOMException('cancelled', 'AbortError'));
-    pendingReveal.current = null;
-    setReauthToken('');
-    setReauthError(null);
-    setReauthOpen(false);
+  const discard = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      // 只撤销仍与本次失败快照一致的配置，保留随后写入的修改。
+      if (unapplied === 'own' && !unresolved) {
+        const current = await getPluginConfig(id);
+        if (current.pending && !equalConfigValue(current.pending, pluginConfig?.pending)) {
+          setLatest(current);
+          throw new Error(ui.configConflict);
+        }
+        if (current.pending) await discardPluginConfig(id);
+      }
+      if (failed) await load();
+      settleFailure();
+      form.current?.reset();
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const form: (ConfigFormProps & { autoApply: ConfigQueue }) | null = pluginConfig
+  useDraft(formDirty || unresolved !== null || unapplied !== null, { save, discard });
+
+  const draftOwner = useMemo<FormDraftOwner>(
+    () => ({ form, onDirtyChange: setFormDirty, save: drafts.save }),
+    [drafts.save],
+  );
+  const formProps: ConfigEditorForm | null = pluginConfig
     ? {
         schema: pluginConfig.schema,
         value,
@@ -361,39 +415,19 @@ export function ProfileConfigEditor({
         onReveal: isDefault ? reveal : undefined,
         onRevealMany: isDefault ? revealMany : undefined,
         secretRevision,
-        autoApply: queue,
+        draft: draftOwner,
         layout,
         searchable: true,
         profileOverrideMode: !isDefault,
-        onSubmit: () => queue.flush(),
       }
     : null;
 
-  const inlineStatus = (applying || applied) && !failed ? (
-    <span
-      role="status"
-      className={
-        applying
-          ? 'inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--color-ink-muted)]'
-          : 'inline-flex items-center gap-1.5 rounded-full bg-[var(--color-success-soft)] px-2.5 py-1 text-xs font-medium text-[var(--color-success)]'
-      }
-    >
-      {applying ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <Check size={12} aria-hidden="true" />}
-      <span>{applying ? ui.configApplying : operation?.mode === 'restart' ? ui.configAppliedRestart : ui.configAppliedHot}</span>
-    </span>
-  ) : null;
-
   return (
     <div className={cn(layout === 'page' ? 'flex h-full min-h-0 flex-1 flex-col gap-3.5' : 'space-y-4')}>
-      {(toolbarLeft || inlineStatus) && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)]/80 pb-3.5">
-          <div>{toolbarLeft}</div>
-          <div className="flex items-center gap-2">{inlineStatus}</div>
-        </div>
-      )}
+      {toolbarLeft && <div className="shrink-0 border-b border-[var(--color-line)]/80 pb-3.5">{toolbarLeft}</div>}
 
-      {error && (
-        <p className="plugins-error-banner shrink-0" role="alert">
+      {error && !failed && (
+        <p className="alona-plugins-error-banner shrink-0" role="alert">
           {error}
         </p>
       )}
@@ -409,13 +443,14 @@ export function ProfileConfigEditor({
               <Button
                 size="sm"
                 variant="soft"
+                disabled={applying || busy}
                 onClick={() => {
-                  queue.clear();
-                  setVersion(v => v + 1);
-                  setFailed(false);
-                  setError(null);
-                  setPluginConfig(latest);
-                  setLatest(null);
+                  settleFailure();
+                  flushSync(() => {
+                    setPluginConfig(latest);
+                    setLatest(null);
+                  });
+                  form.current?.reset();
                 }}
               >
                 {ui.useLatestConfig}
@@ -448,39 +483,40 @@ export function ProfileConfigEditor({
                 size="sm"
                 variant="soft"
                 disabled={busy || applying}
-                onClick={() => void mutate(() => pruneProfilePlugin(profileID, id))}
+                onClick={() => drafts.guard(() => void mutate(() => pruneProfilePlugin(profileID, id)))}
               >
                 {ui.pruneOverrides}
               </Button>
             </div>
           )}
 
-          {failed && (
+          {failed && (operation || error) && (
             <div
               role="alert"
               className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color-mix(in_srgb,var(--color-danger)_38%,transparent)] bg-[color-mix(in_srgb,var(--color-danger)_8%,var(--color-surface))] px-3.5 py-2.5 text-xs text-[var(--color-danger)]"
             >
-              <span>
-                {operation
-                  ? `${operation.state === 'unknown' ? ui.configApplyUnknown : operation.state === 'applied' ? ui.configAppliedWithError : ui.configApplyFailed} (${operation.operation_id}): ${operation.error_message ?? operation.state}`
-                  : ui.configApplyFailed}
+              <span className="min-w-0 whitespace-pre-wrap break-words">
+                {[
+                  operation && `${unresolved ? ui.configApplyUnknown : ui.configApplyFailed} ${describeOperation(operation)}`,
+                  error,
+                ].filter(Boolean).join('\n')}
               </span>
               {!latest && (
-                <Button size="sm" variant="secondary" onClick={() => queue.retry()}>
-                  {operation && operation.state !== 'failed' && operation.state !== 'applied' ? ui.configCheckStatus : ui.retry}
+                <Button size="sm" variant="secondary" loading={applying} onClick={drafts.save}>
+                  {unresolved ? ui.configCheckStatus : ui.retry}
                 </Button>
               )}
             </div>
           )}
 
-          {isDefault && pluginConfig.pending && (
+          {isDefault && pluginConfig.pending && !unapplied && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--color-accent)_35%,transparent)] bg-[var(--color-accent-soft)] px-4 py-3 text-xs text-[var(--color-accent-strong)]">
               <div className="flex flex-wrap items-center gap-2">
                 <strong className="font-semibold">{ui.pendingConfig}</strong>
                 <span>{ui.configApplyPending}</span>
               </div>
               <div className="flex items-center gap-2">
-                <Button size="sm" variant="secondary" disabled={busy || applying} onClick={() => setConfirmation('discard')}>
+                <Button size="sm" variant="secondary" disabled={busy || applying} onClick={() => drafts.guard(() => setConfirmation('discard'))}>
                   {ui.discardPending}
                 </Button>
               </div>
@@ -502,7 +538,7 @@ export function ProfileConfigEditor({
                   ))}
                 </ul>
               </div>
-              <Button size="sm" variant="danger" disabled={busy || applying} onClick={() => setConfirmation('prune')}>
+              <Button size="sm" variant="danger" disabled={busy || applying} onClick={() => drafts.guard(() => setConfirmation('prune'))}>
                 {ui.pruneConfig}
               </Button>
             </div>
@@ -527,11 +563,10 @@ export function ProfileConfigEditor({
           )}
 
           <fieldset
-            key={version}
-            disabled={busy}
+            disabled={busy || applying || unresolved !== null}
             className={cn('m-0 border-0 p-0', layout === 'page' && 'flex min-h-0 flex-1 flex-col')}
           >
-            {form && (renderForm ? renderForm(form, pluginConfig) : <ConfigForm {...form} />)}
+            {formProps && (renderForm ? renderForm(formProps, pluginConfig) : <ConfigForm {...formProps} />)}
           </fieldset>
         </>
       )}
@@ -553,7 +588,12 @@ export function ProfileConfigEditor({
                 const action = confirmation;
                 setConfirmation(null);
                 if (action) {
-                  void mutate(() => (action === 'prune' ? prunePluginConfig(id) : discardPluginConfig(id)));
+                  void mutate(async () => {
+                    if (action === 'prune') return prunePluginConfig(id);
+                    const current = await getPluginConfig(id);
+                    if (!equalConfigValue(current.pending, pluginConfig?.pending)) throw new Error(ui.staleGenerationConflict);
+                    return discardPluginConfig(id);
+                  });
                 }
               }}
             >
@@ -573,71 +613,7 @@ export function ProfileConfigEditor({
         )}
       </SharedDialog>
 
-      <SharedDialog
-        open={reauthOpen}
-        onOpenChange={open => {
-          if (!open) closeReauth();
-        }}
-        size="sm"
-        title={ui.reauthTitle}
-        description={ui.reauthPrompt}
-        footer={
-          <>
-            <Button onClick={closeReauth} disabled={revealing}>
-              {ui.cancel}
-            </Button>
-            <Button type="submit" form="reauth-secret-form" variant="primary" loading={revealing} disabled={!reauthToken}>
-              {ui.confirm}
-            </Button>
-          </>
-        }
-      >
-        <form
-          id="reauth-secret-form"
-          className="space-y-3"
-          onSubmit={async event => {
-            event.preventDefault();
-            const request = pendingReveal.current;
-            if (!request) return;
-            setRevealing(true);
-            setReauthError(null);
-            try {
-              const values: string[] = [];
-              for (const path of request.paths) {
-                if (pendingReveal.current !== request) return;
-                values.push((await revealPluginSecret(id, encodeSecretPath(path), reauthToken)).value);
-              }
-              if (pendingReveal.current === request) {
-                request.resolve(values);
-                pendingReveal.current = null;
-                setReauthToken('');
-                setReauthOpen(false);
-              }
-            } catch (err) {
-              if (pendingReveal.current === request) {
-                setReauthError(err instanceof Error ? err.message : String(err));
-              }
-            } finally {
-              setRevealing(false);
-            }
-          }}
-        >
-          {reauthError && (
-            <p className="form-error mb-0" role="alert">
-              {reauthError}
-            </p>
-          )}
-          <input
-            type="password"
-            aria-label={ui.tokenPlaceholder}
-            placeholder={ui.tokenPlaceholder}
-            autoComplete="off"
-            value={reauthToken}
-            onChange={event => setReauthToken(event.target.value)}
-            className="h-10 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-input-bg)] px-3.5 text-sm text-[var(--color-ink)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] outline-none transition-colors hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))] focus:border-[var(--color-accent)]"
-          />
-        </form>
-      </SharedDialog>
+      {reauthDialog}
     </div>
   );
 }
