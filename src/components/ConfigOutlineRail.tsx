@@ -25,7 +25,7 @@ export interface ConfigFilterBarProps {
 
 /**
  * ConfigFilterBar 提供紧凑的关键词筛选与「全部 / 已修改」切换，
- * 用于快捷配置抽屉（QuickInspector）与窄屏配置页顶部。
+ * 用于快捷配置弹窗（QuickInspector）与窄屏配置页顶部。
  */
 export function ConfigFilterBar({
   searchQuery,
@@ -53,14 +53,14 @@ export function ConfigFilterBar({
           placeholder={ui.filterConfigFields}
           aria-label={ui.filterConfigFields}
           onChange={event => onSearchChange(event.currentTarget.value)}
-          className="h-8.5 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-input-bg)] pr-7 pl-8 text-xs text-[var(--color-ink)] shadow-[0_1px_2px_rgba(31,42,68,0.04)] placeholder:text-[var(--color-ink-muted)] outline-none transition-colors hover:border-[color-mix(in_srgb,var(--color-ink-muted)_42%,var(--color-line))] focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+          className="h-8.5 w-full rounded-lg border border-[var(--color-control-line)] bg-[var(--color-input-bg)] pr-7 pl-8 text-xs text-[var(--color-ink)] shadow-[0_1px_2px_rgba(31,42,68,0.04)] placeholder:text-[var(--color-ink-muted)] outline-none transition-colors hover:border-[color-mix(in_srgb,var(--color-ink-muted)_42%,var(--color-control-line))] focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
         />
         {searchQuery && (
           <button
             type="button"
             aria-label={ui.clearFilter}
             onClick={() => onSearchChange('')}
-            className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+            className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] cursor-pointer"
           >
             <X size={12} />
           </button>
@@ -77,7 +77,7 @@ export function ConfigFilterBar({
           aria-pressed={filterMode === 'all'}
           onClick={() => onFilterModeChange('all')}
           className={cn(
-            'tabular-nums inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs font-medium transition-colors',
+            'tabular-nums inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed',
             filterMode === 'all'
               ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-xs'
               : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]',
@@ -91,7 +91,7 @@ export function ConfigFilterBar({
           aria-pressed={filterMode === 'modified'}
           onClick={() => onFilterModeChange('modified')}
           className={cn(
-            'tabular-nums inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs font-medium transition-colors',
+            'tabular-nums inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed',
             filterMode === 'modified'
               ? 'bg-[var(--color-surface)] text-[var(--color-accent-strong)] shadow-xs'
               : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]',
@@ -146,14 +146,14 @@ export function ConfigOutlineRail({
           placeholder={ui.filterConfigFields}
           aria-label={ui.filterConfigFields}
           onChange={event => onSearchChange(event.currentTarget.value)}
-          className="h-8.5 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-input-bg)] pr-7 pl-8 text-xs text-[var(--color-ink)] shadow-[0_1px_2px_rgba(31,42,68,0.04)] placeholder:text-[var(--color-ink-muted)] outline-none transition-colors hover:border-[color-mix(in_srgb,var(--color-ink-muted)_42%,var(--color-line))] focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+          className="h-8.5 w-full rounded-lg border border-[var(--color-control-line)] bg-[var(--color-input-bg)] pr-7 pl-8 text-xs text-[var(--color-ink)] shadow-[0_1px_2px_rgba(31,42,68,0.04)] placeholder:text-[var(--color-ink-muted)] outline-none transition-colors hover:border-[color-mix(in_srgb,var(--color-ink-muted)_42%,var(--color-control-line))] focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
         />
         {searchQuery && (
           <button
             type="button"
             aria-label={ui.clearFilter}
             onClick={() => onSearchChange('')}
-            className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+            className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] cursor-pointer"
           >
             <X size={12} />
           </button>
@@ -170,7 +170,7 @@ export function ConfigOutlineRail({
           aria-pressed={filterMode === 'all'}
           onClick={() => onFilterModeChange('all')}
           className={cn(
-            'tabular-nums inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium transition-colors',
+            'tabular-nums inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed',
             filterMode === 'all'
               ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-xs'
               : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]',
@@ -184,7 +184,7 @@ export function ConfigOutlineRail({
           aria-pressed={filterMode === 'modified'}
           onClick={() => onFilterModeChange('modified')}
           className={cn(
-            'tabular-nums inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium transition-colors',
+            'tabular-nums inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed',
             filterMode === 'modified'
               ? 'bg-[var(--color-surface)] text-[var(--color-accent-strong)] shadow-xs'
               : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]',
@@ -209,7 +209,7 @@ export function ConfigOutlineRail({
                 aria-current={active ? 'location' : undefined}
                 onClick={() => onJump(entry.key)}
                 className={cn(
-                  'group relative flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
+                  'group relative flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer disabled:cursor-not-allowed',
                   active
                     ? 'bg-[var(--color-accent-soft)]/80 font-semibold text-[var(--color-accent-strong)]'
                     : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-2)]/75 hover:text-[var(--color-ink)]',
@@ -218,14 +218,14 @@ export function ConfigOutlineRail({
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-1.5 bottom-1.5 left-0 w-[2.5px] rounded-r-full bg-[var(--color-accent)]"
+                    className="absolute top-1.5 bottom-1.5 left-0 w-[2.5px] rounded-r-full bg-[var(--color-accent-bright)]"
                   />
                 )}
                 <span className="min-w-0 flex-1 truncate">{entry.label}</span>
                 {entry.modified && (
                   <span
                     aria-hidden="true"
-                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-accent)]"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-accent-bright)]"
                   />
                 )}
                 {entry.count !== undefined && (

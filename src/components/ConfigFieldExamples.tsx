@@ -25,8 +25,8 @@ function ExampleImage({ src, image, alt }: { src?: string; image: string; alt?: 
 
   if (!src) {
     return (
-      <span className="example-image-fallback">
-        <ImageOff size={13} aria-hidden="true" />
+      <span className="alona-example-image-fallback">
+        <ImageOff size={13} className="alona-example-image-fallback-icon" aria-hidden="true" />
         <span>{alt ?? image}</span>
       </span>
     );
@@ -34,8 +34,8 @@ function ExampleImage({ src, image, alt }: { src?: string; image: string; alt?: 
 
   if (failed) {
     return (
-      <span className="example-image-fallback" role="status">
-        <ImageOff size={13} aria-hidden="true" />
+      <span className="alona-example-image-fallback" role="status">
+        <ImageOff size={13} className="alona-example-image-fallback-icon" aria-hidden="true" />
         <span>
           {ui.imageLoadFailed}: {alt ?? image}
         </span>
@@ -51,12 +51,12 @@ function ExampleImage({ src, image, alt }: { src?: string; image: string; alt?: 
       <button
         ref={triggerRef}
         type="button"
-        className="example-image-trigger"
+        className="alona-example-image-trigger"
         aria-label={label}
         onClick={() => setLightboxOpen(true)}
       >
-        <img src={src} alt={alt ?? ''} className="example-image" onError={() => setFailed(true)} />
-        <span className="example-image-zoom-hint" aria-hidden="true">
+        <img src={src} alt={alt ?? ''} className="alona-example-image" onError={() => setFailed(true)} />
+        <span className="alona-example-image-zoom-hint" aria-hidden="true">
           <Maximize2 size={13} />
         </span>
       </button>
@@ -67,7 +67,7 @@ function ExampleImage({ src, image, alt }: { src?: string; image: string; alt?: 
         size="xl"
         returnFocusRef={triggerRef}
       >
-        <img src={src} alt={alt ?? ''} className="example-lightbox-image" />
+        <img src={src} alt={alt ?? ''} className="alona-example-lightbox-image" />
       </Dialog>
     </>
   );
@@ -84,17 +84,17 @@ function ExampleReplyContent({
   formatText: (template: string) => string;
 }): JSX.Element | null {
   if (typeof reply === 'string') {
-    return <div className="example-text">{formatText(reply)}</div>;
+    return <div className="alona-example-text">{formatText(reply)}</div>;
   }
   if (!Array.isArray(reply)) {
     return null;
   }
   return (
-    <div className="example-segments">
+    <div className="alona-example-segments">
       {reply.map((seg, segIdx) => {
         if ('text' in seg) {
           return (
-            <div key={segIdx} className="example-text">
+            <div key={segIdx} className="alona-example-text">
               {formatText(seg.text)}
             </div>
           );
@@ -128,21 +128,21 @@ export function ConfigFieldExamples({
   const hasChatTurn = rendered.some(entry => entry.input.length > 0);
 
   return (
-    <div className="field-examples w-full" aria-label={ui.examples}>
-      <div className="field-examples-header">
-        {hasChatTurn ? <MessageSquare size={12} aria-hidden="true" /> : <Eye size={12} aria-hidden="true" />}
+    <div className="alona-field-examples w-full" aria-label={ui.examples}>
+      <div className="alona-field-examples-header">
+        {hasChatTurn ? <MessageSquare size={12} className="alona-field-examples-icon" aria-hidden="true" /> : <Eye size={12} className="alona-field-examples-icon" aria-hidden="true" />}
         <span>{ui.examples}</span>
       </div>
-      <div className="field-examples-list">
+      <div className="alona-field-examples-list">
         {rendered.map(({ example, input }, index) => (
-          <div key={index} className="field-example-item">
+          <div key={index} className="alona-field-example-item">
             {input.length > 0 ? (
-              <div className="example-chat-turn">
-                <div className="example-input-row">
-                  <code className="example-input-bubble">{`${commandPrefix ?? ''}${input}`}</code>
+              <div className="alona-example-chat-turn">
+                <div className="alona-example-input-row">
+                  <code className="alona-example-input-bubble">{`${commandPrefix ?? ''}${input}`}</code>
                 </div>
-                <div className="example-reply-row">
-                  <div className="example-reply-bubble">
+                <div className="alona-example-reply-row">
+                  <div className="alona-example-reply-bubble">
                     <ExampleReplyContent
                       reply={example.reply}
                       exampleImageURL={exampleImageURL}
@@ -152,7 +152,7 @@ export function ConfigFieldExamples({
                 </div>
               </div>
             ) : (
-              <div className="example-showcase">
+              <div className="alona-example-showcase">
                 <ExampleReplyContent
                   reply={example.reply}
                   exampleImageURL={exampleImageURL}

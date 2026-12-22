@@ -50,28 +50,28 @@ export function getCategoryLabel(category: string | null | undefined, ui: UIMess
 
 /** 返回步骤类别对应的 CSS 语义类名。 */
 export function getCategoryClass(category: string | null | undefined, isError = false): string {
-  if (isError && category === 'tool') return 'trace-cat-tool-err';
+  if (isError && category === 'tool') return 'alona-trace-cat-tool-err';
   switch (category) {
     case 'agent':
-      return 'trace-cat-agent';
+      return 'alona-trace-cat-agent';
     case 'event':
-      return 'trace-cat-event';
+      return 'alona-trace-cat-event';
     case 'command':
-      return 'trace-cat-command';
+      return 'alona-trace-cat-command';
     case 'hook':
-      return 'trace-cat-hook';
+      return 'alona-trace-cat-hook';
     case 'service':
-      return 'trace-cat-service';
+      return 'alona-trace-cat-service';
     case 'tool':
-      return 'trace-cat-tool';
+      return 'alona-trace-cat-tool';
     case 'send':
-      return 'trace-cat-send';
+      return 'alona-trace-cat-send';
     case 'wait':
-      return 'trace-cat-wait';
+      return 'alona-trace-cat-wait';
     case 'continuation':
-      return 'trace-cat-continuation';
+      return 'alona-trace-cat-continuation';
     default:
-      return 'trace-cat-default';
+      return 'alona-trace-cat-default';
   }
 }
 
@@ -111,27 +111,27 @@ export function TraceStatusIcon(props: {
 }): JSX.Element {
   const { status, hasErrors, hasWarnings, size = 15 } = props;
   if (status === 'running') {
-    return <Loader2 size={size} className="trace-status-icon is-running animate-spin" aria-hidden="true" />;
+    return <Loader2 size={size} className="alona-trace-status-icon alona-is-running animate-spin" aria-hidden="true" />;
   }
   if (status === 'failed') {
-    return <XCircle size={size} className="trace-status-icon is-failed" aria-hidden="true" />;
+    return <XCircle size={size} className="alona-trace-status-icon alona-is-failed" aria-hidden="true" />;
   }
   if (status === 'denied') {
-    return <ShieldBan size={size} className="trace-status-icon is-denied" aria-hidden="true" />;
+    return <ShieldBan size={size} className="alona-trace-status-icon alona-is-denied" aria-hidden="true" />;
   }
   if (status === 'canceled') {
-    return <Ban size={size} className="trace-status-icon is-canceled" aria-hidden="true" />;
+    return <Ban size={size} className="alona-trace-status-icon alona-is-canceled" aria-hidden="true" />;
   }
   if (status === 'interrupted') {
-    return <Unplug size={size} className="trace-status-icon is-interrupted" aria-hidden="true" />;
+    return <Unplug size={size} className="alona-trace-status-icon alona-is-interrupted" aria-hidden="true" />;
   }
   if (hasErrors || hasWarnings) {
-    return <AlertTriangle size={size} className="trace-status-icon is-warning" aria-hidden="true" />;
+    return <AlertTriangle size={size} className="alona-trace-status-icon alona-is-warning" aria-hidden="true" />;
   }
   if (status === 'succeeded') {
-    return <CheckCircle2 size={size} className="trace-status-icon is-succeeded" aria-hidden="true" />;
+    return <CheckCircle2 size={size} className="alona-trace-status-icon alona-is-succeeded" aria-hidden="true" />;
   }
-  return <History size={size} className="trace-status-icon is-muted" aria-hidden="true" />;
+  return <History size={size} className="alona-trace-status-icon alona-is-muted" aria-hidden="true" />;
 }
 
 /** 返回状态的本地化标签。 */
@@ -162,27 +162,27 @@ export function getStatusLabel(
 
 /** 返回瀑布条对应的语义色类名。 */
 export function getWaterfallBarClass(category: string, status: string): string {
-  if (status === 'failed') return 'trace-bar-failed';
-  if (status === 'denied' || status === 'interrupted') return 'trace-bar-warning';
-  if (status === 'canceled') return 'trace-bar-canceled';
+  if (status === 'failed') return 'alona-trace-bar-failed';
+  if (status === 'denied' || status === 'interrupted') return 'alona-trace-bar-warning';
+  if (status === 'canceled') return 'alona-trace-bar-canceled';
   switch (category) {
     case 'event':
-      return 'trace-bar-event';
+      return 'alona-trace-bar-event';
     case 'command':
-      return 'trace-bar-command';
+      return 'alona-trace-bar-command';
     case 'hook':
-      return 'trace-bar-hook';
+      return 'alona-trace-bar-hook';
     case 'service':
-      return 'trace-bar-service';
+      return 'alona-trace-bar-service';
     case 'tool':
-      return 'trace-bar-tool';
+      return 'alona-trace-bar-tool';
     case 'send':
-      return 'trace-bar-send';
+      return 'alona-trace-bar-send';
     case 'wait':
-      return 'trace-bar-wait';
+      return 'alona-trace-bar-wait';
     case 'continuation':
-      return 'trace-bar-continuation';
+      return 'alona-trace-bar-continuation';
     default:
-      return 'trace-bar-default';
+      return 'alona-trace-bar-default';
   }
 }

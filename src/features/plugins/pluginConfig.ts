@@ -1,4 +1,23 @@
+import { AdminAPIError } from '../../api/client';
+import { getPluginConfig } from '../../api/config';
 import { fieldsFromSchema, type Field } from '../../schema/model';
+import { equalConfigValue } from '../../schema/patch';
+
+/** 读取原始 schema 而不解析：格式有误的 schema 仍算有配置，由配置表单显示错误。 */
+function hasVisibleField(schema: unknown): boolean {
+  if (schema === null || typeof schema !== 'object') return false;
+  return Object.values(schema).some(field => !field?.invisible && (field?.type !== 'object' || hasVisibleField(field.items)));
+}
+
+/** hasVisibleConfig 判断组件是否有可显示的配置项；没有配置接口的 WebUI 组件返回 false。 */
+export async function hasVisibleConfig(id: string): Promise<boolean> {
+  try {
+    return hasVisibleField((await getPluginConfig(id)).schema);
+  } catch (error) {
+    if (error instanceof AdminAPIError && error.status === 400 && error.message === 'webui has no config') return false;
+    throw error;
+  }
+}
 
 /** fieldDottedPath 从 schemaPath 中去除 items 与 templates 结构层，生成点分字段路径。 */
 export function fieldDottedPath(schemaPath: string[]): string {
@@ -82,6 +101,19 @@ export function applyProfileOverrides(
     if (val !== null) setValueByDottedPath(cloned, path, structuredClone(val));
   }
   return cloned;
+}
+
+/** changedFields 从顶层字段的编辑中去掉已改回当前值的字段；null 表示恢复跟随默认。 */
+export function changedFields(
+  edits: Record<string, unknown>,
+  current: Record<string, unknown>,
+  overrides: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(edits).filter(([key, value]) =>
+      value === null ? Object.hasOwn(overrides, key) : !equalConfigValue(value, current[key]),
+    ),
+  );
 }
 
 /** 判断补丁是否影响指定的点分路径。 */

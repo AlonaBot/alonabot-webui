@@ -69,18 +69,18 @@ export function formatLogTimeMobile(timeStr: string): string {
 export function formatLogLevel(level: string): { display: string; key: LogLevelKey; colorClass: string } {
   const upper = (level || '').toUpperCase();
   if (upper === 'CRITICAL') {
-    return { display: 'CRITICAL', key: 'critical', colorClass: 'level-critical' };
+    return { display: 'CRITICAL', key: 'critical', colorClass: 'alona-level-critical' };
   }
   if (upper === 'ERROR' || upper === 'ERRO') {
-    return { display: 'ERROR', key: 'error', colorClass: 'level-error' };
+    return { display: 'ERROR', key: 'error', colorClass: 'alona-level-error' };
   }
   if (upper === 'WARN' || upper === 'WARNING') {
-    return { display: 'WARNING', key: 'warning', colorClass: 'level-warning' };
+    return { display: 'WARNING', key: 'warning', colorClass: 'alona-level-warning' };
   }
   if (upper === 'DEBUG' || upper === 'DBUG') {
-    return { display: 'DEBUG', key: 'debug', colorClass: 'level-debug' };
+    return { display: 'DEBUG', key: 'debug', colorClass: 'alona-level-debug' };
   }
-  return { display: 'INFO', key: 'info', colorClass: 'level-info' };
+  return { display: 'INFO', key: 'info', colorClass: 'alona-level-info' };
 }
 
 /**

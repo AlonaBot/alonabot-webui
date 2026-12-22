@@ -4,6 +4,7 @@ import {
   Calendar,
   ChevronRight,
   Database,
+  ExternalLink,
   FileText,
   History,
   MoreHorizontal,
@@ -16,11 +17,13 @@ import {
   Send,
   ShieldAlert,
   Sliders,
+  Terminal,
   Trash2,
+  Wrench,
   X,
 } from 'lucide-react';
-import { AdminAPIError, isConfirmationError } from '../../api/client';
-import { getPluginConfig, listCoreOptions, resolveCoreOptions, type ConfigOption } from '../../api/config';
+import { isConfirmationError } from '../../api/client';
+import { listCoreOptions, resolveCoreOptions, type ConfigOption } from '../../api/config';
 import { listInstances, type AdapterInstance } from '../../api/instances';
 import { getLogLevels, setPackageLogLevel, type LogLevels, type SourceLogLevel } from '../../api/logs';
 import {
@@ -38,7 +41,14 @@ import {
   type PluginRuntime,
   type SleepPolicy,
 } from '../../api/packages';
-import { getAllowedInstances, setAllowedInstances, type AllowedInstances } from '../../api/policies';
+import {
+  getAllowedInstances,
+  getPluginPolicies,
+  setAllowedInstances,
+  type AllowedInstances,
+  type PluginPolicies,
+} from '../../api/policies';
+import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraftScope } from '../../components/UnsavedChanges';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
 import { PluginPageFrame } from '../../components/PluginPageFrame';
 import { UninstallDialog } from './PluginDialogs';
@@ -46,6 +56,7 @@ import { usePackageActions } from './usePackageActions';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
 import { usePackages } from '../../queries/packages';
+import { useToolPolicies } from '../../queries/toolPolicies';
 import { Link, navigate, useQueryParam } from '../../shell/router';
 import { SearchContext } from '../../shell/search';
 import { useUISettings } from '../../shell/settings';
@@ -61,19 +72,40 @@ import { SpotlightCard } from '../../ui/SpotlightCard';
 import { TabBar, type TabItem } from '../../ui/Tabs';
 import { toast } from '../../ui/toast';
 import { ConversationsPanel } from '../conversations/ConversationsPanel';
+import { CommandPolicyCard } from '../permissions/CommandPolicyCard';
+import { ToolPolicyCard } from '../permissions/ToolPolicyCard';
+import { usePolicyWrites } from '../permissions/usePolicyWrites';
+import { describeToolPolicy } from '../profiles/profileTools';
 import { DatabasePanel } from './DatabasePanel';
+import { hasVisibleConfig } from './pluginConfig';
 import { PluginConfigPanel } from './PluginConfigPanel';
+import { SourceLink } from './SourceLink';
 import { PluginJobsPanel } from './PluginJobsPanel';
 import { PluginSleepPanel } from './PluginSleepPanel';
 import { StoragePanel } from './StoragePanel';
 
-/** PluginDetailPage 展示组件详情、配置、数据管理、保留代次、回退与高级运行策略。 */
-export function PluginDetailPage(props: { id: string; generations?: readonly Generation[] }): JSX.Element {
+interface PluginDetailPageProps {
+  readonly id: string;
+  readonly generations?: readonly Generation[];
+}
+
+/** PluginDetailPage 展示组件详情、配置、命令与工具策略、数据管理、保留代次、回退与高级运行策略。 */
+export function PluginDetailPage(props: PluginDetailPageProps): JSX.Element {
+  const drafts = useDraftScope();
+  return (
+    <DraftScopeProvider scope={drafts}>
+      <PluginDetail {...props} />
+    </DraftScopeProvider>
+  );
+}
+
+function PluginDetail(props: PluginDetailPageProps): JSX.Element {
   const { id, generations } = props;
   const ui = useUI();
   const actions = usePackageActions();
   const { locale } = useUISettings();
   const { register } = useContext(SearchContext);
+  const drafts = useCurrentDraftScope();
 
   const [showChangelog, setShowChangelog] = useState(false);
   const [autoContent, setAutoContent] = useState(true);
@@ -88,7 +120,7 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
     `${generation.id} ${generation.version}`.toLowerCase().includes(generationQuery.trim().toLowerCase()),
   );
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'config' | `page:${string}` | 'jobs' | 'data' | 'versions' | 'advanced'>(
+  const [activeTab, setActiveTab] = useState<'config' | `page:${string}` | 'commands' | 'tools' | 'jobs' | 'data' | 'versions' | 'advanced'>(
     'config',
   );
 
@@ -97,6 +129,8 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
   useEffect(() => {
     if (
       tabParam === 'config' ||
+      tabParam === 'commands' ||
+      tabParam === 'tools' ||
       tabParam === 'jobs' ||
       tabParam === 'data' ||
       tabParam === 'versions' ||
@@ -117,7 +151,16 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
 
   const [configAvailable, setConfigAvailable] = useState(true);
   const [configRevision, setConfigRevision] = useState(0);
+  // 有未保存修改时推迟重新载入配置，重启、重载等操作不会丢掉草稿。
+  const [shownConfigRevision, setShownConfigRevision] = useState(0);
+  useEffect(() => {
+    if (!drafts.dirty) setShownConfigRevision(configRevision);
+  }, [drafts.dirty, configRevision]);
   const [hasJobs, setHasJobs] = useState(false);
+  const [commandPolicies, setCommandPolicies] = useState<PluginPolicies | null>(null);
+  const toolPolicies = useToolPolicies();
+  const policyWrites = usePolicyWrites({ onCommandPolicies: (_, next) => setCommandPolicies(next) });
+  const [collapsedPolicies, setCollapsedPolicies] = useState<ReadonlySet<string>>(new Set());
   const [dataView, setDataView] = useState<'database' | 'storage' | 'conversations'>('database');
 
   const [logLevels, setLogLevels] = useState<LogLevels | null>(null);
@@ -189,6 +232,20 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
     return written && read;
   };
 
+  const readCommandPolicies = async (): Promise<void> => {
+    if (policyWrites.inFlight.current) return;
+    policyWrites.inFlight.current = true;
+    try {
+      setCommandPolicies(await getPluginPolicies(id));
+      policyWrites.setStale(new Set());
+    } catch (error) {
+      policyWrites.setStale(new Set([id]));
+      throw error;
+    } finally {
+      policyWrites.inFlight.current = false;
+    }
+  };
+
   const loadData = async (): Promise<void> => {
     setGenerationError(null);
     const report = (error: unknown): void =>
@@ -199,7 +256,10 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
           const found = packages.find(item => item.ID === id && !item.Uninstalled);
           setPkg(found ?? null);
           if (!found) setErrorBanner(ui.packageNotFound);
-          if (found?.Role === 'plugin' || found?.Role === 'agent') await readSleep();
+          await Promise.all([
+            found?.Role === 'plugin' || found?.Role === 'agent' ? readSleep() : undefined,
+            found && found.Role !== 'webui' ? readCommandPolicies() : undefined,
+          ]);
         })
         .catch(report),
       getLogLevels().then(setLogLevels).catch(report),
@@ -213,20 +273,7 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
         : Promise.resolve(),
       getAllowedInstances(id).then(setAllowedInstancesState).catch(report),
       listInstances().then(setAllAdapterInstances).catch(report),
-      getPluginConfig(id)
-        .then(cfg => {
-          const available = cfg.schema !== null && typeof cfg.schema === 'object' && Object.keys(cfg.schema).length > 0;
-          setConfigAvailable(available);
-          if (!available) setActiveTab(previous => (previous === 'config' ? 'data' : previous));
-        })
-        .catch(error => {
-          if (error instanceof AdminAPIError && error.status === 400 && error.message === 'webui has no config') {
-            setConfigAvailable(false);
-            setActiveTab(previous => (previous === 'config' ? 'versions' : previous));
-          } else {
-            report(error);
-          }
-        }),
+      hasVisibleConfig(id).then(setConfigAvailable).catch(report),
       listPluginJobs(id)
         .then(result => setHasJobs(result.jobs.length > 0))
         .catch(() => setHasJobs(true)),
@@ -456,9 +503,23 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
   const shown = pkg ?? cachedPackages.data?.find(item => item.ID === id && !item.Uninstalled) ?? null;
   const isWebUI = pkg?.Role === 'webui';
   const hasDatabase = (generations ?? retained).some(generation => generation.has_db);
+  // Core 的 KV 接口只读写当前代次的数据库；代次读取失败时仍请求 KV，让面板显示实际错误。
+  const hasActiveDatabase =
+    generationError !== null || (generations ?? retained).some(generation => generation.active && generation.has_db);
   const shownDataView = !hasDatabase && dataView === 'database' ? 'storage' : dataView;
   const pages = pkg?.pages?.filter(page => page.purpose !== 'instance_config');
   const hasSleep = pkg?.Role === 'plugin' || pkg?.Role === 'agent';
+
+  const hasCommands = commandPolicies !== null && commandPolicies.commands.length > 0;
+  const toolRows = (toolPolicies.data?.policies ?? [])
+    .filter(tool => tool.plugin_id === id)
+    .map(tool => describeToolPolicy(tool, pkg ?? undefined));
+  const togglePolicies = (key: string): void =>
+    setCollapsedPolicies(previous => {
+      const next = new Set(previous);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
 
   const tabs: TabItem[] = [
     ...(configAvailable
@@ -484,6 +545,32 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
             </span>
           ),
         }))
+      : []),
+    ...(hasCommands
+      ? [
+          {
+            value: 'commands',
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <Terminal size={15} aria-hidden="true" />
+                {ui.tabCommands}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...(toolRows.length > 0
+      ? [
+          {
+            value: 'tools',
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <Wrench size={15} aria-hidden="true" />
+                {ui.tabComponentTools}
+              </span>
+            ),
+          },
+        ]
       : []),
     ...(!isWebUI && hasJobs
       ? [
@@ -549,7 +636,11 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
       )
     : [];
 
-  const isConfigWorkbench = !loading && configAvailable && activeTab === 'config';
+  // 等工具目录首次读取结束再显示标签栏，避免标签晚出现时挤动其他标签；失败后的重试不能卸载正在编辑的内容。
+  const preparing = loading || !toolPolicies.isFetched;
+  const fallbackTab = configAvailable ? 'config' : isWebUI ? 'versions' : 'data';
+  const shownTab = tabs.some(item => item.value === activeTab) ? activeTab : fallbackTab;
+  const isConfigWorkbench = !preparing && shownTab === 'config';
 
   return (
     <div className={cn(isConfigWorkbench ? 'flex flex-col gap-4 md:h-[calc(100dvh-128px)] md:min-h-[540px]' : 'space-y-5')}>
@@ -576,7 +667,7 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
       {/* 头部玻璃卡片 */}
       <SpotlightCard className="shrink-0 p-4 md:p-5">
         <div className="mb-3 flex items-center gap-1.5 text-xs text-[var(--color-ink-muted)]">
-          <Link to="/components" className="font-medium text-[var(--color-accent)] hover:underline">
+          <Link to="/components" className="alona-link font-medium text-[var(--color-accent)] hover:underline">
             {ui.pluginBreadcrumb}
           </Link>
           <ChevronRight size={13} aria-hidden="true" />
@@ -611,7 +702,7 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
                 {renderStatus()}
               </div>
               {shown ? (
-                <p className="truncate font-mono text-xs text-[var(--color-ink-muted)]">{shown.Source || id}</p>
+                <p className="truncate font-mono text-xs text-[var(--color-ink-muted)]"><SourceLink source={shown.Source || id} /></p>
               ) : (
                 <Skeleton width={240} height={14} />
               )}
@@ -655,7 +746,7 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
                 </MenuItem>
               )}
               <MenuSeparator />
-              <MenuItem icon={<Trash2 size={15} />} tone="danger" onSelect={() => setUninstallModalOpen(true)}>
+              <MenuItem icon={<Trash2 size={15} />} tone="danger" onSelect={() => drafts.guard(() => setUninstallModalOpen(true))}>
                 {ui.actionUninstall}
               </MenuItem>
             </Menu>
@@ -664,11 +755,11 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
       </SpotlightCard>
 
       {errorBanner && (
-        <div className="plugins-error-banner" role="alert">
+        <div className="alona-plugins-error-banner" role="alert">
           <span className="whitespace-pre-wrap break-words">{errorBanner}</span>
           <button
             type="button"
-            className="error-banner-close"
+            className="alona-error-banner-close"
             aria-label={ui.close}
             onClick={() => setErrorBanner(null)}
           >
@@ -677,7 +768,13 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
         </div>
       )}
 
-      {loading ? (
+      {toolPolicies.error && (
+        <p className="alona-plugins-error-banner" role="alert">
+          {toolPolicies.error.message}
+        </p>
+      )}
+
+      {preparing ? (
         <SpotlightCard className="p-5">
           <LoadingRows rows={3} />
         </SpotlightCard>
@@ -685,33 +782,80 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
         <>
           <div className="shrink-0">
             <TabBar
-              value={activeTab}
-              onValueChange={next => setActiveTab(next as typeof activeTab)}
+              value={shownTab}
+              onValueChange={next => drafts.guard(() => setActiveTab(next as typeof activeTab))}
               aria-label={shown?.Name || id}
               items={tabs}
             />
           </div>
 
           <div className={cn(isConfigWorkbench ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4')}>
-            {configAvailable && activeTab === 'config' && (
+            {shownTab === 'config' && (
               <SpotlightCard
                 className="flex min-h-0 flex-1 flex-col p-5 md:p-6"
                 contentClassName="flex h-full min-h-0 flex-1 flex-col"
               >
-                <PluginConfigPanel key={configRevision} id={id} layout="page" />
+                <PluginConfigPanel key={shownConfigRevision} id={id} layout="page" />
               </SpotlightCard>
             )}
 
             {!isWebUI &&
               pages?.map(p =>
-                activeTab === `page:${p.path}` ? (
+                shownTab === `page:${p.path}` ? (
                   <PluginPageFrame key={p.path} id={id} path={p.path} title={p.title} />
                 ) : null,
               )}
 
-            {!isWebUI && hasJobs && activeTab === 'jobs' && <PluginJobsPanel id={id} />}
+            {(shownTab === 'commands' || shownTab === 'tools') && (
+              <div className="flex items-center justify-end gap-2">
+                <Link
+                  to={shownTab === 'commands' ? '/permissions' : '/permissions/tools'}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-accent)] hover:text-[var(--color-accent-strong)]"
+                >
+                  <span>{ui.openPermissions}</span>
+                  <ExternalLink size={12} aria-hidden="true" />
+                </Link>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  iconOnly
+                  disabled={policyWrites.busy || toolPolicies.isFetching}
+                  aria-label={ui.refresh}
+                  title={ui.refresh}
+                  onClick={() =>
+                    void (shownTab === 'commands' ? readCommandPolicies().catch(toast.error) : toolPolicies.refetch())
+                  }
+                >
+                  <RefreshCw size={14} />
+                </Button>
+              </div>
+            )}
 
-            {activeTab === 'data' && (
+            {shownTab === 'commands' && commandPolicies && (
+              <CommandPolicyCard
+                pluginID={id}
+                name={shown?.Name || id}
+                policy={commandPolicies}
+                writes={policyWrites}
+                collapsed={collapsedPolicies}
+                onToggle={togglePolicies}
+              />
+            )}
+
+            {shownTab === 'tools' && (
+              <ToolPolicyCard
+                pluginID={id}
+                name={shown?.Name || id}
+                rows={toolRows}
+                writes={policyWrites}
+                open={!collapsedPolicies.has(id)}
+                onToggle={() => togglePolicies(id)}
+              />
+            )}
+
+            {shownTab === 'jobs' && <PluginJobsPanel id={id} />}
+
+            {shownTab === 'data' && (
               <div className="space-y-4">
                 {dataSubTabs.length > 1 && (
                   <TabBar
@@ -725,21 +869,21 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
                 {shownDataView === 'database' ? (
                   <>
                     {generationError && (
-                      <pre role="alert" className="form-error whitespace-pre-wrap">
+                      <pre role="alert" className="alona-form-error whitespace-pre-wrap">
                         {generationError}
                       </pre>
                     )}
                     <DatabasePanel id={id} generations={generations ?? retained} />
                   </>
                 ) : shownDataView === 'storage' ? (
-                  <StoragePanel id={id} hasDatabase={hasDatabase} />
+                  <StoragePanel id={id} hasDatabase={hasActiveDatabase} />
                 ) : (
                   <ConversationsPanel id={id} />
                 )}
               </div>
             )}
 
-            {activeTab === 'versions' && (
+            {shownTab === 'versions' && (
               <div className="space-y-4">
                 <SpotlightCard className="p-5">
                   <div className="flex flex-wrap items-center justify-between gap-4">
@@ -780,13 +924,13 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
                       placeholder={ui.filterGenerations}
                       value={generationQuery}
                       onChange={event => setGenerationQuery(event.target.value)}
-                      className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+                      className="h-9 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
                     />
                   </div>
                 </SpotlightCard>
 
                 {generationError ? (
-                  <p role="alert" className="form-error">
+                  <p role="alert" className="alona-form-error">
                     {generationError}
                   </p>
                 ) : generationList.length > 0 ? (
@@ -868,7 +1012,7 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
               </div>
             )}
 
-            {activeTab === 'advanced' && (
+            {shownTab === 'advanced' && (
               <div className="space-y-4">
                 {/* 运行与日志级别卡片 */}
                 <SpotlightCard className="p-5">
@@ -977,7 +1121,7 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
                               placeholder={ui.searchInstances}
                               value={allowedQuery}
                               onChange={event => setAllowedQuery(event.target.value)}
-                              className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                              className="h-9 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                             />
                           </div>
                           {allowedMore && <p className="text-xs text-[var(--color-ink-muted)]">{ui.searchMoreOptions}</p>}
@@ -1146,6 +1290,7 @@ export function PluginDetailPage(props: { id: string; generations?: readonly Gen
           </ul>
         </div>
       </SharedDialog>
+      <SaveBar scope={drafts} floating />
     </div>
   );
 }

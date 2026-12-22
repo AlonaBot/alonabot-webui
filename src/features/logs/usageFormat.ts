@@ -1,9 +1,13 @@
-import type { UsageBucketMetrics, UsageQueryParams } from '../../api/logs';
+import type { ExecutionAttempt, UsageBucketMetrics, UsageQueryParams } from '../../api/logs';
 
 export type UsagePreset = 'today' | 'week' | 'custom';
 export type Bucket = UsageQueryParams['bucket'];
 export const tokenFields = ['input', 'output', 'reasoning', 'cache_read', 'cache_write'] as const;
 export type TokenField = typeof tokenFields[number];
+export type TokenMetrics = Pick<UsageBucketMetrics, 'requests' | 'tokens'>;
+
+export const usageFilterFields = ['plugin', 'provider', 'model', 'instance', 'user', 'chat'] as const;
+export type UsageFilters = Pick<UsageQueryParams, typeof usageFilterFields[number]>;
 
 export function presetRange(preset: Exclude<UsagePreset, 'custom'>, now = new Date()): UsageQueryParams {
   const start = new Date(now);
@@ -54,7 +58,33 @@ export function usageRate(count: number, requests: number): number | null {
   return requests > 0 ? count / requests : null;
 }
 
-export function tokenMetric({ tokens, requests }: UsageBucketMetrics, field: TokenField): {
+/** attemptMetrics 汇总各次尝试的 Token，未上报的计数不计入总量，也不计入已上报请求数。 */
+export function attemptMetrics(attempts: readonly ExecutionAttempt[]): TokenMetrics {
+  const tokens = {
+    input: 0, output: 0, reasoning: 0, cache_read: 0, cache_write: 0,
+    input_reported: 0, output_reported: 0, reasoning_reported: 0, cache_read_reported: 0, cache_write_reported: 0,
+  };
+  for (const attempt of attempts) {
+    for (const field of tokenFields) {
+      const count = attempt[`${field}_tokens`];
+      if (count == null) continue;
+      tokens[field] += count;
+      tokens[`${field}_reported`] += 1;
+    }
+  }
+  return { requests: attempts.length, tokens };
+}
+
+/** attemptFilters 只在各次尝试的取值一致时预填，混用多个模型时留空。 */
+export function attemptFilters(attempts: readonly ExecutionAttempt[]): UsageFilters {
+  const shared = (field: 'provider' | 'model'): string | undefined => {
+    const values = new Set(attempts.map(attempt => attempt[field]));
+    return values.size === 1 ? attempts[0][field] : undefined;
+  };
+  return { provider: shared('provider'), model: shared('model') };
+}
+
+export function tokenMetric({ tokens, requests }: TokenMetrics, field: TokenField): {
   value: number | null;
   reported: number;
   partial: boolean;

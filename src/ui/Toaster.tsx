@@ -60,7 +60,7 @@ function ToastCard({ item }: { item: ToastItem }): JSX.Element {
           <>
             <button
               type="button"
-              className="mt-1.5 text-xs font-medium text-[var(--color-accent)] hover:underline"
+              className="mt-1.5 text-xs font-medium text-[var(--color-accent)] hover:underline cursor-pointer"
               aria-expanded={expanded}
               onClick={() => setExpanded(value => !value)}
             >
@@ -75,7 +75,7 @@ function ToastCard({ item }: { item: ToastItem }): JSX.Element {
         )}
       </div>
       <Toast.Close
-        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)]"
+        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)] cursor-pointer"
         aria-label={ui.close}
       >
         <X size={15} />

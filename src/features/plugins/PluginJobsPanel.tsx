@@ -65,7 +65,7 @@ export function PluginJobsPanel(props: { id: string }): JSX.Element {
   return (
     <div className="space-y-4">
       {error && (
-        <div className="plugins-error-banner" role="alert">
+        <div className="alona-plugins-error-banner" role="alert">
           <span className="inline-flex items-center gap-2">
             <AlertCircle size={15} aria-hidden="true" />
             {error}
@@ -73,7 +73,7 @@ export function PluginJobsPanel(props: { id: string }): JSX.Element {
           <button
             type="button"
             aria-label={ui.close}
-            className="error-banner-close"
+            className="alona-error-banner-close"
             onClick={() => setError(null)}
           >
             <X size={14} />
@@ -95,7 +95,7 @@ export function PluginJobsPanel(props: { id: string }): JSX.Element {
               aria-label={ui.searchJobs}
               value={query}
               onChange={e => setQuery(e.target.value)}
-              className="h-8 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+              className="h-8 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
             />
           </div>
           <Button

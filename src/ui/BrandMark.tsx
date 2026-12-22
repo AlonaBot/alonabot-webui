@@ -38,7 +38,7 @@ export function BrandMark({
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-[10px] border border-[color-mix(in_srgb,var(--color-accent)_28%,var(--color-line))] bg-[linear-gradient(145deg,color-mix(in_srgb,var(--color-cyan)_14%,var(--color-surface)),var(--color-surface))] shadow-[0_1px_2px_rgba(31,42,68,0.06),0_4px_12px_-6px_rgba(24,167,190,0.28)]',
+        'inline-flex shrink-0 items-center justify-center rounded-[10px] border border-[color-mix(in_srgb,var(--color-accent)_28%,var(--color-line))] bg-[linear-gradient(145deg,color-mix(in_srgb,var(--color-accent-bright)_14%,var(--color-surface)),var(--color-surface))] shadow-[0_1px_2px_rgba(31,42,68,0.06),0_4px_12px_-6px_color-mix(in_srgb,var(--color-accent-bright)_28%,transparent)]',
         className,
       )}
       style={{ width: size, height: size }}

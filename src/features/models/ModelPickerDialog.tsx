@@ -1,136 +1,158 @@
-import { useMemo, useState } from 'react';
-import { Plus, RefreshCw, Search } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Loader2, Plus, RefreshCw, Search } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert } from '../../ui/Alert';
 import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';
 import { Dialog } from '../../ui/Dialog';
-import { Skeleton } from '../../ui/EmptyState';
+import { EmptyState } from '../../ui/EmptyState';
+import { Input } from '../../ui/Input';
+import { SelectionTools, toggle } from '../../ui/SelectionTools';
 import styles from './Models.module.css';
 import { discoverAgentModels } from '../../api/agent';
 import type { PluginConfig } from '../../api/config';
 import { useUI } from '../../i18n/UI';
-import { fieldsFromSchema } from '../../schema/model';
-import { buildReplaceModelsPatch, checkModelReferences, editingConfig, inferModelType, modelSchema, parseModels, type ConfiguredProvider, type ModelType } from './modelConfig';
+import { buildReplaceModelsPatch, checkModelReferences, editingConfig, newModels, parseModels, type ConfiguredProvider, type ModelType } from './modelConfig';
+import { modelTypeIcons } from './ModelRow';
+import { modelBrand } from './providerBrands';
+import { BrandLogo } from './ProviderLogo';
 
-type Choice = { id: string; type: ModelType };
 type Props = {
   agentId: string;
   pluginConfig: PluginConfig;
   provider: ConfiguredProvider;
+  /** 只列出并添加这一类型的模型。 */
+  type: ModelType;
+  labels: Readonly<Record<ModelType, string>>;
   busy: boolean;
   onClose: () => void;
-  onSave: (patch: Record<string, unknown>) => Promise<void>;
+  onSave: (patch: Record<string, unknown>) => Promise<unknown>;
 };
 
 /**
- * 选择某个提供商下要用的模型：打开即拉取模型列表，已添加的预先勾选，
- * 取消勾选即移除（同时清掉对它的默认模型等引用）。
+ * 选择某个提供商下某一类型要用的模型：打开即拉取模型列表，已添加的预先勾选，
+ * 取消勾选即移除（同时清掉对它的默认模型等引用）。列表未返回或读取失败时仍可手动添加。
  */
-export function ModelPickerDialog({ agentId, pluginConfig, provider, busy, onClose, onSave }: Props) {
+export function ModelPickerDialog({ agentId, pluginConfig, provider, type, labels, busy, onClose, onSave }: Props) {
   const ui = useUI();
+  const TypeIcon = modelTypeIcons[type];
   const config = editingConfig(pluginConfig);
   const models = parseModels(config);
-  const own = models.filter(model => model.provider === provider.name);
-  const discovered = useQuery({ queryKey: ['model-discovery', agentId, provider.name], queryFn: () => discoverAgentModels(agentId, { provider: provider.name }), retry: false, staleTime: 60_000 });
-  const [manual, setManual] = useState<Choice[]>([]);
-  const [selected, setSelected] = useState(() => new Set(own.map(model => model.model)));
+  const own = models.filter(model => model.provider === provider.name && model.type === type);
+  // 同一模型 ID 只能按一种类型添加，已归入其他类型的不再列出。
+  const others = models.filter(model => model.provider === provider.name && model.type !== type);
+  const client = useQueryClient();
+  const discoveryKey = ['model-discovery', agentId, provider.name, provider.base_url];
+  const discovered = useQuery({
+    queryKey: discoveryKey,
+    queryFn: async ({ signal }) => {
+      const result = await discoverAgentModels(agentId, { provider: provider.name }, signal);
+      void client.invalidateQueries({ queryKey: ['model-capabilities', agentId] });
+      return result;
+    },
+    retry: false,
+    staleTime: 60_000,
+  });
+  const [manual, setManual] = useState<readonly string[]>([]);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(own.map(model => model.model)));
   const [query, setQuery] = useState('');
   const [manualID, setManualID] = useState('');
-  const labels: Record<ModelType, string> = { chat: ui.tabChat, speech_to_text: ui.tabSpeechToText, text_to_speech: ui.tabTextToSpeech, embedding: ui.tabEmbedding, rerank: ui.tabRerank, decision: ui.tabDecision };
+  const [manualError, setManualError] = useState<string | null>(null);
 
-  // 列表 = 拉取结果 + 已配置但不在结果里的 + 手动输入的，按模型 ID 去重。
-  const choices = useMemo(() => {
-    const seen = new Map<string, Choice>();
-    for (const model of discovered.data?.models ?? []) seen.set(model.id, { id: model.id, type: model.type as ModelType });
-    for (const model of own) if (!seen.has(model.model)) seen.set(model.model, { id: model.model, type: model.type });
-    for (const model of manual) if (!seen.has(model.id)) seen.set(model.id, model);
-    return [...seen.values()];
-  }, [discovered.data, own, manual]);
+  // 列表 = 拉取结果中该类型的 + 手动输入的 + 已配置的，按模型 ID 去重。
+  const choices = [...new Set([
+    ...(discovered.data?.models ?? []).filter(model => model.type === type).map(model => model.id),
+    ...manual,
+    ...own.map(model => model.model),
+  ])].filter(id => !others.some(model => model.model === id));
   const needle = query.trim().toLowerCase();
-  const shown = needle ? choices.filter(choice => choice.id.toLowerCase().includes(needle)) : choices;
-  const shownSelected = shown.filter(choice => selected.has(choice.id)).length;
+  const shown = needle ? choices.filter(id => id.toLowerCase().includes(needle)) : choices;
 
   const removed = own.filter(model => !selected.has(model.model));
   const references = removed.flatMap(model => checkModelReferences(model.name, config).map(location => `${model.name} → ${location}`));
 
-  const setMany = (ids: string[], on: boolean) => setSelected(current => {
-    const next = new Set(current);
-    for (const id of ids) if (on) next.add(id); else next.delete(id);
-    return next;
-  });
-  const invert = () => setSelected(current => {
-    const next = new Set(current);
-    for (const choice of shown) if (next.has(choice.id)) next.delete(choice.id); else next.add(choice.id);
-    return next;
-  });
   const addManual = () => {
     const id = manualID.trim();
     if (!id) return;
-    if (!choices.some(choice => choice.id === id)) setManual(current => [...current, { id, type: inferModelType(id) }]);
-    setMany([id], true);
+    const other = others.find(model => model.model === id);
+    if (other) {
+      setManualError(ui.modelIdDuplicate.replace('{model}', id).replace('{type}', labels[other.type]));
+      return;
+    }
+    if (!choices.includes(id)) setManual(current => [...current, id]);
+    setSelected(current => toggle(current, id, true));
     setManualID('');
+    // 让刚加入的模型留在列表里可见。
+    setQuery('');
   };
 
   const save = () => {
-    const defaults = Object.fromEntries((fieldsFromSchema(modelSchema(pluginConfig.schema)).find(field => field.key === 'models')?.children ?? [])
-      .filter(field => Object.hasOwn(field, 'defaultValue') && !field.invisible).map(field => [field.key, field.defaultValue]));
-    const others = models.filter(model => model.provider !== provider.name);
-    const names = new Set(others.map(model => model.name));
-    const kept = own.filter(model => selected.has(model.model));
-    for (const model of kept) names.add(model.name);
-    const added = choices.filter(choice => selected.has(choice.id) && !own.some(model => model.model === choice.id)).map(choice => {
-      // 模型名在全部提供商之间唯一，重名时带上提供商前缀。
-      const name = names.has(choice.id) ? `${provider.name}/${choice.id}` : choice.id;
-      names.add(name);
-      return { ...defaults, name, provider: provider.name, model: choice.id, type: choice.type };
-    });
-    // 保持原有顺序：其它提供商的模型原位不动，本提供商的保留项在前、新增项在后。
-    const next = models.flatMap(model => model.provider !== provider.name ? [model] : selected.has(model.model) ? [model] : []);
-    void onSave(buildReplaceModelsPatch(pluginConfig, [...next, ...added]));
+    // 保留的模型原位不动，新增的排在最后。
+    const kept = models.filter(model => !own.includes(model) || selected.has(model.model));
+    const added = choices.filter(id => selected.has(id) && !own.some(model => model.model === id)).map(id => ({ id, type }));
+    void onSave(buildReplaceModelsPatch(pluginConfig, [...kept, ...newModels(pluginConfig, provider.name, kept, added)]));
   };
 
-  const changed = removed.length > 0 || choices.some(choice => selected.has(choice.id) && !own.some(model => model.model === choice.id));
-  return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }} title={`${ui.manageModels} · ${provider.name}`} size="lg" dismissible={!busy}
+  const changed = removed.length > 0 || choices.some(id => selected.has(id) && !own.some(model => model.model === id));
+  return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }} title={`${ui.manageTypeModels.replace('{type}', labels[type])} · ${provider.name}`} size="lg" dismissible={!busy}
     footer={<>
-      <span className={`${styles.note} ${styles.footerStart}`}>{ui.selectedCount.replace('{selected}', String(selected.size)).replace('{total}', String(choices.length))}</span>
+      <span className={`${styles.badge} ${styles.footerStart}`}>{ui.selectedCount.replace('{selected}', String(selected.size)).replace('{total}', String(choices.length))}</span>
       <Button onClick={onClose} disabled={busy}>{ui.cancel}</Button>
       <Button variant="primary" loading={busy} disabled={!changed} onClick={save}>{ui.save}</Button>
     </>}>
     <div className={styles.form}>
-      <div className={styles.pickerBar}>
-        <label className={styles.search}>
-          <Search size={16} aria-hidden />
-          <input className={styles.input} placeholder={ui.searchModels} aria-label={ui.searchModels} value={query} onChange={event => setQuery(event.target.value)} />
-        </label>
-        <Button size="sm" variant="ghost" disabled={busy || shown.length === 0 || shownSelected === shown.length} onClick={() => setMany(shown.map(choice => choice.id), true)}>{ui.pickAll}</Button>
-        <Button size="sm" variant="ghost" disabled={busy || shownSelected === 0} onClick={() => setMany(shown.map(choice => choice.id), false)}>{ui.pickNone}</Button>
-        <Button size="sm" variant="ghost" disabled={busy || shown.length === 0} onClick={invert}>{ui.pickInvert}</Button>
-        <Button size="sm" variant="ghost" iconOnly aria-label={ui.fetchModels} disabled={busy} loading={discovered.isFetching} onClick={() => void discovered.refetch()}><RefreshCw size={15} /></Button>
-      </div>
+      <div className={styles.picker}>
+        <div className={styles.pickerHead}>
+          <label className={styles.search}>
+            <Search size={16} className={styles.searchIcon} aria-hidden />
+            <Input className="pl-9" placeholder={ui.searchModels} aria-label={ui.searchModels} value={query} onChange={event => setQuery(event.target.value)} />
+          </label>
+          <div className={styles.pickerTools}>
+            <SelectionTools keys={shown} selected={selected} disabled={busy} onChange={setSelected} />
+            <Button size="sm" variant="ghost" iconOnly aria-label={ui.fetchModels} disabled={busy} loading={discovered.isFetching} icon={<RefreshCw size={15} />} onClick={() => void discovered.refetch()} />
+          </div>
+        </div>
 
-      {discovered.isError && <p className={styles.error} role="alert">{discovered.error.message}</p>}
-      {discovered.isSuccess && discovered.data.description && <p className={styles.note}>{discovered.data.description}</p>}
-      {discovered.isPending ? <div className={styles.choices}>{[0, 1, 2, 3].map(index => <Skeleton key={index} height={36} />)}</div>
-        : shown.length === 0 ? <p className={styles.emptyChoices}>{choices.length === 0 ? ui.noDiscoveredModels : ui.noMatchingModels}</p>
-        : <div className={styles.choices} role="group" aria-label={ui.models}>
-          {shown.map(choice => <label key={choice.id} className={styles.choice} data-selected={selected.has(choice.id) || undefined}>
-            <Checkbox checked={selected.has(choice.id)} disabled={busy} aria-label={choice.id} onCheckedChange={on => setMany([choice.id], on)} />
-            <span className={styles.choiceID}>{choice.id}</span>
-            {own.some(model => model.model === choice.id) && <span className={styles.tag}>{ui.addedBadge}</span>}
-            <span className={styles.choiceType}>{labels[choice.type] ?? choice.type}</span>
+        <div role="status">
+          {discovered.isFetching ? <div className={styles.discovering}>
+            <Loader2 size={15} className="shrink-0 animate-spin" aria-hidden="true" />
+            <span className={styles.discoveringText}>{ui.discoveringModels.replace('{url}', provider.base_url)}</span>
+            <Button size="sm" variant="ghost" onClick={() => void client.cancelQueries({ queryKey: discoveryKey })}>{ui.stopDiscovering}</Button>
+          </div> : discovered.isPending && <div className={styles.discovering}>
+            <span className={styles.discoveringText}>{ui.discoverModelsCanceled}</span>
+            <Button size="sm" variant="ghost" onClick={() => void discovered.refetch()}>{ui.retry}</Button>
+          </div>}
+        </div>
+
+        {shown.length > 0 ? <div className={styles.choices} role="group" aria-label={ui.models}>
+          {shown.map(id => <label key={id} className={styles.choice} data-selected={selected.has(id) || undefined}>
+            <Checkbox checked={selected.has(id)} disabled={busy} aria-label={id} onCheckedChange={on => setSelected(current => toggle(current, id, on))} />
+            <BrandLogo brand={modelBrand(id)} fallback={<TypeIcon size={15} />} />
+            <span className={styles.choiceID}>{id}</span>
+            {own.some(model => model.model === id) && <span className={styles.tag}>{ui.addedBadge}</span>}
           </label>)}
-        </div>}
+        </div> : !discovered.isFetching && (discovered.isSuccess || choices.length > 0) && <EmptyState icon={<TypeIcon size={22} />}
+          title={choices.length > 0 ? ui.noMatchingModels : discovered.data?.models.length ? ui.pickerTypeEmpty.replace('{type}', labels[type]) : ui.noDiscoveredModels}
+          description={choices.length === 0 && discovered.data?.models.length ? ui.pickerTypeEmptyHint : undefined} />}
 
-      {references.length > 0 && <div className={styles.warning} role="alert">
-        <p>{ui.removeReferencedWarning}</p>
-        <ul>{references.map(reference => <li key={reference}><code>{reference}</code></li>)}</ul>
-      </div>}
-
-      <div className={styles.manual}>
-        <input className={`${styles.input} ${styles.monoInput}`} disabled={busy} aria-label={ui.manualModelId} placeholder={ui.manualModelId} value={manualID}
-          onChange={event => setManualID(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addManual(); } }} />
-        <Button icon={<Plus size={14} />} disabled={busy || !manualID.trim()} onClick={addManual}>{ui.addManualModel}</Button>
+        <div className={styles.pickerFoot}>
+          <div className={styles.manual}>
+            <Input mono disabled={busy} aria-label={ui.manualModelId} placeholder={ui.manualModelId} value={manualID}
+              invalid={manualError !== null} aria-describedby={manualError ? 'manual-model-error' : undefined}
+              onChange={event => { setManualID(event.target.value); setManualError(null); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addManual(); } }} />
+            <Button icon={<Plus size={14} />} disabled={busy || !manualID.trim()} onClick={addManual}>{ui.addManualModel}</Button>
+          </div>
+          {manualError && <p id="manual-model-error" role="alert" className={styles.quickError}>{manualError}</p>}
+        </div>
       </div>
+
+      {discovered.isError && !discovered.isFetching && <Alert compact tone="danger" title={ui.discoverModelsFailed} description={discovered.error.message}
+        action={<Button size="sm" onClick={() => void discovered.refetch()}>{ui.retry}</Button>} />}
+      {discovered.isSuccess && discovered.data.description && <p className={styles.note}>{discovered.data.description}</p>}
+      {references.length > 0 && <div className={styles.warning} role="alert">
+        <p className={styles.warningText}>{ui.removeReferencedWarning}</p>
+        <ul className={styles.warningList}>{references.map(reference => <li key={reference}><code>{reference}</code></li>)}</ul>
+      </div>}
     </div>
   </Dialog>;
 }

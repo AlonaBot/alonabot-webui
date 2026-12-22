@@ -9,15 +9,15 @@ export interface SpotlightCardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const glowToneMap: Record<NonNullable<SpotlightCardProps['glowTone']>, string> = {
-  accent: 'rgba(34, 184, 207, 0.085)',
-  indigo: 'rgba(59, 85, 136, 0.085)',
-  success: 'rgba(18, 148, 99, 0.08)',
-  warning: 'rgba(201, 122, 0, 0.08)',
-  danger: 'rgba(220, 53, 69, 0.085)',
+  accent: 'color-mix(in srgb, var(--color-accent-bright) 8.5%, transparent)',
+  indigo: 'color-mix(in srgb, var(--color-chart-2) 8.5%, transparent)',
+  success: 'color-mix(in srgb, var(--color-success) 8%, transparent)',
+  warning: 'color-mix(in srgb, var(--color-warning) 8%, transparent)',
+  danger: 'color-mix(in srgb, var(--color-danger) 8.5%, transparent)',
 };
 
 /**
- * Alona 清透卡片容器：高辨识度冰灰细边与微光跟随（直接操作 DOM ref 零重渲染）。
+ * Alona 清透卡片容器：高辨识度细边与微光跟随（直接操作 DOM ref 零重渲染）。
  */
 export function SpotlightCard({
   children,

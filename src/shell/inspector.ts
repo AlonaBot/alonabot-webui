@@ -7,7 +7,7 @@ export interface InspectorState {
   readonly close: () => void;
 }
 
-/** 全局 Quick Inspector 上下文：任意页面均可唤起组件右侧滑出抽屉，无需切页。 */
+/** 全局 Quick Inspector 上下文：任意页面均可唤起组件弹窗，无需切页。 */
 export const InspectorContext = createContext<InspectorState>({
   openComponent: () => {},
   close: () => {},

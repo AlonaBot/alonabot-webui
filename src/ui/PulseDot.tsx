@@ -23,8 +23,8 @@ export function PulseDot({ tone, size = 'md', className }: PulseDotProps): JSX.E
   const pulse = tone === 'running' || tone === 'danger' || tone === 'waking';
   return (
     <span className={cn('relative inline-flex shrink-0 items-center justify-center', dim, className)} aria-hidden="true">
-      {pulse && <span className={cn('alona-pulse-ring absolute inset-0 rounded-full', colorMap[tone])} />}
-      <span className={cn('relative rounded-full', dim, colorMap[tone], tone === 'idle' && 'alona-breathe')} />
+      {pulse && <span className={cn('absolute inset-0 rounded-full', colorMap[tone])} />}
+      <span className={cn('relative rounded-full', dim, colorMap[tone])} />
     </span>
   );
 }

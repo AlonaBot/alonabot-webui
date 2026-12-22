@@ -105,7 +105,7 @@ export function InstallDialog({
                 <p>{ui.sourceBuildRequirements}</p>
                 <button
                   type="button"
-                  className="mt-1 font-semibold text-[var(--color-accent)] hover:underline"
+                  className="mt-1 font-semibold text-[var(--color-accent)] hover:underline cursor-pointer"
                   onClick={() => {
                     onClose();
                     navigate('/settings');

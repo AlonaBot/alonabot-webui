@@ -3,6 +3,7 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
+  ChartColumn,
   Check,
   Clock,
   Copy,
@@ -10,6 +11,7 @@ import {
   GitBranch,
   Hash,
   Layers,
+  ListChecks,
   Loader2,
   PanelRightClose,
   Server,
@@ -30,11 +32,14 @@ import {
   type TraceLogRecord,
   type TraceQueryCounts,
   type TraceQueryRow,
-  type TraceSummary,
 } from '../../api/logs';
 import type { AdapterInstance } from '../../api/instances';
 import type { Package } from '../../api/packages';
 import { useUI } from '../../i18n/UI';
+import { Button } from '../../ui/Button';
+import { Sheet } from '../../ui/Sheet';
+import { LiveCallBar, LiveTasksView } from './LiveTasksView';
+import { liveCalls, type LiveOperation } from './liveTasksFormat';
 import { formatLogLevel, formatLogTimeDesktop, type LogFilterState } from './logsFormat';
 import { SpanWaterfallTree } from './SpanWaterfallTree';
 import {
@@ -70,6 +75,9 @@ import {
   TraceStatusIcon,
 } from './traceIcons';
 import { TraceStreamList, type SelectedStreamEntry } from './TraceStreamList';
+import type { UsageFilters } from './usageFormat';
+import { UsageStatisticsView } from './UsageStatisticsView';
+import { useLiveTasks, useReturnFocus } from './useLiveTasks';
 
 interface TraceWorkbenchProps {
   readonly filter: LogFilterState;
@@ -80,9 +88,15 @@ interface TraceWorkbenchProps {
   readonly onConsumeInitialTraceId: () => void;
   readonly onCountsChange: (counts: TraceQueryCounts | null) => void;
   readonly onStreamStateChange: (state: 'waiting' | 'live' | 'paused' | 'disconnected') => void;
-  readonly onTraceUnavailable: (reason: string) => void;
   readonly onCopyError: (error: string | null) => void;
+  /** 由日志页保存，切换到终端日志再回来仍保留。 */
+  readonly operations: readonly LiveOperation[];
+  readonly onOperation: (entry: LiveOperation) => void;
 }
+
+type WorkbenchPanel =
+  | { view: 'tasks' }
+  | { view: 'usage'; filters?: UsageFilters; since?: number };
 
 const ROOT_BUCKET = '__root__';
 
@@ -103,8 +117,9 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     onConsumeInitialTraceId,
     onCountsChange,
     onStreamStateChange,
-    onTraceUnavailable,
     onCopyError,
+    operations,
+    onOperation,
   } = props;
   const ui = useUI();
 
@@ -124,6 +139,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   const [rows, setRows] = useState<TraceQueryRow[]>([]);
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
+  const [traceUnavailable, setTraceUnavailable] = useState(false);
   const [capture, setCapture] = useState<CaptureStatus | null>(null);
   const [prevCursor, setPrevCursor] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -145,6 +161,15 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   const [splitRatio, setSplitRatio] = useState<number>(() => loadSplitRatio());
   const [isResizing, setIsResizing] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
+
+  const live = useLiveTasks(onOperation);
+  const callsInProgress = useMemo(() => liveCalls(live.data), [live.data]);
+  const [panel, setPanel] = useState<WorkbenchPanel | null>(null);
+  const rememberPanelFocus = useReturnFocus(panel !== null);
+  const openPanel = (next: WorkbenchPanel): void => {
+    rememberPanelFocus();
+    setPanel(next);
+  };
 
   const workbenchRef = useRef<HTMLDivElement>(null);
   const splitRatioRef = useRef(splitRatio);
@@ -278,6 +303,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     void queryTraceLogs(querySpec.params, controller.signal)
       .then((res) => {
         if (!active) return;
+        setTraceUnavailable(false);
         setRows(res.rows);
         setPrevCursor(res.prev_cursor);
         setNextCursor(res.next_cursor);
@@ -324,7 +350,8 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
       .catch((err: unknown) => {
         if (!active || controller.signal.aborted) return;
         if (isTraceUnavailableError(err)) {
-          onTraceUnavailable(err instanceof AdminAPIError ? err.message : String(err));
+          setTraceUnavailable(true);
+          setListLoading(false);
           return;
         }
         if (err instanceof AdminAPIError && err.status === 409 && err.reason === 'cursor_expired') {
@@ -347,13 +374,12 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     reloadNonce,
     onConsumeInitialTraceId,
     onCountsChange,
-    onTraceUnavailable,
   ]);
 
   // 7. 订阅追踪实时 SSE（仅今日、开启实时且位于第一页）
   useEffect(() => {
     if (filter.date !== 'today' || !isLive || pageCursor || !resumeCursor) {
-      onStreamStateChange(filter.date === 'today' && isLive && !pageCursor ? 'waiting' : 'paused');
+      onStreamStateChange(filter.date === 'today' && isLive && !pageCursor && !traceUnavailable ? 'waiting' : 'paused');
       return;
     }
 
@@ -462,7 +488,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
       active = false;
       cancel();
     };
-  }, [filter.date, isLive, pageCursor, resumeCursor, querySpec.hasServerFilter, onStreamStateChange]);
+  }, [filter.date, isLive, pageCursor, resumeCursor, traceUnavailable, querySpec.hasServerFilter, onStreamStateChange]);
 
   // 8. 选中 Trace 后加载详情与第一层（以及紧凑链路的浅层）Span 树
   const selectedTraceId = selected?.kind === 'trace' ? selected.traceId : null;
@@ -764,10 +790,17 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     || Boolean(effectiveFilter.query.trim())
     || entryFilter !== 'all';
 
-  const handleSelectTrace = (trace: TraceSummary): void => {
-    setSelected({ kind: 'trace', traceId: trace.trace_id });
+  const selectTrace = (traceId: string): void => {
+    setSelected({ kind: 'trace', traceId });
     setRightCollapsed(false);
     setMobileDetailOpen(true);
+  };
+
+  const handleOpenLiveTrace = (traceId: string): void => {
+    // 列表仍在加载时登记为待定位，否则加载完成会改选首行。
+    if (listLoading) pendingTrace.current = traceId;
+    setPanel(null);
+    selectTrace(traceId);
   };
 
   const handleSelectStandalone = (record: TraceLogRecord): void => {
@@ -782,6 +815,8 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     setReloadNonce(n => n + 1);
   };
 
+  const selectedCall = selectedTraceId ? callsInProgress.get(selectedTraceId) : undefined;
+  const pendingConfirmations = live.data?.confirmations.length ?? 0;
   const detailTrace = detail && detail.trace.trace_id === selectedTraceId ? detail.trace : null;
   const detailErrCount = (detailTrace?.logs_by_level?.error ?? 0) + (detailTrace?.logs_by_level?.critical ?? 0);
   const detailWarnCount = detailTrace?.logs_by_level?.warn ?? 0;
@@ -795,7 +830,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   return (
     <div
       ref={workbenchRef}
-      className={`trace-workbench ${mobileDetailOpen ? 'is-mobile-detail' : ''} ${rightCollapsed ? 'is-right-collapsed' : ''} ${isResizing ? 'is-resizing' : ''}`}
+      className={`alona-trace-workbench ${mobileDetailOpen ? 'alona-is-mobile-detail' : ''} ${rightCollapsed ? 'alona-is-right-collapsed' : ''} ${isResizing ? 'alona-is-resizing' : ''}`}
     >
       {/* 左栏：调用流与独立日志 */}
       <TraceStreamList
@@ -809,7 +844,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
         onExpandRight={() => setRightCollapsed(false)}
         paneStyle={rightCollapsed ? undefined : { flexBasis: `${splitRatio}%` }}
         selected={selected}
-        onSelectTrace={handleSelectTrace}
+        onSelectTrace={trace => selectTrace(trace.trace_id)}
         onSelectStandalone={handleSelectStandalone}
         loading={listLoading}
         error={listError}
@@ -826,6 +861,27 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
         totalTracesCount={totalTracesCount}
         totalStandaloneCount={totalStandaloneCount}
         hasFilterActive={hasFilterActive}
+        traceUnavailable={traceUnavailable}
+        liveCalls={callsInProgress}
+        actions={<>
+          <Button size="sm" className="h-7 tabular-nums" variant={pendingConfirmations ? 'soft' : 'secondary'} aria-haspopup="dialog"
+            icon={<ListChecks size={14} aria-hidden="true" />} onClick={() => openPanel({ view: 'tasks' })}>
+            {ui.liveTitle}
+            {live.data && ` ${live.data.tasks.length} `}
+            {pendingConfirmations > 0 && (
+              <span className="rounded-full bg-[var(--color-warning-soft)] px-1.5 text-[var(--color-warning-ink)]">
+                {ui.livePending} {pendingConfirmations}
+              </span>
+            )}
+            {live.query.isError && (
+              <AlertTriangle size={13} role="img" aria-label={ui.liveLoadError} className="text-[var(--color-warning-ink)]" />
+            )}
+          </Button>
+          <Button size="sm" className="h-7" aria-haspopup="dialog"
+            icon={<ChartColumn size={14} aria-hidden="true" />} onClick={() => openPanel({ view: 'usage' })}>
+            {ui.usageTitle}
+          </Button>
+        </>}
       />
 
       {/* 可拖拽侧分割栏（桌面端展开右栏时显示） */}
@@ -839,7 +895,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
           aria-valuenow={Math.round(splitRatio)}
           tabIndex={0}
           title={ui.logsTraceResizeSplitter}
-          className={`trace-splitter ${isResizing ? 'is-active' : ''}`}
+          className={`alona-trace-splitter ${isResizing ? 'alona-is-active' : ''}`}
           onPointerDown={handleSplitterPointerDown}
           onPointerMove={handleSplitterPointerMove}
           onPointerUp={handleSplitterPointerUp}
@@ -847,20 +903,20 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
           onDoubleClick={handleSplitterDoubleClick}
           onKeyDown={handleSplitterKeyDown}
         >
-          <span className="trace-splitter-line" aria-hidden="true" />
-          <span className="trace-splitter-grip" aria-hidden="true" />
+          <span className="alona-trace-splitter-line" aria-hidden="true" />
+          <span className="alona-trace-splitter-grip" aria-hidden="true" />
         </div>
       )}
 
       {/* 右栏：调用链检查器 / 独立日志详情 */}
       {!rightCollapsed && (
-      <div className="trace-detail-pane">
+      <div className="alona-trace-detail-pane">
         {/* 移动端返回列表条 */}
         {mobileDetailOpen && (
-          <div className="trace-mobile-backbar">
+          <div className="alona-trace-mobile-backbar">
             <button
               type="button"
-              className="trace-mobile-back-btn"
+              className="alona-trace-mobile-back-btn"
               onClick={() => setMobileDetailOpen(false)}
             >
               <ArrowLeft size={14} aria-hidden="true" />
@@ -869,30 +925,32 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
           </div>
         )}
 
+        {selectedCall && <LiveCallBar call={selectedCall} live={live} />}
+
         {!selected ? (
-          <div className="trace-detail-empty">
+          <div className="alona-trace-detail-empty">
             <GitBranch size={24} className="text-[var(--color-ink-muted)]/60" aria-hidden="true" />
             <p>{ui.logsTraceSelectPrompt}</p>
           </div>
         ) : selected.kind === 'log' ? (
           /* 独立日志详情检查视图 */
-          <div className="trace-standalone-detail">
-            <div className="trace-detail-header">
-              <div className="trace-detail-header-top">
-                <div className="trace-detail-title-wrap">
-                  <div className="trace-detail-cat-icon trace-cat-default">
+          <div className="alona-trace-standalone-detail">
+            <div className="alona-trace-detail-header">
+              <div className="alona-trace-detail-header-top">
+                <div className="alona-trace-detail-title-wrap">
+                  <div className="alona-trace-detail-cat-icon alona-trace-cat-default">
                     <Terminal size={15} aria-hidden="true" />
                   </div>
-                  <h2 className="trace-detail-title">{ui.logsTraceStandaloneTitle}</h2>
-                  <span className={`trace-lvl-badge ${formatLogLevel(selected.record.level).colorClass}`}>
+                  <h2 className="alona-trace-detail-title">{ui.logsTraceStandaloneTitle}</h2>
+                  <span className={`alona-trace-lvl-badge ${formatLogLevel(selected.record.level).colorClass}`}>
                     {formatLogLevel(selected.record.level).display}
                   </span>
                 </div>
-                <div className="trace-detail-header-actions">
+                <div className="alona-trace-detail-header-actions">
                   {selected.record.trace_id && (
                     <button
                       type="button"
-                      className="trace-inline-action"
+                      className="alona-trace-inline-action"
                       onClick={() => {
                         if (selected.record.trace_id) {
                           setSelected({ kind: 'trace', traceId: selected.record.trace_id });
@@ -905,7 +963,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
                   )}
                   <button
                     type="button"
-                    className="trace-pane-collapse-btn"
+                    className="alona-trace-pane-collapse-btn"
                     title={ui.logsTraceCollapseDetail}
                     aria-label={ui.logsTraceCollapseDetail}
                     onClick={() => setRightCollapsed(true)}
@@ -914,18 +972,18 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
                   </button>
                 </div>
               </div>
-              <div className="trace-detail-meta-row">
-                <span className="trace-meta-item">
+              <div className="alona-trace-detail-meta-row">
+                <span className="alona-trace-meta-item">
                   <Clock size={12} aria-hidden="true" />
-                  <span className="trace-meta-mono">{formatLogTimeDesktop(selected.record.time)}</span>
+                  <span className="alona-trace-meta-mono">{formatLogTimeDesktop(selected.record.time)}</span>
                 </span>
-                <span className="trace-meta-item">
+                <span className="alona-trace-meta-item">
                   <Server size={12} aria-hidden="true" />
-                  <span className="trace-meta-mono">{selected.record.source}</span>
+                  <span className="alona-trace-meta-mono">{selected.record.source}</span>
                 </span>
                 <button
                   type="button"
-                  className="trace-copy-tag"
+                  className="alona-trace-copy-tag"
                   onClick={() => handleCopyText(selected.record.record_id)}
                 >
                   <Hash size={11} aria-hidden="true" />
@@ -939,53 +997,53 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
               </div>
             </div>
 
-            <div className="trace-standalone-detail-body">
-              <div className="trace-standalone-message-card">
+            <div className="alona-trace-standalone-detail-body">
+              <div className="alona-trace-standalone-message-card">
                 {selected.record.message}
               </div>
-              <pre className="trace-step-log-pre trace-standalone-json">
+              <pre className="alona-trace-step-log-pre alona-trace-standalone-json">
                 {JSON.stringify(selected.record, null, 2)}
               </pre>
             </div>
           </div>
         ) : detailError ? (
-          <div className="trace-detail-empty">
+          <div className="alona-trace-detail-empty">
             <AlertCircle size={20} className="text-[var(--color-danger)]" aria-hidden="true" />
             <p>{detailError}</p>
             <button
               type="button"
-              className="trace-inline-action"
+              className="alona-trace-inline-action"
               onClick={() => setSelected({ kind: 'trace', traceId: selected.traceId })}
             >
               <span>{ui.logsReconnect}</span>
             </button>
           </div>
         ) : !detail || !detailTrace ? (
-          <div className="trace-detail-empty">
+          <div className="alona-trace-detail-empty">
             <Loader2 size={18} className="animate-spin text-[var(--color-accent)]" aria-hidden="true" />
             <p>{ui.logsTraceLoadingDetail}</p>
           </div>
         ) : (
           <>
             {/* 顶部 Trace 摘要头（带类别细光带与微光底，强化 Alona 视觉辨识度） */}
-            <div className={`trace-detail-header ${detailEntryKind ? `is-kind-${detailEntryKind}` : ''}`}>
-              <div className="trace-detail-header-top">
-                <div className="trace-detail-title-wrap">
-                  <div className={`trace-detail-cat-icon ${getCategoryClass(detailEntryCategory)}`}>
+            <div className={`alona-trace-detail-header ${detailEntryKind ? `alona-is-kind-${detailEntryKind}` : ''}`}>
+              <div className="alona-trace-detail-header-top">
+                <div className="alona-trace-detail-title-wrap">
+                  <div className={`alona-trace-detail-cat-icon ${getCategoryClass(detailEntryCategory)}`}>
                     <CategoryIcon category={detailEntryCategory} size={16} />
                   </div>
-                  <h2 className="trace-detail-title" title={detailTrace.title || detailTrace.trace_id}>
+                  <h2 className="alona-trace-detail-title" title={detailTrace.title || detailTrace.trace_id}>
                     {detailTrace.title || detailTrace.trace_id}
                   </h2>
                   <span
-                    className={`trace-header-status-pill ${
+                    className={`alona-trace-header-status-pill ${
                       detailTrace.status === 'failed'
-                        ? 'is-failed'
+                        ? 'alona-is-failed'
                         : detailStatusAbnormal || detailWarnCount > 0
-                          ? 'is-warning'
+                          ? 'alona-is-warning'
                           : detailTrace.status === 'running'
-                            ? 'is-running'
-                            : 'is-succeeded'
+                            ? 'alona-is-running'
+                            : 'alona-is-succeeded'
                     }`}
                   >
                     <TraceStatusIcon
@@ -1000,14 +1058,14 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
                   </span>
                 </div>
 
-                <div className="trace-detail-header-actions">
-                  <div className="trace-total-dur">
+                <div className="alona-trace-detail-header-actions">
+                  <div className="alona-trace-total-dur">
                     <Clock size={14} className="text-[var(--color-ink-muted)]" aria-hidden="true" />
                     <span>{formatDurationMs(detailDurationMs)}</span>
                   </div>
                   <button
                     type="button"
-                    className="trace-pane-collapse-btn"
+                    className="alona-trace-pane-collapse-btn"
                     title={ui.logsTraceCollapseDetail}
                     aria-label={ui.logsTraceCollapseDetail}
                     onClick={() => setRightCollapsed(true)}
@@ -1017,10 +1075,10 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
                 </div>
               </div>
 
-              <div className="trace-detail-meta-row">
+              <div className="alona-trace-detail-meta-row">
                 <button
                   type="button"
-                  className="trace-copy-tag"
+                  className="alona-trace-copy-tag"
                   title={`${ui.logsTraceCopyId}: ${detailTrace.trace_id}`}
                   onClick={() => handleCopyText(detailTrace.trace_id)}
                 >
@@ -1034,32 +1092,32 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
                 </button>
 
                 {detail.event_type && (
-                  <span className="trace-meta-item">
+                  <span className="alona-trace-meta-item">
                     <Zap size={12} aria-hidden="true" />
-                    <span className="trace-meta-mono">{detail.event_type}</span>
+                    <span className="alona-trace-meta-mono">{detail.event_type}</span>
                   </span>
                 )}
 
-                <span className="trace-meta-item">
+                <span className="alona-trace-meta-item">
                   <Layers size={12} aria-hidden="true" />
                   <span>{ui.logsTraceStepsCount.replace('{count}', String(detailTrace.span_count))}</span>
                 </span>
 
-                <span className="trace-meta-item">
+                <span className="alona-trace-meta-item">
                   <FileText size={12} aria-hidden="true" />
                   <span>{ui.logsTraceLogsCount.replace('{count}', String(detailTrace.log_count))}</span>
                 </span>
 
                 {detailTrace.source && (
-                  <span className="trace-meta-item">
+                  <span className="alona-trace-meta-item">
                     <Server size={12} aria-hidden="true" />
-                    <span className="trace-meta-mono">{detailTrace.source}</span>
+                    <span className="alona-trace-meta-mono">{detailTrace.source}</span>
                   </span>
                 )}
               </div>
 
               {(detailTrace.partial_expired || detailTrace.incomplete || detail.gaps.length > 0) && (
-                <div className="trace-detail-notice">
+                <div className="alona-trace-detail-notice">
                   <AlertTriangle size={12} className="shrink-0" aria-hidden="true" />
                   <span>
                     {[
@@ -1104,11 +1162,29 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
               onSelectParentSpan={handleSelectParentSpan}
               onCopyText={handleCopyText}
               copiedValue={copiedValue}
+              onOpenUsage={filters => {
+                const source = selectedCall?.tasks[0] ?? selectedCall?.confirmations[0];
+                openPanel({
+                  view: 'usage',
+                  since: parseIsoMs(detailTrace.started_at) ?? undefined,
+                  filters: {
+                    ...filters, plugin: source?.plugin_id, instance: source?.instance_id, chat: source?.chat_id, user: source?.user_id,
+                  },
+                });
+              }}
             />
           </>
         )}
       </div>
       )}
+
+      <Sheet open={panel?.view === 'tasks'} width="lg" title={ui.liveTitle} onOpenChange={() => setPanel(null)}>
+        <LiveTasksView live={live} operations={operations} onTrace={traceUnavailable ? undefined : handleOpenLiveTrace} />
+      </Sheet>
+      <Sheet open={panel?.view === 'usage'} centered title={ui.usageTitle} onOpenChange={() => setPanel(null)}>
+        {panel?.view === 'usage' && <UsageStatisticsView initialFilters={panel.filters} since={panel.since} />}
+      </Sheet>
+      {live.dialog}
     </div>
   );
 }

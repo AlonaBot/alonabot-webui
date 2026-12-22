@@ -170,11 +170,11 @@ function AdminApp() {
   const renderContent = () => {
     if (sessionState === 'checking' || sessionState === 'failed') {
       return (
-        <div className="shell-empty-view">
+        <div className="alona-shell-empty-view">
           {appError ? (
             <>
               <p role="alert">{appError}</p>
-              <button type="button" onClick={() => void restore()}>{ui.refresh}</button>
+              <button type="button" className="cursor-pointer" onClick={() => void restore()}>{ui.refresh}</button>
             </>
           ) : (
             <Spinner size={28} />
@@ -205,13 +205,13 @@ function AdminApp() {
         >
           {coreInfo && <ChangelogDialog component="core" version={coreInfo.version} open={showCoreContent} automatic onClose={() => setShowCoreContent(false)} />}
           {(appError || coreError) && (
-            <div className="plugins-error-banner" role="alert">
+            <div className="alona-plugins-error-banner" role="alert">
               <span>{appError || coreError}</span>
-              <button type="button" onClick={() => { setAppError(null); void coreQuery.refetch(); }}>{ui.refresh}</button>
+              <button type="button" className="cursor-pointer" onClick={() => { setAppError(null); void coreQuery.refetch(); }}>{ui.refresh}</button>
             </div>
           )}
           {import.meta.env.DEV && matchedRoute?.id === 'dev-forms' ? (
-            <div className="dev-form-toolbar">
+            <div className="alona-dev-form-toolbar">
               <LanguageSwitch
                 value={locale}
                 onChange={handleSetLocale}

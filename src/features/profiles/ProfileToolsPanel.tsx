@@ -64,6 +64,7 @@ export function ProfileToolsPanel({
   const writing = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
+  const toolList = useRef<HTMLElement>(null);
   const focusedAction = useRef<HTMLButtonElement | null>(null);
   const [filter, setFilter] = useState('');
   const [pluginFilter, setPluginFilter] = useState('');
@@ -78,6 +79,12 @@ export function ProfileToolsPanel({
       (searchInput.current ?? panel.current)?.focus();
     }
     if (document.activeElement !== button) focusedAction.current = null;
+  });
+
+  // 只在列表溢出时拦住滚动传递：没有溢出的滚动容器设 contain 会让滚轮停在列表上，整页滚不动。
+  useLayoutEffect(() => {
+    const list = toolList.current;
+    if (list) list.style.overscrollBehavior = list.scrollHeight > list.clientHeight ? 'contain' : 'auto';
   });
 
   function startAction(button: HTMLButtonElement): boolean {
@@ -190,7 +197,7 @@ export function ProfileToolsPanel({
   return (
     <div ref={panel} tabIndex={-1} className="space-y-3">
       {readbackError ? (
-        <div className="plugins-error-banner flex flex-wrap items-center justify-between gap-2">
+        <div className="alona-plugins-error-banner flex flex-wrap items-center justify-between gap-2">
           <p role="alert">{ui.toolPolicyReadbackFailed} {readbackError}</p>
           <Button
             size="sm"
@@ -202,7 +209,7 @@ export function ProfileToolsPanel({
             {ui.retry}
           </Button>
         </div>
-      ) : error && <p className="plugins-error-banner" role="alert">{errorMessage(error)}</p>}
+      ) : error && <p className="alona-plugins-error-banner" role="alert">{errorMessage(error)}</p>}
       {loading ? (
         <Skeleton height={110} />
       ) : error && allRows.length === 0 ? null : allRows.length === 0 ? (
@@ -234,7 +241,7 @@ export function ProfileToolsPanel({
                 onKeyDown={event => {
                   if (event.key === 'Enter') event.preventDefault();
                 }}
-                className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+                className="h-9 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
               />
             </div>
 
@@ -313,7 +320,12 @@ export function ProfileToolsPanel({
               <EmptyState icon={<Wrench size={20} />} title={ui.noEntries} />
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <section
+              ref={toolList}
+              aria-label={ui.sectionTools}
+              tabIndex={0}
+              className="max-h-[min(440px,60dvh)] space-y-2.5 overflow-y-auto rounded-xl"
+            >
               {visiblePluginIDs.map(id => {
                 const rows = visible.filter(({ row }) => row.pluginID === id);
                 const open = !collapsed.has(id);
@@ -326,7 +338,7 @@ export function ProfileToolsPanel({
                       type="button"
                       aria-expanded={open}
                       onClick={() => toggleGroup(id)}
-                      className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--color-surface-2)]/65"
+                      className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--color-surface-2)]/65 cursor-pointer disabled:cursor-not-allowed"
                     >
                       <span className="text-[var(--color-ink-muted)]">
                         {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -425,7 +437,7 @@ export function ProfileToolsPanel({
                   </div>
                 );
               })}
-            </div>
+            </section>
           )}
         </div>
       )}

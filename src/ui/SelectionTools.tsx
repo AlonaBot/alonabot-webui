@@ -32,7 +32,7 @@ export function SelectionTools({
     onChange(next);
   };
   const btn =
-    'rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-ink)] disabled:pointer-events-none disabled:opacity-40';
+    'cursor-pointer rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-ink)] disabled:pointer-events-none disabled:opacity-40';
 
   return (
     <div className="inline-flex items-center gap-1.5" role="group" aria-label={ui.selection}>

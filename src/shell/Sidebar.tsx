@@ -107,7 +107,7 @@ export function Sidebar({
           type="button"
           onClick={toggle}
           aria-label={collapsed ? ui.expandSidebar : ui.collapseSidebar}
-          className="absolute top-6 -right-3 z-40 inline-flex h-6 w-6 items-center justify-center rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] shadow-sm transition-all hover:scale-105 hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
+          className="absolute top-6 -right-3 z-40 inline-flex h-6 w-6 items-center justify-center rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] shadow-sm transition-all hover:scale-105 hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] cursor-pointer"
         >
           {collapsed ? <ChevronRight size={13} /> : <ChevronLeft size={13} />}
         </button>
@@ -120,7 +120,7 @@ export function Sidebar({
               type="button"
               aria-label={ui.brandMenu}
               className={cn(
-                'group flex h-11 w-full items-center gap-2.5 rounded-xl px-2 text-left transition-colors hover:bg-[var(--color-surface-2)]/85',
+                'group flex h-11 w-full items-center gap-2.5 rounded-xl px-2 text-left transition-colors hover:bg-[var(--color-surface-2)]/85 cursor-pointer',
                 collapsed && 'h-10 w-10 justify-center px-0',
               )}
             >
@@ -169,7 +169,7 @@ export function Sidebar({
                   type="button"
                   aria-label={ui.hiddenNavigation}
                   className={cn(
-                    'flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)]',
+                    'flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)] cursor-pointer',
                     collapsed && 'justify-center px-0',
                   )}
                 >
@@ -383,7 +383,7 @@ function DraggableItem({
       {...drag.attributes}
       {...drag.listeners}
       onClick={event => event.preventDefault()}
-      className="relative z-10 inline-flex shrink-0 cursor-grab text-[var(--color-ink-muted)] opacity-0 transition-opacity group-hover:opacity-70 hover:opacity-100"
+      className="relative z-10 inline-flex shrink-0 cursor-grab text-[var(--color-ink-muted)] opacity-0 transition-opacity group-hover:opacity-70 hover:opacity-100 focus-visible:opacity-100"
     >
       <GripVertical size={13} />
     </span>

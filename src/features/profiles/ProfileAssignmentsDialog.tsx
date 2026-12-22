@@ -119,7 +119,7 @@ export function ProfileAssignmentsDialog({
               placeholder={ui.searchScope}
               value={query}
               onChange={event => setQuery(event.target.value)}
-              className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+              className="h-9 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
             />
           </div>
 
@@ -191,7 +191,7 @@ export function ProfileAssignmentsDialog({
                     placeholder={ui.manualSessionExample}
                     value={session}
                     onChange={event => setSession(event.target.value)}
-                    className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-surface)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                    className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--color-control-line)] bg-[var(--color-surface)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   />
                 </label>
                 <datalist id="profile-session-directory">

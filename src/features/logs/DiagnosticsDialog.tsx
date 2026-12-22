@@ -126,7 +126,7 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps): JSX.Element {
         </div>
 
         {errorMessage && (
-          <div className="form-error mb-0" role="alert">
+          <div className="alona-form-error mb-0" role="alert">
             <span>{errorMessage}</span>
           </div>
         )}

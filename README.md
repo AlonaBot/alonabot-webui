@@ -109,7 +109,7 @@ Common interface preferences are saved in the current browser:
 | Theme | Select light, dark, or system theme in system settings | System |
 | Sidebar layout | Drag to reorder entries; hide entries through the context menu or edit controls | Default order, all entries visible, expanded |
 
-Configure platform accounts under **Accounts**, providers and models under **Models**, and account or conversation overrides under **Profiles**. For installed plugin configuration, select **Save changes**, then **Apply**; models apply after saving. See the [usage guide](docs/usage.md) for details.
+Configure platform accounts under **Accounts**, providers and models under **Models**, and account or conversation overrides under **Profiles**. Plugin configuration and models apply when you save them. See the [usage guide](docs/usage.md) for details.
 
 ## Development
 

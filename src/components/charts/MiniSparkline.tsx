@@ -5,17 +5,17 @@ import { cn } from '../../lib/cn';
 export interface MiniSparklineProps {
   readonly values: readonly number[];
   readonly label: string;
-  readonly tone?: 'accent' | 'success' | 'warning' | 'danger' | 'indigo';
+  readonly tone?: 'accent' | 'success' | 'warning' | 'danger' | 'secondary';
   readonly height?: number;
   readonly className?: string;
 }
 
 const strokeVar: Record<NonNullable<MiniSparklineProps['tone']>, string> = {
-  accent: 'var(--color-accent)',
+  accent: 'var(--color-chart-1)',
   success: 'var(--color-success)',
   warning: 'var(--color-warning)',
   danger: 'var(--color-danger)',
-  indigo: 'var(--color-indigo)',
+  secondary: 'var(--color-chart-2)',
 };
 
 /** MiniSparkline 用轻量 SVG + motion 描绘平滑趋势微图，适合 Bento 卡片与组件卡片。 */

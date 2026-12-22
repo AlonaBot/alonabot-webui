@@ -4,6 +4,7 @@ import {
   AlertOctagon,
   AlertTriangle,
   ArrowRight,
+  ChartColumn,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -29,6 +30,8 @@ import { ExecutionTimelinePanel } from './ExecutionTimelinePanel';
 import type { SpanSummary, TraceDetailResponse, TraceLogRecord } from '../../api/logs';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
+import { TraceUsagePanel } from './TraceUsagePanel';
+import { attemptFilters, type UsageFilters } from './usageFormat';
 import { formatLogLevel, formatLogTimeMobile, parseSourceLocation } from './logsFormat';
 import {
   computeDurationMs,
@@ -44,7 +47,7 @@ import {
 import { getCategoryLabel, getStatusLabel, TraceStatusIcon } from './traceIcons';
 
 export type StepLogScope = 'direct' | 'subtree' | 'all';
-export type StepInspectorTab = 'logs' | 'details' | 'executions';
+export type StepInspectorTab = 'logs' | 'details' | 'executions' | 'usage';
 
 interface StepInspectorPanelProps {
   readonly detail: TraceDetailResponse;
@@ -62,6 +65,8 @@ interface StepInspectorPanelProps {
   readonly onSelectParentSpan: (parentSpanId: string) => void;
   readonly onCopyText: (value: string, label: string) => void;
   readonly copiedValue: string | null;
+  /** 打开全局用量统计，参数为从模型尝试中得到的筛选条件。 */
+  readonly onOpenUsage: (filters: UsageFilters) => void;
 }
 
 export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element {
@@ -81,6 +86,7 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
     onSelectParentSpan,
     onCopyText,
     copiedValue,
+    onOpenUsage,
   } = props;
   const ui = useUI();
   const [expandedLogIds, setExpandedLogIds] = useState<ReadonlySet<string>>(new Set());
@@ -107,25 +113,25 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
   const executions = useQuery({
     queryKey: ['trace-executions', traceId],
     queryFn: ({ signal }) => getTraceExecutions(traceId, signal),
-    enabled: effectiveTab === 'executions',
+    enabled: effectiveTab === 'executions' || effectiveTab === 'usage',
     gcTime: 0,
   });
 
   return (
-    <div className="trace-inspector-section">
+    <div className="alona-trace-inspector-section @container">
       {/* 顶部标签栏 */}
-      <div className="trace-inspector-tabbar">
-        <div className="trace-inspector-tabs-left min-w-0 overflow-x-auto" role="tablist">
+      <div className="alona-trace-inspector-tabbar h-auto flex-wrap gap-y-0 max-lg:gap-y-2">
+        <div className="alona-trace-inspector-tabs-left h-auto flex-wrap gap-y-0" role="tablist">
           <button
             type="button"
             role="tab"
             aria-selected={effectiveTab === 'logs'}
-            className={`trace-inspector-tab ${effectiveTab === 'logs' ? 'is-active' : ''}`}
+            className={`alona-trace-inspector-tab h-[41px] max-lg:h-[30px] ${effectiveTab === 'logs' ? 'alona-is-active' : ''}`}
             onClick={() => onTabChange('logs')}
           >
-            <FileText size={14} aria-hidden="true" />
+            <FileText size={14} className="alona-trace-inspector-tab-icon @max-lg:hidden" aria-hidden="true" />
             <span>{ui.logsTraceTabLogs}</span>
-            <span className={`trace-tab-count ${effectiveTab === 'logs' ? '' : 'is-muted'}`}>
+            <span className={`alona-trace-tab-count ${effectiveTab === 'logs' ? '' : 'alona-is-muted'}`}>
               {logs.length}
             </span>
           </button>
@@ -135,10 +141,10 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
               type="button"
               role="tab"
               aria-selected={effectiveTab === 'details'}
-              className={`trace-inspector-tab ${effectiveTab === 'details' ? 'is-active' : ''}`}
+              className={`alona-trace-inspector-tab h-[41px] max-lg:h-[30px] ${effectiveTab === 'details' ? 'alona-is-active' : ''}`}
               onClick={() => onTabChange('details')}
             >
-              <SlidersHorizontal size={14} aria-hidden="true" />
+              <SlidersHorizontal size={14} className="alona-trace-inspector-tab-icon @max-lg:hidden" aria-hidden="true" />
               <span>{ui.logsTraceTabDetails}</span>
             </button>
           )}
@@ -146,37 +152,47 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
             type="button"
             role="tab"
             aria-selected={effectiveTab === 'executions'}
-            className={cn('trace-inspector-tab', effectiveTab === 'executions' && 'is-active')}
+            className={cn('alona-trace-inspector-tab h-[41px] max-lg:h-[30px]', effectiveTab === 'executions' && 'alona-is-active')}
             onClick={() => onTabChange('executions')}
           >
-            <Activity size={14} aria-hidden="true" />
+            <Activity size={14} className="alona-trace-inspector-tab-icon @max-lg:hidden" aria-hidden="true" />
             <span>{ui.executionTab}</span>
-            {!!executions.data?.length && <span className="trace-tab-count">{executions.data.length}</span>}
+            {!!executions.data?.length && <span className="alona-trace-tab-count">{executions.data.length}</span>}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={effectiveTab === 'usage'}
+            className={cn('alona-trace-inspector-tab h-[41px] max-lg:h-[30px]', effectiveTab === 'usage' && 'alona-is-active')}
+            onClick={() => onTabChange('usage')}
+          >
+            <ChartColumn size={14} className="alona-trace-inspector-tab-icon @max-lg:hidden" aria-hidden="true" />
+            <span>{ui.traceUsageTab}</span>
           </button>
         </div>
 
-        <div className="trace-inspector-tabs-right">
+        <div className="alona-trace-inspector-tabs-right min-h-[41px] max-lg:min-h-0">
           {effectiveTab === 'logs' ? (
             <>
               {selectedSpan && (
-                <div className="trace-scope-seg" role="group" aria-label={ui.logsTraceTabLogs}>
+                <div className="alona-trace-scope-seg" role="group" aria-label={ui.logsTraceTabLogs}>
                   <button
                     type="button"
-                    className={`trace-scope-btn ${logScope === 'direct' ? 'is-active' : ''}`}
+                    className={`alona-trace-scope-btn ${logScope === 'direct' ? 'alona-is-active' : ''}`}
                     onClick={() => onLogScopeChange('direct')}
                   >
                     {ui.logsTraceScopeDirect}
                   </button>
                   <button
                     type="button"
-                    className={`trace-scope-btn ${logScope === 'subtree' ? 'is-active' : ''}`}
+                    className={`alona-trace-scope-btn ${logScope === 'subtree' ? 'alona-is-active' : ''}`}
                     onClick={() => onLogScopeChange('subtree')}
                   >
                     {ui.logsTraceScopeSubtree}
                   </button>
                   <button
                     type="button"
-                    className={`trace-scope-btn ${logScope === 'all' ? 'is-active' : ''}`}
+                    className={`alona-trace-scope-btn ${logScope === 'all' ? 'alona-is-active' : ''}`}
                     onClick={() => onLogScopeChange('all')}
                   >
                     {ui.logsTraceScopeAll}
@@ -185,51 +201,58 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
               )}
 
               {selectedSpan?.error_code && (
-                <span className="trace-error-code-pill">
+                <span className="alona-trace-error-code-pill">
                   <AlertOctagon size={12} aria-hidden="true" />
                   <span>{selectedSpan.error_code}</span>
                 </span>
               )}
             </>
           ) : effectiveTab === 'details' && selectedSpan ? (
-            <span className={`trace-step-status-pill ${isAbnormal ? 'is-abnormal' : 'is-ok'}`}>
+            <span className={`alona-trace-step-status-pill ${isAbnormal ? 'alona-is-abnormal' : 'alona-is-ok'}`}>
               <TraceStatusIcon status={selectedSpan.status} size={12} />
               <span>
                 {selectedSpan.status}
                 {spanDurationMs !== null ? ` · ${formatDurationMs(spanDurationMs)}` : ''}
               </span>
             </span>
+          ) : effectiveTab === 'usage' ? (
+            <button type="button" className="alona-trace-inline-action whitespace-nowrap" aria-haspopup="dialog"
+              onClick={() => onOpenUsage(attemptFilters((executions.data ?? []).flatMap(report => report.attempt ?? [])))}>
+              {ui.traceUsageAll}
+            </button>
           ) : null}
         </div>
       </div>
 
       {/* 标签内容主体 */}
-      <div className="trace-inspector-body" key={effectiveTab}>
-        {effectiveTab === 'executions' ? (
+      <div className="alona-trace-inspector-body" key={effectiveTab}>
+        {effectiveTab === 'executions' || effectiveTab === 'usage' ? (
           executions.error ? (
             <div role="alert" className="text-sm text-[var(--color-danger)]">
-              {executions.error.message} <button type="button" className="underline" onClick={() => void executions.refetch()}>{ui.retry}</button>
+              {executions.error.message} <button type="button" className="underline cursor-pointer" onClick={() => void executions.refetch()}>{ui.retry}</button>
             </div>
-          ) : executions.isPending ? <p role="status">{ui.loading}</p> : (
+          ) : executions.isPending ? <p role="status">{ui.loading}</p> : effectiveTab === 'usage' ? (
+            <TraceUsagePanel reports={executions.data} />
+          ) : (
             <ExecutionTimelinePanel key={traceId} reports={executions.data} onCopyText={onCopyText} copiedValue={copiedValue} />
           )
         ) : effectiveTab === 'logs' ? (
           <>
             {/* 步骤速览条（仅在异常、跨组件或非单步作用域时呈现，减少正常单步的重复元信息） */}
             {selectedSpan && (isAbnormal || Boolean(selectedSpan.target) || logScope !== 'direct') && (
-              <div className={`trace-step-summary-strip ${isAbnormal ? 'is-abnormal' : ''}`}>
-                <span className="trace-meta-item">
+              <div className={`alona-trace-step-summary-strip ${isAbnormal ? 'alona-is-abnormal' : ''}`}>
+                <span className="alona-trace-meta-item">
                   <Server size={12} aria-hidden="true" />
-                  <span className="trace-meta-mono">{selectedSpan.source || 'core'}</span>
+                  <span className="alona-trace-meta-mono">{selectedSpan.source || 'core'}</span>
                   {selectedSpan.target && (
                     <>
                       <ArrowRight size={11} className="text-[var(--color-ink-muted)]" aria-hidden="true" />
-                      <span className="trace-meta-mono">{selectedSpan.target}</span>
+                      <span className="alona-trace-meta-mono">{selectedSpan.target}</span>
                     </>
                   )}
                 </span>
 
-                <span className={`trace-meta-item ${isAbnormal ? 'is-danger-text' : ''}`}>
+                <span className={`alona-trace-meta-item ${isAbnormal ? 'alona-is-danger-text' : ''}`}>
                   <TraceStatusIcon status={selectedSpan.status} size={12} />
                   <span>
                     {selectedSpan.status}
@@ -237,9 +260,9 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
                   </span>
                 </span>
 
-                <span className="trace-meta-item">
+                <span className="alona-trace-meta-item">
                   <Clock size={12} aria-hidden="true" />
-                  <span className="trace-meta-mono">{formatDurationMs(spanDurationMs)}</span>
+                  <span className="alona-trace-meta-mono">{formatDurationMs(spanDurationMs)}</span>
                   {offsetMs !== null && (
                     <span className="text-[var(--color-ink-muted)]">({formatRelativeOffset(offsetMs)})</span>
                   )}
@@ -249,28 +272,28 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
 
             {/* 关联日志列表 */}
             {logsError ? (
-              <div className="trace-step-empty is-error">{logsError}</div>
+              <div className="alona-trace-step-empty alona-is-error">{logsError}</div>
             ) : logsLoading && logs.length === 0 ? (
-              <div className="trace-step-empty">
+              <div className="alona-trace-step-empty">
                 <Loader2 size={14} className="animate-spin text-[var(--color-accent)]" aria-hidden="true" />
                 <span>{ui.logsTraceLoadingLogs}</span>
               </div>
             ) : logs.length === 0 ? (
-              <div className="trace-step-empty">{ui.logsTraceNoStepLogs}</div>
+              <div className="alona-trace-step-empty">{ui.logsTraceNoStepLogs}</div>
             ) : (
               <Tooltip.Provider delayDuration={200}>
-                <div className="trace-step-log-list">
+                <div className="alona-trace-step-log-list">
                   {logs.map((record) => {
                     const level = formatLogLevel(record.level);
                     const location = parseSourceLocation(record.attrs);
                     const expanded = expandedLogIds.has(record.record_id);
 
                     return (
-                      <div key={record.record_id} className="trace-step-log-item">
-                        <div className="trace-step-log-row">
+                      <div key={record.record_id} className="alona-trace-step-log-item">
+                        <div className="alona-trace-step-log-row">
                           <button
                             type="button"
-                            className="trace-step-log-expand"
+                            className="alona-trace-step-log-expand"
                             aria-expanded={expanded}
                             aria-label={ui.logsDetails}
                             onClick={() => toggleLogExpand(record.record_id)}
@@ -278,9 +301,9 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
                             {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                           </button>
 
-                          <span className="trace-step-log-time">{formatLogTimeMobile(record.time)}</span>
+                          <span className="alona-trace-step-log-time">{formatLogTimeMobile(record.time)}</span>
 
-                          <span className={`trace-lvl-badge ${level.colorClass}`}>
+                          <span className={`alona-trace-lvl-badge ${level.colorClass}`}>
                             {level.display === 'WARNING' ? 'WARN' : level.display}
                           </span>
 
@@ -289,7 +312,7 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
                               <Tooltip.Trigger asChild>
                                 <button
                                   type="button"
-                                  className="trace-loc-btn"
+                                  className="alona-trace-loc-btn"
                                   onClick={() => onCopyText(location.fullPath, ui.logsSourceLocationCopied)}
                                 >
                                   <FileCode2 size={11} aria-hidden="true" />
@@ -297,10 +320,10 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
                                 </button>
                               </Tooltip.Trigger>
                               <Tooltip.Portal>
-                                <Tooltip.Content className="logs-tooltip-content" side="top" sideOffset={4}>
-                                  {location.func && <div className="logs-tooltip-func">{location.func}</div>}
-                                  <div className="logs-tooltip-path">{location.fullPath}</div>
-                                  <div className="logs-tooltip-tip">
+                                <Tooltip.Content className="alona-logs-tooltip-content" side="top" sideOffset={4}>
+                                  {location.func && <div className="alona-logs-tooltip-func">{location.func}</div>}
+                                  <div className="alona-logs-tooltip-path">{location.fullPath}</div>
+                                  <div className="alona-logs-tooltip-tip">
                                     {copiedValue === location.fullPath ? (
                                       <>
                                         <Check size={12} /> {ui.logsSourceLocationCopied}
@@ -315,14 +338,14 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
                               </Tooltip.Portal>
                             </Tooltip.Root>
                           ) : (
-                            <span className="trace-loc-source" title={record.source}>{record.source}</span>
+                            <span className="alona-trace-loc-source" title={record.source}>{record.source}</span>
                           )}
 
-                          <span className="trace-step-log-msg">{record.message}</span>
+                          <span className="alona-trace-step-log-msg">{record.message}</span>
                         </div>
 
                         {expanded && (
-                          <pre className="trace-step-log-pre">
+                          <pre className="alona-trace-step-log-pre">
                             {JSON.stringify(record, null, 2)}
                           </pre>
                         )}
@@ -331,10 +354,10 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
                   })}
 
                   {logsNextCursor && (
-                    <div className="trace-load-more-wrap">
+                    <div className="alona-trace-load-more-wrap">
                       <button
                         type="button"
-                        className="trace-inline-action"
+                        className="alona-trace-inline-action"
                         disabled={logsLoading}
                         onClick={onLoadMoreLogs}
                       >
@@ -348,17 +371,17 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
             )}
           </>
         ) : selectedSpan ? (
-          <div className="trace-details-content">
+          <div className="alona-trace-details-content">
             {/* 区块 1：步骤身份与时间线 */}
-            <div className="trace-detail-kv-grid">
-              <div className="trace-kv-item">
-                <span className="trace-kv-label">
+            <div className="alona-trace-detail-kv-grid">
+              <div className="alona-trace-kv-item">
+                <span className="alona-trace-kv-label">
                   <Hash size={12} aria-hidden="true" />
                   <span>{ui.logsTraceStepId}</span>
                 </span>
                 <button
                   type="button"
-                  className="trace-kv-copy"
+                  className="alona-trace-kv-copy"
                   title={selectedSpan.span_id}
                   onClick={() => onCopyText(selectedSpan.span_id, ui.logsTraceCopied)}
                 >
@@ -371,13 +394,13 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
                 </button>
               </div>
 
-              <div className="trace-kv-item">
-                <span className="trace-kv-label">
+              <div className="alona-trace-kv-item">
+                <span className="alona-trace-kv-label">
                   <Clock size={12} aria-hidden="true" />
                   <span>{ui.logsTraceTimeWindow}</span>
                 </span>
                 <span
-                  className="trace-kv-val"
+                  className="alona-trace-kv-val"
                   title={`${formatLogTimeMobile(selectedSpan.started_at)} → ${selectedSpan.ended_at ? formatLogTimeMobile(selectedSpan.ended_at) : ui.logsTraceUnobservedEnd}${offsetMs !== null ? ` (${formatRelativeOffset(offsetMs)})` : ''}`}
                 >
                   <span className="truncate">
@@ -388,13 +411,13 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
                 </span>
               </div>
 
-              <div className="trace-kv-item">
-                <span className="trace-kv-label">
+              <div className="alona-trace-kv-item">
+                <span className="alona-trace-kv-label">
                   <Server size={12} aria-hidden="true" />
                   <span>{ui.logsTraceCallDirection}</span>
                 </span>
                 <span
-                  className="trace-kv-val"
+                  className="alona-trace-kv-val"
                   title={`${selectedSpan.source || 'core'}${selectedSpan.target ? ` → ${selectedSpan.target}` : ''}`}
                 >
                   <span className="truncate">{selectedSpan.source || 'core'}</span>
@@ -407,25 +430,25 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
                 </span>
               </div>
 
-              <div className="trace-kv-item">
-                <span className="trace-kv-label">
+              <div className="alona-trace-kv-item">
+                <span className="alona-trace-kv-label">
                   <SlidersHorizontal size={12} aria-hidden="true" />
                   <span>{ui.logsTraceOperation}</span>
                 </span>
-                <span className="trace-kv-val">
+                <span className="alona-trace-kv-val">
                   {selectedSpan.operation || selectedSpan.name} · {getCategoryLabel(selectedSpan.category, ui)}
                 </span>
               </div>
 
               {selectedSpan.parent_span_id && (
-                <div className="trace-kv-item">
-                  <span className="trace-kv-label">
+                <div className="alona-trace-kv-item">
+                  <span className="alona-trace-kv-label">
                     <Hash size={12} aria-hidden="true" />
                     <span>{ui.logsTraceParentStepId}</span>
                   </span>
                   <button
                     type="button"
-                    className="trace-kv-link"
+                    className="alona-trace-kv-link"
                     onClick={() => selectedSpan.parent_span_id && onSelectParentSpan(selectedSpan.parent_span_id)}
                   >
                     {shortenTraceId(selectedSpan.parent_span_id)}
@@ -434,12 +457,12 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
               )}
 
               {(extraAttrs.phase || extraAttrs.matchedEventId || extraAttrs.ackCount !== null) && (
-                <div className="trace-kv-item">
-                  <span className="trace-kv-label">
+                <div className="alona-trace-kv-item">
+                  <span className="alona-trace-kv-label">
                     <FileText size={12} aria-hidden="true" />
                     <span>{ui.logsTraceExecAttrs}</span>
                   </span>
-                  <span className="trace-kv-val">
+                  <span className="alona-trace-kv-val">
                     {[
                       extraAttrs.phase ? `phase: ${extraAttrs.phase}` : null,
                       extraAttrs.ackCount !== null ? `ack_count: ${extraAttrs.ackCount}` : null,
@@ -452,17 +475,17 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
 
             {/* 区块 2：错误与部分结果诊断（仅存在时展示） */}
             {(selectedSpan.error_code || selectedSpan.reason || selectedSpan.partial) && (
-              <div className="trace-error-diag-card">
+              <div className="alona-trace-error-diag-card">
                 <AlertOctagon size={14} className="shrink-0 text-[var(--color-danger)]" aria-hidden="true" />
-                <div className="trace-error-diag-text">
+                <div className="alona-trace-error-diag-text">
                   <span className="font-semibold text-[var(--color-danger)]">
                     {getStatusLabel(selectedSpan.status, selectedSpan.reason, false, ui)}
                   </span>
                   {selectedSpan.error_code && (
-                    <span className="trace-meta-mono"> · {selectedSpan.error_code}</span>
+                    <span className="alona-trace-meta-mono"> · {selectedSpan.error_code}</span>
                   )}
                   {selectedSpan.reason && (
-                    <span className="trace-meta-mono"> · reason: {selectedSpan.reason}</span>
+                    <span className="alona-trace-meta-mono"> · reason: {selectedSpan.reason}</span>
                   )}
                   {selectedSpan.partial && (
                     <span className="ml-2 rounded bg-[var(--color-warning-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--color-warning-ink)]">
@@ -475,62 +498,62 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
 
             {/* 区块 3：发送回执统计（仅 send 类携带 receipt 时展示 4 格卡片） */}
             {receipt && (
-              <div className="trace-receipt-block">
-                <div className="trace-receipt-head">
-                  <span className="trace-receipt-title">
+              <div className="alona-trace-receipt-block">
+                <div className="alona-trace-receipt-head">
+                  <span className="alona-trace-receipt-title">
                     <Send size={13} className="text-[var(--color-success)]" aria-hidden="true" />
                     <span>{ui.logsTraceReceiptTitle}</span>
                   </span>
-                  <span className="trace-receipt-status">
+                  <span className="alona-trace-receipt-status">
                     <CheckCircle2 size={12} aria-hidden="true" />
                     <span>receipt: {receipt.receipt}</span>
                   </span>
                 </div>
 
-                <div className="trace-receipt-grid">
-                  <div className={`trace-receipt-card ${receipt.accepted > 0 ? 'is-positive' : ''}`}>
-                    <div className="trace-receipt-card-top">
+                <div className="alona-trace-receipt-grid">
+                  <div className={`alona-trace-receipt-card ${receipt.accepted > 0 ? 'alona-is-positive' : ''}`}>
+                    <div className="alona-trace-receipt-card-top">
                       <CheckCircle2 size={13} aria-hidden="true" />
                       <span>{ui.logsTraceReceiptAccepted}</span>
                     </div>
-                    <div className="trace-receipt-num">{receipt.accepted}</div>
-                    <div className="trace-receipt-sub">accepted</div>
+                    <div className="alona-trace-receipt-num">{receipt.accepted}</div>
+                    <div className="alona-trace-receipt-sub">accepted</div>
                   </div>
 
-                  <div className={`trace-receipt-card ${receipt.rejected > 0 ? 'is-negative' : ''}`}>
-                    <div className="trace-receipt-card-top">
+                  <div className={`alona-trace-receipt-card ${receipt.rejected > 0 ? 'alona-is-negative' : ''}`}>
+                    <div className="alona-trace-receipt-card-top">
                       <XCircle size={13} aria-hidden="true" />
                       <span>{ui.logsTraceReceiptRejected}</span>
                     </div>
-                    <div className="trace-receipt-num">{receipt.rejected}</div>
-                    <div className="trace-receipt-sub">rejected</div>
+                    <div className="alona-trace-receipt-num">{receipt.rejected}</div>
+                    <div className="alona-trace-receipt-sub">rejected</div>
                   </div>
 
-                  <div className={`trace-receipt-card ${receipt.unknown > 0 ? 'is-warning' : ''}`}>
-                    <div className="trace-receipt-card-top">
+                  <div className={`alona-trace-receipt-card ${receipt.unknown > 0 ? 'alona-is-warning' : ''}`}>
+                    <div className="alona-trace-receipt-card-top">
                       <HelpCircle size={13} aria-hidden="true" />
                       <span>{ui.logsTraceReceiptUnknown}</span>
                     </div>
-                    <div className="trace-receipt-num">{receipt.unknown}</div>
-                    <div className="trace-receipt-sub">unknown</div>
+                    <div className="alona-trace-receipt-num">{receipt.unknown}</div>
+                    <div className="alona-trace-receipt-sub">unknown</div>
                   </div>
 
-                  <div className="trace-receipt-card">
-                    <div className="trace-receipt-card-top">
+                  <div className="alona-trace-receipt-card">
+                    <div className="alona-trace-receipt-card-top">
                       <CircleSlash size={13} aria-hidden="true" />
                       <span>{ui.logsTraceReceiptNotAttempted}</span>
                     </div>
-                    <div className="trace-receipt-num">{receipt.notAttempted}</div>
-                    <div className="trace-receipt-sub">not_attempted</div>
+                    <div className="alona-trace-receipt-num">{receipt.notAttempted}</div>
+                    <div className="alona-trace-receipt-sub">not_attempted</div>
                   </div>
                 </div>
               </div>
             )}
 
             {/* 区块 4：调用链采集完整度与缺口 */}
-            <div className="trace-coverage-block">
-              <div className="trace-coverage-bar">
-                <span className="trace-coverage-left">
+            <div className="alona-trace-coverage-block">
+              <div className="alona-trace-coverage-bar">
+                <span className="alona-trace-coverage-left">
                   <ShieldCheck size={13} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
                   <span>
                     {ui.logsTraceCoverageTitle}：
@@ -547,25 +570,25 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
                     {detail.trace.partial_expired ? ui.logsTracePartialExpired : ui.logsTraceCoverageNotExpired}
                   </span>
                 </span>
-                <span className="trace-meta-mono text-[11px] text-[var(--color-ink-muted)]">
+                <span className="alona-trace-meta-mono text-[11px] text-[var(--color-ink-muted)]">
                   partial: {String(selectedSpan.partial)}
                 </span>
               </div>
 
               {detail.gaps.length > 0 && (
-                <div className="trace-gaps-list">
+                <div className="alona-trace-gaps-list">
                   {detail.gaps.map((gap, index) => (
-                    <div key={`${gap.scope}-${gap.from}-${index}`} className="trace-gap-item">
+                    <div key={`${gap.scope}-${gap.from}-${index}`} className="alona-trace-gap-item">
                       <AlertTriangle size={12} className="shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
                       <span className="font-medium">
                         {gap.scope === 'trace' ? ui.logsTraceGapScopeTrace : ui.logsTraceGapScopeGlobal}
                       </span>
-                      <span className="trace-meta-mono">{gap.reason}</span>
-                      <span className="trace-meta-mono text-[var(--color-ink-muted)]">
+                      <span className="alona-trace-meta-mono">{gap.reason}</span>
+                      <span className="alona-trace-meta-mono text-[var(--color-ink-muted)]">
                         {formatLogTimeMobile(gap.from)} ~ {formatLogTimeMobile(gap.to)}
                       </span>
                       {gap.count !== null && (
-                        <span className="trace-meta-mono">({gap.count})</span>
+                        <span className="alona-trace-meta-mono">({gap.count})</span>
                       )}
                     </div>
                   ))}

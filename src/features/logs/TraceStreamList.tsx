@@ -1,4 +1,4 @@
-import type { CSSProperties, JSX, UIEvent } from 'react';
+import type { CSSProperties, JSX, ReactNode, UIEvent } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -16,6 +16,8 @@ import {
 import type { CaptureStatus, TraceLogRecord, TraceQueryRow, TraceSummary } from '../../api/logs';
 import type { Package } from '../../api/packages';
 import { useUI } from '../../i18n/UI';
+import { cn } from '../../lib/cn';
+import { liveCallPhase, type LiveCall } from './liveTasksFormat';
 import { formatLogLevel } from './logsFormat';
 import {
   computeDurationMs,
@@ -59,6 +61,10 @@ interface TraceStreamListProps {
   readonly totalTracesCount: number;
   readonly totalStandaloneCount: number;
   readonly hasFilterActive: boolean;
+  /** 列表头部的全局入口，追踪未启用时仍显示。 */
+  readonly actions: ReactNode;
+  readonly liveCalls: ReadonlyMap<string, LiveCall>;
+  readonly traceUnavailable: boolean;
 }
 
 export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
@@ -88,8 +94,12 @@ export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
     totalTracesCount,
     totalStandaloneCount,
     hasFilterActive,
+    actions,
+    liveCalls,
+    traceUnavailable,
   } = props;
   const ui = useUI();
+  const phaseLabels = { confirming: ui.livePending, running: ui.liveRunning, queued: ui.liveQueued };
 
   const kindCounts = rows.reduce(
     (acc, row) => {
@@ -113,15 +123,15 @@ export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
   };
 
   return (
-    <div className="trace-stream-pane" style={paneStyle}>
+    <div className="alona-trace-stream-pane" style={paneStyle}>
       {/* 单行合并顶栏：快捷分类（全部/Agent/命令/事件）+ 极简统计/展开详情 */}
-      <div className="trace-stream-header">
-        <div className="trace-quick-bar" role="tablist" aria-label={ui.logsTraceRootCategory}>
+      <div className="alona-trace-stream-header">
+        <div className="alona-trace-quick-bar" role="tablist" aria-label={ui.logsTraceRootCategory}>
           <button
             type="button"
             role="tab"
             aria-selected={entryFilter === 'all'}
-            className={`trace-quick-pill ${entryFilter === 'all' ? 'is-active' : ''}`}
+            className={`alona-trace-quick-pill ${entryFilter === 'all' ? 'alona-is-active' : ''}`}
             onClick={() => onEntryFilterChange('all')}
           >
             <span>{ui.logsTraceQuickAll}</span>
@@ -130,42 +140,42 @@ export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
             type="button"
             role="tab"
             aria-selected={entryFilter === 'agent'}
-            className={`trace-quick-pill is-agent ${entryFilter === 'agent' ? 'is-active' : ''}`}
+            className={`alona-trace-quick-pill alona-is-agent ${entryFilter === 'agent' ? 'alona-is-active' : ''}`}
             onClick={() => onEntryFilterChange('agent')}
           >
             <Bot size={12} aria-hidden="true" />
             <span>{ui.logsCatAgent}</span>
-            {kindCounts.agent > 0 && <span className="trace-quick-count">{kindCounts.agent}</span>}
+            {kindCounts.agent > 0 && <span className="alona-trace-quick-count">{kindCounts.agent}</span>}
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={entryFilter === 'command'}
-            className={`trace-quick-pill is-command ${entryFilter === 'command' ? 'is-active' : ''}`}
+            className={`alona-trace-quick-pill alona-is-command ${entryFilter === 'command' ? 'alona-is-active' : ''}`}
             onClick={() => onEntryFilterChange('command')}
           >
             <Terminal size={12} aria-hidden="true" />
             <span>{ui.logsCatCommand}</span>
-            {kindCounts.command > 0 && <span className="trace-quick-count">{kindCounts.command}</span>}
+            {kindCounts.command > 0 && <span className="alona-trace-quick-count">{kindCounts.command}</span>}
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={entryFilter === 'event'}
-            className={`trace-quick-pill is-event ${entryFilter === 'event' ? 'is-active' : ''}`}
+            className={`alona-trace-quick-pill alona-is-event ${entryFilter === 'event' ? 'alona-is-active' : ''}`}
             onClick={() => onEntryFilterChange('event')}
           >
             <MessageSquare size={12} aria-hidden="true" />
             <span>{ui.logsCatEvent}</span>
-            {kindCounts.event > 0 && <span className="trace-quick-count">{kindCounts.event}</span>}
+            {kindCounts.event > 0 && <span className="alona-trace-quick-count">{kindCounts.event}</span>}
           </button>
         </div>
 
-        <div className="trace-pane-subbar-right">
+        <div className="alona-trace-pane-subbar-right">
           {rightCollapsed ? (
             <button
               type="button"
-              className="trace-pane-expand-btn"
+              className="alona-trace-pane-expand-btn"
               onClick={onExpandRight}
               title={ui.logsTraceExpandDetail}
               aria-label={ui.logsTraceExpandDetail}
@@ -175,7 +185,7 @@ export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
             </button>
           ) : (
             <span
-              className="trace-pane-subbar-compact"
+              className="alona-trace-pane-subbar-compact"
               title={`${ui.logsTraceCountTraces.replace('{count}', String(totalTracesCount))} · ${ui.logsTraceCountStandalone.replace('{count}', String(totalStandaloneCount))}`}
             >
               {totalTracesCount}/{totalStandaloneCount}
@@ -184,9 +194,13 @@ export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
         </div>
       </div>
 
+      <div className="flex flex-none flex-wrap items-center gap-2 border-b border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1.5">
+        {actions}
+      </div>
+
       {/* 采集状态提示条（仅异常/追赶/停写时展示） */}
       {capture && (capture.index === 'catching_up' || capture.write === 'stopped' || capture.has_gaps) && (
-        <div className="trace-capture-banner" role="status">
+        <div className="alona-trace-capture-banner" role="status">
           <AlertTriangle size={13} className="shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">
             {capture.write === 'stopped'
@@ -202,7 +216,7 @@ export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
       {pendingUpdates > 0 && (
         <button
           type="button"
-          className="trace-new-updates-banner"
+          className="alona-trace-new-updates-banner"
           onClick={onRefreshUpdates}
         >
           <RefreshCw size={12} aria-hidden="true" />
@@ -211,27 +225,32 @@ export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
       )}
 
       {/* 列表主体 */}
-      <div className="trace-stream-scroll" onScroll={handleScroll}>
-        {error ? (
-          <div className="trace-empty-state">
+      <div className="alona-trace-stream-scroll" onScroll={handleScroll}>
+        {traceUnavailable ? (
+          <div className="alona-trace-empty-state" role="status">
+            <Activity size={18} className="text-[var(--color-ink-muted)]" aria-hidden="true" />
+            <p className="max-w-sm text-center text-xs text-[var(--color-ink-muted)]">{ui.logsTraceDisabled}</p>
+          </div>
+        ) : error ? (
+          <div className="alona-trace-empty-state">
             <AlertCircle size={18} className="text-[var(--color-danger)]" aria-hidden="true" />
             <p className="text-center text-xs text-[var(--color-ink-muted)]">{error}</p>
-            <button type="button" className="trace-inline-action" onClick={onRetry}>
+            <button type="button" className="alona-trace-inline-action" onClick={onRetry}>
               <RefreshCw size={12} aria-hidden="true" />
               <span>{ui.logsReconnect}</span>
             </button>
           </div>
         ) : loading && visibleRows.length === 0 ? (
-          <div className="trace-skeleton-list" aria-busy="true">
+          <div className="alona-trace-skeleton-list" aria-busy="true">
             {[0, 1, 2, 3, 4, 5].map(idx => (
-              <div key={idx} className="trace-skeleton-row">
-                <div className="trace-skeleton-bar w-3/4" />
-                <div className="trace-skeleton-bar w-1/2" />
+              <div key={idx} className="alona-trace-skeleton-row">
+                <div className="alona-trace-skeleton-bar w-3/4" />
+                <div className="alona-trace-skeleton-bar w-1/2" />
               </div>
             ))}
           </div>
         ) : visibleRows.length === 0 ? (
-          <div className="trace-empty-state">
+          <div className="alona-trace-empty-state">
             <Activity size={18} className="text-[var(--color-ink-muted)]" aria-hidden="true" />
             <p className="text-center text-xs text-[var(--color-ink-muted)]">
               {hasFilterActive ? ui.logsTraceNoMatching : ui.logsTraceEmpty}
@@ -243,7 +262,7 @@ export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
             )}
           </div>
         ) : (
-          <div className="trace-stream-items" role="listbox" aria-label={ui.logsTraceStreamTitle}>
+          <div className="alona-trace-stream-items" role="listbox" aria-label={ui.logsTraceStreamTitle}>
             {visibleRows.map((row) => {
               if (row.trace) {
                 const trace = row.trace;
@@ -252,6 +271,8 @@ export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
                 const warnCount = trace.logs_by_level?.warn ?? 0;
                 const durationMs = computeDurationMs(trace.started_at, trace.ended_at);
                 const isRunning = trace.status === 'running';
+                const liveCall = liveCalls.get(trace.trace_id);
+                const livePhase = liveCall && liveCallPhase(liveCall);
                 const durationText = isRunning && durationMs === null
                   ? ui.logsStatusRunning
                   : formatDurationMs(durationMs);
@@ -270,56 +291,61 @@ export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
                     type="button"
                     role="option"
                     aria-selected={isSelected}
-                    className={`trace-list-row is-kind-${entryCategory} ${isSelected ? 'is-selected' : ''}`}
+                    className={`alona-trace-list-row alona-is-kind-${entryCategory} ${isSelected ? 'alona-is-selected' : ''}`}
                     onClick={() => onSelectTrace(trace)}
                   >
-                    <div className="trace-list-row-top">
+                    <div className="alona-trace-list-row-top">
                       <span
-                        className={`trace-cat-icon-badge ${getCategoryClass(entryBadgeCategory)}`}
+                        className={`alona-trace-cat-icon-badge ${getCategoryClass(entryBadgeCategory)}`}
                         title={getCategoryLabel(entryBadgeCategory, ui)}
                         aria-label={getCategoryLabel(entryBadgeCategory, ui)}
                       >
                         <CategoryIcon category={entryBadgeCategory} size={13} />
                       </span>
-                      <span className="trace-list-title" title={trace.title || trace.trace_id}>
+                      <span className="alona-trace-list-title" title={trace.title || trace.trace_id}>
                         {trace.title || trace.trace_id}
                       </span>
-                      <span className="trace-list-timing">
+                      <span className="alona-trace-list-timing">
+                        {livePhase && (
+                          <span className={cn('alona-trace-running-pill', livePhase === 'confirming' && 'bg-[var(--color-warning-soft)] text-[var(--color-warning-ink)]')}>
+                            {phaseLabels[livePhase]}
+                          </span>
+                        )}
                         {isRunning && durationMs === null ? (
-                          <span className="trace-running-pill">{durationText}</span>
+                          !livePhase && <span className="alona-trace-running-pill">{durationText}</span>
                         ) : (
                           <span
-                            className={`trace-list-dur ${
-                              isRunning ? 'is-running' : isAbnormal ? 'is-slow' : ''
+                            className={`alona-trace-list-dur ${
+                              isRunning ? 'alona-is-running' : isAbnormal ? 'alona-is-slow' : ''
                             }`}
                           >
                             {durationText}
                           </span>
                         )}
-                        <span className="trace-list-clock">{formatCompactClock(trace.started_at)}</span>
+                        <span className="alona-trace-list-clock">{formatCompactClock(trace.started_at)}</span>
                       </span>
                     </div>
 
-                    <div className="trace-list-row-bottom">
-                      <div className="trace-list-meta-left">
+                    <div className="alona-trace-list-row-bottom">
+                      <div className="alona-trace-list-meta-left">
                         <TraceStatusIcon
                           status={trace.status}
                           hasErrors={errCount > 0}
                           hasWarnings={warnCount > 0}
                           size={13}
                         />
-                        <span className="trace-source-chip" title={trace.source}>
+                        <span className="alona-trace-source-chip" title={trace.source}>
                           <span className="truncate">{friendlySource}</span>
                         </span>
                         {pipelineCats.length > 0 && (
                           <span
-                            className="trace-pipeline-rail"
+                            className="alona-trace-pipeline-rail"
                             title={pipelineCats.map(cat => getCategoryLabel(cat, ui)).join(' → ')}
                           >
                             {pipelineCats.map(cat => (
                               <span
                                 key={cat}
-                                className={`trace-pipeline-node ${getCategoryClass(cat)}`}
+                                className={`alona-trace-pipeline-node ${getCategoryClass(cat)}`}
                                 title={getCategoryLabel(cat, ui)}
                               >
                                 <CategoryIcon category={cat} size={10} />
@@ -329,30 +355,30 @@ export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
                         )}
                       </div>
 
-                      <div className="trace-list-meta-right">
-                        <span className="trace-meta-stat" title={ui.logsTraceStepsCount.replace('{count}', String(trace.span_count))}>
+                      <div className="alona-trace-list-meta-right">
+                        <span className="alona-trace-meta-stat" title={ui.logsTraceStepsCount.replace('{count}', String(trace.span_count))}>
                           <Layers size={11} aria-hidden="true" />
                           <span>{trace.span_count}</span>
                         </span>
-                        <span className="trace-meta-stat" title={ui.logsTraceLogsCount.replace('{count}', String(trace.log_count))}>
+                        <span className="alona-trace-meta-stat" title={ui.logsTraceLogsCount.replace('{count}', String(trace.log_count))}>
                           <FileText size={11} aria-hidden="true" />
                           <span>{trace.log_count}</span>
                         </span>
                         {errCount > 0 && (
-                          <span className="trace-badge-err">
+                          <span className="alona-trace-badge-err">
                             <AlertCircle size={10} aria-hidden="true" />
                             <span>{errCount}</span>
                           </span>
                         )}
                         {warnCount > 0 && (
-                          <span className="trace-badge-warn">
+                          <span className="alona-trace-badge-warn">
                             <AlertTriangle size={10} aria-hidden="true" />
                             <span>{warnCount}</span>
                           </span>
                         )}
                         {(trace.partial_expired || trace.incomplete) && (
                           <span
-                            className="trace-badge-flag"
+                            className="alona-trace-badge-flag"
                             title={trace.incomplete ? ui.logsTraceIncomplete : ui.logsTracePartialExpired}
                           >
                             <AlertTriangle size={10} aria-hidden="true" />
@@ -375,14 +401,14 @@ export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
                   type="button"
                   role="option"
                   aria-selected={isSelected}
-                  className={`trace-standalone-row ${levelInfo.colorClass} ${isSelected ? 'is-selected' : ''}`}
+                  className={`alona-trace-standalone-row ${levelInfo.colorClass} ${isSelected ? 'alona-is-selected' : ''}`}
                   onClick={() => onSelectStandalone(record)}
                 >
-                  <Terminal size={12} className="trace-standalone-icon" aria-hidden="true" />
-                  <span className="trace-standalone-time">{formatCompactClock(record.time)}</span>
-                  <span className={`trace-standalone-dot ${levelInfo.colorClass}`} aria-hidden="true" />
-                  <span className="trace-standalone-src" title={record.source}>{friendlyLogSource}</span>
-                  <span className="trace-standalone-msg" title={record.message}>{record.message}</span>
+                  <Terminal size={12} className="alona-trace-standalone-icon" aria-hidden="true" />
+                  <span className="alona-trace-standalone-time">{formatCompactClock(record.time)}</span>
+                  <span className={`alona-trace-standalone-dot ${levelInfo.colorClass}`} aria-hidden="true" />
+                  <span className="alona-trace-standalone-src" title={record.source}>{friendlyLogSource}</span>
+                  <span className="alona-trace-standalone-msg" title={record.message}>{record.message}</span>
                 </button>
               );
             })}
@@ -392,10 +418,10 @@ export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
 
       {/* 底部游标分页栏 */}
       {(prevCursor || nextCursor) && (
-        <div className="trace-pagination-bar">
+        <div className="alona-trace-pagination-bar">
           <button
             type="button"
-            className="trace-page-btn"
+            className="alona-trace-page-btn"
             disabled={!prevCursor || loading}
             onClick={() => prevCursor && onLoadPage(prevCursor)}
           >
@@ -404,7 +430,7 @@ export function TraceStreamList(props: TraceStreamListProps): JSX.Element {
           </button>
           <button
             type="button"
-            className="trace-page-btn"
+            className="alona-trace-page-btn"
             disabled={!nextCursor || loading}
             onClick={() => nextCursor && onLoadPage(nextCursor)}
           >

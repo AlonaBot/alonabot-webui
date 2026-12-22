@@ -209,7 +209,7 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
       </SpotlightCard>
 
       {error && (
-        <pre role="alert" className="form-error whitespace-pre-wrap">
+        <pre role="alert" className="alona-form-error whitespace-pre-wrap">
           {error}
         </pre>
       )}
@@ -254,7 +254,7 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
                   value={filterValue}
                   onChange={event => setFilterValue(event.target.value)}
                   placeholder={ui.filterValue}
-                  className="h-8 min-w-[160px] flex-1 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] sm:max-w-[260px]"
+                  className="h-8 min-w-[160px] flex-1 rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] px-3 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] sm:max-w-[260px]"
                 />
                 <Button type="submit" size="sm" variant="soft" disabled={!filterColumn}>
                   {ui.addFilter}
@@ -267,7 +267,7 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
                       setWhere(current => Object.fromEntries(Object.entries(current).filter(([name]) => name !== column)));
                       setPage(1);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-accent-soft)] px-2.5 py-1 font-mono text-xs font-medium text-[var(--color-accent-strong)]"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-accent-soft)] px-2.5 py-1 font-mono text-xs font-medium text-[var(--color-accent-strong)] cursor-pointer"
                   >
                     <span>
                       {column} = {value}
@@ -299,7 +299,7 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
                                   setDesc(order === column.name ? !desc : false);
                                   setPage(1);
                                 }}
-                                className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--color-ink)] hover:text-[var(--color-accent)]"
+                                className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--color-ink)] hover:text-[var(--color-accent)] cursor-pointer"
                               >
                                 <span>{column.name}</span>
                                 {order === column.name && (desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
@@ -457,7 +457,7 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
                       disabled={field.mode === 'default' || field.mode === 'null'}
                       value={field.value}
                       onChange={event => setField({ ...field, value: event.target.value })}
-                      className="w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 py-2 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] disabled:opacity-50"
+                      className="w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] px-3 py-2 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] disabled:opacity-50"
                     />
                   )}
                 </div>

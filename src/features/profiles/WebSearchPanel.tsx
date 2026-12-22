@@ -1,21 +1,23 @@
-import { useMemo, useState, type JSX } from 'react';
+import { useMemo, useRef, useState, type JSX } from 'react';
 import { Globe, RotateCcw } from 'lucide-react';
 import type { PluginConfig } from '../../api/config';
 import type { Package } from '../../api/packages';
 import { patchProfilePlugin, type ProfilePlugin } from '../../api/profiles';
-import { ConfigForm, type ConfigFormProps } from '../../components/ConfigForm';
+import { ConfigForm } from '../../components/ConfigForm';
+import { useFormDraft } from '../../components/UnsavedChanges';
 import { usePackageActions } from '../plugins/usePackageActions';
 import { fieldText } from '../../i18n/catalog';
 import { useUI } from '../../i18n/UI';
 import { fieldsFromSchema } from '../../schema/model';
 import { navigate } from '../../shell/router';
 import { Button } from '../../ui/Button';
-import { Input } from '../../ui/Input';
+import { NumberInput } from '../../ui/NumberInput';
 import { Select } from '../../ui/Select';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 import { Switch } from '../../ui/Switch';
 import { toast } from '../../ui/toast';
-import { ProfileConfigEditor } from '../plugins/PluginConfigPanel';
+import { changedFields } from '../plugins/pluginConfig';
+import { ProfileConfigEditor, type ConfigEditorForm } from '../plugins/PluginConfigPanel';
 import styles from './WebSearchPanel.module.css';
 
 export const webSearchPluginID = 'alonabot-plugin-websearch';
@@ -56,9 +58,9 @@ export function WebSearchPanel({ profileID, component, plugin, onChanged }: WebS
         {plugin?.enabled === false && <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--color-surface-2)] p-3 text-sm">
           <span>{ui.webSearchProfileDisabled}</span><Button size="sm" loading={busy} onClick={() => void run(() => patchProfilePlugin(profileID, component.ID, { enabled: true }))}>{ui.enableWebSearchProfile}</Button>
         </div>}
-        <ProfileConfigEditor key={`${component.ID}:${profileID}`} id={component.ID} profileID={profileID} onChanged={onChanged}
+        <ProfileConfigEditor id={component.ID} profileID={profileID} onChanged={onChanged}
           renderForm={(form, pluginConfig) => profileID === 'default' ? <div className={styles.form}><ConfigForm {...form} /></div> :
-            <WebSearchOverrides key={`${pluginConfig.active_generation}:${JSON.stringify(form.value)}:${JSON.stringify(plugin?.overrides)}`} form={form} pluginConfig={pluginConfig} plugin={plugin} componentID={component.ID} />} />
+            <WebSearchOverrides form={form} pluginConfig={pluginConfig} plugin={plugin} componentID={component.ID} />} />
       </>}
     </SpotlightCard>
     {actions.dialogs}
@@ -66,7 +68,7 @@ export function WebSearchPanel({ profileID, component, plugin, onChanged }: WebS
 }
 
 interface WebSearchOverridesProps {
-  form: ConfigFormProps & Required<Pick<ConfigFormProps, 'autoApply'>>;
+  form: ConfigEditorForm;
   pluginConfig: PluginConfig;
   plugin?: ProfilePlugin;
   componentID: string;
@@ -76,24 +78,20 @@ interface WebSearchOverridesProps {
 function WebSearchOverrides({ form, pluginConfig, plugin, componentID }: WebSearchOverridesProps): JSX.Element {
   const ui = useUI();
   const fields = useMemo(() => fieldsFromSchema(pluginConfig.schema).filter(field => field.profile), [pluginConfig.schema]);
-  const [patch, setPatch] = useState<Record<string, unknown>>({});
+  const element = useRef<HTMLFormElement>(null);
+  const [edits, setEdits] = useState<Record<string, unknown>>({});
   const base = form.value as Record<string, unknown>;
+  const overrides = plugin?.overrides ?? {};
+  const patch = changedFields(edits, base, overrides);
   const value = (key: string): unknown => Object.hasOwn(patch, key) ? patch[key] === null ? pluginConfig.active[key] : patch[key] : base[key];
-  const inherited = (key: string): boolean => Object.hasOwn(patch, key) ? patch[key] === null : !Object.hasOwn(plugin?.overrides ?? {}, key);
-  const change = (key: string, next: unknown, input?: HTMLInputElement): void => {
-    setPatch(previous => ({ ...previous, [key]: next }));
-    form.autoApply.change(key, {
-      patch: () => input && !input.reportValidity() ? {} : { [key]: next },
-      accept: () => setPatch(previous => {
-        if (previous[key] !== next) return previous;
-        const remaining = { ...previous };
-        delete remaining[key];
-        return remaining;
-      }),
-    }, !!input);
-  };
+  const inherited = (key: string): boolean => Object.hasOwn(patch, key) ? patch[key] === null : !Object.hasOwn(overrides, key);
+  const change = (key: string, next: unknown): void => setEdits(previous => ({ ...previous, [key]: next }));
+  useFormDraft(form.draft, Object.keys(patch).length > 0, {
+    patch: () => element.current?.reportValidity() ? patch : null,
+    reset: () => setEdits({}),
+  });
 
-  return <form onSubmit={event => { event.preventDefault(); form.autoApply.flush(); }}>
+  return <form ref={element} onSubmit={event => { event.preventDefault(); form.draft.save(); }}>
     <div className="divide-y divide-[var(--color-line)]/70">
       {fields.filter(field => !field.condition || Object.entries(field.condition).every(([key, expected]) => value(key) === expected)).map(field => {
         const text = fieldText(form.messages, field);
@@ -108,7 +106,7 @@ function WebSearchOverrides({ form, pluginConfig, plugin, componentID }: WebSear
           {field.type === 'bool' ? <Switch checked={value(field.key) === true} aria-label={text.description} onCheckedChange={next => change(field.key, next)} /> :
             field.type === 'string' ? <Select className="sm:w-64" aria-label={text.description} value={String(value(field.key))}
               options={(field.options ?? []).map((option, index) => ({ value: option, label: text.labels?.[index] ?? option }))} onValueChange={next => change(field.key, next)} /> :
-              <Input className="sm:w-28" required aria-label={text.description} type="number" min={0} step={1} value={String(value(field.key))} onBlur={() => form.autoApply.flush()} onChange={event => change(field.key, event.target.valueAsNumber, event.currentTarget)} />}
+              <NumberInput className="sm:w-28" required aria-label={text.description} min={0} step={1} value={String(value(field.key))} onChange={event => change(field.key, event.target.valueAsNumber)} />}
         </div>;
       })}
     </div>

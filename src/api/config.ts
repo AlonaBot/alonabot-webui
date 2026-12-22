@@ -19,7 +19,7 @@ export interface ConfigOperation {
   readonly error_message?: string;
 }
 
-/** ConfigApplyError 携带已保存配置的自动应用结果。 */
+/** ConfigApplyError 携带已保存配置的应用结果。 */
 export class ConfigApplyError extends Error {
   constructor(readonly operation: ConfigOperation) {
     super(operation.error_message ?? operation.state);

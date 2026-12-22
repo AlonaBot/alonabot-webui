@@ -13,7 +13,7 @@ export interface StatusPageProps {
   readonly onReauthenticate?: () => void;
 }
 
-/** 专属 404 / 403 状态页：延续 Alona Crisp Navy & Ice-Cyan 视觉与快捷导航入口。 */
+/** 专属 404 / 403 状态页：沿用全局主题色并提供快捷导航入口。 */
 export function StatusPage({ code, path, onReauthenticate }: StatusPageProps): JSX.Element {
   const ui = useUI();
   const reduced = useReducedMotion();
@@ -45,7 +45,7 @@ export function StatusPage({ code, path, onReauthenticate }: StatusPageProps): J
             style={{
               background: isForbidden
                 ? 'color-mix(in srgb, var(--color-warning) 22%, transparent)'
-                : 'color-mix(in srgb, var(--color-accent) 24%, transparent)',
+                : 'color-mix(in srgb, var(--color-accent-bright) 24%, transparent)',
             }}
           />
 

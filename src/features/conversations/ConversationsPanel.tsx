@@ -54,7 +54,7 @@ export function ConversationsPanel({ id }: { id: string }): JSX.Element {
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              className="h-8 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
+              className="h-8 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
             />
           </div>
           <Button
@@ -72,7 +72,7 @@ export function ConversationsPanel({ id }: { id: string }): JSX.Element {
       </SpotlightCard>
 
       {error && (
-        <pre role="alert" className="form-error whitespace-pre-wrap">
+        <pre role="alert" className="alona-form-error whitespace-pre-wrap">
           {error}
         </pre>
       )}
