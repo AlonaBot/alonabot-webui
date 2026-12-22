@@ -6,6 +6,7 @@ import { useUI } from '../i18n/UI';
 import { cn } from '../lib/cn';
 import { Button } from './Button';
 import { toast } from './toast';
+import { useReturnFocus } from './useReturnFocus';
 
 const sizeClasses: Record<'sm' | 'md' | 'lg' | 'xl', string> = {
   sm: 'max-w-[420px]',
@@ -44,6 +45,7 @@ export function Dialog({
 }): JSX.Element {
   const ui = useUI();
   const reduced = useReducedMotion();
+  const returnFocus = useReturnFocus(open, returnFocusRef);
   const layerClass = raised ? 'z-[calc(var(--z-dialog)+6)]' : 'z-[var(--z-dialog)]';
   const block = (event: Event): void => {
     if (!dismissible) {
@@ -72,16 +74,7 @@ export function Dialog({
                 onEscapeKeyDown={block}
                 onPointerDownOutside={block}
                 onInteractOutside={block}
-                onCloseAutoFocus={
-                  returnFocusRef
-                    ? event => {
-                        if (returnFocusRef.current) {
-                          event.preventDefault();
-                          returnFocusRef.current.focus();
-                        }
-                      }
-                    : undefined
-                }
+                onCloseAutoFocus={returnFocus}
               >
                 <motion.section
                   initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 10 }}
