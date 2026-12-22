@@ -1,13 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChartColumn, RefreshCw } from 'lucide-react';
 import { useState, type JSX } from 'react';
-import { getUsageStatistics, type UsageBucketMetrics, type UsageModelItem, type UsageQueryParams, type UsageStatisticsResponse } from '../../api/logs';
+import { getUsageStatistics, type UsageBucketMetrics, type UsageModelItem, type UsageStatisticsResponse } from '../../api/logs';
 import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
 import { EmptyState, LoadingRows } from '../../ui/EmptyState';
 import { Input } from '../../ui/Input';
 import { ModelDistribution, TokenTrend } from './UsageCharts';
-import { customRange, latency, localDateTime, presetRange, tokenMetric, usageRate, type Bucket, type TokenField, type UsagePreset } from './usageFormat';
+import {
+  customRange, latency, localDateTime, presetRange, tokenMetric, usageFilterFields, usageRate,
+  type Bucket, type TokenField, type TokenMetrics, type UsageFilters, type UsagePreset,
+} from './usageFormat';
 
 const panel = 'rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-surface)] p-4';
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
@@ -17,7 +20,7 @@ function rate(count: number, requests: number): string {
   return ratio === null ? '—' : percent.format(ratio);
 }
 
-function Tokens({ metrics, field }: { metrics: UsageBucketMetrics; field: TokenField }): JSX.Element {
+function Tokens({ metrics, field }: { metrics: TokenMetrics; field: TokenField }): JSX.Element {
   const ui = useUI();
   const { value, reported, partial } = tokenMetric(metrics, field);
   return <span>
@@ -26,6 +29,27 @@ function Tokens({ metrics, field }: { metrics: UsageBucketMetrics; field: TokenF
       {ui.usageCoverage.replace('{count}', String(reported)).replace('{total}', String(metrics.requests))}
     </span>}
   </span>;
+}
+
+/** TokenCards 显示输入与输出总量及其子项，未知与 0 分开，部分上报时注明覆盖的请求数。 */
+export function TokenCards({ metrics }: { metrics: TokenMetrics }): JSX.Element {
+  const ui = useUI();
+  return (
+    <dl className="grid gap-3 tabular-nums @md:grid-cols-2">
+      {(['input', 'output'] as const).map(field => (
+        <div key={field} className={panel}>
+          <dt className="text-xs text-[var(--color-ink-muted)]">{field === 'input' ? ui.executionInput : ui.executionOutput}</dt>
+          <dd className="mt-1 text-xl font-semibold"><Tokens metrics={metrics} field={field} /></dd>
+          <dd className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
+            {field === 'input' ? <>
+              <span>{ui.usageRead} · <Tokens metrics={metrics} field="cache_read" /></span>
+              <span>{ui.usageWrite} · <Tokens metrics={metrics} field="cache_write" /></span>
+            </> : <span>{ui.usageReasoning} · <Tokens metrics={metrics} field="reasoning" /></span>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 function Summary({ totals }: { totals: UsageBucketMetrics }): JSX.Element {
@@ -38,26 +62,15 @@ function Summary({ totals }: { totals: UsageBucketMetrics }): JSX.Element {
     [ui.usageFirst, totals.first_delta_ms === null ? ui.usageNoSamples : latency(totals.first_delta_ms)],
     [ui.usageDuration, totals.duration_ms === null ? ui.usageNoSamples : latency(totals.duration_ms)],
   ];
-  return (
-    <dl className="grid grid-cols-2 gap-3 tabular-nums sm:grid-cols-3 xl:grid-cols-6">
+  return <>
+    <dl className="grid grid-cols-2 gap-3 tabular-nums @lg:grid-cols-3">
       {metrics.map(([label, value]) => <div className={panel} key={label}>
         <dt className="text-xs text-[var(--color-ink-muted)]">{label}</dt>
         <dd className="mt-1 text-lg font-semibold">{value}</dd>
       </div>)}
-      {(['input', 'output'] as const).map(field => (
-        <div key={field} className="col-span-full rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-surface)] p-4 xl:col-span-3">
-          <dt className="text-xs text-[var(--color-ink-muted)]">{field === 'input' ? ui.executionInput : ui.executionOutput}</dt>
-          <dd className="mt-1 text-xl font-semibold"><Tokens metrics={totals} field={field} /></dd>
-          <dd className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-            {field === 'input' ? <>
-              <span>{ui.usageRead} · <Tokens metrics={totals} field="cache_read" /></span>
-              <span>{ui.usageWrite} · <Tokens metrics={totals} field="cache_write" /></span>
-            </> : <span>{ui.usageReasoning} · <Tokens metrics={totals} field="reasoning" /></span>}
-          </dd>
-        </div>
-      ))}
     </dl>
-  );
+    <TokenCards metrics={totals} />
+  </>;
 }
 
 interface MetricRow {
@@ -72,20 +85,20 @@ function MetricsTable({ title, rows, keys = false }: { title: string; rows: Metr
     ui.usageDuration, ...(keys ? [ui.usageFirst] : [ui.executionInput, ui.executionOutput])];
   if (!rows.length) return <EmptyState title={ui.usageEmpty} />;
   return (
-    <table aria-label={title} className="block w-full table-fixed text-xs tabular-nums lg:table">
-      <thead className="hidden text-[var(--color-ink-muted)] lg:table-header-group"><tr>
+    <table aria-label={title} className="block w-full table-fixed text-xs tabular-nums @2xl:table">
+      <thead className="hidden text-[var(--color-ink-muted)] @2xl:table-header-group"><tr>
         {columns.map(label => <th key={label} scope="col" className="px-2 py-3 text-right font-medium first:w-1/4 first:text-left">{label}</th>)}
       </tr></thead>
-      <tbody className="block lg:table-row-group">
+      <tbody className="block @2xl:table-row-group">
         {rows.map(({ label, metrics: m, select }, index) => (
-          <tr key={`${index}:${label}`} className="grid grid-cols-2 gap-3 border-t border-[var(--color-line)] py-3 lg:table-row">
-            <th scope="row" className="col-span-full text-left font-medium lg:p-2">
+          <tr key={`${index}:${label}`} className="grid grid-cols-2 gap-3 border-t border-[var(--color-line)] py-3 @2xl:table-row">
+            <th scope="row" className="col-span-full text-left font-medium @2xl:p-2">
               {select ? <button type="button" className="cursor-pointer text-left text-[var(--color-accent-strong)] hover:underline" onClick={select}>{label}</button> : label}
             </th>
             {[m.requests.toLocaleString(), rate(m.succeeded, m.requests), keys ? `${m.rate_limited} / ${m.cooldowns}` : rate(m.fallbacks, m.requests),
               latency(m.duration_ms), ...(keys ? [latency(m.first_delta_ms)] : [<Tokens key="input" metrics={m} field="input" />, <Tokens key="output" metrics={m} field="output" />])]
-              .map((value, i) => <td key={columns[i + 1]} className="lg:p-2 lg:text-right">
-                <span className="block text-[var(--color-ink-muted)] lg:hidden">{columns[i + 1]}</span>{value}
+              .map((value, i) => <td key={columns[i + 1]} className="@2xl:p-2 @2xl:text-right">
+                <span className="block text-[var(--color-ink-muted)] @2xl:hidden">{columns[i + 1]}</span>{value}
               </td>)}
           </tr>
         ))}
@@ -129,7 +142,7 @@ export function UsageResults({ data, bucket, select }: {
   return <>
     <Summary totals={data.totals} />
     <section className={panel}>
-      <div className="grid gap-5 xl:grid-cols-[3fr_2fr]">
+      <div className="grid gap-5 @2xl:grid-cols-[3fr_2fr]">
         <div className="min-w-0">
           {data.trend.length ? <TokenTrend points={data.trend} bucket={bucket} /> : <EmptyState title={ui.usageEmpty} />}
           <p className="text-xs text-[var(--color-ink-muted)]">{ui.usageParts}</p>
@@ -149,18 +162,21 @@ export function UsageResults({ data, bucket, select }: {
   </>;
 }
 
-const filterFields = ['plugin', 'provider', 'model', 'instance', 'user', 'chat'] as const;
-type Filters = Pick<UsageQueryParams, typeof filterFields[number]>;
+interface UsageStatisticsViewProps {
+  readonly initialFilters?: UsageFilters;
+  /** 需要包含在初始时间范围内的时刻；早于今天时默认显示近 7 天。 */
+  readonly since?: number;
+}
 
-export function UsageStatisticsView(): JSX.Element {
+export function UsageStatisticsView({ initialFilters = {}, since }: UsageStatisticsViewProps): JSX.Element {
   const ui = useUI();
-  const [preset, setPreset] = useState<UsagePreset>('today');
+  const [preset, setPreset] = useState<UsagePreset>(() => since !== undefined && since < presetRange('today').from ? 'week' : 'today');
   const [start, setStart] = useState(() => localDateTime(presetRange('today').from));
   const [end, setEnd] = useState(() => localDateTime(Date.now()));
   const [granularity, setGranularity] = useState<Bucket>();
-  const [filters, setFilters] = useState<Filters>({});
-  const [draft, setDraft] = useState<Filters>({});
-  function apply(next: Filters): void {
+  const [filters, setFilters] = useState(initialFilters);
+  const [draft, setDraft] = useState(initialFilters);
+  function apply(next: UsageFilters): void {
     setFilters(next);
     setDraft(next);
   }
@@ -184,7 +200,7 @@ export function UsageStatisticsView(): JSX.Element {
   };
   const presets = { today: ui.usageToday, week: ui.usageWeek, custom: ui.usageCustom };
   return (
-    <div className="min-h-0 space-y-3 overflow-y-auto pb-4 text-[var(--color-ink)] [overflow-wrap:anywhere]">
+    <div className="@container space-y-3 text-[var(--color-ink)] [overflow-wrap:anywhere]">
       <section className={panel}>
         <div className="flex flex-wrap items-center gap-1">
           {(['today', 'week', 'custom'] as const).map(key => (
@@ -201,12 +217,12 @@ export function UsageStatisticsView(): JSX.Element {
             aria-pressed={range?.bucket === unit} onClick={() => setGranularity(unit)}>{unit === 'hour' ? ui.usageHour : ui.usageDay}</Button>)}
           {!range && <p role="alert" className="text-[var(--color-danger)]">{ui.usageInvalid}</p>}
         </div>}
-        <form className="mt-3 grid grid-cols-2 items-end gap-2 sm:grid-cols-3 xl:grid-cols-6"
+        <form className="mt-3 grid grid-cols-2 items-end gap-2 @lg:grid-cols-3"
           onSubmit={event => {
             event.preventDefault();
             apply(draft);
           }}>
-          {filterFields.map(field => <label key={field} className="min-w-0 text-xs text-[var(--color-ink-muted)]">
+          {usageFilterFields.map(field => <label key={field} className="min-w-0 text-xs text-[var(--color-ink-muted)]">
             {labels[field]}
             <Input className="mt-1" size="sm" name={field} type="search" list={`usage-${field}`} value={draft[field] ?? ''}
               onChange={event => setDraft({ ...draft, [field]: event.target.value })} />

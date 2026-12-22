@@ -56,6 +56,27 @@ export function toolPolicyState(
   return operationDefaultMayDiffer ? 'operation-default' : effective;
 }
 
+export interface ToolPolicyRow {
+  readonly tool: ToolPolicy;
+  readonly adapterAction: boolean;
+  readonly declaredDefault: EffectiveToolPolicy | null;
+  readonly effective: EffectiveToolPolicy | null;
+  readonly writable: boolean;
+  readonly state: ToolPolicyState;
+}
+
+/** describeToolPolicy 计算全局工具条目的默认值、生效策略与可编辑性。 */
+export function describeToolPolicy(tool: ToolPolicy, component: Package | undefined): ToolPolicyRow {
+  return {
+    tool,
+    adapterAction: component?.Role === 'adapter',
+    declaredDefault: normalizeEffectiveToolPolicy(tool.default),
+    effective: resolveEffectiveToolPolicy(tool.override, tool.default),
+    writable: canWriteToolPolicy(component, tool.service),
+    state: toolPolicyState(component, true, tool.override, tool.default, tool.identities.length > 1),
+  };
+}
+
 /** matchesToolPolicy 按筛选值匹配工具的实际生效状态。 */
 export function matchesToolPolicy(state: ToolPolicyState, filter: string): boolean {
   if (!filter) return true;

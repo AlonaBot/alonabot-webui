@@ -24,7 +24,13 @@ import styles from './Accounts.module.css';
 export const officialAdapters = [
   { adapterID: 'telegram', repo: 'AlonaBot/alonabot-adapter-telegram' },
   { adapterID: 'onebot11', repo: 'AlonaBot/alonabot-adapter-onebot11' },
+  { adapterID: 'qq', repo: 'AlonaBot/alonabot-adapter-qq' },
 ] as const;
+
+/** adapterLabel 返回官方适配器面向用户的名称，其他适配器显示自己的标识。 */
+export function adapterLabel(ui: Record<string, string>, adapterID: string): string {
+  return { telegram: ui.adapterTelegram, onebot11: ui.adapterOneBot, qq: ui.adapterQQ }[adapterID] ?? adapterID;
+}
 
 export type AdapterBrandTone = 'telegram' | 'qq' | 'default';
 
@@ -56,7 +62,10 @@ export function adapterFieldMessages(ui: Record<string, string>, adapterID: stri
     : adapterID === 'onebot11' ? { ws_url: { description: ui.webSocketURL }, access_token: { description: ui.accessToken, hint: ui.accessTokenHint },
       mode: { description: ui.connectionMode, labels: [ui.connectionModeForward, ui.connectionModeReverse] }, self_id: { description: ui.selfID },
       media_url_base: { description: ui.mediaURLBase, hint: ui.mediaURLBaseHint },
-      media_dir: { description: ui.mediaDir, hint: ui.mediaDirHint, items: { local: { description: ui.mediaDirLocal }, remote: { description: ui.mediaDirRemote, hint: ui.mediaDirRemoteHint } } } } : {} };
+      media_dir: { description: ui.mediaDir, hint: ui.mediaDirHint, items: { local: { description: ui.mediaDirLocal }, remote: { description: ui.mediaDirRemote, hint: ui.mediaDirRemoteHint } } } }
+    : adapterID === 'qq' ? { app_id: { description: ui.qqAppID }, app_secret: { description: ui.qqAppSecret },
+      mode: { description: ui.qqMode, hint: ui.qqModeHint, labels: ['Webhook', 'WebSocket'] }, sandbox: { description: ui.qqSandbox },
+      guild_messages: { description: ui.qqGuildMessages, labels: [ui.qqGuildMentions, ui.qqGuildAll] } } : {} };
 }
 
 export function AddAccountDialog({ packages, onClose }: { packages: readonly Package[]; onClose: () => void }): JSX.Element {
@@ -82,7 +91,6 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
 
   const schema = useQuery({ queryKey: ['instance-schema', adapterID], queryFn: () => getInstanceSchema(adapterID), enabled: !!choice?.pkg });
   const profiles = useQuery({ queryKey: ['profiles'], queryFn: listProfiles });
-  const label = (id: string) => id === 'telegram' ? ui.adapterTelegram : id === 'onebot11' ? ui.adapterOneBot : id;
   const instanceID = name.trim();
   const messages = adapterFieldMessages(ui, adapterID);
   // 新建表单带上 Schema 缺省值，依赖它的条件字段（如连接模式）一开始就能显示。
@@ -149,7 +157,7 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
             aria-label={ui.selectAdapter}
             options={choices.map(item => ({
               value: item.adapterID,
-              label: label(item.adapterID),
+              label: adapterLabel(ui, item.adapterID),
               icon: <AdapterIcon adapterID={item.adapterID} />,
               description: item.pkg ? undefined : ui.adapterNotInstalled,
             }))}
@@ -160,9 +168,9 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
           <EmptyState title={ui.adapterRequired} />
         ) : !pkg ? (
           <div className={styles.installPrompt}>
-            <p>{ui.adapterInstallPrompt.replace('{name}', label(adapterID))}</p>
+            <p className={styles.installHint}>{ui.adapterInstallPrompt.replace('{name}', adapterLabel(ui, adapterID))}</p>
             <Button variant="primary" icon={<Download size={16} />} loading={installing} onClick={() => void install()}>
-              {ui.installAdapter.replace('{name}', label(adapterID))}
+              {ui.installAdapter.replace('{name}', adapterLabel(ui, adapterID))}
             </Button>
           </div>
         ) : schema.isPending ? (
@@ -181,7 +189,7 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor={nameId} className="text-[13px] font-semibold text-[var(--color-ink)]">
                     {ui.instanceName}
-                    <span className="required-mark ml-1.5">· {ui.required}</span>
+                    <span className="alona-required-mark ml-1.5">· {ui.required}</span>
                   </label>
                   <Input
                     id={nameId}
@@ -215,6 +223,7 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
             <section className="space-y-3 border-t border-[var(--color-line)]/80 pt-4">
               <h3 className="m-0 text-xs font-semibold text-[var(--color-ink-muted)]">{ui.accountSectionConnection}</h3>
               {adapterID === 'telegram' && <p className={styles.tip}>{ui.botTokenHint}</p>}
+              {adapterID === 'qq' && <p className={styles.tip}>{ui.qqAppHint}</p>}
               <fieldset disabled={pending} className={styles.schema}>
                 {/* 实例选项端点要求实例已存在，创建前沿用表单的普通文本输入。 */}
                 <ConfigForm

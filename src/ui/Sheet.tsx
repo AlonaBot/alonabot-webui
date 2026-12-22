@@ -17,6 +17,8 @@ export interface SheetProps {
   readonly width?: 'md' | 'lg';
   readonly dismissible?: boolean;
   readonly nested?: boolean;
+  /** 桌面端居中显示，宽高固定（忽略 width），内容变化时位置不动；移动端仍为 Bottom Sheet。 */
+  readonly centered?: boolean;
 }
 
 function useIsMobileViewport(): boolean {
@@ -34,7 +36,7 @@ function useIsMobileViewport(): boolean {
 }
 
 /**
- * Sheet 统一抽屉容器：桌面端从右侧弹簧滑入（用于 Quick Inspector 与详情抽屉），
+ * Sheet 统一抽屉容器：桌面端从右侧弹簧滑入，centered 时以固定尺寸居中缩放淡入（用于 Quick Inspector），
  * 移动端自动切换为支持下拉手势关闭的 Bottom Sheet。
  */
 export function Sheet({
@@ -48,6 +50,7 @@ export function Sheet({
   width = 'md',
   dismissible = true,
   nested = false,
+  centered = false,
 }: SheetProps): JSX.Element {
   const ui = useUI();
   const mobile = useIsMobileViewport();
@@ -55,6 +58,13 @@ export function Sheet({
 
   const panelWidth = width === 'lg' ? 'md:w-[620px]' : 'md:w-[480px]';
   const layerClass = nested ? 'z-[calc(var(--z-dialog)+5)]' : 'z-[var(--z-dialog)]';
+  const hidden = reduced
+    ? { opacity: 0 }
+    : mobile
+      ? { y: '100%', opacity: 0.9 }
+      : centered
+        ? { scale: 0.96, opacity: 0 }
+        : { x: '100%', opacity: 0.85 };
   const block = (event: Event): void => {
     if (!dismissible) {
       event.preventDefault();
@@ -95,21 +105,9 @@ export function Sheet({
                     onOpenChange(false);
                   }
                 }}
-                initial={
-                  reduced
-                    ? { opacity: 0 }
-                    : mobile
-                      ? { y: '100%', opacity: 0.9 }
-                      : { x: '100%', opacity: 0.85 }
-                }
-                animate={{ x: 0, y: 0, opacity: 1 }}
-                exit={
-                  reduced
-                    ? { opacity: 0 }
-                    : mobile
-                      ? { y: '100%', opacity: 0.9 }
-                      : { x: '100%', opacity: 0.85 }
-                }
+                initial={hidden}
+                animate={{ x: 0, y: 0, scale: 1, opacity: 1 }}
+                exit={hidden}
                 transition={
                   reduced
                     ? { duration: 0.01 }
@@ -120,7 +118,10 @@ export function Sheet({
                   layerClass,
                   mobile
                     ? 'inset-x-0 bottom-0 max-h-[88dvh] rounded-t-[24px] border-x-0 border-b-0'
-                    : cn('inset-y-2 right-2 max-w-[calc(100vw-16px)] rounded-[20px]', panelWidth),
+                    : centered
+                      ? // 用 margin 居中，transform 留给 motion 写动画。
+                        'inset-0 m-auto h-[min(640px,86dvh)] w-[820px] max-w-[calc(100vw-32px)] rounded-[20px]'
+                      : cn('inset-y-2 right-2 max-w-[calc(100vw-16px)] rounded-[20px]', panelWidth),
                 )}
               >
                 {mobile && (
@@ -138,7 +139,7 @@ export function Sheet({
                         {description}
                       </RadixDialog.Description>
                     ) : (
-                      <RadixDialog.Description className="visually-hidden">{title}</RadixDialog.Description>
+                      <RadixDialog.Description className="sr-only">{title}</RadixDialog.Description>
                     )}
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">

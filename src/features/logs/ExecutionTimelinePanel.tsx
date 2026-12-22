@@ -3,7 +3,7 @@ import type { ExecutionAttempt, ExecutionBody, ExecutionReport } from '../../api
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
 import { Button } from '../../ui/Button';
-import { executionPreviewUrl, executionRuns } from './executionFormat';
+import { executionPreviewUrl, executionRuns, executionStatus } from './executionFormat';
 import { formatDurationMs } from './traceFormat';
 
 interface ExecutionTimelinePanelProps {
@@ -17,7 +17,8 @@ function duration(ms: number | null | undefined, unknown: string): string {
   return ms === 0 ? '0ms' : formatDurationMs(ms);
 }
 
-function ModelAttempt({ attempt }: { attempt: ExecutionAttempt }): JSX.Element {
+/** ModelAttempt 显示一次模型请求的目标与实际模型、限流情况和 Token，未知值不写成 0。 */
+export function ModelAttempt({ attempt }: { attempt: ExecutionAttempt }): JSX.Element {
   const ui = useUI();
   const fallback = attempt.target_provider !== attempt.provider || attempt.target_model !== attempt.model;
   const metrics = [
@@ -114,15 +115,6 @@ export function ExecutionTimelinePanel({
     ['delivery', ui.executionDelivery],
     ['run', ui.executionRun],
   ]);
-  const statuses = new Map([
-    ['succeeded', ui.logsStatusSucceeded],
-    ['silent', ui.executionSilent],
-    ['canceled', ui.logsStatusCanceled],
-    ['skipped', ui.executionSkipped],
-    ['unknown', ui.executionUncertain],
-    ['partial', ui.executionPartial],
-    ['failed', ui.logsStatusFailed],
-  ]);
   const fields: [keyof ExecutionBody, string][] = [
     ['context', ui.executionContext],
     ['request', ui.executionRequest],
@@ -170,7 +162,7 @@ export function ExecutionTimelinePanel({
                               : 'bg-[var(--color-surface-2)] text-[var(--color-ink-muted)]',
                       )}
                     >
-                      {statuses.get(event.status) ?? event.status}
+                      {executionStatus(event.status, ui)}
                     </span>
                     {event.error_code && <code className="text-[var(--color-danger)]">{event.error_code}</code>}
                     <span className="text-[var(--color-ink-muted)]">

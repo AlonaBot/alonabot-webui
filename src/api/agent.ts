@@ -1,4 +1,4 @@
-// 官方 Agent 的模型发现、测试与用量。
+// 官方 Agent 的模型发现、能力、测试与用量。
 import { request } from './client';
 
 // ----------------------------------------------------------------------------
@@ -38,10 +38,11 @@ export type ModelUsage = {
   output_tokens: number;
 };
 
-/** discoverAgentModels 调用 Agent 的 POST discover 路由发现远端可用模型。 */
+/** discoverAgentModels 调用 Agent 的 POST discover 路由发现远端可用模型；signal 用于放弃等待。 */
 export async function discoverAgentModels(
   id: string,
   input: ModelDiscoveryInput,
+  signal?: AbortSignal,
 ): Promise<{ models: DiscoveredModel[]; description?: string }> {
   return request<{ models: DiscoveredModel[]; description?: string }>(
     `/plugins/${encodeURIComponent(id)}/models/discover`,
@@ -49,6 +50,7 @@ export async function discoverAgentModels(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
+      signal,
     },
   );
 }
@@ -78,4 +80,18 @@ export async function getAgentModelUsage(
       method: 'GET',
     },
   );
+}
+
+export interface ModelCapability {
+  name: string;
+  provider: string;
+  model: string;
+  context_window: { value: number };
+  max_output_tokens: { value: number };
+  input_modalities: { value: string[] | null };
+}
+
+/** getAgentModelCapabilities 读取 Agent 已发布的有效模型能力。 */
+export async function getAgentModelCapabilities(id: string): Promise<{ models: ModelCapability[] }> {
+  return request(`/plugins/${encodeURIComponent(id)}/models/capabilities`, { method: 'GET' });
 }

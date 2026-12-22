@@ -31,7 +31,7 @@ export function Pagination({
         disabled={disabled || page === 1}
         onClick={() => onChange(page - 1)}
         aria-label={ui.previousPage}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-ink)] disabled:pointer-events-none disabled:opacity-40"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-ink)] disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
       >
         <ChevronLeft size={16} />
       </button>
@@ -48,9 +48,9 @@ export function Pagination({
             aria-current={page === n ? 'page' : undefined}
             onClick={() => onChange(n)}
             className={cn(
-              'tabular-nums inline-flex h-8 min-w-8 items-center justify-center rounded-lg border px-2.5 text-xs font-semibold transition-all',
+              'tabular-nums inline-flex h-8 min-w-8 items-center justify-center rounded-lg border px-2.5 text-xs font-semibold transition-all cursor-pointer disabled:cursor-not-allowed',
               page === n
-                ? 'border-transparent bg-[var(--color-accent)] text-white shadow-xs dark:text-[#0B1322]'
+                ? 'border-transparent bg-[var(--color-accent)] text-[var(--color-on-accent)] shadow-xs'
                 : 'border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] hover:border-[var(--color-accent)] hover:text-[var(--color-ink)]',
             )}
           >
@@ -63,7 +63,7 @@ export function Pagination({
         disabled={disabled || page >= count}
         onClick={() => onChange(page + 1)}
         aria-label={ui.nextPage}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-ink)] disabled:pointer-events-none disabled:opacity-40"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-ink)] disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
       >
         <ChevronRight size={16} />
       </button>

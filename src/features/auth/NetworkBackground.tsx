@@ -62,9 +62,9 @@ function buildMatrix(width: number, height: number): DotMatrix {
 
 /**
  * Alona 清透正交点阵波场：
- * - 正交规则点阵（TypedArray 零 GC），遵循 Alona 藏青（#1F2A44）→ 冰青（#22B8CF）色阶；
- * - 双谐波轻盈等高波浪扫过，波峰呈现清透冰青圆点与极细十字星点；
- * - 鼠标经过触发柔和弹性拨开与冰青点亮，点击释放清澈水波纹脉冲环。
+ * - 正交规则点阵（TypedArray 零 GC），由次要文字色过渡到主题强调色；
+ * - 双谐波轻盈等高波浪扫过，波峰呈现强调色圆点与极细十字星点；
+ * - 鼠标经过触发柔和弹性拨开与强调色点亮，点击释放清澈水波纹脉冲环。
  */
 export function NetworkBackground({ className }: { className?: string }): JSX.Element {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -80,10 +80,9 @@ export function NetworkBackground({ className }: { className?: string }): JSX.El
 
     let matrix = buildMatrix(1, 1);
     let isDark = false;
-    let colorBase = '#94A6C0';
-    let colorNavy = '#1F2A44';
-    let colorCyan = '#22B8CF';
-    let colorIce = '#18A7BE';
+    let colorBase = '';
+    let colorMid = '';
+    let colorAccent = '';
     let frame = 0;
     let startAt = 0;
 
@@ -91,10 +90,9 @@ export function NetworkBackground({ className }: { className?: string }): JSX.El
       const root = document.documentElement;
       isDark = root.dataset.theme === 'dark';
       const style = getComputedStyle(root);
-      colorBase = isDark ? '#4E6385' : '#96A7BF';
-      colorNavy = isDark ? '#7C9AD4' : '#1F2A44';
-      colorIce = style.getPropertyValue('--color-accent').trim() || (isDark ? '#22B8CF' : '#18A7BE');
-      colorCyan = style.getPropertyValue('--color-cyan').trim() || (isDark ? '#38D2E8' : '#22B8CF');
+      colorBase = style.getPropertyValue('--color-control-line').trim();
+      colorMid = style.getPropertyValue('--color-ink-muted').trim();
+      colorAccent = style.getPropertyValue('--color-accent-bright').trim();
     };
 
     const renderFrame = (elapsedSec: number, animatePhysics: boolean): void => {
@@ -115,9 +113,9 @@ export function NetworkBackground({ className }: { className?: string }): JSX.El
       const damping = 0.81;
 
       const bucketBase: number[] = [];
-      const bucketNavy: number[] = [];
-      const bucketIce: number[] = [];
-      const bucketCyan: number[] = [];
+      const bucketMid: number[] = [];
+      const bucketAccent: number[] = [];
+      const bucketPeak: number[] = [];
       const bucketSpark: number[] = [];
 
       for (let i = 0; i < count; i += 1) {
@@ -175,12 +173,12 @@ export function NetworkBackground({ className }: { className?: string }): JSX.El
         if (energy < 0.5) {
           bucketBase.push(x, y, 1.05);
         } else if (energy < 0.72) {
-          bucketNavy.push(x, y, 1.38 + (energy - 0.5) * 2.2);
+          bucketMid.push(x, y, 1.38 + (energy - 0.5) * 2.2);
         } else if (energy < 0.86) {
-          bucketIce.push(x, y, 1.82 + (energy - 0.72) * 3.0);
+          bucketAccent.push(x, y, 1.82 + (energy - 0.72) * 3.0);
         } else {
           const r = 2.25 + Math.min(1.0, (energy - 0.86) * 6.2);
-          bucketCyan.push(x, y, r);
+          bucketPeak.push(x, y, r);
           if (energy > 0.92) {
             bucketSpark.push(x, y, r + 2.2);
           }
@@ -203,12 +201,12 @@ export function NetworkBackground({ className }: { className?: string }): JSX.El
       };
 
       paintCircles(bucketBase, colorBase, isDark ? 0.22 : 0.26);
-      paintCircles(bucketNavy, colorNavy, isDark ? 0.34 : 0.32);
-      paintCircles(bucketIce, colorIce, isDark ? 0.65 : 0.6);
-      paintCircles(bucketCyan, colorCyan, isDark ? 0.88 : 0.84);
+      paintCircles(bucketMid, colorMid, isDark ? 0.34 : 0.32);
+      paintCircles(bucketAccent, colorAccent, isDark ? 0.65 : 0.6);
+      paintCircles(bucketPeak, colorAccent, isDark ? 0.88 : 0.84);
 
       if (bucketSpark.length > 0) {
-        ctx.strokeStyle = colorCyan;
+        ctx.strokeStyle = colorAccent;
         ctx.globalAlpha = isDark ? 0.45 : 0.4;
         ctx.lineWidth = 0.9;
         ctx.beginPath();
@@ -226,9 +224,9 @@ export function NetworkBackground({ className }: { className?: string }): JSX.El
 
       if (pointer.active) {
         const lens = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, pointerRadius);
-        lens.addColorStop(0, isDark ? 'rgba(56, 210, 232, 0.12)' : 'rgba(34, 184, 207, 0.09)');
-        lens.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.globalAlpha = 1;
+        lens.addColorStop(0, colorAccent);
+        lens.addColorStop(1, 'transparent');
+        ctx.globalAlpha = isDark ? 0.12 : 0.09;
         ctx.fillStyle = lens;
         ctx.fillRect(pointer.x - pointerRadius, pointer.y - pointerRadius, pointerRadius * 2, pointerRadius * 2);
       }

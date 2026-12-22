@@ -1,4 +1,18 @@
 import type { ExecutionReport } from '../../api/logs';
+import type { useUI } from '../../i18n/UI';
+
+export function executionStatus(status: string, ui: ReturnType<typeof useUI>): string {
+  switch (status) {
+    case 'succeeded': return ui.logsStatusSucceeded;
+    case 'silent': return ui.executionSilent;
+    case 'canceled': return ui.logsStatusCanceled;
+    case 'skipped': return ui.executionSkipped;
+    case 'unknown': return ui.executionUncertain;
+    case 'partial': return ui.executionPartial;
+    case 'failed': return ui.logsStatusFailed;
+    default: return status;
+  }
+}
 
 export function executionRuns(reports: ExecutionReport[]): Map<string, ExecutionReport[]> {
   const runs = new Map<string, ExecutionReport[]>();

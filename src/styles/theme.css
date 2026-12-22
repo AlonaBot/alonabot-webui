@@ -19,47 +19,57 @@
 }
 
 /*
- * AlonaBot 清透精致视觉 Token 系统（Alona Crisp Navy & Ice-Cyan）。
- * 基于 Alona 官方视觉基因（藏青发色 #1F2A44 + 冰青发卡 #22B8CF + 纯净雪白）：
- * 保留 src/bridge/pluginPage.ts 读取的 17 个实体 CSS 变量，确保插件 iframe 主题实时同步。
+ * AlonaBot 视觉 Token：取自 logo 三瓣（橙 #FF8A2B、青蓝 #22B8CF、墨色 #1F2A44）。
+ * 亮色为冰青加白，暗色为橙加黑。--color-accent 用于实心按钮底、文字、图标和焦点环，两套主题都满足文字对比度，
+ * 其上的文字用 --color-on-accent；--color-accent-bright 是 logo 原色，只用于指示条和光晕等不承载文字的小面积；开关轨道用 --color-switch-on。
+ * src/bridge/pluginPage.ts 把其中 17 个变量传给插件 iframe，这些变量名不能改。
  */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --color-bg: #F4F7FB;
+  --color-bg: #F6F8FB;
   --color-surface: #FFFFFF;
-  --color-surface-2: #ECF2F8;
-  --color-line: #DCE5F0;
+  --color-surface-2: #EEF2F7;
+  --color-line: #DCE3EC;
+  --color-control-line: #7F8CA1;
   --color-ink: #1F2A44;
-  --color-ink-muted: #5A6B86;
-  --color-accent: #18A7BE;
-  --color-accent-soft: #E5F7FA;
-  --color-accent-strong: #118499;
-  --color-danger: #DC3545;
-  --color-danger-soft: #FDECEF;
-  --color-warning: #C97A00;
-  --color-warning-soft: #FEF5E4;
-  --color-warning-ink: #9A5B00;
-  --color-success: #129463;
-  --color-success-soft: #E5F8F0;
-  --color-critical: #7C3AED;
-  --color-critical-soft: #F3EEFF;
+  --color-ink-muted: #5A6880;
+  --color-accent: #0E788B;
+  --color-accent-bright: #22B8CF;
+  --color-switch-on: #18A7BE;
+  --color-accent-soft: #E3F6F9;
+  --color-accent-strong: #0A5F70;
+  --color-on-accent: #FFFFFF;
+  --color-danger: #D0213F;
+  --color-danger-soft: #FDECEE;
+  --color-warning: #B58000;
+  --color-warning-soft: #FDF6DC;
+  --color-warning-ink: #7D5800;
+  --color-success: #237A2B;
+  --color-success-soft: #E8F6E9;
+  --color-critical: #8E2CCB;
+  --color-critical-soft: #F6ECFD;
 
-  /* 扩展清透材质与层次 Token */
-  --color-cyan: #22B8CF;
-  --color-indigo: #3B5588;
+  /* 图表系列色：按序取用，任意两色在色觉障碍模拟下仍可区分 */
+  --color-chart-1: #22B8CF;
+  --color-chart-2: #244D9E;
+  --color-chart-3: #D96A1E;
+  --color-chart-4: #8A1E66;
+  --color-chart-5: #AD74FF;
+
+  /* 玻璃面板、终端与气泡 */
   --color-glass-surface: rgba(255, 255, 255, 0.88);
   --color-glass-elevated: rgba(255, 255, 255, 0.96);
   --color-glass-border: rgba(31, 42, 68, 0.1);
-  --color-spotlight: rgba(34, 184, 207, 0.08);
-  --color-console-bg: #0C1322;
-  --color-console-text: #E6EFF9;
-  --color-console-dim: #7E92B0;
-  --color-console-line: #1E2C46;
+  --color-console-bg: #121316;
+  --color-console-text: #ECEDEF;
+  --color-console-dim: #9A9CA5;
+  --color-console-line: #2B2D33;
+  --color-console-accent: #4FD0E3;
   --color-bubble: #1F2A44;
   --color-on-bubble: #F4F7FB;
   --color-input-bg: #FFFFFF;
-  --color-input-bg-disabled: #F1F5FA;
+  --color-input-bg-disabled: #F1F4F8;
 
   --radius-sm: 8px;
   --radius: 12px;
@@ -69,7 +79,7 @@
   --shadow-card: 0 1px 2px rgba(31, 42, 68, 0.05), 0 6px 20px -12px rgba(31, 42, 68, 0.1);
   --shadow-popover: 0 12px 32px -10px rgba(31, 42, 68, 0.18), 0 2px 6px rgba(31, 42, 68, 0.06);
   --shadow-dialog: 0 24px 56px -14px rgba(15, 23, 42, 0.24), 0 4px 12px rgba(15, 23, 42, 0.06);
-  --shadow-glow-accent: 0 8px 20px -8px rgba(24, 167, 190, 0.36);
+  --shadow-glow-accent: 0 2px 6px -2px color-mix(in srgb, var(--color-accent) 26%, transparent);
 
   --text-xs: 12px;
   --text-sm: 13px;
@@ -94,44 +104,52 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #0D1422;
-  --color-surface: #141E32;
-  --color-surface-2: #1B2740;
-  --color-line: #273654;
-  --color-ink: #EEF4FA;
-  --color-ink-muted: #8FA2BF;
-  --color-accent: #22B8CF;
-  --color-accent-soft: #133142;
-  --color-accent-strong: #4DD0E1;
-  --color-danger: #F87171;
-  --color-danger-soft: #311722;
-  --color-warning: #F5B13B;
-  --color-warning-soft: #2D2212;
-  --color-warning-ink: #FCD34D;
-  --color-success: #34D399;
-  --color-success-soft: #102B24;
+  --color-bg: #0F0F10;
+  --color-surface: #18181A;
+  --color-surface-2: #232326;
+  --color-line: #343438;
+  --color-control-line: #77777F;
+  --color-ink: #F3F3F4;
+  --color-ink-muted: #A5A5AD;
+  --color-accent: #FF8A2B;
+  --color-accent-bright: #FF8A2B;
+  --color-switch-on: #FF8A2B;
+  --color-accent-soft: #35210F;
+  --color-accent-strong: #FFA55C;
+  --color-on-accent: #1C1005;
+  --color-danger: #FF5A7D;
+  --color-danger-soft: #35161C;
+  --color-warning: #F5DB3D;
+  --color-warning-soft: #2C290F;
+  --color-warning-ink: #FBE87A;
+  --color-success: #3DD68C;
+  --color-success-soft: #12291E;
   --color-critical: #C084FC;
-  --color-critical-soft: #26193B;
+  --color-critical-soft: #291C38;
 
-  --color-cyan: #38D2E8;
-  --color-indigo: #7C9AD4;
-  --color-glass-surface: rgba(20, 30, 50, 0.88);
-  --color-glass-elevated: rgba(24, 36, 58, 0.96);
-  --color-glass-border: rgba(143, 162, 191, 0.18);
-  --color-spotlight: rgba(34, 184, 207, 0.1);
-  --color-console-bg: #090F1B;
-  --color-console-text: #E6EFF9;
-  --color-console-dim: #7E92B0;
-  --color-console-line: #1E2C46;
-  --color-bubble: #EEF4FA;
-  --color-on-bubble: #0D1422;
-  --color-input-bg: #10192A;
-  --color-input-bg-disabled: #182338;
+  --color-chart-1: #EE7413;
+  --color-chart-2: #32AFB5;
+  --color-chart-3: #4068CA;
+  --color-chart-4: #B974FD;
+  --color-chart-5: #AB3F84;
+
+  --color-glass-surface: rgba(24, 24, 26, 0.88);
+  --color-glass-elevated: rgba(30, 30, 33, 0.96);
+  --color-glass-border: rgba(255, 255, 255, 0.12);
+  --color-console-bg: #0A0A0B;
+  --color-console-text: #ECEDEF;
+  --color-console-dim: #9A9CA5;
+  --color-console-line: #2A2A2E;
+  --color-console-accent: #FF9F52;
+  --color-bubble: #F3F3F4;
+  --color-on-bubble: #0F0F10;
+  --color-input-bg: #121213;
+  --color-input-bg-disabled: #1F1F22;
 
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 24px -14px rgba(0, 0, 0, 0.45);
   --shadow-popover: 0 16px 38px -10px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.3);
   --shadow-dialog: 0 28px 64px -14px rgba(0, 0, 0, 0.65), 0 4px 14px rgba(0, 0, 0, 0.35);
-  --shadow-glow-accent: 0 8px 24px -8px rgba(34, 184, 207, 0.32);
+  --shadow-glow-accent: 0 8px 20px -8px color-mix(in srgb, var(--color-accent) 36%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

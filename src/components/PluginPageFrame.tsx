@@ -6,7 +6,7 @@ import { assemblePluginPage, pageResources } from '../bridge/pluginPageDocument'
 import { SearchContext } from '../shell/search';
 import { useUISettings } from '../shell/settings';
 
-export function PluginPageFrame({ id, path, title, className = 'plugin-page-frame', config, active = true }: {
+export function PluginPageFrame({ id, path, title, className = 'alona-plugin-page-frame', config, active = true }: {
   id: string; path: string; title: string; className?: string; config?: InstanceConfigBridge; active?: boolean;
 }): JSX.Element {
   const { locale } = useUISettings();
@@ -43,7 +43,7 @@ export function PluginPageFrame({ id, path, title, className = 'plugin-page-fram
   }, [id, path, key, open, config, active]);
   useEffect(() => { bridgeRef.current?.setLocale(locale); }, [locale]);
   return <>
-    {current?.error && <pre role="alert" className="form-error">{current.error}</pre>}
+    {current?.error && <pre role="alert" className="alona-form-error">{current.error}</pre>}
     <iframe key={key} ref={frameRef} className={className} title={title}
       style={current?.error ? { display: 'none' } : undefined} aria-busy={!current}
       sandbox="allow-scripts allow-forms allow-popups" />

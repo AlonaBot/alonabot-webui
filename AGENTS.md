@@ -27,7 +27,7 @@ Go：
 
 1. 页面与领域模块统一按业务域归位于 `src/features/<domain>/`（`accounts`、`auth`、`conversations`、`errors`、`logs`、`models`、`overview`、`permissions`、`plugins`、`profiles`、`settings`、`users`），基础设计系统原语位于 `src/ui/`，跨领域复合组件位于 `src/components/`，路由与外壳位于 `src/routes.tsx`、`src/shell/`、`src/theme/`。
 2. 界面文案全部经 `i18n/en-US.json` 与 `i18n/zh-CN.json` 提供，组件里不写死中英文。
-3. 样式沿用 Tailwind 工具类（条件类名经 `src/lib/cn.ts`）和 `src/styles/theme.css` 的设计变量；自定义组件类统一放入 `@layer components`，避免覆盖 Tailwind 宽度等工具类；类名表达用途。
+3. 样式沿用 Tailwind 工具类（条件类名经 `src/lib/cn.ts`）和 `src/styles/theme.css` 的设计变量；自定义组件类统一放入 `@layer components`，避免覆盖 Tailwind 宽度等工具类；类名表达用途。全局类名以 `alona-` 开头，CSS Modules 不加前缀；默认不修改原生 HTML 标签的样式，例外见[编码规范](docs/coding-standards.zh-CN.md)。
 4. 用语义化标签并补齐无障碍属性（ARIA、`label` 关联、键盘焦点）。
 5. 对象形状用 `interface`、联合类型用 `type`；导出函数写明返回类型，优先命名导出。
 

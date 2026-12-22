@@ -35,14 +35,14 @@ import { TabBar } from '../../ui/Tabs';
 import { packageName } from '../plugins/usePackageActions';
 import { AreaChart, Donut, ResourceTrendChart, StackedBars, type Series } from './Charts';
 
-const chartPalette = ['var(--color-accent)', 'var(--color-indigo)', 'var(--color-cyan)', 'var(--color-success)', 'var(--color-warning)'];
+const chartPalette = ['var(--color-chart-1)', 'var(--color-chart-2)', 'var(--color-chart-3)', 'var(--color-chart-4)', 'var(--color-chart-5)'];
 
 const roleColors: Readonly<Record<TelemetryRoleKey, string>> = {
-  core: 'var(--color-indigo)',
-  plugin: 'var(--color-accent)',
-  adapter: 'var(--color-cyan)',
-  agent: 'var(--color-success)',
-  webui: 'var(--color-warning)',
+  core: 'var(--color-chart-2)',
+  plugin: 'var(--color-chart-1)',
+  adapter: 'var(--color-chart-3)',
+  agent: 'var(--color-chart-4)',
+  webui: 'var(--color-chart-5)',
 };
 
 /**
@@ -170,8 +170,8 @@ export function OverviewPage(): JSX.Element {
     if (history.length === 0) return [];
     if (trendMetric === 'cpu') {
       return [
-        { label: ui.telemetryTotalCpu, values: history.map(point => point.total_cpu_percent), color: 'var(--color-accent)' },
-        { label: ui.telemetryCoreCpu, values: history.map(point => point.core_cpu_percent), color: 'var(--color-indigo)' },
+        { label: ui.telemetryTotalCpu, values: history.map(point => point.total_cpu_percent), color: 'var(--color-chart-1)' },
+        { label: ui.telemetryCoreCpu, values: history.map(point => point.core_cpu_percent), color: 'var(--color-chart-2)' },
       ];
     }
     const candidates: readonly { readonly role: TelemetryRoleKey; readonly pick: (point: (typeof history)[number]) => number }[] = [
@@ -209,7 +209,7 @@ export function OverviewPage(): JSX.Element {
               type="button"
               onClick={() => openComponent(problems[0].ID, 'logs')}
               role="alert"
-              className="inline-flex items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--color-danger)_38%,transparent)] bg-[color-mix(in_srgb,var(--color-danger)_12%,var(--color-surface))] px-3.5 py-1.5 text-xs font-medium text-[var(--color-danger)] transition-all hover:brightness-105"
+              className="inline-flex items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--color-danger)_38%,transparent)] bg-[color-mix(in_srgb,var(--color-danger)_12%,var(--color-surface))] px-3.5 py-1.5 text-xs font-medium text-[var(--color-danger)] transition-all hover:brightness-105 cursor-pointer"
             >
               <PulseDot tone="danger" size="sm" />
               <AlertTriangle size={14} aria-hidden="true" />
@@ -229,7 +229,7 @@ export function OverviewPage(): JSX.Element {
         <SpotlightCard className="px-5 py-4">
           <div className="flex flex-wrap items-center justify-between gap-3.5">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[color-mix(in_srgb,var(--color-accent)_32%,transparent)] bg-[linear-gradient(145deg,color-mix(in_srgb,var(--color-cyan)_16%,var(--color-surface)),var(--color-surface))] text-[var(--color-accent)] shadow-[0_2px_10px_-4px_rgba(24,167,190,0.3)]">
+              <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[color-mix(in_srgb,var(--color-accent)_32%,transparent)] bg-[linear-gradient(145deg,color-mix(in_srgb,var(--color-accent-bright)_16%,var(--color-surface)),var(--color-surface))] text-[var(--color-accent)] shadow-[0_2px_10px_-4px_color-mix(in_srgb,var(--color-accent-bright)_30%,transparent)]">
                 <Activity size={19} aria-hidden="true" />
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -348,13 +348,13 @@ export function OverviewPage(): JSX.Element {
             <SpotlightCard className="flex flex-col p-5" glowTone="indigo">
               <div className="flex items-center justify-between text-xs font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
                 <span>{ui.telemetryCoreProcess}</span>
-                <HardDrive size={15} className="text-[var(--color-indigo)]" aria-hidden="true" />
+                <HardDrive size={15} className="text-[var(--color-chart-2)]" aria-hidden="true" />
               </div>
               <div className="mt-2.5 flex items-baseline gap-2.5">
                 <span className="tabular-nums font-mono text-3xl font-bold tracking-tight text-[var(--color-ink)]">
                   {formatMemoryBytes(telemetry.core.rss_bytes)}
                 </span>
-                <span className="tabular-nums font-mono text-xs font-semibold text-[var(--color-indigo)]">
+                <span className="tabular-nums font-mono text-xs font-semibold text-[var(--color-ink)]">
                   {telemetry.core.cpu_percent.toFixed(1)}% CPU
                 </span>
               </div>
@@ -371,7 +371,7 @@ export function OverviewPage(): JSX.Element {
                 <MiniSparkline
                   values={telemetry.history.map(item => bytesToMiB(item.core_rss_bytes))}
                   label={ui.telemetryCoreProcess}
-                  tone="indigo"
+                  tone="secondary"
                   height={28}
                 />
                 <div className="tabular-nums mt-1.5 flex items-center justify-between font-mono text-[10px] text-[var(--color-ink-muted)]">
@@ -383,7 +383,7 @@ export function OverviewPage(): JSX.Element {
               </div>
             </SpotlightCard>
 
-            {/* 卡 3：组件资源排行（RAM / CPU 切换，点击滑出 Quick Inspector） */}
+            {/* 卡 3：组件资源排行（RAM / CPU 切换，点击打开 Quick Inspector） */}
             <SpotlightCard className="flex flex-col p-5">
               <div className="mb-2.5 flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
@@ -409,7 +409,7 @@ export function OverviewPage(): JSX.Element {
                       <button
                         type="button"
                         onClick={() => openComponent(item.id, 'overview')}
-                        className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-xs transition-colors hover:bg-[var(--color-surface-2)]"
+                        className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-xs transition-colors hover:bg-[var(--color-surface-2)] cursor-pointer"
                       >
                         <span className="flex min-w-0 items-center gap-1.5">
                           <PulseDot tone={item.running ? 'running' : sleeping ? 'idle' : 'off'} size="sm" />
@@ -460,7 +460,7 @@ export function OverviewPage(): JSX.Element {
                   <strong className={errorTotal > 0 ? 'text-[var(--color-danger)]' : 'text-[var(--color-ink)]'}>{errorTotal}</strong>{' '}
                   {ui.errors} · <strong className="text-[var(--color-ink)]">{warningTotal}</strong> {ui.warnings}
                 </span>
-                <Link to="/logs" className="inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline">
+                <Link to="/logs" className="alona-link inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline">
                   {ui.viewLogs} <ArrowRight size={12} aria-hidden="true" />
                 </Link>
               </div>
@@ -551,7 +551,7 @@ export function OverviewPage(): JSX.Element {
           <SpotlightCard className="p-5" glowTone="indigo">
             <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
               <span>{ui.commandTriggers}</span>
-              <Terminal size={15} className="text-[var(--color-indigo)]" />
+              <Terminal size={15} className="text-[var(--color-chart-2)]" />
             </div>
             <div className="mt-2.5 flex items-baseline gap-2">
               <AnimatedNumber value={totalCommands} format={v => compact.format(v)} className="font-mono text-3xl font-bold tracking-tight text-[var(--color-ink)]" />
@@ -561,7 +561,7 @@ export function OverviewPage(): JSX.Element {
               <MiniSparkline
                 values={buckets.map(b => b.commands.reduce((s, c) => s + c.count, 0))}
                 label={ui.commandTriggers}
-                tone="indigo"
+                tone="secondary"
                 height={30}
               />
             </div>
@@ -586,7 +586,7 @@ export function OverviewPage(): JSX.Element {
               )}
             </div>
             <p className="mt-2 text-xs text-[var(--color-ink-muted)]">
-              <Link to={agent ? '/models' : '/logs'} className="inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline">
+              <Link to={agent ? '/models' : '/logs'} className="alona-link inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline">
                 {agent ? ui.models : ui.viewLogs} <ArrowRight size={12} />
               </Link>
             </p>
@@ -629,12 +629,12 @@ export function OverviewPage(): JSX.Element {
               <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.chartMessageVolume}</h3>
               <div className="flex items-center gap-4 text-xs text-[var(--color-ink-muted)]">
                 <span className="inline-flex items-center gap-1.5">
-                  <i className="h-2.5 w-2.5 rounded-full bg-[var(--color-accent)]" />
+                  <i className="h-2.5 w-2.5 rounded-full bg-[var(--color-chart-1)]" />
                   {ui.incoming}
                   <strong className="tabular-nums font-mono text-[var(--color-ink)]">{incoming.toLocaleString()}</strong>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <i className="h-2.5 w-2.5 rounded-full bg-[var(--color-indigo)]" />
+                  <i className="h-2.5 w-2.5 rounded-full bg-[var(--color-chart-2)]" />
                   {ui.outgoing}
                   <strong className="tabular-nums font-mono text-[var(--color-ink)]">{outgoing.toLocaleString()}</strong>
                 </span>
@@ -658,7 +658,7 @@ export function OverviewPage(): JSX.Element {
               <EmptyState
                 title={ui.noMessages}
                 description={
-                  <Link to="/accounts">
+                  <Link to="/accounts" className="alona-link inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline">
                     {ui.addAccount} <ArrowRight size={12} />
                   </Link>
                 }
@@ -704,14 +704,14 @@ export function OverviewPage(): JSX.Element {
                       <button
                         type="button"
                         onClick={() => openComponent(id, 'overview')}
-                        className="group flex w-full items-center gap-3 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-[var(--color-surface-2)]/70"
+                        className="group flex w-full items-center gap-3 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-[var(--color-surface-2)]/70 cursor-pointer"
                       >
                         <span className="w-28 shrink-0 truncate text-xs font-medium text-[var(--color-ink)] group-hover:text-[var(--color-accent)]">
                           {pkg ? packageName(pkg) : packagesQuery.isPending ? <Skeleton width={72} height={12} /> : id}
                         </span>
                         <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--color-surface-2)]">
                           <div
-                            className="h-full rounded-full bg-[linear-gradient(90deg,var(--color-accent),var(--color-cyan))] transition-all duration-500"
+                            className="h-full rounded-full bg-[var(--color-chart-1)] transition-all duration-500"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -753,7 +753,7 @@ export function OverviewPage(): JSX.Element {
             <SpotlightCard className="p-5" glowTone="indigo">
               <header className="mb-3 flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.chartAgentUsage}</h3>
-                <strong className="tabular-nums font-mono text-xs font-semibold text-[var(--color-indigo)]">
+                <strong className="tabular-nums font-mono text-xs font-semibold text-[var(--color-ink)]">
                   {compact.format(tokenTotal)} tokens
                 </strong>
               </header>
@@ -761,7 +761,7 @@ export function OverviewPage(): JSX.Element {
                 <EmptyState
                   title={ui.noUsageToday}
                   description={
-                    <Link to="/models">
+                    <Link to="/models" className="alona-link inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline">
                       {ui.models} <ArrowRight size={12} />
                     </Link>
                   }
@@ -773,7 +773,7 @@ export function OverviewPage(): JSX.Element {
                       <span className="w-32 shrink-0 truncate font-mono text-xs text-[var(--color-ink)]">{item.name}</span>
                       <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--color-surface-2)]">
                         <div
-                          className="h-full rounded-full bg-[linear-gradient(90deg,var(--color-indigo),var(--color-accent))]"
+                          className="h-full rounded-full bg-[var(--color-chart-2)]"
                           style={{ width: `${Math.max(4, (item.total / maxTokens) * 100)}%` }}
                         />
                       </div>

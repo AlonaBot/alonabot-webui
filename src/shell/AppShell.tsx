@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type React
 import { motion, useReducedMotion } from 'motion/react';
 import { AppWindow, Languages, Laptop, Moon, Puzzle, RotateCw, ScrollText, Sun, Wrench } from 'lucide-react';
 import { changePackage } from '../api/packages';
+import { DraftScopeProvider, useDraftScope } from '../components/UnsavedChanges';
 import { useUI } from '../i18n/UI';
 import { packageName } from '../features/plugins/usePackageActions';
 import { installed, usePackages } from '../queries/packages';
@@ -12,7 +13,7 @@ import { InspectorContext, type InspectorTab } from './inspector';
 import { MobileTabBar } from './MobileTabBar';
 import { PageHeaderSlots } from './PageHeader';
 import { QuickInspector } from './QuickInspector';
-import { navigate, usePath, useQueryParam } from './router';
+import { leave, navigate, usePath, useQueryParam } from './router';
 import { SearchContext, type SearchItem } from './search';
 import { useUISettings } from './settings';
 import { Sidebar, type NavEntry } from './Sidebar';
@@ -25,7 +26,7 @@ export function pluginPagePath(pluginID: string, page: string): string {
 
 /**
  * 新版管理界面外壳：分组桌面侧栏 + Core 状态胶囊、玻璃顶栏、可执行 ⌘K 命令面板、
- * 全局右侧滑出 Quick Inspector 抽屉与移动端悬浮 Dock。
+ * 全局 Quick Inspector 组件弹窗与移动端悬浮 Dock。
  */
 export function AppShell({
   version,
@@ -57,10 +58,16 @@ export function AppShell({
 
   const [inspectorID, setInspectorID] = useState<string | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('overview');
-  const openComponent = useCallback((id: string, tab: InspectorTab = 'overview') => {
-    setInspectorID(id);
-    setInspectorTab(tab);
-  }, []);
+  const inspectorDrafts = useDraftScope();
+  const guardInspector = inspectorDrafts.guard;
+  const openComponent = useCallback(
+    (id: string, tab: InspectorTab = 'overview') =>
+      guardInspector(() => {
+        setInspectorID(id);
+        setInspectorTab(tab);
+      }),
+    [guardInspector],
+  );
   const closeInspector = useCallback(() => setInspectorID(null), []);
   const inspectorValue = useMemo(() => ({ openComponent, close: closeInspector }), [openComponent, closeInspector]);
 
@@ -279,7 +286,7 @@ export function AppShell({
                   title={title}
                   searchItems={searchItems}
                   openRequest={openRequest}
-                  onLogout={onLogout}
+                  onLogout={onLogout && (() => leave(onLogout))}
                   leftRef={setLeft}
                   rightRef={setRight}
                 />
@@ -308,16 +315,19 @@ export function AppShell({
               </main>
             </div>
             <MobileTabBar entries={[...mainEntries, ...bottomEntries]} onOpenSearch={openSearch} />
-            {inspectorID !== null && (
-              <ErrorBoundary key={inspectorID} onReauthenticate={onLogout}>
-                <QuickInspector
-                  componentID={inspectorID}
-                  tab={inspectorTab}
-                  onTabChange={setInspectorTab}
-                  onClose={closeInspector}
-                />
-              </ErrorBoundary>
-            )}
+            <DraftScopeProvider scope={inspectorDrafts}>
+              {inspectorID !== null && (
+                <ErrorBoundary key={inspectorID} onReauthenticate={onLogout}>
+                  <QuickInspector
+                    componentID={inspectorID}
+                    tab={inspectorTab}
+                    onTabChange={setInspectorTab}
+                    onClose={closeInspector}
+                    drafts={inspectorDrafts}
+                  />
+                </ErrorBoundary>
+              )}
+            </DraftScopeProvider>
           </div>
         </PageHeaderSlots.Provider>
       </InspectorContext.Provider>

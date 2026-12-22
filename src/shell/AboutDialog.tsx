@@ -44,7 +44,7 @@ export function AboutDialog({
               href="https://github.com/AlonaBot/AlonaBot"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[var(--color-accent)] hover:underline"
+              className="alona-link inline-flex items-center gap-1 text-[var(--color-accent)] hover:underline"
             >
               GitHub <ExternalLink size={12} />
             </a>
@@ -55,7 +55,7 @@ export function AboutDialog({
               href={oflTxtUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[var(--color-accent)] hover:underline"
+              className="alona-link inline-flex items-center gap-1 text-[var(--color-accent)] hover:underline"
             >
               JetBrains Mono (SIL OFL 1.1) <ExternalLink size={12} />
             </a>

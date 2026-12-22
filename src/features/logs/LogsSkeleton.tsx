@@ -52,7 +52,7 @@ export function LogsSkeleton({ rows = SKELETON_ROWS.length }: LogsSkeletonProps)
           <span className="alona-skeleton-console h-2.5 w-2.5 shrink-0 rounded-[3px]" />
           {/* 等宽时间戳条 */}
           <span className="alona-skeleton-console h-3 w-[108px] shrink-0 rounded-[4px]" />
-          {/* 组件徽标条（微淡冰青调呼应日志源列） */}
+          {/* 组件徽标条（淡强调色呼应日志源列） */}
           <span
             className="alona-skeleton-console-accent h-3 shrink-0 rounded-[4px]"
             style={{ width: `${row.sourceWidth}px` }}

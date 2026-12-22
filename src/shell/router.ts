@@ -1,5 +1,54 @@
 import React, { useEffect, useState, type JSX } from 'react';
 
+/** 有未保存修改的界面登记离开守卫；pending 为真时由 ask 询问用户，确认后调用 proceed。 */
+export interface LeaveGuard {
+  readonly pending: () => boolean;
+  readonly ask: (proceed: () => void) => void;
+}
+
+const leaveGuards = new Set<LeaveGuard>();
+
+/** addLeaveGuard 登记离开守卫，返回注销函数。 */
+export function addLeaveGuard(guard: LeaveGuard): () => void {
+  leaveGuards.add(guard);
+  return () => { leaveGuards.delete(guard); };
+}
+
+function pendingGuard(): LeaveGuard | undefined {
+  return [...leaveGuards].find(guard => guard.pending());
+}
+
+/** leave 在没有未保存修改时立即执行 action，否则逐个询问守卫，全部同意后再执行。 */
+export function leave(action: () => void): void {
+  const guard = pendingGuard();
+  if (guard) guard.ask(() => leave(action));
+  else action();
+}
+
+// 浏览器前进后退在地址变化后才通知页面；history.state 里的序号给出方向与步数，拦截时据此退回原处。
+let historyPosition = 0;
+
+if (typeof window !== 'undefined') {
+  const readPosition = (): number => (window.history.state as { position?: number } | null)?.position ?? 0;
+  historyPosition = readPosition();
+  // 本监听器随模块加载注册，先于各组件的 popstate 监听器执行。
+  window.addEventListener('popstate', event => {
+    const next = readPosition();
+    const steps = next - historyPosition;
+    const guard = steps === 0 ? undefined : pendingGuard();
+    if (guard) {
+      event.stopImmediatePropagation();
+      window.history.go(-steps);
+      guard.ask(() => window.history.go(steps));
+      return;
+    }
+    historyPosition = next;
+  });
+  window.addEventListener('beforeunload', event => {
+    if (pendingGuard()) event.preventDefault();
+  });
+}
+
 /**
  * 监听浏览器当前路径的 Hook。
  * 依靠 popstate 与内部导航事件同步，无需额外路由库。
@@ -41,19 +90,25 @@ export function useQueryParam(name: string): string | null {
 /**
  * 客户端页面导航，基于 HTML5 History API 实现。
  * 进入新页面时回到顶部；只改查询串（同一页面内切换标签）时保持滚动位置。
+ * 有未保存修改时先询问用户；replace 用于登录、卸载等程序跳转，不询问。
  */
 export function navigate(path: string, options?: { replace?: boolean }): void {
   if (typeof window === 'undefined') {
     return;
   }
-  const samePage = new URL(path, window.location.href).pathname === window.location.pathname;
-  if (options?.replace) {
-    window.history.replaceState(null, '', path);
-  } else {
-    window.history.pushState(null, '', path);
-    if (!samePage) window.scrollTo(0, 0);
-  }
-  window.dispatchEvent(new PopStateEvent('popstate'));
+  const target = new URL(path, window.location.href);
+  const go = (): void => {
+    const samePage = target.pathname === window.location.pathname;
+    if (options?.replace) {
+      window.history.replaceState({ position: historyPosition }, '', path);
+    } else {
+      window.history.pushState({ position: ++historyPosition }, '', path);
+      if (!samePage) window.scrollTo(0, 0);
+    }
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  };
+  if (options?.replace || target.href === window.location.href) go();
+  else leave(go);
 }
 
 interface LinkProps {

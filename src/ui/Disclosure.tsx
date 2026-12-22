@@ -28,7 +28,7 @@ export function Disclosure({
     >
       <button
         type="button"
-        className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium text-[var(--color-ink)] transition-colors hover:text-[var(--color-accent-strong)]"
+        className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium text-[var(--color-ink)] transition-colors hover:text-[var(--color-accent-strong)] cursor-pointer disabled:cursor-not-allowed"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(value => !value)}

@@ -6,7 +6,7 @@ import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
 import { Dialog as SharedDialog } from '../../ui/Dialog';
 
-export type NamesDraft = { plugin: string; command: CommandPolicy; names: string[] };
+export type NamesDraft = { command: CommandPolicy; names: string[] };
 
 export function CommandNamesDialog({
   draft,
@@ -111,7 +111,7 @@ export function CommandNamesDialog({
                   names: draft.names.map((value, at) => (at === index ? event.target.value : value)),
                 })
               }
-              className="h-8 min-w-0 flex-1 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+              className="h-8 min-w-0 flex-1 rounded-lg border border-[var(--color-control-line)] bg-[var(--color-surface)] px-2.5 font-mono text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
             />
 
             {index === 0 && (
@@ -156,7 +156,7 @@ export function CommandNamesDialog({
         ))}
 
         {error && (
-          <p className="form-error mb-0" role="alert">
+          <p className="alona-form-error mb-0" role="alert">
             {error}
           </p>
         )}
@@ -165,7 +165,7 @@ export function CommandNamesDialog({
           type="button"
           disabled={busy}
           onClick={() => draft && setDraft({ ...draft, names: [...draft.names, ''] })}
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))] bg-[var(--color-accent-soft)]/50 px-3 py-2 text-xs font-semibold text-[var(--color-accent-strong)] transition-colors hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))] bg-[var(--color-accent-soft)]/50 px-3 py-2 text-xs font-semibold text-[var(--color-accent-strong)] transition-colors hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
         >
           <Plus size={14} aria-hidden="true" />
           <span>{ui.addCommandName}</span>

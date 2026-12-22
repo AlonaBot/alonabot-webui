@@ -1,10 +1,9 @@
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, JSX, ReactNode } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { Eye, EyeOff, RotateCcw, Search, X } from 'lucide-react';
 import { AdminAPIError } from '../api/client';
 import type { ConfigOption, OptionsPage } from '../api/config';
-import type { ConfigQueue, ConfigValues } from '../features/plugins/configQueue';
 import { applyMergePatch, applyPatchToDraftBase } from '../features/plugins/pluginConfig';
 import { fieldExamples, fieldText, templateText } from '../i18n/catalog';
 import { useUI } from '../i18n/UI';
@@ -17,6 +16,7 @@ import { Checkbox } from '../ui/Checkbox';
 import { Disclosure } from '../ui/Disclosure';
 import { Spinner } from '../ui/EmptyState';
 import { Input } from '../ui/Input';
+import { NumberInput } from '../ui/NumberInput';
 import { OptionSelect } from '../ui/NativeAdapters';
 import { RangeSlider, Slider } from '../ui/Slider';
 import { Switch } from '../ui/Switch';
@@ -37,6 +37,7 @@ import {
 } from './ConfigOutlineRail';
 import styles from './ConfigForm.module.css';
 import { SecretListControl } from './SecretListControl';
+import { PendingEditsProvider, useFormDraft, usePendingEdits, type FormDraftOwner, type PendingEdits } from './UnsavedChanges';
 
 const COMPACT_SEARCH_THRESHOLD = 6;
 const DEFAULT_PREVIEW_MAX_LEN = 24;
@@ -45,12 +46,13 @@ const HIGHLIGHT_DURATION_MS = 1400;
 export type ConfigFormLayout = 'page' | 'compact';
 
 export type ConfigFormProps = {
-  autoApply?: ConfigQueue;
+  /** 配置编辑器管理草稿时传入：表单不显示提交按钮，由编辑器的保存栏提交。 */
+  draft?: FormDraftOwner;
   schema: unknown;
   value: unknown;
   messages: Record<string, unknown>;
   /** 页面补丁已并入 draftBase；其余调用方沿用 value 作为补丁基线。 */
-  onSubmit: (patch: Record<string, unknown>, draftBase?: Record<string, unknown>) => void;
+  onSubmit?: (patch: Record<string, unknown>, draftBase?: Record<string, unknown>) => void;
   draftAction?: (draft: Record<string, unknown>, applyPatch: (patch: Record<string, unknown>) => void) => ReactNode;
   options?: {
     list: (path: string, q: string) => Promise<OptionsPage>;
@@ -58,11 +60,9 @@ export type ConfigFormProps = {
   };
   exampleImageURL?: (image: string) => string;
   commandPrefix?: string;
-  onDiscard?: () => void;
   onReveal?: (path: string[]) => Promise<string>;
   onRevealMany?: (paths: string[][]) => Promise<string[]>;
   secretRevision?: number;
-  footer?: ReactNode;
   editablePaths?: readonly string[];
   /** 为真时只直接显示必填项，其余顶层字段收进「高级设置」。用于新建账号这类首次填写的表单。 */
   collapseOptional?: boolean;
@@ -81,7 +81,6 @@ export type ConfigFormProps = {
 interface FormContextValue {
   editablePaths?: readonly string[];
   fieldRevisions: Readonly<Record<string, number>>;
-  autoApply: boolean;
   layout: ConfigFormLayout;
   options?: {
     list: (path: string, q: string) => Promise<OptionsPage>;
@@ -463,15 +462,15 @@ export function OptionsFromControl({
   }
 
   return (
-    <div className="options-from-control w-full">
+    <div className="alona-options-from-control w-full">
       {resolveError && (
-        <p role="alert" className="form-error-inline m-0">
+        <p role="alert" className="alona-form-error-inline m-0">
           {degraded && `${ui.degradedToText}: `}
           {resolveError}
         </p>
       )}
       {error && (
-        <p role="alert" className="form-error-inline m-0">
+        <p role="alert" className="alona-form-error-inline m-0">
           {degraded && `${ui.degradedToText}: `}
           {error}
         </p>
@@ -497,11 +496,11 @@ export function OptionsFromControl({
         <>
           {many ? (
             selected.length > 0 && (
-              <div className="options-chips-list">
+              <div className="alona-options-chips-list">
                 {selected.map(entry => (
-                  <span className="option-chip" key={entry}>
+                  <span className="alona-option-chip" key={entry}>
                     {label(entry)}
-                    <button type="button" aria-label={`${ui.removeRow} ${entry}`} onClick={() => choose(entry)}>
+                    <button type="button" className="alona-option-chip-remove" aria-label={`${ui.removeRow} ${entry}`} onClick={() => choose(entry)}>
                       <X size={13} />
                     </button>
                   </span>
@@ -510,7 +509,7 @@ export function OptionsFromControl({
             )
           ) : (
             selected.length > 0 && (
-              <div className="option-current">
+              <div className="alona-option-current">
                 {selected.map(entry => (
                   <span
                     key={entry}
@@ -524,10 +523,11 @@ export function OptionsFromControl({
           )}
           <Popover.Root open={open} onOpenChange={setOpen} modal={false}>
             <Popover.Anchor asChild>
-              <div ref={anchorRef} className="options-input-row">
+              <div ref={anchorRef} className="alona-options-input-row">
                 <Search size={15} className="shrink-0 text-[var(--color-ink-muted)]" aria-hidden="true" />
                 <input
                   {...attributes}
+                  className="alona-options-search-input"
                   required={field.required && selected.length === 0}
                   value={query}
                   placeholder={ui.searchOptions}
@@ -554,7 +554,7 @@ export function OptionsFromControl({
                 sideOffset={6}
                 collisionPadding={12}
                 avoidCollisions
-                className="options-dropdown w-[var(--radix-popover-trigger-width)]"
+                className="alona-options-dropdown w-[var(--radix-popover-trigger-width)]"
                 onOpenAutoFocus={event => event.preventDefault()}
                 onCloseAutoFocus={event => event.preventDefault()}
                 onEscapeKeyDown={event => {
@@ -568,7 +568,7 @@ export function OptionsFromControl({
                 }}
               >
                 {loading && (
-                  <div className="options-loading">
+                  <div className="alona-options-loading">
                     <Spinner size={16} />
                   </div>
                 )}
@@ -576,7 +576,7 @@ export function OptionsFromControl({
                   <button
                     type="button"
                     key={option.value}
-                    className="option-item"
+                    className="alona-option-item"
                     aria-pressed={selected.includes(option.value)}
                     onClick={() => choose(option.value)}
                   >
@@ -584,10 +584,10 @@ export function OptionsFromControl({
                     {option.description && <small className="text-[var(--color-ink-muted)]">{option.description}</small>}
                   </button>
                 ))}
-                {!loading && page.options.length === 0 && <p className="options-empty">{ui.noMatches}</p>}
-                {page.more && <p className="options-empty">{ui.searchMoreOptions}</p>}
+                {!loading && page.options.length === 0 && <p className="alona-options-empty">{ui.noMatches}</p>}
+                {page.more && <p className="alona-options-empty">{ui.searchMoreOptions}</p>}
                 {query && !page.options.some(option => option.value === query) && (
-                  <button type="button" className="option-item" onClick={() => choose(query)}>
+                  <button type="button" className="alona-option-item" onClick={() => choose(query)}>
                     <span>
                       {ui.customValue}: <code>{query}</code>
                     </span>
@@ -660,8 +660,8 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
     setRevealError(null);
     try {
       const plaintext = await formContext.onReveal(path);
-      if (formContext.autoApply) setRevealed(plaintext);
-      else onChange(plaintext);
+      // 查看已保存的密钥不算修改。
+      setRevealed(plaintext);
       setShowSecret(true);
     } catch (err) {
       if (!(err instanceof DOMException && err.name === 'AbortError')) {
@@ -674,7 +674,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
 
   if (value === null) {
     control = (
-      <div className="default-pending" role="status">
+      <div className="alona-default-pending" role="status">
         <p className="m-0 text-xs text-[var(--color-ink-muted)]">{ui.defaultPending}</p>
         <Button size="sm" variant="secondary" onClick={() => onChange(editableValue(original))}>
           {ui.undoReset}
@@ -694,8 +694,8 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
       setShowSecret(!showSecret);
     };
     control = (
-      <div className="secret-control w-full">
-        <div className="secret-input">
+      <div className="alona-secret-control w-full">
+        <div className="alona-secret-input">
           <Input
             {...attributes}
             type={showSecret ? 'text' : 'password'}
@@ -714,7 +714,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
           />
           <button
             type="button"
-            className="secret-toggle"
+            className="alona-secret-toggle"
             aria-label={showSecret ? ui.hideSecret : ui.showSecret}
             aria-pressed={showSecret}
             disabled={revealing}
@@ -724,7 +724,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
           </button>
         </div>
         {revealError && (
-          <p role="alert" className="form-error-inline">
+          <p role="alert" className="alona-form-error-inline">
             {revealError}
           </p>
         )}
@@ -779,7 +779,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
           const options = field.options;
           const values = (value ?? []) as unknown[];
           control = (
-            <div id={id} className="option-checks" role="group" aria-label={text.description}>
+            <div id={id} className="alona-option-checks" role="group" aria-label={text.description}>
               {options.map((option, index) => (
                 <Checkbox
                   key={option}
@@ -790,7 +790,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
                 />
               ))}
               {field.required && values.length === 0 && (
-                <input required value="" aria-label={ui.emptyCollection} onChange={() => {}} className="visually-hidden" />
+                <input required value="" aria-label={ui.emptyCollection} onChange={() => {}} className="sr-only" />
               )}
             </div>
           );
@@ -866,7 +866,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
         break;
       case 'object':
         control = (
-          <div className="config-nested-fields">
+          <div className="alona-config-nested-fields">
             <Fields
               fields={field.children ?? []}
               value={value as Record<string, unknown>}
@@ -918,10 +918,8 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
           );
         } else {
           control = (
-            <Input
+            <NumberInput
               {...attributes}
-              type="number"
-              className="tabular-nums"
               required={value !== undefined}
               value={value === undefined ? '' : (value as number | string)}
               step={field.type === 'int' ? 1 : 'any'}
@@ -968,14 +966,14 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
           control = (
             <div className="w-full space-y-1.5">
               {field.editorMode && (
-                <span className="editor-language block font-mono text-[11px]">
+                <span className="alona-editor-language block font-mono text-[11px]">
                   {ui.codeLanguage}: {field.editorLanguage}
                 </span>
               )}
               <Textarea
                 {...attributes}
                 mono={Boolean(field.editorMode)}
-                className={field.editorMode ? 'code-editor' : undefined}
+                className={field.editorMode ? 'alona-code-editor' : undefined}
                 required={field.required}
                 value={typeof value === 'string' ? value : ''}
                 spellCheck={!field.editorMode}
@@ -1035,7 +1033,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
           {text.description}
         </label>
       )}
-      {field.required && <span className="required-mark">· {ui.required}</span>}
+      {field.required && <span className="alona-required-mark">· {ui.required}</span>}
       {fromPage && <span className={styles.updated}>{ui.accountConfigFieldChanged}</span>}
       {customized && (
         <>
@@ -1060,7 +1058,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
   );
 
   const hintNode = text.hint ? (
-    <p id={`${id}-hint`} className={field.obviousHint ? 'field-hint obvious-hint' : styles.hint}>
+    <p id={`${id}-hint`} className={field.obviousHint ? 'alona-field-hint alona-obvious-hint' : styles.hint}>
       {text.hint}
     </p>
   ) : null;
@@ -1078,7 +1076,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
     ) : null;
 
   const errorNode = missingValue ? (
-    <p role="alert" className="form-error-inline">
+    <p role="alert" className="alona-form-error-inline">
       {ui.missingSecrets} {valuePath(path)}
     </p>
   ) : null;
@@ -1088,7 +1086,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
       <fieldset
         data-config-field={isTopLevel ? field.key : undefined}
         data-highlighted={highlighted || undefined}
-        className={cn('config-group', isTopLevel && styles.fieldRow, !isTopLevel && styles.nestedRow)}
+        className={cn(isTopLevel && styles.fieldRow, !isTopLevel && styles.nestedRow)}
         disabled={!editable && !group}
       >
         <div className="rounded-xl border border-[var(--color-line)] bg-[color-mix(in_srgb,var(--color-surface-2)_40%,var(--color-surface))] px-4 py-3.5">
@@ -1113,7 +1111,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
       data-config-field={isTopLevel ? field.key : undefined}
       data-highlighted={highlighted || undefined}
       className={cn(
-        'config-field',
+        'alona-config-field',
         styles.fieldRow,
         !isTopLevel && styles.nestedRow,
         isTopLevel && formContext?.layout === 'compact' && styles.compactRow,
@@ -1211,12 +1209,18 @@ function Fields({
 
 /** ConfigForm 将完整编辑状态绑定到当前读取的配置和 Schema。 */
 export function ConfigForm(props: ConfigFormProps): JSX.Element {
+  const edits = usePendingEdits();
   const [source, setSource] = useState({ value: props.value, schema: props.schema, revision: 0 });
   if (source.value !== props.value || source.schema !== props.schema) {
     // 输入快照变化时在渲染子控件前切换版本，避免旧行与新补丁基线配对。
     setSource({ value: props.value, schema: props.schema, revision: source.revision + 1 });
   }
-  return <FormEditor key={props.autoApply ? 'auto' : source.revision} {...props} />;
+  // 编辑器管理的草稿跨快照保留，由编辑器决定何时重置。
+  return (
+    <PendingEditsProvider value={edits}>
+      <FormEditor key={props.draft ? 'draft' : source.revision} {...props} edits={edits} />
+    </PendingEditsProvider>
+  );
 }
 
 function editablePatch(patch: Record<string, unknown>, paths: readonly string[], prefix = ''): Record<string, unknown> {
@@ -1233,7 +1237,7 @@ function editablePatch(patch: Record<string, unknown>, paths: readonly string[],
   );
 }
 
-function FormEditor(props: ConfigFormProps): JSX.Element {
+function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits }): JSX.Element {
   const ui = useUI();
   const layout: ConfigFormLayout = props.layout ?? 'compact';
   const fields = useMemo(() => fieldsFromSchema(props.schema), [props.schema]);
@@ -1242,6 +1246,8 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
   const base = external?.base ?? props.value;
   const [error, setError] = useState<Error | null>(null);
   const [resetVersion, setResetVersion] = useState(0);
+  const latestEdited = useRef(edited);
+  useLayoutEffect(() => { latestEdited.current = edited; }, [edited]);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<ConfigFilterMode>('all');
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -1287,6 +1293,13 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
     [visibleTopFields, edited],
   );
 
+  // 被筛掉的字段会卸载，筛选前先并入其中没按回车的文字。
+  const search = (query: string): void => {
+    if (edits.commit()) setSearchQuery(query);
+  };
+  const filter = (mode: ConfigFilterMode): void => {
+    if (edits.commit()) setFilterMode(mode);
+  };
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteringActive = Boolean(normalizedQuery) || filterMode === 'modified';
 
@@ -1316,7 +1329,6 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
     (layout === 'page' || visibleTopFields.length >= COMPACT_SEARCH_THRESHOLD);
 
   const element = useRef<HTMLFormElement>(null);
-  const typing = useRef(false);
 
   useEffect(() => {
     if (!showOutlineRail || typeof IntersectionObserver === 'undefined') return;
@@ -1371,7 +1383,6 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
     () => ({
       editablePaths: props.editablePaths,
       fieldRevisions: external?.revisions ?? {},
-      autoApply: !!props.autoApply,
       layout,
       options: props.options,
       exampleImageURL: props.exampleImageURL,
@@ -1384,7 +1395,6 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
       highlightedKey,
     }),
     [
-      props.autoApply,
       props.editablePaths,
       layout,
       props.options,
@@ -1418,52 +1428,42 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
     setError(null);
   }
 
-  function change(input: unknown): void {
-    const next = input as ConfigValues;
-    setEdited(next);
+  function change(next: unknown): void {
+    setEdited(next as Record<string, unknown>);
     setError(null);
-    const queue = props.autoApply;
-    if (!queue) return;
-    const key = Object.keys(next).find(name => next[name] !== edited[name]);
-    if (key === undefined) return;
-    const delayed = typing.current;
-    queue.change(
-      key,
-      {
-        patch(previous) {
-          if (!element.current?.reportValidity()) return {};
-          try {
-            const patch = buildPatch(previous, submissionFields(next, fields, false), fields.filter(field => field.key === key));
-            return props.editablePaths ? editablePatch(patch, props.editablePaths) : patch;
-          } catch (caught) {
-            if (!(caught instanceof Error)) throw caught;
-            setError(caught);
-            return {};
-          }
-        },
-        accept(saved) {
-          setEdited(draft => (draft[key] === next[key] ? { ...draft, [key]: editableValue(saved[key]) } : draft));
-        },
-      },
-      delayed,
-    );
   }
 
-  function submit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    if (props.autoApply) return props.autoApply.flush();
-    if (!event.currentTarget.reportValidity()) return;
-    let patch: Record<string, unknown>;
+  /** 并入未提交的标签文字并生成补丁；未通过校验时在页内提示并返回 null。 */
+  function createPatch(): Record<string, unknown> | null {
+    if (!edits.commit() || !element.current?.reportValidity()) return null;
     try {
-      patch = buildPatch(base, submissionFields(edited, fields, false), fields);
-      if (props.editablePaths) patch = editablePatch(patch, props.editablePaths);
+      const patch = buildPatch(base, submissionFields(latestEdited.current, fields, false), fields);
+      setError(null);
+      return props.editablePaths ? editablePatch(patch, props.editablePaths) : patch;
     } catch (caught) {
       if (!(caught instanceof Error)) throw caught;
       setError(caught);
+      return null;
+    }
+  }
+
+  useFormDraft(props.draft, isDirty || edits.active, {
+    patch: createPatch,
+    reset() {
+      setEdited(editableValue(props.value) as Record<string, unknown>);
+      setError(null);
+      setResetVersion(previous => previous + 1);
+    },
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (props.draft) {
+      props.draft.save();
       return;
     }
-    setError(null);
-    props.onSubmit(patch, external?.base);
+    const patch = createPatch();
+    if (patch) props.onSubmit?.(patch, external?.base);
   }
 
   const modifiedLabel = props.profileOverrideMode ? ui.configFilterOverridden : ui.configFilterModified;
@@ -1478,16 +1478,6 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
             id={props.formId}
             ref={element}
             className={cn('min-w-0', layout === 'page' && styles.pageForm)}
-            onInputCapture={event => {
-              const target = event.target;
-              typing.current =
-                target instanceof HTMLTextAreaElement ||
-                (target instanceof HTMLInputElement && !['checkbox', 'radio', 'range'].includes(target.type));
-              queueMicrotask(() => {
-                typing.current = false;
-              });
-            }}
-            onBlur={() => props.autoApply?.flush()}
             onSubmit={submit}
             onInvalidCapture={event => {
               let details = (event.target as HTMLElement).closest('details');
@@ -1500,9 +1490,9 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
             {showCompactFilter && (
               <ConfigFilterBar
                 searchQuery={searchQuery}
-                onSearchChange={setSearchQuery}
+                onSearchChange={search}
                 filterMode={filterMode}
-                onFilterModeChange={setFilterMode}
+                onFilterModeChange={filter}
                 totalCount={visibleTopFields.length}
                 modifiedCount={modifiedTopCount}
                 modifiedLabel={modifiedLabel}
@@ -1520,10 +1510,7 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
                   path={[]}
                   messages={props.messages}
                   missing={missing}
-                  onChange={next => {
-                    setEdited(next as Record<string, unknown>);
-                    setError(null);
-                  }}
+                  onChange={change}
                 />
                 {fields.some(field => !field.required && !field.invisible) && (
                   <div className="mt-3">
@@ -1540,10 +1527,7 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
                         path={[]}
                         messages={props.messages}
                         missing={missing}
-                        onChange={next => {
-                          setEdited(next as Record<string, unknown>);
-                          setError(null);
-                        }}
+                        onChange={change}
                       />
                     </Disclosure>
                   </div>
@@ -1577,7 +1561,7 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
             )}
 
             {error && (
-              <div role="alert" className="form-error mt-4">
+              <div role="alert" className="alona-form-error mt-4">
                 <div>
                   <p className="m-0 font-semibold">
                     {error instanceof MissingSecretsError ? ui.missingSecrets : ui.patchError}
@@ -1587,41 +1571,11 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
               </div>
             )}
 
-            {props.autoApply || props.hideSubmit ? null : props.onDiscard ? (
-              isDirty && (
-                <div className="alona-glass-elevated sticky bottom-4 z-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--color-accent)_35%,var(--color-glass-border))] px-4 py-3 shadow-[var(--shadow-glow-accent)]">
-                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--color-ink)]">
-                    <span className="h-2 w-2 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
-                    {ui.unsavedChanges}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      className="discard-button"
-                      disabled={!isDirty}
-                      onClick={() => {
-                        setEdited(editableValue(props.value) as Record<string, unknown>);
-                        setExternal(undefined);
-                        setError(null);
-                        setResetVersion(version => version + 1);
-                        props.onDiscard?.();
-                      }}
-                    >
-                      {ui.discard}
-                    </button>
-                    <button type="submit" className="save-button" disabled={!isDirty}>
-                      {ui.save}
-                    </button>
-                  </div>
-                </div>
-              )
-            ) : (
+            {!props.draft && !props.hideSubmit && (
               <div className="mt-5 flex items-center justify-end gap-2">
-                {props.footer ?? (
-                  <button type="submit" className="save-button">
-                    {ui.save}
-                  </button>
-                )}
+                <button type="submit" className="alona-save-button">
+                  {ui.save}
+                </button>
               </div>
             )}
           </form>
@@ -1632,9 +1586,9 @@ function FormEditor(props: ConfigFormProps): JSX.Element {
                 entries={outlineEntries}
                 activeKey={activeKey ?? outlineEntries[0]?.key ?? null}
                 searchQuery={searchQuery}
-                onSearchChange={setSearchQuery}
+                onSearchChange={search}
                 filterMode={filterMode}
-                onFilterModeChange={setFilterMode}
+                onFilterModeChange={filter}
                 totalCount={visibleTopFields.length}
                 modifiedCount={modifiedTopCount}
                 modifiedLabel={modifiedLabel}
@@ -1701,7 +1655,7 @@ function SingleTemplateControl(props: FieldProps & { id: string }): JSX.Element 
           </option>
         ))}
       </OptionSelect>
-      {text?.hint && <p className="field-hint m-0">{text.hint}</p>}
+      {text?.hint && <p className="alona-field-hint m-0">{text.hint}</p>}
       {chosen && (
         <div className="rounded-xl border border-[var(--color-line)] bg-[color-mix(in_srgb,var(--color-surface-2)_38%,var(--color-surface))] px-3.5 py-2.5">
           <Fields

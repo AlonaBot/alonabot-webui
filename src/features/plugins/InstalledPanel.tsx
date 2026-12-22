@@ -130,7 +130,7 @@ export function InstalledPanel({
           ]}
         />
         <span className="hidden flex-1 lg:inline" />
-        <label className="relative flex h-9 min-w-[200px] flex-1 items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] px-3.5 text-sm focus-within:border-[var(--color-accent)] sm:max-w-[260px] sm:flex-initial">
+        <label className="relative flex h-9 min-w-[200px] flex-1 items-center gap-2 rounded-full border border-[var(--color-control-line)] bg-[var(--color-surface)] px-3.5 text-sm focus-within:border-[var(--color-accent)] sm:max-w-[260px] sm:flex-initial">
           <Filter size={14} className="shrink-0 text-[var(--color-ink-muted)]" aria-hidden="true" />
           <input
             value={query}
@@ -197,6 +197,7 @@ export function InstalledPanel({
               onToggle={() => void actions.toggle(pkg)}
               onRestart={() => void actions.restart(pkg)}
               onReload={() => void actions.reload(pkg)}
+              onSuspend={warnings => void actions.suspend(pkg, warnings)}
               onUpdate={() => setUpdating(pkg)}
               onUninstall={() => setRemoving(pkg)}
               onReason={() => setInspecting(pkg)}

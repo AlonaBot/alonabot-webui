@@ -30,10 +30,10 @@ export function Switch({
       disabled={disabled || pending}
       onCheckedChange={onCheckedChange}
       className={cn(
-        'relative inline-flex shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-all duration-200 ease-[var(--ease-out)] disabled:cursor-not-allowed disabled:opacity-55',
+        'relative inline-flex shrink-0 cursor-pointer items-center rounded-full transition-all duration-200 ease-[var(--ease-out)] disabled:cursor-not-allowed disabled:opacity-55',
         size === 'sm' ? 'h-5 w-9' : 'h-6 w-11',
         checked
-          ? 'bg-[var(--color-accent)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.2)]'
+          ? 'bg-[var(--color-switch-on)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.2)]'
           : 'bg-[var(--color-line)]',
         pending && 'animate-pulse',
       )}
@@ -43,8 +43,8 @@ export function Switch({
         className={cn(
           'block rounded-full bg-white shadow-sm transition-transform duration-200 ease-[var(--ease-out)]',
           size === 'sm'
-            ? 'h-4 w-4 translate-x-0.5 data-[state=checked]:translate-x-[18px]'
-            : 'h-5 w-5 translate-x-0.5 data-[state=checked]:translate-x-[22px]',
+            ? 'h-4 w-4 translate-x-0.5 data-[state=checked]:translate-x-4.5'
+            : 'h-5 w-5 translate-x-0.5 data-[state=checked]:translate-x-5.5',
         )}
       />
     </RadixSwitch.Root>

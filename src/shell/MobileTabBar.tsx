@@ -49,7 +49,7 @@ export function MobileTabBar({
           type="button"
           onClick={onOpenSearch}
           aria-label={ui.commandPaletteTrigger}
-          className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-accent)]"
+          className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-accent)] cursor-pointer"
         >
           <Search size={19} aria-hidden="true" />
           <span className="truncate">⌘K</span>
@@ -64,7 +64,7 @@ export function MobileTabBar({
                 type="button"
                 aria-current={more.some(entry => entry.active) ? 'page' : undefined}
                 className={cn(
-                  'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition-colors',
+                  'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition-colors cursor-pointer',
                   more.some(entry => entry.active)
                     ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-strong)]'
                     : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]',

@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react';
-import { ArrowRight, ArrowUpCircle, Cpu, FileWarning, Info, Layers, Lock, Moon, MoreHorizontal, Package as PackageIcon, PanelRightOpen, Power, RefreshCw, RotateCw, Trash2 } from 'lucide-react';
+import { ArrowRight, ArrowUpCircle, Cpu, FileWarning, Info, Layers, Lock, Moon, MoreHorizontal, Package as PackageIcon, Power, RefreshCw, RotateCw, Trash2 } from 'lucide-react';
 import { packageIconURL, type Package } from '../../api/packages';
 import { formatMemoryBytes, formatUptime, isComponentSleeping, type ComponentTelemetry } from '../../api/telemetry';
 import { MiniSparkline } from '../../components/charts/MiniSparkline';
@@ -13,6 +13,8 @@ import { PulseDot, type PulseTone } from '../../ui/PulseDot';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 import { Switch } from '../../ui/Switch';
 import { Tooltip } from '../../ui/Tooltip';
+import { SourceLink } from './SourceLink';
+import { canSuspend, SuspendMenuItem } from './SuspendAction';
 import { packageName } from './usePackageActions';
 
 const statusPillTone: Readonly<Record<PulseTone, string>> = {
@@ -48,7 +50,7 @@ function resolveStatus(pkg: Package, ui: ReturnType<typeof useUI>): { tone: Puls
   return { tone: 'danger', text: pkg.State || ui.stateDegraded };
 }
 
-/** 已安装组件 Bento 卡片：Spotlight 聚光、活体脉冲、24h 活动微图与一键滑出 Quick Inspector。 */
+/** 已安装组件 Bento 卡片：Spotlight 聚光、活体脉冲、24h 活动微图，点击卡片打开 Quick Inspector。 */
 export function PluginCard({
   pkg,
   latest,
@@ -59,6 +61,7 @@ export function PluginCard({
   onToggle,
   onRestart,
   onReload,
+  onSuspend,
   onUpdate,
   onUninstall,
   onReason,
@@ -72,6 +75,7 @@ export function PluginCard({
   onToggle: () => void;
   onRestart: () => void;
   onReload: () => void;
+  onSuspend: (warnings: readonly string[]) => void;
   onUpdate: () => void;
   onUninstall: () => void;
   onReason: () => void;
@@ -88,13 +92,20 @@ export function PluginCard({
     <SpotlightCard
       glowTone={state.tone === 'danger' ? 'danger' : state.tone === 'running' ? 'accent' : 'indigo'}
       className="flex h-full flex-col p-4"
+      interactive
+      onClick={event => {
+        const target = event.target as Element;
+        // 菜单等 Portal 内容的点击也会沿 React 树冒泡到这里，须排除卡片 DOM 之外的目标。
+        if (!event.currentTarget.contains(target) || target.closest('a, button')) return;
+        openComponent(pkg.ID, 'overview');
+      }}
     >
       <div className="flex h-full flex-col gap-3">
         <header className="flex items-start gap-3">
           <button
             type="button"
             onClick={() => openComponent(pkg.ID, 'overview')}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface-2)] transition-transform hover:scale-105"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface-2)] transition-transform hover:scale-105 cursor-pointer"
             aria-label={`${ui.quickInspect} ${name}`}
           >
             {iconFailed ? (
@@ -109,7 +120,7 @@ export function PluginCard({
               <button
                 type="button"
                 onClick={() => openComponent(pkg.ID, 'overview')}
-                className="truncate text-left text-sm font-bold text-[var(--color-ink)] transition-colors hover:text-[var(--color-accent)]"
+                className="truncate text-left text-sm font-bold text-[var(--color-ink)] transition-colors hover:text-[var(--color-accent)] cursor-pointer"
               >
                 {name}
               </button>
@@ -198,15 +209,12 @@ export function PluginCard({
             </Button>
           )}
           {latest && state.tone !== 'danger' && (
-            <Button size="sm" variant="soft" icon={<ArrowUpCircle size={13} />} onClick={onUpdate} disabled={busy}>
+            // 禁用时仍接住指针，避免点击落到卡片上打开弹窗。
+            <Button size="sm" variant="soft" icon={<ArrowUpCircle size={13} />} onClick={onUpdate} disabled={busy} className="disabled:pointer-events-auto">
               {ui.actionUpdate}
             </Button>
           )}
-          <Tooltip content={ui.quickInspect}>
-            <Button size="sm" variant="ghost" iconOnly aria-label={ui.quickInspect} onClick={() => openComponent(pkg.ID, 'overview')}>
-              <PanelRightOpen size={15} />
-            </Button>
-          </Tooltip>
+          <SourceLink source={pkg.Source} iconOnly />
           {!self && (
             <Menu
               align="end"
@@ -216,9 +224,6 @@ export function PluginCard({
                 </Button>
               }
             >
-              <MenuItem icon={<PanelRightOpen size={15} />} onSelect={() => openComponent(pkg.ID, 'overview')}>
-                {ui.quickInspect}
-              </MenuItem>
               <MenuItem icon={<PackageIcon size={15} />} onSelect={() => navigate(detail)}>
                 {ui.actionDetails}
               </MenuItem>
@@ -235,6 +240,7 @@ export function PluginCard({
                   {ui.actionReload}
                 </MenuItem>
               )}
+              {canSuspend(pkg) && <SuspendMenuItem pkg={pkg} busy={busy} onSuspend={onSuspend} />}
               <MenuItem icon={<ArrowUpCircle size={15} />} onSelect={onUpdate}>
                 {ui.actionUpdate}
               </MenuItem>

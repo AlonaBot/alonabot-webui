@@ -8,17 +8,21 @@ import { LanguageSwitch } from '../../components/LanguageSwitch';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
 import type { ThemeChoice } from '../../theme/theme';
+import { BrandMark } from '../../ui/BrandMark';
 import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 import { Tooltip } from '../../ui/Tooltip';
 import { toast } from '../../ui/toast';
-import { version } from '../../../package.json';
+import manifest from '../../../plugin.yaml?raw';
 import { NetworkBackground } from './NetworkBackground';
 import { TokenRevealDialog } from './TokenRevealDialog';
 
+// 发布版本只写在 plugin.yaml，登录前无法从 Core 读取，构建时直接带入。
+const version = manifest.match(/^version: (.+)$/m)?.[1];
+
 /**
- * 克制极简登录页：藏青/冰青正交点阵背景 + 干净居中表单卡片 + 按需展开 CLI 令牌气泡。
+ * 克制极简登录页：强调色正交点阵背景 + 干净居中表单卡片 + 按需展开 CLI 令牌气泡。
  */
 export function LoginPage({
   onAuthenticated,
@@ -114,7 +118,7 @@ export function LoginPage({
     <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 py-12">
       <NetworkBackground className="pointer-events-none fixed inset-0 h-full w-full" />
 
-      {/* 登录成功时的冰青光环跃迁层，无缝衔接主界面入场 */}
+      {/* 登录成功时的强调色光环跃迁层，无缝衔接主界面入场 */}
       {launching && !reduced && (
         <motion.div
           aria-hidden="true"
@@ -127,7 +131,7 @@ export function LoginPage({
             className="h-[360px] w-[360px] rounded-full"
             style={{
               background:
-                'radial-gradient(circle, color-mix(in srgb, var(--color-accent) 34%, transparent) 0%, color-mix(in srgb, var(--color-cyan) 14%, transparent) 45%, transparent 72%)',
+                'radial-gradient(circle, color-mix(in srgb, var(--color-accent-bright) 34%, transparent) 0%, color-mix(in srgb, var(--color-accent-bright) 14%, transparent) 45%, transparent 72%)',
             }}
             initial={{ scale: 0.45, opacity: 0.9 }}
             animate={{ scale: 4.8, opacity: 0 }}
@@ -154,7 +158,7 @@ export function LoginPage({
               type="button"
               onClick={() => onThemeChange(isDark ? 'light' : 'dark')}
               aria-label={isDark ? ui.themeLight : ui.themeDark}
-              className="alona-glass inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-ink-muted)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
+              className="alona-glass inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-ink-muted)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] cursor-pointer"
             >
               {isDark ? <Sun size={16} /> : <Moon size={16} />}
             </button>
@@ -182,13 +186,14 @@ export function LoginPage({
         className="relative z-10 w-full max-w-[384px]"
       >
         <SpotlightCard className="alona-glass-elevated rounded-[18px] p-7">
+          <BrandMark size={56} className="mx-auto mb-3" />
           <h1 className="mb-5 text-center text-[19px] font-bold tracking-tight text-[var(--color-ink)]">
             {ui.loginHeading}
           </h1>
 
           <form onSubmit={event => void submit(event)} noValidate className="flex flex-col gap-4">
             <div>
-              <label htmlFor="admin-token" className="visually-hidden">
+              <label htmlFor="admin-token" className="sr-only">
                 {ui.adminToken}
               </label>
               <div
@@ -197,7 +202,7 @@ export function LoginPage({
                   'flex h-11 items-center gap-2.5 rounded-xl border bg-[var(--color-surface-2)]/85 px-3.5 transition-all focus-within:bg-[var(--color-surface)] focus-within:ring-2',
                   fieldError
                     ? 'border-[var(--color-danger)] focus-within:ring-[color-mix(in_srgb,var(--color-danger)_22%,transparent)]'
-                    : 'border-[var(--color-line)] focus-within:border-[var(--color-accent)] focus-within:ring-[color-mix(in_srgb,var(--color-accent)_20%,transparent)]',
+                    : 'border-[var(--color-control-line)] focus-within:border-[var(--color-accent)] focus-within:ring-[color-mix(in_srgb,var(--color-accent)_20%,transparent)]',
                 )}
               >
                 <KeyRound size={15} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
@@ -224,7 +229,7 @@ export function LoginPage({
                     aria-label={visible ? ui.hideSecret : ui.showSecret}
                     aria-pressed={visible}
                     onClick={() => setVisible(value => !value)}
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-ink)]"
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-ink)] cursor-pointer"
                   >
                     {visible ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>
@@ -245,7 +250,7 @@ export function LoginPage({
                   <button
                     type="button"
                     aria-label={ui.tokenHelp}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-2)] hover:text-[var(--color-accent)]"
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-2)] hover:text-[var(--color-accent)] cursor-pointer"
                   >
                     <HelpCircle size={13} aria-hidden="true" />
                     <span className="font-mono">CLI</span>
@@ -265,7 +270,7 @@ export function LoginPage({
                         type="button"
                         aria-label={ui.copyCommand}
                         onClick={() => void copyCommand()}
-                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-accent)]"
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-accent)] cursor-pointer"
                       >
                         {copied ? <Check size={13} className="text-[var(--color-success)]" /> : <Copy size={13} />}
                       </button>

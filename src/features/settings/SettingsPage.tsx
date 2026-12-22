@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent, type JSX, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Globe, HardDrive, KeyRound, Laptop, LogOut, Moon, Palette, Shield, Sliders, Sun, Trash2, Wrench } from 'lucide-react';
+import { ClipboardList, Globe, HardDrive, KeyRound, Laptop, LogOut, Moon, Palette, Shield, Sliders, Sun, Trash2, Wrench } from 'lucide-react';
 import { rotateAdminToken } from '../../api/auth';
 import {
   clearBuildEnvironment,
@@ -24,7 +24,9 @@ import { getLogLevels, getLogMessageContent, setGlobalLogLevel, setLogMessageCon
 import type { GlobalLogLevel } from '../../api/logs';
 import { getLatestRelease } from '../../api/webui';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
+import { DurationInput } from '../../components/DurationInput';
 import { useUI } from '../../i18n/UI';
+import { isPositiveDuration } from '../../lib/duration';
 import { Link } from '../../shell/router';
 import { useUISettings } from '../../shell/settings';
 import { Button } from '../../ui/Button';
@@ -39,21 +41,10 @@ import { toast } from '../../ui/toast';
 import { CoreLifecycleSection } from './CoreLifecycleSection';
 import { ExecutionSettingsSection } from './ExecutionSettingsSection';
 import { RenderServiceSection } from './RenderServiceSection';
+import { Row } from './Row';
 
 const storeMirrorKey = 'alonabot.webui.storeMirror';
 const custom = '\u0000custom';
-
-function Row({ title, description, children }: { title: ReactNode; description?: ReactNode; children: ReactNode }): JSX.Element {
-  return (
-    <div className="flex flex-col justify-between gap-3 border-t border-[var(--color-line)]/70 py-3.5 first:border-t-0 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
-      <div className="min-w-0 flex-1">
-        <strong className="block text-sm font-semibold text-[var(--color-ink)]">{title}</strong>
-        {description && <span className="mt-0.5 block text-xs leading-relaxed text-[var(--color-ink-muted)]">{description}</span>}
-      </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">{children}</div>
-    </div>
-  );
-}
 
 function PresetField({
   value,
@@ -131,7 +122,7 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
-/** 系统设置：左侧快速锚点 + 外观、Core 版本与生命周期、安全、网络与下载、系统运行卡片。 */
+/** 系统设置：左侧快速锚点 + 外观、Core 版本与生命周期、安全、网络与下载、系统运行、执行记录卡片。 */
 export function SettingsPage(): JSX.Element {
   const ui = useUI();
   const client = useQueryClient();
@@ -181,6 +172,7 @@ export function SettingsPage(): JSX.Element {
     { id: 'security', label: ui.security, icon: Shield },
     { id: 'network', label: ui.networkAndDownloads, icon: Globe },
     { id: 'system', label: ui.system, icon: Sliders },
+    { id: 'execution', label: ui.executionSettings, icon: ClipboardList },
   ];
 
   return (
@@ -248,7 +240,7 @@ export function SettingsPage(): JSX.Element {
             </Button>
           </Row>
           <Row title={ui.accessControl} description={ui.accessControlDesc}>
-            <Link to="/permissions/users" className="text-sm font-semibold text-[var(--color-accent)] hover:underline">
+            <Link to="/permissions/users" className="alona-link text-sm font-semibold text-[var(--color-accent)] hover:underline">
               {ui.manageUsers}
             </Link>
           </Row>
@@ -403,7 +395,6 @@ export function SettingsPage(): JSX.Element {
               />
             ) : !messageContent.error && <Skeleton width={44} height={24} />}
           </Row>
-          <ExecutionSettingsSection />
           <Row title={ui.coreDefaultLocale} description={ui.coreDefaultLocaleDesc}>
             {(() => {
               const currentLocale = coreLocale.data?.default_locale ?? '';
@@ -446,13 +437,10 @@ export function SettingsPage(): JSX.Element {
                 />
               </Row>
               <Row title={ui.sleepGlobalTimeout} description={ui.sleepGlobalTimeoutDesc}>
-                <input
-                  className="alona-input w-40 font-mono text-xs"
+                <DurationInput
                   aria-label={ui.sleepGlobalTimeout}
                   value={sleepValue.idle_timeout}
-                  placeholder="10m"
-                  title={ui.sleepDurationHint}
-                  onChange={event => setSleepDraft({ ...sleepValue, idle_timeout: event.target.value })}
+                  onChange={value => setSleepDraft({ ...sleepValue, idle_timeout: value })}
                 />
               </Row>
               {sleepDraft && (
@@ -463,6 +451,7 @@ export function SettingsPage(): JSX.Element {
                   <Button
                     size="sm"
                     variant="primary"
+                    disabled={!isPositiveDuration(sleepDraft.idle_timeout)}
                     onClick={() =>
                       void write(() => setCoreSleep(sleepDraft), [['core-sleep']])
                         .then(() => setSleepDraft(null))
@@ -483,6 +472,8 @@ export function SettingsPage(): JSX.Element {
             </Row>
           )}
         </SpotlightCard>
+
+        <ExecutionSettingsSection />
       </div>
 
       {core.data && (

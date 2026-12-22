@@ -34,10 +34,10 @@ export function Checkbox({
       disabled={disabled}
       onCheckedChange={value => onCheckedChange(value === true)}
       className={cn(
-        'inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
         active
-          ? 'border-transparent bg-[var(--color-accent)] text-white shadow-xs dark:text-[#0B1322]'
-          : 'border-[var(--color-line)] bg-[var(--color-input-bg)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] hover:border-[var(--color-accent)] disabled:bg-[var(--color-input-bg-disabled)]',
+          ? 'border-transparent bg-[var(--color-accent)] text-[var(--color-on-accent)] shadow-xs'
+          : 'border-[var(--color-control-line)] bg-[var(--color-input-bg)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] hover:border-[var(--color-accent)] disabled:bg-[var(--color-input-bg-disabled)]',
       )}
       {...aria}
     >
