@@ -1449,6 +1449,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
 
   useFormDraft(props.draft, isDirty || edits.active, {
     patch: createPatch,
+    base: external?.base,
     reset() {
       setEdited(editableValue(props.value) as Record<string, unknown>);
       setError(null);
