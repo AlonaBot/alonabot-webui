@@ -49,6 +49,14 @@ import { AddAccountDialog, AdapterIcon, adapterBrandTone, adapterFieldMessages, 
 import { withoutSecretMarkers } from './instanceConfig';
 import styles from './Accounts.module.css';
 
+/** 账号状态的样式与文案；适配器不可用时另行提示。 */
+const instanceStates = {
+  running: { tone: 'running', label: 'statusOnline' },
+  reconnecting: { tone: 'warning', label: 'statusReconnecting' },
+  failed: { tone: 'danger', label: 'statusFailed' },
+  stopped: { tone: 'off', label: 'statusStopped' },
+} as const;
+
 const pageSize = 12;
 
 /** 机器人账号：每个适配器实例一张卡片，显示最近会话及其配置文件、运行状态与所属适配器的问题。 */
@@ -125,7 +133,8 @@ export function AccountsPage(): JSX.Element {
         {list.slice((current - 1) * pageSize, current * pageSize).map(instance => {
           const issue = adapterIssue(instance);
           const recent = chats.data ? accountChats(chats.data, instance.instance_id) : undefined;
-          const tone = issue ? 'warning' : instance.state === 'running' ? 'running' : instance.state === 'failed' ? 'danger' : 'off';
+          const status = instanceStates[instance.state];
+          const tone = issue ? 'warning' : status.tone;
           const pulseTone: PulseTone = tone === 'warning' ? 'waking' : tone;
           const brand = adapterBrandTone(instance.adapter_id);
           const platform = adapterLabel(ui, instance.adapter_id);
@@ -186,7 +195,7 @@ export function AccountsPage(): JSX.Element {
                   </button>
                 </>}
             </div>
-            {instance.safe_error && <p className={styles.error}>{instance.safe_error}</p>}
+            {instance.safe_error && <p className={styles.error} data-tone={tone}>{instance.safe_error}</p>}
             <footer className={styles.foot}>
               <div className={styles.footActions}>
                 <Button size="sm" variant="ghost" icon={<Settings2 size={14} />} onClick={() => setInspecting(instance)}>
@@ -200,7 +209,7 @@ export function AccountsPage(): JSX.Element {
               </div>
               <span className={styles.statusPill} data-tone={tone}>
                 <PulseDot tone={pulseTone} size="sm" />
-                <span>{issue ? ui.statusUnavailable : instance.state === 'running' ? ui.statusOnline : instance.state === 'failed' ? ui.statusFailed : ui.statusStopped}</span>
+                <span>{issue ? ui.statusUnavailable : ui[status.label]}</span>
               </span>
             </footer>
           </article>;
@@ -315,7 +324,7 @@ function ConfigSheet({ instance, pkg, onClose }: ConfigDialogProps): JSX.Element
       return;
     }
     try {
-      if (before.state === 'running') await changeInstance('stop', instance.instance_id);
+      if (before.state !== 'failed') await changeInstance('stop', instance.instance_id);
       await changeInstance('start', instance.instance_id);
       toast.success(ui.accountConfigSaved);
     } catch (error) {

@@ -9,8 +9,9 @@ export function useStatistics(range: StatisticsRange) {
   return useQuery({ queryKey: ['statistics', range], queryFn: () => getStatistics(range), refetchInterval: 60_000 });
 }
 
+/** 账号列表；平台断线和恢复不经过本页操作，定时读取才能看到。 */
 export function useInstances() {
-  return useQuery({ queryKey: ['instances'], queryFn: listInstances });
+  return useQuery({ queryKey: ['instances'], queryFn: listInstances, refetchInterval: 5000 });
 }
 
 /** 组件的休眠策略与手动休眠资格；策略可在详情页修改，每次挂载都重新读取。 */
