@@ -4,6 +4,7 @@ import { discoverAgentModels, testProviderKeys } from '../../api/agent';
 import { encodeSecretPath, revealPluginSecret, type PluginConfig } from '../../api/config';
 import { SecretInput } from '../../components/SecretInput';
 import { useSecretReveal } from '../../components/SecretReveal';
+import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope } from '../../components/UnsavedChanges';
 import { templateText } from '../../i18n/catalog';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
@@ -129,8 +130,8 @@ export interface ProviderDialogProps {
   readonly deleting?: boolean;
   readonly busy: boolean;
   readonly onClose: () => void;
-  /** 保存补丁；name 为保存后的提供商名称，删除时省略。 */
-  readonly onSave: (patch: Record<string, unknown>, name?: string) => Promise<unknown>;
+  /** 保存补丁并返回是否已保存；name 为保存后的提供商名称，删除时省略。 */
+  readonly onSave: (patch: Record<string, unknown>, name?: string) => Promise<boolean>;
 }
 
 const fieldInputClass =
@@ -140,7 +141,12 @@ const fieldInputClass =
  * ProviderDialog 管理单个模型提供商的连接配置（预设、名称、协议、地址与密钥），
  * 模型在保存后由页面上的快速添加行或 ModelPickerDialog 管理。
  */
-export function ProviderDialog({
+export function ProviderDialog(props: ProviderDialogProps): JSX.Element {
+  const drafts = useDraftScope();
+  return <DraftScopeProvider scope={drafts}><ProviderForm {...props} /></DraftScopeProvider>;
+}
+
+function ProviderForm({
   agentId,
   pluginConfig,
   messages,
@@ -152,6 +158,7 @@ export function ProviderDialog({
   onSave,
 }: ProviderDialogProps): JSX.Element {
   const ui = useUI();
+  const drafts = useCurrentDraftScope();
   const fields = useMemo(() => fieldsFromSchema(modelSchema(pluginConfig.schema)), [pluginConfig.schema]);
   const allTemplates = fields.find(field => field.key === 'providers')?.templates ?? [];
   const supportsTab = (protocol: unknown): boolean => provider !== undefined || modelType === 'all' || supportsModelType(String(protocol), modelType);
@@ -169,6 +176,8 @@ export function ProviderDialog({
   const [connection, setConnection] = useState<Record<string, unknown>>(() =>
     provider ? { ...provider } : initialTemplate ? providerDefaults(initialTemplate) : {},
   );
+  // 新建时以所选预设的初始值为准，只换预设不算修改。
+  const [preset, setPreset] = useState(connection);
   const [confirmDelete, setConfirmDelete] = useState(deleting);
   const [error, setError] = useState<string | null>(null);
   const [keyRows, setKeyRows] = useState<readonly KeyRow[]>(() => provider ? (provider.api_keys ?? []).map(({ key }, id) => ({ id, key })) : [{ id: 0, key: '' }]);
@@ -355,47 +364,61 @@ export function ProviderDialog({
     update('headers', headers.map((header, i) => i === index ? { ...header, ...change } : header));
   };
 
-  const submit = async (event: FormEvent): Promise<void> => {
-    event.preventDefault();
+  const save = async (): Promise<boolean> => {
     setError(null);
+    setConfirmDelete(false);
     const name = String(connection.name ?? '').trim();
     try {
-      if (confirmDelete) {
-        await onSave(buildDeleteProviderPatch(pluginConfig, editIndex));
-        return;
-      }
-      if (!dirty) {
-        onClose();
-        return;
-      }
       if (!name || missingFields.length) {
         setError((!name ? ui.providerName : missingFields.join(ui.listSeparator)) + ' · ' + ui.required);
-        return;
+        return false;
       }
       if (name !== provider?.name && parseProviders(config).some(existing => existing.name === name)) {
         setError(ui.duplicateProviderName);
-        return;
+        return false;
       }
       setSubmitted(true);
       if (proxyError || headerErrors.some(Boolean) || !validBody(body) || missingConnection) {
         setExpanded(true);
         if (details.current) details.current.open = true;
         details.current?.scrollIntoView({ block: 'nearest' });
-        return;
+        return false;
       }
       if (keys.some(mustReenterKey)) {
         setError(reenterHint);
-        return;
+        return false;
       }
       const own = { ...connection, name, api_keys: filledKeys.map(({ key }) => ({ key })), headers: headers.map((header, index) => ({ ...header, value: withRevealed(header.value, headerField(index)) })),
         proxy_url: custom ? withRevealed(connection.proxy_url, 'proxy_url') : '' } as ConfiguredProvider;
       const patch = buildSaveProviderPatch(pluginConfig, editIndex, useCustomTypeSafe && templateKey === TYPESAFE_TEMPLATE ? CUSTOM_TEMPLATE : templateKey, own);
-      if (Object.keys(patch).length === 0) onClose();
-      else await onSave(patch, name);
+      if (Object.keys(patch).length > 0) return await onSave(patch, name);
+      onClose();
+      return true;
+    } catch (caught: unknown) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+      return false;
+    }
+  };
+
+  const remove = async (): Promise<void> => {
+    setError(null);
+    try {
+      await onSave(buildDeleteProviderPatch(pluginConfig, editIndex));
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : String(caught));
     }
   };
+
+  const submit = (event: FormEvent): void => {
+    event.preventDefault();
+    if (confirmDelete) void remove();
+    else if (dirty) void save();
+    else onClose();
+  };
+
+  const edited = provider ? dirty : !equalConfigValue(connection, preset) || keyRows.some(filled);
+  useDraft(edited, { save, discard: onClose });
+  const close = (): void => drafts.guard(onClose);
 
   const formID = 'provider-dialog-form';
   const keyHintID = 'provider-key-hint';
@@ -405,7 +428,7 @@ export function ProviderDialog({
     <Dialog
       open
       onOpenChange={open => {
-        if (!open && !busy) onClose();
+        if (!open && !busy) close();
       }}
       title={title}
       size="md"
@@ -426,7 +449,7 @@ export function ProviderDialog({
               {ui.deleteProvider}
             </Button>
           )}
-          <Button onClick={confirmDelete && !deleting ? () => setConfirmDelete(false) : onClose} disabled={busy}>
+          <Button onClick={confirmDelete && !deleting ? () => setConfirmDelete(false) : close} disabled={busy}>
             {ui.cancel}
           </Button>
           <Button type="submit" form={formID} variant={confirmDelete ? 'danger' : 'primary'} loading={busy}>
@@ -435,7 +458,7 @@ export function ProviderDialog({
         </>
       }
     >
-      <form id={formID} onSubmit={event => void submit(event)}>
+      <form id={formID} onSubmit={submit}>
         <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
           {error && <Alert compact tone="danger" title={error} />}
 
@@ -473,6 +496,7 @@ export function ProviderDialog({
                         const defaults = providerDefaults(picked);
                         if (typeSafe) Object.assign(defaults, { name: ui.typeSafePreset, protocol: 'openai-compatible', base_url: TYPESAFE_BASE_URL });
                         setConnection(defaults);
+                        setPreset(defaults);
                         setExpanded(hasConnectionSettings(defaults));
                         setHeaderIds(((defaults.headers ?? []) as ProviderHeader[]).map(() => nextHeaderId.current++));
                         setBodyTouched(false);

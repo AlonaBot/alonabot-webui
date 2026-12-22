@@ -1,6 +1,7 @@
 import type { ModelCapability } from '../../api/agent';
 import { useState, type FormEvent, type JSX } from 'react';
 import type { PluginConfig } from '../../api/config';
+import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope } from '../../components/UnsavedChanges';
 import { useUI } from '../../i18n/UI';
 import {
   buildUpdateModelPatch,
@@ -28,16 +29,22 @@ export interface ModelDialogProps {
   readonly busy: boolean;
   readonly error: string | null;
   readonly onClose: () => void;
-  /** 保存补丁；name 与 provider 为保存后的配置名和所属提供商。 */
-  readonly onSave: (patch: Record<string, unknown>, name: string, provider: string) => Promise<unknown>;
+  /** 保存补丁并返回是否已保存；name 与 provider 为保存后的配置名和所属提供商。 */
+  readonly onSave: (patch: Record<string, unknown>, name: string, provider: string) => Promise<boolean>;
 }
 
 const fieldInputClass =
   'h-10 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-input-bg)] px-3.5 text-sm text-[var(--color-ink)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] outline-none transition-all placeholder:text-[var(--color-ink-muted)] hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-control-line))] focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--color-accent)_16%,transparent)] disabled:bg-[var(--color-input-bg-disabled)] disabled:opacity-55';
 
 /** 编辑单个已配置模型的名称、远端模型 ID、归属提供商，以及对话模型的上下文参数；类型在添加后固定。 */
-export function ModelDialog({ model, capability, typeLabel, pluginConfig, busy, error, onClose, onSave }: ModelDialogProps): JSX.Element {
+export function ModelDialog(props: ModelDialogProps): JSX.Element {
+  const drafts = useDraftScope();
+  return <DraftScopeProvider scope={drafts}><ModelForm {...props} /></DraftScopeProvider>;
+}
+
+function ModelForm({ model, capability, typeLabel, pluginConfig, busy, error, onClose, onSave }: ModelDialogProps): JSX.Element {
   const ui = useUI();
+  const drafts = useCurrentDraftScope();
   const [name, setName] = useState(model.name);
   const [remote, setRemote] = useState(model.model);
   const [provider, setProvider] = useState(model.provider);
@@ -60,27 +67,26 @@ export function ModelDialog({ model, capability, typeLabel, pluginConfig, busy, 
     return ui.tokenLimitEffective.replace('{count}', String(effective));
   };
 
-  const submit = (event: FormEvent): void => {
-    event.preventDefault();
+  const save = async (): Promise<boolean> => {
     setLocalError(null);
     if (!name.trim() || parseModels(config).some(entry => entry.name !== model.name && entry.name === name.trim())) {
       setLocalError(ui.duplicateModelName);
-      return;
+      return false;
     }
     if (!remote.trim()) {
       setLocalError(ui.modelIdRequired);
-      return;
+      return false;
     }
     if (showDimensions && (!Number.isInteger(dimensions) || dimensions < 0)) {
       setLocalError(ui.dimensionsInvalid);
-      return;
+      return false;
     }
     if (isChat && supportsContextWindow && (!Number.isInteger(contextWindow) || contextWindow < 0 || contextWindow > 0 && contextWindow <= maxTokens)) {
       setLocalError(ui.contextWindowInvalid);
-      return;
+      return false;
     }
     try {
-      void onSave(
+      return await onSave(
         buildUpdateModelPatch(pluginConfig, model.name, {
           name: name.trim(),
           model: remote.trim(),
@@ -96,8 +102,17 @@ export function ModelDialog({ model, capability, typeLabel, pluginConfig, busy, 
       );
     } catch (caught: unknown) {
       setLocalError(caught instanceof Error ? caught.message : String(caught));
+      return false;
     }
   };
+
+  const savedModalities = model.input_modalities ?? [];
+  const dirty = name !== model.name || remote !== model.model || provider !== model.provider
+    || maxTokens !== (model.max_output_tokens ?? 0) || contextWindow !== (model.context_window ?? 0)
+    || dimensions !== (model.dimensions ?? 0) || voice !== (model.voice ?? '')
+    || modalities.length !== savedModalities.length || modalities.some(mode => !savedModalities.includes(mode));
+  useDraft(dirty, { save, discard: onClose });
+  const close = (): void => drafts.guard(onClose);
 
   const formID = 'model-dialog-form';
   const activeError = localError ?? error;
@@ -106,7 +121,7 @@ export function ModelDialog({ model, capability, typeLabel, pluginConfig, busy, 
     <Dialog
       open
       onOpenChange={open => {
-        if (!open && !busy) onClose();
+        if (!open && !busy) close();
       }}
       title={
         <span className="flex items-center gap-2">
@@ -118,7 +133,7 @@ export function ModelDialog({ model, capability, typeLabel, pluginConfig, busy, 
       dismissible={!busy}
       footer={
         <>
-          <Button onClick={onClose} disabled={busy}>
+          <Button onClick={close} disabled={busy}>
             {ui.cancel}
           </Button>
           <Button type="submit" form={formID} variant="primary" loading={busy}>
@@ -127,7 +142,7 @@ export function ModelDialog({ model, capability, typeLabel, pluginConfig, busy, 
         </>
       }
     >
-      <form id={formID} onSubmit={submit}>
+      <form id={formID} onSubmit={(event: FormEvent) => { event.preventDefault(); void save(); }}>
         <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
           {activeError && <Alert compact tone="danger" title={activeError} />}
 
