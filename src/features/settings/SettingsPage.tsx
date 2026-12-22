@@ -1,3 +1,4 @@
+import { FactorSettings } from '../auth/FactorForm';
 import { useEffect, useState, type FormEvent, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardList, Globe, HardDrive, KeyRound, Laptop, LogOut, Moon, Palette, Shield, Sliders, Sun, Trash2, Wrench } from 'lucide-react';
@@ -242,6 +243,7 @@ export function SettingsPage(): JSX.Element {
 
         <SpotlightCard id="security" className="scroll-mt-20 p-5 sm:p-6">
           <h2 className="mb-4 text-base font-bold tracking-tight text-[var(--color-ink)]">{ui.security}</h2>
+          <Row title={ui.totpTitle} description={ui.totpDescription}><FactorSettings /></Row>
           <Row title={ui.rotateToken} description={ui.rotateTokenDesc}>
             <Button size="sm" icon={<KeyRound size={14} />} onClick={() => setRotating(true)}>
               {ui.rotateTokenButton}

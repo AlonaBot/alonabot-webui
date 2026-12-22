@@ -1,3 +1,4 @@
+import { resetFactor } from './totp';
 // 登录、会话、首次领取与令牌轮换。
 import { AdminAPIError, request, setCSRFToken } from './client';
 
@@ -12,6 +13,7 @@ export async function login(token: string, remember: boolean): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token, remember }),
   });
+  resetFactor();
   setCSRFToken(result.csrf_token);
 }
 
@@ -27,6 +29,7 @@ export async function restoreSession(): Promise<{ expires_at_unix_ms: number; bo
 /** 登出并撤销管理会话，清空本地 CSRF。 */
 export async function logout(): Promise<void> {
   await request<void>('/api/auth/logout', { method: 'POST' });
+  resetFactor();
   setCSRFToken(null);
 }
 
@@ -36,6 +39,7 @@ export async function rotateAdminToken(token: string): Promise<{ token: string }
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token }),
   });
+  resetFactor();
   setCSRFToken(null);
   return result;
 }

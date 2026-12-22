@@ -245,5 +245,5 @@
     element.replaceChildren(svg);
   }
 
-  window.AlonaBot.renderQRCode = renderQRCode;
+  (window.AlonaBot ??= {}).renderQRCode = renderQRCode;
 })(window);

@@ -4,6 +4,14 @@
 
 For WebUI built from this source tree, use Core 0.6 with component protocol 2 and Admin API 2. Open the Core address (default `http://127.0.0.1:7650`), and sign in with its management token. See [settings documentation](https://alonabot.github.io/en/docs/usage/settings) for authentication, listen addresses, proxies, and deployment settings.
 
+### WebUI two-factor authentication
+
+Under Settings → Security, enable two-factor authentication, scan the QR code and enter a six-digit code within five minutes. Codes refresh every 30 seconds. Wait for a new code after each use. Only this session stays verified. Other open pages prompt on focus or at the next check. Enter the token and code together when signing in again. Restarting WebUI also requires verification. Disabling requires a fresh code.
+
+Copy or download the eight recovery codes. If you lose your authenticator, submit just the management token, select “Lost your authenticator?”, use a recovery code to link a new device, then sign in with its next code. Rebinding invalidates the old key and all old recovery codes. A failed save preserves the previous state.
+
+Read the directory name in **auth/active** under the component data directory and open **auth/&lt;directory&gt;/recovery.txt**. Restrict access to component exports, which include the secret and plaintext codes. Clearing component data removes the binding. This protects the WebUI interface only. Core issues its management cookie before the second step. Direct API access retains existing cookie and Bearer authentication.
+
 The sidebar opens overview, plugins, accounts, models, profiles, conversations, logs, permissions, and system settings. Install components from the plugin store, configure adapter instances under accounts, manage providers and models under models, and use profiles to select conversation settings and tool policies.
 
 In **Profiles → AI → Tools**, toggle tool search or select **Follow default** to restore inheritance. Agents declaring this field enable it by default. When enabled, the Agent searches keywords in tool names and descriptions and loads matching tools page by page. Turning it off provides every tool definition to the model at once. Each Profile can choose its own setting; tool permissions retain their separate save actions in the same section.
