@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useMemo, useState, type JSX, type MouseEvent } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type MouseEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -18,10 +18,11 @@ import {
   Users,
 } from 'lucide-react';
 import { listChats, type Chat } from '../../api/conversations';
-import { changeInstance, getInstanceConfig, getInstanceSchema, pruneInstanceConfig, revealInstanceSecret, updateInstanceConfig, type AdapterInstance } from '../../api/instances';
+import { changeInstance, getInstanceConfig, getInstanceSchema, listInstances, pruneInstanceConfig, revealInstanceSecret, updateInstanceConfig, type AdapterInstance } from '../../api/instances';
 import { listInstanceOptions, resolveInstanceOptions } from '../../api/config';
 import { ConfigForm } from '../../components/ConfigForm';
 import { useSecretReveal } from '../../components/SecretReveal';
+import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope, type FormDraft, type FormDraftOwner } from '../../components/UnsavedChanges';
 import { applyMergePatch } from '../plugins/pluginConfig';
 import { useUISettings } from '../../shell/settings';
 import { changePackage, pluginExampleURL, type Package } from '../../api/packages';
@@ -280,23 +281,76 @@ function ChatsDialog({ instance, chats, assignments, profileName, onClose }: {
   </Dialog>;
 }
 
-/** 账号设置弹窗：与添加账号复用同一套表单，保存后 Core 以新配置重启该账号。 */
-function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; pkg?: Package; onClose: () => void }): JSX.Element {
+interface ConfigDialogProps {
+  readonly instance: AdapterInstance;
+  readonly pkg?: Package;
+  readonly onClose: () => void;
+}
+
+/** 账号设置弹窗：与添加账号复用同一套表单，保存后以新配置重启该账号。 */
+function ConfigDialog(props: ConfigDialogProps): JSX.Element {
+  const drafts = useDraftScope();
+  return <DraftScopeProvider scope={drafts}><ConfigSheet {...props} /></DraftScopeProvider>;
+}
+
+function ConfigSheet({ instance, pkg, onClose }: ConfigDialogProps): JSX.Element {
   const ui = useUI();
+  const drafts = useCurrentDraftScope();
   const { locale } = useUISettings();
   const client = useQueryClient();
   const formId = useId();
-  const config = useQuery({ queryKey: ['instance-config', instance.instance_id], queryFn: () => getInstanceConfig(instance.adapter_id, instance.instance_id) });
+  const config = useQuery({ queryKey: ['instance-config', instance.instance_id], queryFn: () => getInstanceConfig(instance.adapter_id, instance.instance_id), gcTime: 0, refetchOnWindowFocus: false });
   const schema = useQuery({ queryKey: ['instance-schema', instance.adapter_id], queryFn: () => getInstanceSchema(instance.adapter_id) });
   const secrets = useSecretReveal(instance.instance_id, (path, token) => revealInstanceSecret(instance.adapter_id, instance.instance_id, path, token));
   const [busy, setBusy] = useState(false);
-  const run = async (action: () => Promise<void>, done: string): Promise<void> => {
-    setBusy(true);
-    try { await action(); await config.refetch(); void client.invalidateQueries({ queryKey: ['instances'] }); toast.success(done); }
-    catch (error) { toast.error(error); }
-    finally { setBusy(false); }
+  // 表单以打开时读到的配置为准，每次写入后换成最新配置并重建表单。
+  const [saved, setSaved] = useState<{ revision: number; data?: Awaited<ReturnType<typeof getInstanceConfig>> }>({ revision: 0 });
+  const data = saved.data ?? config.data;
+  /** Core 只保存配置，不会应用到运行中的账号；已停用的账号保持停用。 */
+  const saveAndRestart = async (next: Record<string, unknown>): Promise<void> => {
+    const before = (await listInstances()).find(item => item.instance_id === instance.instance_id);
+    await updateInstanceConfig(instance.adapter_id, instance.instance_id, next);
+    if (before?.package_state !== 'enabled' || before.state === 'stopped') {
+      toast.success(ui.accountConfigSaved);
+      return;
+    }
+    try {
+      if (before.state === 'running') await changeInstance('stop', instance.instance_id);
+      await changeInstance('start', instance.instance_id);
+      toast.success(ui.accountConfigSaved);
+    } catch (error) {
+      toast.error(error, ui.accountRestartFailed);
+    }
   };
-  const data = config.data;
+  const run = async (action: () => Promise<void>): Promise<boolean> => {
+    setBusy(true);
+    try {
+      await action();
+      const latest = await config.refetch();
+      setSaved(previous => ({ revision: previous.revision + 1, data: latest.data }));
+      void client.invalidateQueries({ queryKey: ['instances'] });
+      return true;
+    } catch (error) {
+      toast.error(error);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const form = useRef<FormDraft>(null);
+  const [dirty, setDirty] = useState(false);
+  const save = async (): Promise<boolean> => {
+    const patch = form.current?.patch();
+    if (!data || !patch) return false;
+    const next = withoutSecretMarkers(applyMergePatch(form.current?.base ?? data.config, patch)) as Record<string, unknown>;
+    return run(() => saveAndRestart(next));
+  };
+  useDraft(dirty, { save, discard: () => form.current?.reset() });
+  const latestSave = useRef(save);
+  useLayoutEffect(() => { latestSave.current = save; });
+  // 没有修改时也能保存，用来让连接失败的账号按原配置重新启动。
+  const draft = useMemo<FormDraftOwner>(() => ({ form, onDirtyChange: setDirty, save: () => void latestSave.current() }), []);
+  const close = (): void => drafts.guard(onClose);
   const settingsPage = pkg?.pages?.find(page => page.purpose === 'instance_config');
   const options = useMemo(() => ({
     list: (path: string, q: string) => listInstanceOptions(instance.adapter_id, instance.instance_id, path, q, locale),
@@ -309,7 +363,7 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
   return (
     <Sheet
       open
-      onOpenChange={open => { if (!open && !busy) onClose(); }}
+      onOpenChange={open => { if (!open && !busy) close(); }}
       centered
       dismissible={!busy}
       title={
@@ -323,7 +377,7 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
       description={`${ui.accountSettings} · ${platform}${instance.default ? ` · ${ui.defaultAccount}` : ''}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="secondary" onClick={close} disabled={busy}>
             {ui.cancel}
           </Button>
           <Button type="submit" form={formId} variant="primary" loading={busy} disabled={!ready}>
@@ -364,15 +418,16 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
                   </li>
                 ))}
               </ul>
-              <Button size="sm" variant="danger" loading={busy} onClick={() => void run(() => pruneInstanceConfig(instance.adapter_id, instance.instance_id), ui.pruneDone)}>
+              <Button size="sm" variant="danger" loading={busy} onClick={() => drafts.guard(() => void run(async () => { await pruneInstanceConfig(instance.adapter_id, instance.instance_id); toast.success(ui.pruneDone); }))}>
                 {ui.pruneConfig}
               </Button>
             </div>
           )}
           <fieldset disabled={busy} className={styles.schema}>
             <ConfigForm
+              key={saved.revision}
+              draft={draft}
               formId={formId}
-              hideSubmit
               layout="compact"
               searchable
               schema={schema.data}
@@ -395,17 +450,6 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
                     applyPatch={applyPatch}
                   />
                 ))
-              }
-              onSubmit={(patch, base) =>
-                void run(
-                  () =>
-                    updateInstanceConfig(
-                      instance.adapter_id,
-                      instance.instance_id,
-                      withoutSecretMarkers(applyMergePatch(base ?? data.config, patch)) as Record<string, unknown>,
-                    ),
-                  ui.accountConfigSaved,
-                )
               }
             />
           </fieldset>

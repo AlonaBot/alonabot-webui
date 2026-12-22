@@ -174,6 +174,8 @@ export function SaveBar({ scope, floating = false }: { scope: DraftScope; floati
 /** 配置表单里的草稿；patch 在校验未通过时于表单内显示原因并返回 null。 */
 export interface FormDraft {
   readonly patch: () => Record<string, unknown> | null;
+  /** 页面补丁并入后的补丁基线；没有页面补丁时沿用传入表单的配置。 */
+  readonly base?: Record<string, unknown>;
   readonly reset: () => void;
 }
 

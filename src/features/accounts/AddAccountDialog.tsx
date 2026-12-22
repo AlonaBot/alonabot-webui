@@ -1,11 +1,12 @@
-import { useId, useMemo, useState, type JSX } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Download, MessageCircle, Send } from 'lucide-react';
 import { isConfirmationError } from '../../api/client';
 import { assignInstanceProfile, listProfiles } from '../../api/profiles';
-import { createInstance, getInstanceSchema } from '../../api/instances';
+import { createInstance, getInstanceSchema, listInstances } from '../../api/instances';
 import { pluginExampleURL, type Package } from '../../api/packages';
 import { ConfigForm, schemaDefaults } from '../../components/ConfigForm';
+import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope, type FormDraft, type FormDraftOwner } from '../../components/UnsavedChanges';
 import { applyMergePatch } from '../plugins/pluginConfig';
 import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
@@ -49,10 +50,6 @@ export function AdapterIcon({ adapterID, size = 22 }: { adapterID: string; size?
   return <MessageCircle size={size} className={styles.defaultBrand} aria-hidden />;
 }
 
-/**
- * 添加机器人账号：选适配器 → 填名称与适配器表单 → 选配置文件。
- * 账号建好后再指定配置文件；后一步失败时账号保留并提示。
- */
 /** 官方 Adapter 的配置字段用面向用户的名称；其他 Adapter 沿用自己的 Schema 文案。 */
 export function adapterFieldMessages(ui: Record<string, string>, adapterID: string): Record<string, unknown> {
   return { config: adapterID === 'telegram'
@@ -68,8 +65,23 @@ export function adapterFieldMessages(ui: Record<string, string>, adapterID: stri
       guild_messages: { description: ui.qqGuildMessages, labels: [ui.qqGuildMentions, ui.qqGuildAll] } } : {} };
 }
 
-export function AddAccountDialog({ packages, onClose }: { packages: readonly Package[]; onClose: () => void }): JSX.Element {
+interface AddAccountDialogProps {
+  readonly packages: readonly Package[];
+  readonly onClose: () => void;
+}
+
+/**
+ * 添加机器人账号：选适配器 → 填名称与适配器表单 → 选配置文件。
+ * 账号建好后再指定配置文件；后一步失败时账号保留并提示。
+ */
+export function AddAccountDialog(props: AddAccountDialogProps): JSX.Element {
+  const drafts = useDraftScope();
+  return <DraftScopeProvider scope={drafts}><AddAccountForm {...props} /></DraftScopeProvider>;
+}
+
+function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Element {
   const ui = useUI();
+  const drafts = useCurrentDraftScope();
   const client = useQueryClient();
   const actions = usePackageActions();
   const formId = useId();
@@ -98,15 +110,25 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
   const settingsPage = choice?.pkg?.pages?.find(page => page.purpose === 'instance_config');
   const formReady = Boolean(choice && pkg && !schema.isPending && !schema.isError && schema.data !== undefined);
 
-  const create = async (patch: Record<string, unknown>, confirmed = false): Promise<void> => {
-    if (!choice?.pkg || !instanceID) return;
+  /** 返回账号是否已建好。 */
+  const create = async (patch: Record<string, unknown>, confirmed = false): Promise<boolean> => {
+    if (!choice?.pkg || !instanceID) return false;
     setPending(true);
     let created = false;
     try {
-      await createInstance({ package_id: choice.pkg.ID, instance_id: instanceID, config: patch, confirm: confirmed });
+      const existed = (await listInstances()).some(item => item.instance_id === instanceID);
+      let startError: unknown;
+      try {
+        await createInstance({ package_id: choice.pkg.ID, instance_id: instanceID, config: patch, confirm: confirmed });
+      } catch (error) {
+        // 账号保存后才启动，启动失败也会报错；此时账号已在列表里，再次添加只会提示重名。
+        if (existed || isConfirmationError(error) || !(await listInstances()).some(item => item.instance_id === instanceID)) throw error;
+        startError = error;
+      }
       created = true;
       if (profile !== 'default') await assignInstanceProfile(instanceID, profile);
-      toast.success(ui.accountAdded.replace('{name}', instanceID));
+      if (startError) toast.error(startError, ui.accountStartFailed.replace('{name}', instanceID));
+      else toast.success(ui.accountAdded.replace('{name}', instanceID));
       onClose();
     } catch (error) {
       if (!created && isConfirmationError(error)) setConfirm({ affected: error.affected, patch });
@@ -117,7 +139,30 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
       void client.invalidateQueries({ queryKey: ['instances'] });
       void client.invalidateQueries({ queryKey: ['profile-assignments'] });
     }
+    return created;
   };
+
+  const nameInput = useRef<HTMLInputElement>(null);
+  const form = useRef<FormDraft>(null);
+  const [formDirty, setFormDirty] = useState(false);
+  const save = async (): Promise<boolean> => {
+    if (!instanceID) {
+      nameInput.current?.focus();
+      return false;
+    }
+    const patch = form.current?.patch();
+    if (!patch) return false;
+    const base = form.current?.base;
+    return create(base ? (applyMergePatch(base, patch) as Record<string, unknown>) : patch);
+  };
+  useDraft(name !== '' || profile !== 'default' || formDirty, {
+    save,
+    discard: () => { setName(''); setProfile('default'); form.current?.reset(); },
+  });
+  const latestSave = useRef(save);
+  useLayoutEffect(() => { latestSave.current = save; });
+  const draft = useMemo<FormDraftOwner>(() => ({ form, onDirtyChange: setFormDirty, save: () => void latestSave.current() }), []);
+  const close = (): void => drafts.guard(onClose);
 
   const install = async (): Promise<void> => {
     if (!choice?.repo) return;
@@ -129,14 +174,14 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
   return (
     <Dialog
       open
-      onOpenChange={open => { if (!open && !pending) onClose(); }}
+      onOpenChange={open => { if (!open && !pending) close(); }}
       title={ui.addBotAccount}
       dismissible={!pending}
       size="lg"
       footer={
         formReady ? (
           <>
-            <Button variant="secondary" onClick={onClose} disabled={pending}>
+            <Button variant="secondary" onClick={close} disabled={pending}>
               {ui.cancel}
             </Button>
             <Button type="submit" form={formId} variant="primary" loading={pending} disabled={!instanceID}>
@@ -192,6 +237,7 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
                     <span className="alona-required-mark ml-1.5">· {ui.required}</span>
                   </label>
                   <Input
+                    ref={nameInput}
                     id={nameId}
                     value={name}
                     placeholder={ui.instanceNamePlaceholder}
@@ -228,8 +274,8 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
                 {/* 实例选项端点要求实例已存在，创建前沿用表单的普通文本输入。 */}
                 <ConfigForm
                   key={pkg.ID}
+                  draft={draft}
                   formId={formId}
-                  hideSubmit
                   layout="compact"
                   schema={schema.data}
                   value={initial}
@@ -250,7 +296,6 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
                       />
                     ))
                   }
-                  onSubmit={(patch, base) => void create(base ? (applyMergePatch(base, patch) as Record<string, unknown>) : patch)}
                 />
               </fieldset>
             </section>
