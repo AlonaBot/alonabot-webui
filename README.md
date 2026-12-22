@@ -84,15 +84,15 @@ Click any image to view it at full size.
 On the machine running Core, install the component package included in the bundled distribution:
 
 ```fish
-alonabot install alonabot-webui-admin
-alonabot enable alonabot-webui-admin
+alonabot plugin install alonabot-webui-admin
+alonabot plugin enable alonabot-webui-admin
 ```
 
 You can also install from this repository's releases:
 
 ```fish
-alonabot install --source AlonaBot/alonabot-webui --yes
-alonabot enable alonabot-webui-admin
+alonabot plugin install --source AlonaBot/alonabot-webui --yes
+alonabot plugin enable alonabot-webui-admin
 ```
 
 When building WebUI from this source tree, use Core 0.6 with component protocol 2 and Admin API 2. Open the Core web address (default `http://127.0.0.1:7650`) and sign in with its management token. See [usage and configuration](docs/usage.md) for the full workflow.

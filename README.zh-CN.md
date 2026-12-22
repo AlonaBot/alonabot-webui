@@ -84,15 +84,15 @@
 在运行 Core 的机器上，使用整合发行附带的组件包安装：
 
 ```fish
-alonabot install alonabot-webui-admin
-alonabot enable alonabot-webui-admin
+alonabot plugin install alonabot-webui-admin
+alonabot plugin enable alonabot-webui-admin
 ```
 
 也可从本仓 Release 安装：
 
 ```fish
-alonabot install --source AlonaBot/alonabot-webui --yes
-alonabot enable alonabot-webui-admin
+alonabot plugin install --source AlonaBot/alonabot-webui --yes
+alonabot plugin enable alonabot-webui-admin
 ```
 
 从本仓源码构建 WebUI 时，使用支持组件协议 2 和 Admin API 2 的 Core 0.6。打开 Core 网页地址（默认 `http://127.0.0.1:7650`），使用管理 token 登录。完整操作见[使用与配置](docs/usage.zh-CN.md)。
