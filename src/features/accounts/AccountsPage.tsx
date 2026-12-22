@@ -18,9 +18,10 @@ import {
   Users,
 } from 'lucide-react';
 import { listChats, type Chat } from '../../api/conversations';
-import { changeInstance, getInstanceConfig, getInstanceSchema, pruneInstanceConfig, updateInstanceConfig, type AdapterInstance } from '../../api/instances';
+import { changeInstance, getInstanceConfig, getInstanceSchema, pruneInstanceConfig, revealInstanceSecret, updateInstanceConfig, type AdapterInstance } from '../../api/instances';
 import { listInstanceOptions, resolveInstanceOptions } from '../../api/config';
 import { ConfigForm } from '../../components/ConfigForm';
+import { useSecretReveal } from '../../components/SecretReveal';
 import { applyMergePatch } from '../plugins/pluginConfig';
 import { useUISettings } from '../../shell/settings';
 import { changePackage, pluginExampleURL, type Package } from '../../api/packages';
@@ -127,7 +128,13 @@ export function AccountsPage(): JSX.Element {
           const pulseTone: PulseTone = tone === 'warning' ? 'waking' : tone;
           const brand = adapterBrandTone(instance.adapter_id);
           const platform = adapterLabel(ui, instance.adapter_id);
-          return <article key={instance.instance_id} className={styles.card} data-tone={tone} data-platform={brand}>
+          return <article key={instance.instance_id} className={styles.card} data-tone={tone} data-platform={brand}
+            onClick={event => {
+              const target = event.target as Element;
+              // 菜单等 Portal 内容的点击也会沿 React 树冒泡到这里，须排除卡片 DOM 之外的目标。
+              if (!event.currentTarget.contains(target) || target.closest('a, button')) return;
+              setInspecting(instance);
+            }}>
             <div className={styles.cardBackdrop} aria-hidden="true">
               <div className={styles.cardTexture} />
               <svg className={styles.signalArcs} viewBox="0 0 196 148" fill="none">
@@ -273,7 +280,7 @@ function ChatsDialog({ instance, chats, assignments, profileName, onClose }: {
   </Dialog>;
 }
 
-/** 账号配置抽屉：与添加账号复用同一套表单，保存后 Core 以新配置重启该账号。 */
+/** 账号设置弹窗：与添加账号复用同一套表单，保存后 Core 以新配置重启该账号。 */
 function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; pkg?: Package; onClose: () => void }): JSX.Element {
   const ui = useUI();
   const { locale } = useUISettings();
@@ -281,6 +288,7 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
   const formId = useId();
   const config = useQuery({ queryKey: ['instance-config', instance.instance_id], queryFn: () => getInstanceConfig(instance.adapter_id, instance.instance_id) });
   const schema = useQuery({ queryKey: ['instance-schema', instance.adapter_id], queryFn: () => getInstanceSchema(instance.adapter_id) });
+  const secrets = useSecretReveal(instance.instance_id, (path, token) => revealInstanceSecret(instance.adapter_id, instance.instance_id, path, token));
   const [busy, setBusy] = useState(false);
   const run = async (action: () => Promise<void>, done: string): Promise<void> => {
     setBusy(true);
@@ -302,7 +310,7 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
     <Sheet
       open
       onOpenChange={open => { if (!open && !busy) onClose(); }}
-      width="lg"
+      centered
       dismissible={!busy}
       title={
         <span className="inline-flex items-center gap-2.5">
@@ -372,6 +380,8 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
               messages={adapterFieldMessages(ui, instance.adapter_id)}
               options={options}
               exampleImageURL={image => pluginExampleURL(instance.package_id, image)}
+              onReveal={secrets.reveal}
+              onRevealMany={secrets.revealMany}
               draftAction={
                 settingsPage &&
                 ((draft, applyPatch) => (
@@ -401,6 +411,7 @@ function ConfigDialog({ instance, pkg, onClose }: { instance: AdapterInstance; p
           </fieldset>
         </div>
       )}
+      {secrets.dialog}
     </Sheet>
   );
 }

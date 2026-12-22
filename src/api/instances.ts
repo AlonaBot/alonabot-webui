@@ -1,6 +1,6 @@
 // 适配器实例（机器人账号）。
-import { request } from './client';
-import type { ConfigDiagnostics } from './config';
+import { jsonBody, request } from './client';
+import { encodeSecretPath, type ConfigDiagnostics } from './config';
 
 // ----------------------------------------------------------------------------
 // Adapter 实例管理 API
@@ -28,6 +28,14 @@ export async function updateInstanceConfig(adapterID: string, instanceID: string
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ config }),
   });
+}
+
+/** 读取账号配置中已保存的密钥；未开启直接查看时须提交管理令牌。 */
+export function revealInstanceSecret(adapterID: string, instanceID: string, path: string[], token?: string): Promise<{ value: string }> {
+  return request<{ value: string }>(
+    `/api/v2/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}/secrets/${encodeURIComponent(encodeSecretPath(path))}/reveal`,
+    jsonBody({ token }),
+  );
 }
 
 /** 创建 Adapter 实例。 */

@@ -1,7 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
-import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, Trash2, Zap } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Trash2, Zap } from 'lucide-react';
 import { discoverAgentModels, testProviderKeys } from '../../api/agent';
-import type { PluginConfig } from '../../api/config';
+import { encodeSecretPath, revealPluginSecret, type PluginConfig } from '../../api/config';
+import { SecretInput } from '../../components/SecretInput';
+import { useSecretReveal } from '../../components/SecretReveal';
 import { templateText } from '../../i18n/catalog';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
@@ -134,57 +136,6 @@ export interface ProviderDialogProps {
 const fieldInputClass =
   'h-10 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-input-bg)] px-3.5 text-sm text-[var(--color-ink)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] outline-none transition-all placeholder:text-[var(--color-ink-muted)] hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-control-line))] focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--color-accent)_16%,transparent)] read-only:opacity-75 disabled:bg-[var(--color-input-bg-disabled)] disabled:opacity-55';
 
-function SecretInput({
-  value,
-  label,
-  disabled,
-  required,
-  placeholder,
-  invalid,
-  describedBy,
-  onChange,
-}: {
-  readonly value: unknown;
-  readonly label: string;
-  readonly disabled: boolean;
-  readonly required?: boolean;
-  readonly placeholder?: string;
-  readonly invalid?: boolean;
-  readonly describedBy?: string;
-  readonly onChange: (value: string) => void;
-}): JSX.Element {
-  const ui = useUI();
-  const [visible, setVisible] = useState(false);
-  const textValue = typeof value === 'string' ? value : '';
-  return (
-    <div className="relative flex min-w-0 flex-1 items-center">
-      <input
-        className={`${fieldInputClass} pr-10 font-mono text-[13px]`}
-        aria-label={label}
-        type={visible ? 'text' : 'password'}
-        autoComplete="new-password"
-        disabled={disabled}
-        required={required}
-        pattern={required ? '.*\\S.*' : undefined}
-        aria-invalid={invalid}
-        aria-describedby={describedBy}
-        value={textValue}
-        placeholder={isSecretSet(value) ? ui.secretKeep : placeholder}
-        onChange={event => onChange(event.target.value)}
-      />
-      <button
-        type="button"
-        disabled={disabled || !textValue}
-        aria-label={visible ? ui.hideSecret : ui.showSecret}
-        onClick={() => setVisible(current => !current)}
-        className="absolute right-1.5 inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-ink)] disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
-      >
-        {visible ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
-      </button>
-    </div>
-  );
-}
-
 /**
  * ProviderDialog 管理单个模型提供商的连接配置（预设、名称、协议、地址与密钥），
  * 模型在保存后由页面上的快速添加行或 ModelPickerDialog 管理。
@@ -220,10 +171,8 @@ export function ProviderDialog({
   );
   const [confirmDelete, setConfirmDelete] = useState(deleting);
   const [error, setError] = useState<string | null>(null);
-  const [keys, setKeys] = useState<readonly KeyRow[]>(() => provider ? (provider.api_keys ?? []).map(({ key }, id) => ({ id, key })) : [{ id: 0, key: '' }]);
-  // 留空的行不提交，沿用旧秘密的下标按实际提交的行计算。
-  const filledKeys = keys.filter(({ key }) => isSecretSet(key) || String(key).trim() !== '');
-  const nextId = useRef(keys.length);
+  const [keyRows, setKeyRows] = useState<readonly KeyRow[]>(() => provider ? (provider.api_keys ?? []).map(({ key }, id) => ({ id, key })) : [{ id: 0, key: '' }]);
+  const nextId = useRef(keyRows.length);
   const headers = (connection.headers ?? []) as ProviderHeader[];
   const [headerIds, setHeaderIds] = useState(() => headers.map((_, index) => index));
   const nextHeaderId = useRef(headers.length);
@@ -231,6 +180,24 @@ export function ProviderDialog({
   const [bodyTouched, setBodyTouched] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const custom = connection.proxy === 'custom';
+  // 已查看的原值按提供商内的路径保存；只看不改时草稿仍是掩码，不算修改。
+  const [revealed, setRevealed] = useState<Readonly<Record<string, string>>>({});
+  const secrets = useSecretReveal(agentId, (path, token) => revealPluginSecret(agentId, encodeSecretPath(path), token));
+  const revealSecret = async (field: string): Promise<void> => {
+    const [template] = Object.keys(rows[editIndex] ?? {});
+    const value = await secrets.reveal(['providers', String(editIndex), template, ...field.split('.')]);
+    setRevealed(previous => ({ ...previous, [field]: value }));
+  };
+  const withRevealed = (value: unknown, field: string): unknown => (isSecretSet(value) ? revealed[field] ?? value : value);
+  const keyField = (id: number): string => `api_keys.${id}.key`;
+  // 留空的行不提交，沿用旧秘密的下标按实际提交的行计算。
+  const filled = ({ key }: KeyRow): boolean => isSecretSet(key) || String(key).trim() !== '';
+  const filledRows = keyRows.filter(filled);
+  const dirty = !provider || !equalConfigValue(connection, provider) || filledRows.length !== (provider.api_keys?.length ?? 0)
+    || filledRows.some(({ id, key }, index) => id !== index || !equalConfigValue(key, provider.api_keys?.[index].key));
+  // 有修改时改用已查看的原值，换位置或换地址后不必重新输入。
+  const keys = dirty ? keyRows.map(({ id, key }) => ({ id, key: withRevealed(key, keyField(id)) })) : keyRows;
+  const filledKeys = keys.filter(filled);
   const proxyError = custom && !isSecretSet(connection.proxy_url) && !validProxy(String(connection.proxy_url ?? ''));
   const headerNames = headers.map(header => header.name.toLowerCase());
   const headerErrors = headers.map(({ name }, index) => {
@@ -243,16 +210,15 @@ export function ProviderDialog({
   // 旧秘密按下标沿用：换了位置会补成别的值，协议或地址变了则会发往新的服务方，两种情况都要重新输入。
   const endpointChanged = provider !== undefined && (connection.protocol !== provider.protocol || connection.base_url !== provider.base_url);
   const mustReenterKey = ({ id, key }: KeyRow): boolean => isSecretSet(key) && (endpointChanged || filledKeys.findIndex(row => row.id === id) !== id);
+  const headerField = (index: number): string => `headers.${headerIds[index]}.value`;
   const mustReenterHeader = (header: ProviderHeader, index: number): boolean =>
-    isSecretSet(header.value) && (endpointChanged || headerIds[index] !== index || header.name !== provider?.headers?.[index].name);
-  const mustReenterProxy = custom && isSecretSet(connection.proxy_url) && endpointChanged;
+    isSecretSet(withRevealed(header.value, headerField(index))) && (endpointChanged || headerIds[index] !== index || header.name !== provider?.headers?.[index].name);
+  const mustReenterProxy = custom && isSecretSet(withRevealed(connection.proxy_url, 'proxy_url')) && endpointChanged;
   const missingConnection = mustReenterProxy || headers.some(mustReenterHeader);
   const reenterHint = endpointChanged ? ui.reenterForEndpoint : ui.reenterForPosition;
   const bodyError = (submitted || bodyTouched) && !validBody(body);
   const [checks, setChecks] = useState<Readonly<Record<number, ConnectionCheck>>>({});
   const [testingAll, setTestingAll] = useState(false);
-  const dirty = !provider || !equalConfigValue(connection, provider) || filledKeys.length !== (provider.api_keys?.length ?? 0)
-    || filledKeys.some(({ id, key }, index) => id !== index || !equalConfigValue(key, provider.api_keys?.[index].key));
 
   const template = allTemplates.find(entry => entry.key === templateKey);
   const ownModels = provider ? parseModels(config).filter(model => model.provider === provider.name) : [];
@@ -370,12 +336,12 @@ export function ProviderDialog({
   const connectionCheck = currentCheck(CONNECTION_ROW);
 
   const changeKeys = (next: readonly KeyRow[]): void => {
-    setKeys(next);
+    setKeyRows(next);
     setError(null);
   };
 
   const move = (from: number, to: number): void => {
-    const reordered = [...keys];
+    const reordered = [...keyRows];
     reordered.splice(to, 0, ...reordered.splice(from, 1));
     changeKeys(reordered);
   };
@@ -421,7 +387,8 @@ export function ProviderDialog({
         setError(reenterHint);
         return;
       }
-      const own = { ...connection, name, api_keys: filledKeys.map(({ key }) => ({ key })), proxy_url: custom ? connection.proxy_url : '' } as ConfiguredProvider;
+      const own = { ...connection, name, api_keys: filledKeys.map(({ key }) => ({ key })), headers: headers.map((header, index) => ({ ...header, value: withRevealed(header.value, headerField(index)) })),
+        proxy_url: custom ? withRevealed(connection.proxy_url, 'proxy_url') : '' } as ConfiguredProvider;
       const patch = buildSaveProviderPatch(pluginConfig, editIndex, useCustomTypeSafe && templateKey === TYPESAFE_TEMPLATE ? CUSTOM_TEMPLATE : templateKey, own);
       if (Object.keys(patch).length === 0) onClose();
       else await onSave(patch, name);
@@ -499,7 +466,7 @@ export function ProviderDialog({
                     }), ...(useCustomTypeSafe ? [{ value: TYPESAFE_TEMPLATE, label: <ProviderLabel provider={{ name: ui.typeSafePreset, base_url: TYPESAFE_BASE_URL, protocol: 'openai-compatible' }} /> }] : [])]}
                     onValueChange={key => {
                       setTemplateKey(key);
-                      setKeys([{ id: nextId.current++, key: '' }]);
+                      setKeyRows([{ id: nextId.current++, key: '' }]);
                       const typeSafe = useCustomTypeSafe && key === TYPESAFE_TEMPLATE;
                       const picked = typeSafe ? customTemplate : templates.find(entry => entry.key === key);
                       if (picked) {
@@ -559,7 +526,7 @@ export function ProviderDialog({
               <section className="flex flex-col gap-2" aria-label={ui.providerApiKey}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="mr-auto text-xs font-semibold">{ui.providerApiKey}</span>
-                  <Button size="sm" icon={<Plus size={14} />} onClick={() => changeKeys([...keys, { id: nextId.current++, key: '' }])}>{ui.addKey}</Button>
+                  <Button size="sm" icon={<Plus size={14} />} onClick={() => changeKeys([...keyRows, { id: nextId.current++, key: '' }])}>{ui.addKey}</Button>
                   <Button size="sm" variant="soft" icon={<Zap size={14} />} disabled={!canTestAll} loading={testingAll} onClick={() => void testAll()}>{savedCheck || filledKeys.length === 0 ? ui.testConnection : ui.testAllKeys}</Button>
                 </div>
                 <p id={keyHintID} className="text-xs text-[var(--color-ink-muted)]">{ui.providerKeyOptional}</p>
@@ -570,10 +537,11 @@ export function ProviderDialog({
                     <div key={id}>
                       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
                         <span className="w-6 text-xs tabular-nums">{number}</span>
-                        <SecretInput value={key} label={`${ui.providerApiKey} ${number}`} disabled={busy}
+                        <SecretInput value={key} label={`${ui.providerApiKey} ${number}`} disabled={busy} className={fieldInputClass}
+                          revealed={revealed[keyField(id)]} onReveal={() => revealSecret(keyField(id))}
                           describedBy={keyHintID}
                           required={!isSecretSet(key) && isSecretSet(provider?.api_keys?.[id]?.key)}
-                          onChange={value => changeKeys(keys.map(row => row.id === id ? { id, key: value } : row))} />
+                          onChange={value => changeKeys(keyRows.map(row => row.id === id ? { id, key: value } : row))} />
                         <div className="col-span-2 ml-auto flex items-center gap-1 sm:col-span-1">
                           <Button variant="soft" size="sm" icon={<Zap size={14} />} loading={check?.testing} disabled={!canTestKey(key)}
                             aria-label={`${ui.testModel} ${ui.providerApiKey} ${number}`} onClick={() => void testKey(id, key)}>{ui.testModel}</Button>
@@ -582,7 +550,7 @@ export function ProviderDialog({
                           <Button variant="ghost" size="sm" iconOnly title={ui.moveKeyDown} aria-label={`${ui.moveKeyDown} ${number}`}
                             disabled={number === keys.length} onClick={() => move(index, index + 1)}><ArrowDown size={15} /></Button>
                           <Button variant="ghost" size="sm" iconOnly title={ui.deleteKey} aria-label={`${ui.deleteKey} ${number}`}
-                            onClick={() => changeKeys(keys.filter(row => row.id !== id))}><Trash2 size={15} /></Button>
+                            onClick={() => changeKeys(keyRows.filter(row => row.id !== id))}><Trash2 size={15} /></Button>
                         </div>
                       </div>
                       {mustReenterKey({ id, key }) && <p className="ml-7 text-xs text-[var(--color-ink-muted)]">{ui.originalKey.replace('{n}', String(id + 1))}</p>}
@@ -636,7 +604,8 @@ export function ProviderDialog({
                   </div>
                   {custom && <div className="flex flex-col gap-1.5">
                     <span className="text-xs font-semibold">{ui.providerProxyUrl}</span>
-                    <SecretInput label={ui.providerProxyUrl} disabled={busy} value={connection.proxy_url} required={!isSecretSet(connection.proxy_url)}
+                    <SecretInput label={ui.providerProxyUrl} disabled={busy} className={fieldInputClass} value={connection.proxy_url}
+                      revealed={revealed.proxy_url} onReveal={() => revealSecret('proxy_url')} required={!isSecretSet(connection.proxy_url)}
                       invalid={submitted && (proxyError || mustReenterProxy)} onChange={value => update('proxy_url', value)} />
                     {submitted && proxyError && <p role="alert" className="text-xs text-[var(--color-danger)]">{ui.proxyUrlHint}</p>}
                   </div>}
@@ -660,7 +629,8 @@ export function ProviderDialog({
                           <input className={`${fieldInputClass} col-span-2 sm:col-span-1`} required aria-label={`${ui.headerName} ${index + 1}`}
                             placeholder={ui.headerName} value={header.name} aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
                             onChange={event => updateHeader(index, { name: event.target.value })} />
-                          <SecretInput label={`${ui.headerValue} ${index + 1}`} placeholder={ui.headerValue} disabled={busy} value={header.value}
+                          <SecretInput label={`${ui.headerValue} ${index + 1}`} placeholder={ui.headerValue} disabled={busy} className={fieldInputClass} value={header.value}
+                            revealed={revealed[headerField(index)]} onReveal={() => revealSecret(headerField(index))}
                             invalid={submitted && mustReenterHeader(header, index)} onChange={value => updateHeader(index, { value })} />
                           <Button variant="ghost" size="sm" iconOnly title={ui.deleteHeader} aria-label={`${ui.deleteHeader} ${index + 1}`}
                             onClick={() => {
@@ -686,6 +656,7 @@ export function ProviderDialog({
           )}
         </fieldset>
       </form>
+      {secrets.dialog}
     </Dialog>
   );
 }

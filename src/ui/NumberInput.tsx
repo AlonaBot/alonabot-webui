@@ -34,14 +34,15 @@ export function NumberInput({ className, inputClassName, disabled, readOnly, ...
         className={cn('tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none', inputClassName, 'pr-9')}
       />
       {/* 读屏与键盘用户直接用输入框的上下键。 */}
-      {!disabled && !readOnly && (
+      {!readOnly && (
         <span className="absolute inset-y-1 right-1.5 flex w-6 flex-col justify-center" aria-hidden="true">
           {(['up', 'down'] as const).map(direction => (
             <button
               key={direction}
               type="button"
               tabIndex={-1}
-              className="flex max-h-3.5 flex-1 cursor-pointer items-center justify-center rounded-md text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
+              disabled={disabled}
+              className="flex max-h-3.5 flex-1 cursor-pointer items-center justify-center rounded-md text-[var(--color-ink-muted)] transition-colors disabled:pointer-events-none disabled:opacity-50 hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
               onClick={() => step(direction)}
             >
               {direction === 'up' ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
