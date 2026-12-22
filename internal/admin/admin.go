@@ -1,6 +1,6 @@
-// Package admin 提供官方 WebUI 的统计、用户目录、插件源与更新后台。
+// Package admin 提供官方 WebUI 的双重验证、统计、用户目录、插件源与更新后台。
 //
-// 后台只读写自己的受管 SQLite；Core 管理数据由浏览器经 Admin API 读取。
+// 双重验证保存在组件数据目录，统计与用户记录写入受管 SQLite；Core 管理数据由浏览器经 Admin API 读取。
 // 路由沿用 SDK 的管理会话认证，连接由 SDK 随 Session 关闭。
 package admin
 
@@ -15,11 +15,14 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/AlonaBot/AlonaBot/contracts/manifest"
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/component"
 	eventapi "github.com/AlonaBot/AlonaBot/sdk/event"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
@@ -59,12 +62,18 @@ func Register(p *sdk.Plugin) {
 		return recordSend(c, result, sendErr)
 	})
 
-	// 3. 登记统计、用户、已读版本和商店的管理路由；停止时关闭商店的空闲连接。
+	// 3. 登记管理路由，首次请求时取得组件数据目录。
 	p.HTTP(http.MethodGet, "/stats").Handle(http.HandlerFunc(statisticsHTTP))
 	p.HTTP(http.MethodGet, "/users").Handle(http.HandlerFunc(usersHTTP))
 	p.HTTP(http.MethodDelete, "/users").Handle(http.HandlerFunc(usersHTTP))
 	p.HTTP(http.MethodGet, "/changelog/seen").Handle(http.HandlerFunc(seenHTTP))
 	p.HTTP(http.MethodPut, "/changelog/seen").Handle(http.HandlerFunc(seenHTTP))
+	factor := &secondFactor{sessions: make(map[string]int64), pending: make(map[string]pendingBinding)}
+	var initialize sync.Once
+	p.HTTP(http.MethodPost, "/totp").Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		initialize.Do(func() { factor.dir = filepath.Join(component.DataDir(r.Context()), "auth") })
+		factor.serve(w, r)
+	}))
 	client := &http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone()}
 	p.OnStop(func(context.Context) error { client.CloseIdleConnections(); return nil })
 	store := &catalog{client: client}

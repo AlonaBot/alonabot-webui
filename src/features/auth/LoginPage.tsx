@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent, type JSX } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, Check, Copy, Eye, EyeOff, HelpCircle, KeyRound, Moon, Sun } from 'lucide-react';
+import { ArrowRight, Check, Copy, Eye, EyeOff, HelpCircle, KeyRound, ShieldCheck, Moon, Sun } from 'lucide-react';
 import { bootstrap, confirmBootstrap, login } from '../../api/auth';
+import { factor } from '../../api/totp';
 import { AdminAPIError } from '../../api/client';
 import { LanguageSwitch } from '../../components/LanguageSwitch';
 import { useUI } from '../../i18n/UI';
@@ -14,6 +15,7 @@ import { SpotlightCard } from '../../ui/SpotlightCard';
 import { Tooltip } from '../../ui/Tooltip';
 import { toast } from '../../ui/toast';
 import { version } from '../../../package.json';
+import { FactorForm } from './FactorForm';
 import { NetworkBackground } from './NetworkBackground';
 import { TokenRevealDialog } from './TokenRevealDialog';
 
@@ -21,12 +23,16 @@ import { TokenRevealDialog } from './TokenRevealDialog';
  * 克制极简登录页：藏青/冰青正交点阵背景 + 干净居中表单卡片 + 按需展开 CLI 令牌气泡。
  */
 export function LoginPage({
+  needsFactor, onTokenAccepted, onBack,
   onAuthenticated,
   locale,
   onLocaleChange,
   theme,
   onThemeChange,
 }: {
+  needsFactor: boolean;
+  onTokenAccepted: (launch: () => void) => Promise<boolean>;
+  onBack: () => void;
   onAuthenticated: () => void;
   locale: string;
   onLocaleChange: (locale: string) => void;
@@ -38,6 +44,9 @@ export function LoginPage({
   const [claimed, setClaimed] = useState<string | null>(null);
   const [checking, setChecking] = useState(true);
   const [token, setToken] = useState('');
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
+  const [recovering, setRecovering] = useState(false);
   const [visible, setVisible] = useState(false);
   const [remember, setRemember] = useState(true);
   const [pending, setPending] = useState(false);
@@ -51,16 +60,24 @@ export function LoginPage({
       return;
     }
     setLaunching(true);
-    window.setTimeout(() => {
-      onAuthenticated();
-    }, 340);
   };
+
+  useEffect(() => {
+    if (!launching) return;
+    const timer = window.setTimeout(onAuthenticated, 340);
+    return () => window.clearTimeout(timer);
+  }, [launching, onAuthenticated]);
 
   const isDark =
     theme === 'dark' ||
     ((!theme || theme === 'system') && typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark');
 
   useEffect(() => {
+    if (needsFactor) return;
+    setRecovering(false);
+    setCode('');
+    setCodeError('');
+    setChecking(true);
     let active = true;
     bootstrap()
       .then(value => {
@@ -75,27 +92,46 @@ export function LoginPage({
     return () => {
       active = false;
     };
-  }, []);
+  }, [needsFactor]);
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     const value = token.trim();
-    if (!value) {
+    if (!needsFactor && !value) {
       setFieldError(ui.tokenRequired);
       return;
     }
     setPending(true);
     setFieldError(null);
+    setCodeError('');
     try {
-      await login(value, remember);
-      setToken('');
-      triggerLaunch();
+      if (!needsFactor) {
+        await login(value, remember);
+        setToken('');
+        setVisible(false);
+        const required = await onTokenAccepted(triggerLaunch);
+        if (!required) return;
+      }
+      if (!/^[0-9]{6}$/.test(code)) {
+        setCodeError(ui.totpPrompt);
+        return;
+      }
+      try {
+        const reply = await factor('verify', code);
+        if (reply.verified) triggerLaunch();
+        else setCodeError(ui.totpFailed);
+      } catch (error) {
+        const status = error instanceof AdminAPIError ? error.status : 0;
+        setCodeError(status === 429 ? ui.totpWait : status === 403 ? ui.totpInvalid : status === 409 ? ui.totpExpired : ui.totpFailed);
+      }
+      setCode('');
     } catch (error: unknown) {
       if (error instanceof AdminAPIError && error.status === 401) {
         setFieldError(ui.tokenInvalid);
       } else {
         toast.error(error, ui.loginFailed);
       }
+    } finally {
       setPending(false);
     }
   };
@@ -111,7 +147,7 @@ export function LoginPage({
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 py-12">
+    <div inert={launching} className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 py-12">
       <NetworkBackground className="pointer-events-none fixed inset-0 h-full w-full" />
 
       {/* 登录成功时的冰青光环跃迁层，无缝衔接主界面入场 */}
@@ -183,9 +219,12 @@ export function LoginPage({
       >
         <SpotlightCard className="alona-glass-elevated rounded-[18px] p-7">
           <h1 className="mb-5 text-center text-[19px] font-bold tracking-tight text-[var(--color-ink)]">
-            {ui.loginHeading}
+            {recovering ? ui.totpTitle : ui.loginHeading}
           </h1>
 
+          {needsFactor && recovering ? (
+            <FactorForm mode="recover" done={() => setRecovering(false)} cancel={() => setRecovering(false)} />
+          ) : (
           <form onSubmit={event => void submit(event)} noValidate className="flex flex-col gap-4">
             <div>
               <label htmlFor="admin-token" className="visually-hidden">
@@ -205,20 +244,20 @@ export function LoginPage({
                   id="admin-token"
                   type={visible ? 'text' : 'password'}
                   value={token}
-                  placeholder={ui.adminToken}
+                  placeholder={needsFactor ? ui.totpAccepted : ui.adminToken}
                   onChange={event => {
                     setToken(event.target.value);
                     setFieldError(null);
                   }}
-                  autoFocus
+                  autoFocus={!needsFactor}
                   autoComplete="current-password"
                   spellCheck={false}
-                  disabled={pending}
+                  disabled={pending || needsFactor}
                   aria-invalid={fieldError ? true : undefined}
                   aria-describedby={fieldError ? 'admin-token-error' : undefined}
                   className="min-w-0 flex-1 bg-transparent font-mono text-sm text-[var(--color-ink)] outline-none placeholder:font-sans placeholder:text-[var(--color-ink-muted)]"
                 />
-                <Tooltip content={visible ? ui.hideSecret : ui.showSecret}>
+                {needsFactor ? <Check size={16} aria-hidden="true" /> : <Tooltip content={visible ? ui.hideSecret : ui.showSecret}>
                   <button
                     type="button"
                     aria-label={visible ? ui.hideSecret : ui.showSecret}
@@ -228,7 +267,7 @@ export function LoginPage({
                   >
                     {visible ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>
-                </Tooltip>
+                </Tooltip>}
               </div>
               {fieldError && (
                 <p id="admin-token-error" role="alert" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
@@ -237,7 +276,21 @@ export function LoginPage({
               )}
             </div>
 
+            <div>
+              <label className={cn('flex h-11 items-center gap-2.5 rounded-xl border bg-[var(--color-surface-2)]/85 px-3.5 transition-all focus-within:bg-[var(--color-surface)] focus-within:ring-2 focus-within:ring-[var(--color-accent-soft)]', codeError ? 'border-[var(--color-danger)]' : 'border-[var(--color-line)] focus-within:border-[var(--color-accent)]')}>
+                <ShieldCheck size={15} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
+                <input key={String(needsFactor)} aria-label={ui.totpCode} placeholder={needsFactor ? ui.totpRequired : ui.totpOptional}
+                  autoFocus={needsFactor} autoComplete="one-time-code" inputMode="numeric" maxLength={6} readOnly={pending}
+                  aria-invalid={!!codeError} value={code} onChange={event => { setCode(event.target.value); setCodeError(''); }}
+                  className="min-w-0 flex-1 bg-transparent font-mono text-sm tracking-[0.3em] text-[var(--color-ink)] outline-none placeholder:font-sans placeholder:tracking-normal placeholder:text-[var(--color-ink-muted)]" />
+              </label>
+              {codeError && <p role="alert" className="mt-1.5 text-xs text-[var(--color-danger)]">{codeError}</p>}
+            </div>
             <div className="flex items-center justify-between gap-2">
+              {needsFactor ? <>
+                <button type="button" disabled={pending} className="text-xs text-[var(--color-ink-muted)]" onClick={onBack}>{ui.totpBack}</button>
+                <button type="button" disabled={pending} className="text-xs text-[var(--color-accent)]" onClick={() => setRecovering(true)}>{ui.totpLost}</button>
+              </> : <>
               <Checkbox checked={remember} onCheckedChange={setRemember} label={ui.keepSignedIn} />
 
               <Popover.Root>
@@ -274,9 +327,10 @@ export function LoginPage({
                   </Popover.Content>
                 </Popover.Portal>
               </Popover.Root>
+              </>}
             </div>
 
-            <Button type="submit" variant="primary" size="lg" className="mt-1 w-full" loading={pending && !launching} disabled={checking || launching}>
+            <Button type="submit" variant="primary" size="lg" className="mt-1 w-full" loading={pending && !launching} disabled={(!needsFactor && checking) || launching}>
               {launching ? (
                 <>
                   <Check size={16} aria-hidden="true" />
@@ -290,6 +344,7 @@ export function LoginPage({
               )}
             </Button>
           </form>
+          )}
         </SpotlightCard>
 
         <p className="tabular-nums mt-4 text-center font-mono text-[11px] text-[var(--color-ink-muted)]/75">
@@ -297,7 +352,7 @@ export function LoginPage({
         </p>
       </motion.main>
 
-      {claimed && (
+      {!needsFactor && claimed && (
         <TokenRevealDialog
           token={claimed}
           title={ui.bootstrapTitle}
@@ -306,7 +361,7 @@ export function LoginPage({
           onConfirm={async () => {
             await confirmBootstrap();
             setClaimed(null);
-            triggerLaunch();
+            await onTokenAccepted(triggerLaunch);
           }}
         />
       )}
