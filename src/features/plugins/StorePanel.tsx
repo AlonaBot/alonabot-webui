@@ -1,5 +1,5 @@
-import { useMemo, useState, type JSX } from 'react';
-import { AlertTriangle, ArrowRight, ArrowUpCircle, BadgeCheck, Check, ChevronDown, CircleCheck, Download, ExternalLink, FileUp, GitBranch, Globe, Hammer, Plus, Repeat, Search, Star, Tag, Trash2, Upload, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { AlertCircle, AlertTriangle, ArrowRight, ArrowUpCircle, BadgeCheck, Check, ChevronDown, CircleCheck, Download, ExternalLink, FileUp, GitBranch, Globe, Hammer, Loader2, Plus, Repeat, Search, Star, Tag, Trash2, Upload, X } from 'lucide-react';
 import { AdminAPIError } from '../../api/client';
 import type { Package } from '../../api/packages';
 import { checkStoreRepo, type StoreCheck, type StoreEntry, type StoreMirror, type StoreSort } from '../../api/webui';
@@ -28,6 +28,26 @@ const repositoryPattern = /^[\w.-]+\/[\w.-]+$/;
 
 const validRepository = (value: string): boolean =>
   repositoryPattern.test(value) && !value.split('/').some(part => part === '.' || part === '..');
+
+/** 将用户粘贴的 GitHub 仓库 URL 或 owner/repo 规范化为 owner/repo。 */
+export function normalizeRepository(raw: string): string {
+  let value = raw.trim();
+  value = value.replace(/^https?:\/\/(?:www\.)?github\.com\//i, '');
+  value = value.replace(/\/+$/, '');
+  value = value.replace(/\.git$/i, '');
+  const parts = value.split('/').filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0]}/${parts[1].replace(/\.git$/i, '')}`;
+  }
+  return value;
+}
+
+const roleBadgeStyles: Record<string, string> = {
+  plugin: 'border-[var(--color-accent)]/25 bg-[var(--color-accent-soft)] text-[var(--color-accent-strong)]',
+  adapter: 'border-[var(--color-critical)]/25 bg-[var(--color-critical-soft)] text-[var(--color-critical)]',
+  agent: 'border-[var(--color-success)]/25 bg-[var(--color-success-soft)] text-[var(--color-success)]',
+  webui: 'border-[var(--color-line)] bg-[var(--color-surface-2)] text-[var(--color-ink)]',
+};
 
 function loadSources(): string[] {
   try {
@@ -264,9 +284,10 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
               type="button"
               onClick={() => toggleTag(tag)}
               aria-label={ui.removeTagFilter.replace('{tag}', tag)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--color-accent)]/35 bg-[var(--color-accent-soft)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--color-accent-strong)] transition-colors hover:border-[var(--color-accent)] hover:bg-[var(--color-accent)]/15"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--color-accent)]/35 bg-[var(--color-accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-accent-strong)] transition-colors hover:border-[var(--color-accent)] hover:bg-[var(--color-accent)]/15"
             >
-              <span>#{tag}</span>
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
+              <span>{tag}</span>
               <X size={11} aria-hidden="true" />
             </button>
           ))}
@@ -413,7 +434,8 @@ function StoreCard({
   const { installed } = state;
   const official = entry.repo.split('/')[0].toLowerCase() === 'alonabot';
   const occupant = !state.installed && (entry.role === 'agent' || entry.role === 'webui') ? packages.find(item => item.Role === entry.role) : undefined;
-  const roleBadge = entry.role === 'adapter' ? ui.filterRoleAdapter : entry.role === 'agent' ? ui.filterRoleAgent : entry.role === 'webui' ? ui.filterRoleWebUI : null;
+  const roleLabel =
+    ({ plugin: ui.filterRolePlugin, adapter: ui.filterRoleAdapter, agent: ui.filterRoleAgent, webui: ui.filterRoleWebUI } as Record<string, string>)[entry.role] ?? entry.role;
   const repoURL = repositoryURL(entry.repo);
 
   return (
@@ -447,11 +469,9 @@ function StoreCard({
               <span className="block truncate font-mono text-[11px] text-[var(--color-ink-muted)]">{entry.repo}</span>
             )}
           </div>
-          {roleBadge && (
-            <span className="shrink-0 rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-accent-strong)]">
-              {roleBadge}
-            </span>
-          )}
+          <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${roleBadgeStyles[entry.role] ?? roleBadgeStyles.plugin}`}>
+            {roleLabel}
+          </span>
         </header>
 
         <p className="line-clamp-2 min-h-[2.5rem] text-xs leading-relaxed text-[var(--color-ink-muted)]">
@@ -469,13 +489,19 @@ function StoreCard({
                   onClick={() => onToggleTag(tag)}
                   aria-pressed={active}
                   title={active ? ui.removeTagFilter.replace('{tag}', tag) : ui.addTagFilter.replace('{tag}', tag)}
-                  className={`cursor-pointer rounded-md border px-2 py-0.5 font-mono text-[10px] transition-colors ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                     active
                       ? 'border-[var(--color-accent)]/40 bg-[var(--color-accent-soft)] font-semibold text-[var(--color-accent-strong)]'
-                      : 'border-transparent bg-[var(--color-surface-2)] text-[var(--color-ink-muted)] hover:border-[var(--color-accent)]/35 hover:bg-[var(--color-accent-soft)]/70 hover:text-[var(--color-accent-strong)]'
+                      : 'border-[var(--color-line)] bg-[var(--color-surface-2)]/75 text-[var(--color-ink)] hover:border-[var(--color-accent)]/40 hover:bg-[var(--color-accent-soft)]/70 hover:text-[var(--color-accent-strong)]'
                   }`}
                 >
-                  #{tag}
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors ${
+                      active ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-accent)]/65'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{tag}</span>
                 </button>
               );
             })}
@@ -602,6 +628,15 @@ function TextDialog({
   );
 }
 
+const AUTO_CHECK_DEBOUNCE_MS = 550;
+
+type PublishInspectState =
+  | { status: 'idle' }
+  | { status: 'debouncing'; repo: string }
+  | { status: 'checking'; repo: string }
+  | { status: 'ok'; data: StoreCheck }
+  | { status: 'error'; repo: string; message: string };
+
 function PublishDialog({
   sources,
   source,
@@ -613,41 +648,103 @@ function PublishDialog({
 }): JSX.Element {
   const ui = useUI();
   const [repo, setRepo] = useState('');
-  const [check, setCheck] = useState<StoreCheck | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [repoTouched, setRepoTouched] = useState(false);
+  const [inspectState, setInspectState] = useState<PublishInspectState>({ status: 'idle' });
+  const [retryNonce, setRetryNonce] = useState(0);
   const [tags, setTags] = useState('');
   const [target, setTarget] = useState(source);
-  const tagList = tags
-    .split(/[,，\s]+/)
-    .map(tag => tag.trim().replace(/^#/, ''))
-    .filter(Boolean);
+  const cacheRef = useRef<Map<string, StoreCheck>>(new Map());
+  const seqRef = useRef(0);
+  const skipDebounceRef = useRef(false);
+
+  const normalizedRepo = useMemo(() => normalizeRepository(repo), [repo]);
+  const repoValid = validRepository(normalizedRepo);
+  const repoFormatError = repoTouched && Boolean(repo.trim()) && !repoValid;
+
+  useEffect(() => {
+    if (!repoValid) {
+      skipDebounceRef.current = false;
+      setInspectState({ status: 'idle' });
+      return;
+    }
+    const cacheKey = normalizedRepo.toLowerCase();
+    const skipDebounce = skipDebounceRef.current;
+    skipDebounceRef.current = false;
+
+    if (!skipDebounce) {
+      const cached = cacheRef.current.get(cacheKey);
+      if (cached) {
+        setInspectState({ status: 'ok', data: cached });
+        return;
+      }
+    }
+
+    const seq = ++seqRef.current;
+    setInspectState({ status: skipDebounce ? 'checking' : 'debouncing', repo: normalizedRepo });
+
+    const timer = window.setTimeout(() => {
+      setInspectState({ status: 'checking', repo: normalizedRepo });
+      checkStoreRepo(normalizedRepo)
+        .then(result => {
+          if (seqRef.current !== seq) return;
+          cacheRef.current.set(cacheKey, result);
+          setInspectState({ status: 'ok', data: result });
+        })
+        .catch((error: unknown) => {
+          if (seqRef.current !== seq) return;
+          const message =
+            error instanceof AdminAPIError && error.code === 'NO_RELEASE'
+              ? ui.noPublishedRelease
+              : error instanceof Error
+                ? error.message
+                : String(error);
+          setInspectState({ status: 'error', repo: normalizedRepo, message });
+        });
+    }, skipDebounce ? 0 : AUTO_CHECK_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [normalizedRepo, repoValid, retryNonce, ui.noPublishedRelease]);
+
+  const tagList = useMemo(() => {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const raw of tags.split(/[,，\s]+/)) {
+      const cleaned = raw.trim().replace(/^#+/, '');
+      if (!cleaned) continue;
+      const lower = cleaned.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      result.push(cleaned);
+    }
+    return result;
+  }, [tags]);
+
+  const check = inspectState.status === 'ok' ? inspectState.data : null;
+  const isChecking = inspectState.status === 'debouncing' || inspectState.status === 'checking';
+
   const fields = useMemo(
     () =>
       check
         ? ([
+            ['title', `[Index] ${check.repo}`],
             ['repo', check.repo],
-            ['role', check.role],
             ...(tagList.length ? ([['tags', tagList.join(',')]] as [string, string][]) : []),
-            ['release_url', check.release_url],
           ] as [string, string][])
         : [],
     [check, tagList],
   );
 
-  const runCheck = async (): Promise<void> => {
-    setChecking(true);
-    setFailure(null);
-    setCheck(null);
-    try {
-      setCheck(await checkStoreRepo(repo.trim()));
-    } catch (error: unknown) {
-      setFailure(error instanceof AdminAPIError && error.code === 'NO_RELEASE' ? ui.noPublishedRelease : error instanceof Error ? error.message : String(error));
-    } finally {
-      setChecking(false);
-    }
+  const handleRetry = (): void => {
+    if (!repoValid) return;
+    cacheRef.current.delete(normalizedRepo.toLowerCase());
+    skipDebounceRef.current = true;
+    setRetryNonce(value => value + 1);
   };
+
   const submit = (): void => {
+    if (!check) return;
     const url = issueURL(target, fields);
     if (!url) {
       toast.error(ui.repositoryInvalid);
@@ -657,6 +754,7 @@ function PublishDialog({
     toast.info(ui.storeSubmitted);
     onClose();
   };
+
   const role = check
     ? ({ plugin: ui.filterRolePlugin, adapter: ui.filterRoleAdapter, agent: ui.filterRoleAgent, webui: ui.filterRoleWebUI } as Record<string, string>)[check.role] ?? check.role
     : '';
@@ -682,64 +780,138 @@ function PublishDialog({
         className="flex flex-col gap-3.5 py-1"
         onSubmit={event => {
           event.preventDefault();
-          if (validRepository(repo.trim())) void runCheck();
+          if (check) submit();
         }}
       >
-        <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.storeCheckRepo}</span>
-        <div className="flex items-center gap-2">
-          <input
-            className="alona-input flex-1 font-mono"
-            value={repo}
-            placeholder="owner/repo"
-            spellCheck={false}
-            disabled={checking}
-            aria-label={ui.storeCheckRepo}
-            onChange={event => {
-              setRepo(event.target.value);
-              setCheck(null);
-              setFailure(null);
-            }}
-          />
-          <Button type="submit" loading={checking} disabled={!validRepository(repo.trim())}>
-            {ui.storeCheckAction}
-          </Button>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.storeCheckRepo}</span>
+          <div className="relative flex items-center">
+            <input
+              className="alona-input w-full pr-9 font-mono"
+              value={repo}
+              placeholder="owner/repo"
+              spellCheck={false}
+              autoFocus
+              aria-label={ui.storeCheckRepo}
+              aria-invalid={repoFormatError || inspectState.status === 'error' ? true : undefined}
+              onChange={event => {
+                const next = event.target.value;
+                setRepo(next);
+                if (!next.trim()) setRepoTouched(false);
+              }}
+              onBlur={() => {
+                if (repo.trim()) setRepoTouched(true);
+              }}
+            />
+            {isChecking ? (
+              <span className="pointer-events-none absolute right-2.5 inline-flex text-[var(--color-accent)]" aria-hidden="true">
+                <Loader2 size={15} className="animate-spin" />
+              </span>
+            ) : check ? (
+              <span className="pointer-events-none absolute right-2.5 inline-flex text-[var(--color-success)]" aria-hidden="true">
+                <Check size={15} />
+              </span>
+            ) : repoFormatError || inspectState.status === 'error' ? (
+              <span className="pointer-events-none absolute right-2.5 inline-flex text-[var(--color-danger)]" aria-hidden="true">
+                <AlertCircle size={15} />
+              </span>
+            ) : null}
+          </div>
+          {repoValid && normalizedRepo !== repo.trim() && (
+            <p className="text-[11px] text-[var(--color-ink-muted)]">
+              {ui.publishRepoNormalized.replace('{repo}', normalizedRepo)}
+            </p>
+          )}
+          {repoFormatError && (
+            <p className="text-xs text-[var(--color-danger)]" role="alert">
+              {ui.repositoryInvalid}
+            </p>
+          )}
         </div>
-        {failure && (
-          <p className="text-xs text-[var(--color-danger)]" role="alert">
-            {failure}
-          </p>
+
+        {isChecking && (
+          <div className="flex items-center gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/70 px-3 py-2.5 text-xs text-[var(--color-ink-muted)]" role="status" aria-live="polite">
+            <Loader2 size={14} className="shrink-0 animate-spin text-[var(--color-accent)]" aria-hidden="true" />
+            <span>{ui.storeCheckPending}</span>
+          </div>
         )}
-        {check && (
-          <ul className="flex flex-col gap-1.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/70 p-3 text-xs">
-            <li className="flex items-center gap-2 text-[var(--color-success)]">
-              <Check size={14} /> {ui.publishLatestRelease.replace('{version}', check.version)}
-            </li>
-            <li className="flex items-center gap-2 text-[var(--color-success)]">
-              <Check size={14} /> {ui.publishManifestValid.replace('{name}', check.name || check.repo)}
-            </li>
-            <li className="flex items-center gap-2 text-[var(--color-ink)]">
-              <Check size={14} className="text-[var(--color-success)]" /> {ui.storeCheckType}：{role}
-            </li>
-            {check.warnings.map(warning => (
-              <li key={warning} className="flex items-center gap-2 text-[var(--color-warning-ink)]">
-                <AlertTriangle size={14} className="text-[var(--color-warning)]" /> {warning}
-              </li>
-            ))}
-          </ul>
+
+        {inspectState.status === 'error' && (
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-[var(--color-danger)]/35 bg-[var(--color-danger-soft)]/60 p-3" role="alert">
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="text-xs font-semibold text-[var(--color-danger)]">{inspectState.message}</p>
+              <p className="text-[11px] text-[var(--color-ink-muted)]">{ui.publishBlockedHint}</p>
+            </div>
+            <Button size="sm" onClick={handleRetry}>
+              {ui.publishRetryCheck}
+            </Button>
+          </div>
         )}
+
         {check && (
-          <>
-            <label className="flex flex-col gap-1.5 text-xs font-semibold text-[var(--color-ink)]">
-              <span>{ui.storeCheckTags}</span>
-              <input className="alona-input" value={tags} placeholder={ui.publishTagsPlaceholder} onChange={event => setTags(event.target.value)} />
-            </label>
-            {sources.length > 1 && (
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-[var(--color-ink)]">
-                <span>{ui.pluginSources}</span>
-                <Select variant="filled" value={target} onValueChange={setTarget} options={sources.map(value => ({ value, label: value }))} />
-              </label>
+          <section className="flex flex-col gap-2.5 rounded-xl border border-[var(--color-success)]/35 bg-[var(--color-success-soft)]/45 p-3 text-xs" role="status" aria-live="polite">
+            <header className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-2.5">
+                <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-success-soft)] text-[var(--color-success)]" aria-hidden="true">
+                  <Check size={13} />
+                </span>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <strong className="truncate text-[13px] text-[var(--color-ink)]">{check.name || check.repo}</strong>
+                  <code className="truncate font-mono text-[11px] text-[var(--color-ink-muted)]">{check.id}</code>
+                </div>
+              </div>
+              <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${roleBadgeStyles[check.role] ?? roleBadgeStyles.plugin}`}>
+                {role}
+              </span>
+            </header>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-line)]/70 pt-2 text-[11px]">
+              <span className="text-[var(--color-ink-muted)]">{ui.publishLatestRelease.replace('{version}', check.version)}</span>
+              <a
+                href={check.release_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--color-accent-strong)] hover:underline"
+              >
+                <span>v{check.version}</span>
+                <ExternalLink size={11} aria-hidden="true" />
+              </a>
+            </div>
+            {check.warnings.length > 0 && (
+              <ul className="flex flex-col gap-1 border-t border-dashed border-[var(--color-line)] pt-2">
+                {check.warnings.map(warning => (
+                  <li key={warning} className="flex items-start gap-1.5 text-[11px] text-[var(--color-warning-ink)]">
+                    <AlertTriangle size={13} className="mt-0.5 shrink-0 text-[var(--color-warning)]" />
+                    <span>{warning}</span>
+                  </li>
+                ))}
+              </ul>
             )}
-          </>
+          </section>
+        )}
+
+        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[var(--color-ink)]">
+          <span>{ui.storeCheckTags}</span>
+          <input className="alona-input" value={tags} placeholder={ui.publishTagsPlaceholder} onChange={event => setTags(event.target.value)} />
+          {tagList.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {tagList.map(tag => (
+                <span
+                  key={tag}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)]/80 px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-ink)]"
+                >
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-accent)]/75" aria-hidden="true" />
+                  <span>{tag}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </label>
+
+        {sources.length > 1 && (
+          <label className="flex flex-col gap-1.5 text-xs font-semibold text-[var(--color-ink)]">
+            <span>{ui.pluginSources}</span>
+            <Select variant="filled" value={target} onValueChange={setTarget} options={sources.map(value => ({ value, label: value }))} />
+          </label>
         )}
       </form>
     </Dialog>
