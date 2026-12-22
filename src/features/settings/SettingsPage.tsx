@@ -11,11 +11,14 @@ import {
   getDefaultLocale,
   getDownloadSettings,
   getGitHubSettings,
+  getSecretReveal,
   pruneCoreConfig,
   setCoreSleep,
   setDefaultLocale,
   setDownloadSettings,
   setGitHubSettings,
+  secretRevealKey,
+  setSecretReveal,
   type CoreSleep,
   type DownloadSettings,
   type GitHubSettings,
@@ -25,6 +28,7 @@ import type { GlobalLogLevel } from '../../api/logs';
 import { getLatestRelease } from '../../api/webui';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
 import { DurationInput } from '../../components/DurationInput';
+import { ReauthDialog } from '../../components/SecretReveal';
 import { useUI } from '../../i18n/UI';
 import { isPositiveDuration } from '../../lib/duration';
 import { Link } from '../../shell/router';
@@ -136,21 +140,25 @@ export function SettingsPage(): JSX.Element {
   const diagnostics = useQuery({ queryKey: ['core-diagnostics'], queryFn: getCoreConfigDiagnostics });
   const sleep = useQuery({ queryKey: ['core-sleep'], queryFn: getCoreSleep });
   const downloads = useQuery({ queryKey: ['core-downloads'], queryFn: getDownloadSettings });
+  const secretReveal = useQuery({ queryKey: secretRevealKey, queryFn: getSecretReveal, retry: false });
   const github = useQuery({ queryKey: ['core-github'], queryFn: getGitHubSettings });
   const build = useQuery({ queryKey: ['build-environment'], queryFn: getBuildEnvironment });
 
   const [storeMirror, setStoreMirror] = useState(() => localStorage.getItem(storeMirrorKey) ?? 'auto');
   const [sleepDraft, setSleepDraft] = useState<Pick<CoreSleep, 'mode' | 'idle_timeout'> | null>(null);
   const [rotating, setRotating] = useState(false);
+  const [enablingReveal, setEnablingReveal] = useState(false);
+  const [revealPending, setRevealPending] = useState(false);
   const [pruning, setPruning] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [messageContentPending, setMessageContentPending] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
 
-  const write = async (action: () => Promise<unknown>, keys: string[][], success = ui.saveSuccess): Promise<void> => {
+  // 开关与下拉框的新值就是保存结果，不传 success；由按钮提交或需要后续操作时才提示。
+  const write = async (action: () => Promise<unknown>, keys: string[][], success?: string): Promise<void> => {
     try {
       await action();
-      toast.success(success);
+      if (success) toast.success(success);
     } catch (error: unknown) {
       toast.error(error);
       throw error;
@@ -239,6 +247,25 @@ export function SettingsPage(): JSX.Element {
               {ui.rotateTokenButton}
             </Button>
           </Row>
+          {secretReveal.data && (
+            <Row title={ui.directSecretReveal} description={ui.directSecretRevealDesc}>
+              <Switch
+                aria-label={ui.directSecretReveal}
+                checked={secretReveal.data.direct}
+                pending={revealPending}
+                onCheckedChange={checked => {
+                  if (checked) {
+                    setEnablingReveal(true);
+                    return;
+                  }
+                  setRevealPending(true);
+                  void write(() => setSecretReveal(false), [secretRevealKey])
+                    .catch(() => undefined)
+                    .finally(() => setRevealPending(false));
+                }}
+              />
+            </Row>
+          )}
           <Row title={ui.accessControl} description={ui.accessControlDesc}>
             <Link to="/permissions/users" className="alona-link text-sm font-semibold text-[var(--color-accent)] hover:underline">
               {ui.manageUsers}
@@ -301,7 +328,6 @@ export function SettingsPage(): JSX.Element {
                   onValueChange={value => {
                     localStorage.setItem(storeMirrorKey, value);
                     setStoreMirror(value);
-                    toast.success(ui.saveSuccess);
                   }}
                   options={[
                     { value: 'auto', label: ui.mirrorAuto },
@@ -453,7 +479,7 @@ export function SettingsPage(): JSX.Element {
                     variant="primary"
                     disabled={!isPositiveDuration(sleepDraft.idle_timeout)}
                     onClick={() =>
-                      void write(() => setCoreSleep(sleepDraft), [['core-sleep']])
+                      void write(() => setCoreSleep(sleepDraft), [['core-sleep']], ui.saveSuccess)
                         .then(() => setSleepDraft(null))
                         .catch(() => undefined)
                     }
@@ -480,6 +506,18 @@ export function SettingsPage(): JSX.Element {
         <ChangelogDialog component="core" version={core.data.version} open={changelogOpen} onClose={() => setChangelogOpen(false)} />
       )}
       {rotating && <RotateDialog onClose={() => setRotating(false)} onRotated={tokenRotated} />}
+      {enablingReveal && (
+        <ReauthDialog
+          title={ui.directSecretReveal}
+          description={ui.directSecretRevealConfirm}
+          onClose={() => setEnablingReveal(false)}
+          onConfirm={async token => {
+            await setSecretReveal(true, token);
+            client.setQueryData(secretRevealKey, { direct: true });
+            setEnablingReveal(false);
+          }}
+        />
+      )}
       {pruning && (
         <ConfirmDialog
           open
@@ -489,7 +527,7 @@ export function SettingsPage(): JSX.Element {
           onOpenChange={setPruning}
           onConfirm={() => {
             setPruning(false);
-            void write(pruneCoreConfig, [['core-diagnostics']]).catch(() => undefined);
+            void write(pruneCoreConfig, [['core-diagnostics']], ui.pruneDone).catch(() => undefined);
           }}
         >
           <ul className="list-disc pl-5 font-mono text-xs text-[var(--color-ink-muted)]">

@@ -27,6 +27,7 @@ import {
   type ProfilePlugin,
 } from '../../api/profiles';
 import { ConfigForm, type ConfigFormLayout, type ConfigFormProps } from '../../components/ConfigForm';
+import { useSecretReveal } from '../../components/SecretReveal';
 import { useCurrentDraftScope, useDraft, type FormDraft, type FormDraftOwner } from '../../components/UnsavedChanges';
 import { useUI } from '../../i18n/UI';
 import { pickLocale } from '../../i18n/catalog';
@@ -159,12 +160,8 @@ function TargetConfigEditor({
   const [confirmation, setConfirmation] = useState<'prune' | 'discard' | null>(null);
   const [profilePlugin, setProfilePlugin] = useState<ProfilePlugin | null>(null);
   const isDefault = profileID === 'default';
-  const [reauthOpen, setReauthOpen] = useState(false);
-  const [reauthToken, setReauthToken] = useState('');
-  const [reauthError, setReauthError] = useState<string | null>(null);
-  const [revealing, setRevealing] = useState(false);
   const [secretRevision, setSecretRevision] = useState(0);
-  const pendingReveal = useRef<{ paths: string[][]; resolve: (values: string[]) => void; reject: (error: Error) => void } | null>(null);
+  const { reveal, revealMany, dialog: reauthDialog } = useSecretReveal(`${id}/${profileID}`, (path, token) => revealPluginSecret(id, encodeSecretPath(path), token));
 
   const load = useCallback(async (): Promise<PluginConfig> => {
     const [value, plugins] = await Promise.all([
@@ -202,8 +199,6 @@ function TargetConfigEditor({
       });
     return () => {
       active = false;
-      pendingReveal.current?.reject(new DOMException('cancelled', 'AbortError'));
-      pendingReveal.current = null;
     };
   }, [id, profileID, isDefault]);
 
@@ -403,24 +398,6 @@ function TargetConfigEditor({
   };
 
   useDraft(formDirty || unresolved !== null || unapplied !== null, { save, discard });
-
-  const revealMany = (paths: string[][]): Promise<string[]> =>
-    new Promise((resolve, reject) => {
-      pendingReveal.current = { paths, resolve, reject };
-      setReauthToken('');
-      setReauthError(null);
-      setReauthOpen(true);
-    });
-
-  const reveal = async (path: string[]): Promise<string> => (await revealMany([path]))[0];
-
-  const closeReauth = (): void => {
-    pendingReveal.current?.reject(new DOMException('cancelled', 'AbortError'));
-    pendingReveal.current = null;
-    setReauthToken('');
-    setReauthError(null);
-    setReauthOpen(false);
-  };
 
   const draftOwner = useMemo<FormDraftOwner>(
     () => ({ form, onDirtyChange: setFormDirty, save: drafts.save }),
@@ -636,71 +613,7 @@ function TargetConfigEditor({
         )}
       </SharedDialog>
 
-      <SharedDialog
-        open={reauthOpen}
-        onOpenChange={open => {
-          if (!open) closeReauth();
-        }}
-        size="sm"
-        title={ui.reauthTitle}
-        description={ui.reauthPrompt}
-        footer={
-          <>
-            <Button onClick={closeReauth} disabled={revealing}>
-              {ui.cancel}
-            </Button>
-            <Button type="submit" form="reauth-secret-form" variant="primary" loading={revealing} disabled={!reauthToken}>
-              {ui.confirm}
-            </Button>
-          </>
-        }
-      >
-        <form
-          id="reauth-secret-form"
-          className="space-y-3"
-          onSubmit={async event => {
-            event.preventDefault();
-            const request = pendingReveal.current;
-            if (!request) return;
-            setRevealing(true);
-            setReauthError(null);
-            try {
-              const values: string[] = [];
-              for (const path of request.paths) {
-                if (pendingReveal.current !== request) return;
-                values.push((await revealPluginSecret(id, encodeSecretPath(path), reauthToken)).value);
-              }
-              if (pendingReveal.current === request) {
-                request.resolve(values);
-                pendingReveal.current = null;
-                setReauthToken('');
-                setReauthOpen(false);
-              }
-            } catch (err) {
-              if (pendingReveal.current === request) {
-                setReauthError(err instanceof Error ? err.message : String(err));
-              }
-            } finally {
-              setRevealing(false);
-            }
-          }}
-        >
-          {reauthError && (
-            <p className="alona-form-error mb-0" role="alert">
-              {reauthError}
-            </p>
-          )}
-          <input
-            type="password"
-            aria-label={ui.tokenPlaceholder}
-            placeholder={ui.tokenPlaceholder}
-            autoComplete="off"
-            value={reauthToken}
-            onChange={event => setReauthToken(event.target.value)}
-            className="h-10 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-input-bg)] px-3.5 text-sm text-[var(--color-ink)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] outline-none transition-colors hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-control-line))] focus:border-[var(--color-accent)]"
-          />
-        </form>
-      </SharedDialog>
+      {reauthDialog}
     </div>
   );
 }

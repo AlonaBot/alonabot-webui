@@ -1,6 +1,6 @@
 import { useState, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getExecutionSettings, updateExecutionSettings, type ExecutionSettingsPatch } from '../../api/logs';
+import { getExecutionSettings, updateExecutionSettings, type ExecutionSettings, type ExecutionSettingsPatch } from '../../api/logs';
 import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
 import { Skeleton } from '../../ui/EmptyState';
@@ -18,7 +18,8 @@ export function ExecutionSettingsSection(): JSX.Element {
   const ui = useUI();
   const client = useQueryClient();
   const { data, error, refetch } = useQuery({ queryKey, queryFn: getExecutionSettings });
-  const [pending, setPending] = useState(false);
+  // 逐项记录保存状态，切换一项时其他控件保持原样。
+  const [saving, setSaving] = useState<readonly string[]>([]);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const captures = [
     ['capture_context', ui.executionContext, ui.executionContextHint],
@@ -32,17 +33,23 @@ export function ExecutionSettingsSection(): JSX.Element {
   ] as const;
 
   async function save(patch: ExecutionSettingsPatch, retention = false): Promise<void> {
-    setPending(true);
+    const keys = Object.keys(patch) as (keyof ExecutionSettings)[];
+    if (keys.some(key => saving.includes(key))) return;
+    setSaving(current => [...current, ...keys]);
     try {
       const saved = await updateExecutionSettings(patch);
       await client.cancelQueries({ queryKey });
-      client.setQueryData(queryKey, saved);
-      if (retention) setDraft({});
-      toast.success(retention ? ui.executionSaved : ui.saveSuccess);
+      // 只合并本次提交的字段，先后返回的响应不会互相覆盖。
+      const applied = Object.fromEntries(keys.map(key => [key, saved[key]]));
+      client.setQueryData<ExecutionSettings>(queryKey, current => current && { ...current, ...applied });
+      if (retention) {
+        setDraft({});
+        toast.success(ui.saveSuccess);
+      }
     } catch (cause) {
       toast.error(cause);
     } finally {
-      setPending(false);
+      setSaving(current => current.filter(key => !keys.includes(key as keyof ExecutionSettings)));
     }
   }
 
@@ -53,6 +60,7 @@ export function ExecutionSettingsSection(): JSX.Element {
     if (days !== data?.[key]) changes[key] = days;
   }
   const values = Object.values(changes);
+  const savingRetention = periods.some(([key]) => saving.includes(key));
   const invalid = values.some(days => !Number.isSafeInteger(days) || days < 1);
 
   return (
@@ -80,7 +88,7 @@ export function ExecutionSettingsSection(): JSX.Element {
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={pending || captures.every(([key]) => !data[key])}
+                disabled={captures.every(([key]) => !data[key])}
                 onClick={() => void save(metadataOnly)}
               >
                 {ui.executionOnly}
@@ -92,7 +100,7 @@ export function ExecutionSettingsSection(): JSX.Element {
                   <Switch
                     id={key}
                     checked={data[key]}
-                    pending={pending}
+                    pending={saving.includes(key)}
                     onCheckedChange={checked => void save({ [key]: checked })}
                   />
                 </Row>
@@ -105,7 +113,7 @@ export function ExecutionSettingsSection(): JSX.Element {
             className="border-t border-[var(--color-line)] pt-5"
             onSubmit={event => {
               event.preventDefault();
-              if (!invalid && !pending && values.length) void save(changes, true);
+              if (!invalid && !savingRetention && values.length) void save(changes, true);
             }}
           >
             <h3 id="execution-retention" className="text-xs font-semibold text-[var(--color-ink-muted)]">
@@ -122,7 +130,7 @@ export function ExecutionSettingsSection(): JSX.Element {
                     step={1}
                     className="w-24"
                     aria-describedby={`${key}-unit`}
-                    disabled={pending}
+                    disabled={savingRetention}
                     value={draft[key] ?? data[key]}
                     onChange={event => setDraft({ ...draft, [key]: event.target.value })}
                   />
@@ -138,7 +146,7 @@ export function ExecutionSettingsSection(): JSX.Element {
                   {ui.executionInvalidDays}
                 </p>
               )}
-              <Button type="submit" size="sm" variant="primary" disabled={pending || invalid || !values.length}>
+              <Button type="submit" size="sm" variant="primary" loading={savingRetention} disabled={invalid || !values.length}>
                 {ui.save}
               </Button>
             </div>
