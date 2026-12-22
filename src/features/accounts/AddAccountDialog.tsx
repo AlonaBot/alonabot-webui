@@ -15,6 +15,7 @@ import { Input } from '../../ui/Input';
 import { RadioGroup } from '../../ui/RadioGroup';
 import { Select } from '../../ui/Select';
 import { toast } from '../../ui/toast';
+import { profileLabel } from '../profiles/profileLabel';
 import { usePackageActions } from '../plugins/usePackageActions';
 import { AccountSettingsPage } from './AccountSettingsPage';
 import styles from './Accounts.module.css';
@@ -213,7 +214,7 @@ export function AddAccountDialog({ packages, onClose }: { packages: readonly Pac
                     onValueChange={setProfile}
                     options={(profiles.data ?? [{ id: 'default', name: ui.defaultProfile }]).map(item => ({
                       value: item.id,
-                      label: item.id === 'default' ? ui.defaultProfile : item.name,
+                      label: profileLabel(item, ui.defaultProfile),
                     }))}
                   />
                 </div>
