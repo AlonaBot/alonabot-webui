@@ -386,7 +386,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                     icon={<ScrollText size={14} />}
                     onClick={() => {
                       onClose();
-                      navigate('/logs');
+                      navigate(`/logs?source=${encodeURIComponent(pkg.ID)}`);
                     }}
                   >
                     {ui.viewLogs}

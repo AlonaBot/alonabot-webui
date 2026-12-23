@@ -167,6 +167,7 @@ export function LogsPage(): JSX.Element {
   // 5. 加载组件与账号列表（用于筛选分组）
   useEffect(() => {
     let active = true;
+    let applySource: (() => void) | undefined;
     void Promise.allSettled([
       listPackages(),
       listInstances(),
@@ -177,29 +178,35 @@ export function LogsPage(): JSX.Element {
         else errors.push(String(pkgs.reason));
         if (insts.status === 'fulfilled') setInstances(insts.value);
         else errors.push(String(insts.reason));
-        // ?source=<组件 ID>（例如从「查看原因」跳来）：只看这个组件及其账号的日志，应用后从地址栏移除，刷新不再覆盖筛选。
-        const source = new URLSearchParams(window.location.search).get('source');
-        if (source) {
-          const plugins = pkgs.status === 'fulfilled' ? pkgs.value.map(pkg => pkg.ID) : [];
-          setFilter(current => ({
-            ...current,
-            levels: { ...current.levels, critical: true, error: true, warning: true, info: true },
-            sources: {
-              core: source === 'core',
-              plugins: Object.fromEntries([...plugins, source].map(id => [id, id === source])),
-              accounts: Object.fromEntries((insts.status === 'fulfilled' ? insts.value : []).map(instance => [instance.instance_id, instance.package_id === source])),
-              other: Object.fromEntries(Object.keys(current.sources.other).map(key => [key, false])),
-            },
-          }));
-          const url = new URL(window.location.href);
-          url.searchParams.delete('source');
-          window.history.replaceState(window.history.state, '', url);
-        }
+        applySource = () => {
+          // ?source=<组件 ID>（例如从「查看原因」跳来）：只看这个组件及其账号的日志，应用后从地址栏移除，刷新不再覆盖筛选。
+          const source = new URLSearchParams(window.location.search).get('source');
+          if (source && window.location.pathname === '/logs') {
+            const plugins = pkgs.status === 'fulfilled' ? pkgs.value.map(pkg => pkg.ID) : [];
+            setFilter(current => ({
+              ...current,
+              levels: { ...current.levels, critical: true, error: true, warning: true, info: true },
+              sources: {
+                includeUnknown: false,
+                core: source === 'core',
+                plugins: Object.fromEntries([...plugins, source].map(id => [id, id === source])),
+                accounts: Object.fromEntries((insts.status === 'fulfilled' ? insts.value : []).map(instance => [instance.instance_id, instance.package_id === source])),
+                other: Object.fromEntries(Object.keys(current.sources.other).map(key => [key, false])),
+              },
+            }));
+            const url = new URL(window.location.href);
+            url.searchParams.delete('source');
+            window.history.replaceState(window.history.state, '', url);
+          }
+        };
+        applySource();
+        window.addEventListener('popstate', applySource);
         setSourcesError(errors.length ? errors.join('\n') : null);
       }
     });
     return () => {
       active = false;
+      if (applySource) window.removeEventListener('popstate', applySource);
     };
   }, []);
 

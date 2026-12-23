@@ -1,3 +1,4 @@
+import { LocalTime } from '../../components/LocalTime';
 import { useState, type JSX } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FileUp, GitBranch, Hammer, ScrollText } from 'lucide-react';
@@ -336,7 +337,7 @@ export function ReasonDialog({
         {runtime.data?.changed_at && (
           <>
             <dt className="text-[var(--color-ink-muted)]">{ui.runtimeChangedAt}</dt>
-            <dd className="tabular-nums font-mono text-[var(--color-ink)]">{new Date(runtime.data.changed_at).toLocaleString()}</dd>
+            <dd className="tabular-nums font-mono text-[var(--color-ink)]"><LocalTime value={runtime.data.changed_at} /></dd>
           </>
         )}
         <dt className="text-[var(--color-ink-muted)]">{ui.version}</dt>

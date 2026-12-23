@@ -1,3 +1,4 @@
+import { LocalTime } from './LocalTime';
 import { useEffect, useState, type JSX } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { getCoreChangelog, type Changelog } from '../api/core';
@@ -116,7 +117,7 @@ export function ChangelogDialog({
           >
             <h3 className="mb-2 flex items-baseline gap-2 font-mono text-sm font-bold text-[var(--color-ink)]">
               <span>{entry.version}</span>
-              <small className="font-sans text-xs font-normal text-[var(--color-ink-muted)]">{entry.date}</small>
+              <small className="font-sans text-xs font-normal text-[var(--color-ink-muted)]">{entry.date && <LocalTime value={entry.date} />}</small>
             </h3>
             <div className="space-y-2 text-xs leading-relaxed text-[var(--color-ink-muted)]">
               <Markdown text={entry.markdown} />

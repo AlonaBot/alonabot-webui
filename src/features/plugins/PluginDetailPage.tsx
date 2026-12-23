@@ -1,3 +1,4 @@
+import { LocalTime } from '../../components/LocalTime';
 import { useContext, useEffect, useRef, useState, type JSX } from 'react';
 import {
   Activity,
@@ -972,7 +973,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                               </td>
                               <td className="px-4 py-3 text-[var(--color-ink)]">{gen.version}</td>
                               <td className="whitespace-nowrap px-4 py-3 text-[var(--color-ink-muted)]">
-                                {gen.created_at}
+                                <LocalTime value={gen.created_at} />
                               </td>
                               <td className="px-4 py-3">
                                 {gen.has_db ? (

@@ -8,7 +8,8 @@ import { NumberInput } from '../../ui/NumberInput';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 import { Switch } from '../../ui/Switch';
 import { toast } from '../../ui/toast';
-import { Row } from './Row';
+import { captures, periods } from './sections';
+import { Row, scrollToSetting } from './Row';
 
 const queryKey = ['execution-settings'];
 const metadataOnly = { capture_context: false, capture_response: false, capture_tools: false };
@@ -21,16 +22,6 @@ export function ExecutionSettingsSection(): JSX.Element {
   // 逐项记录保存状态，切换一项时其他控件保持原样。
   const [saving, setSaving] = useState<readonly string[]>([]);
   const [draft, setDraft] = useState<Record<string, string>>({});
-  const captures = [
-    ['capture_context', ui.executionContext, ui.executionContextHint],
-    ['capture_response', ui.executionResponse, ui.executionResponseHint],
-    ['capture_tools', ui.executionTools, ui.executionToolsHint],
-  ] as const;
-  const periods = [
-    ['execution_max_age_days', ui.executionDays, ui.executionUsageHint],
-    ['body_max_age_days', ui.executionBodyDays, undefined],
-    ['preview_max_age_days', ui.executionPreviewDays, undefined],
-  ] as const;
 
   async function save(patch: ExecutionSettingsPatch, retention = false): Promise<void> {
     const keys = Object.keys(patch) as (keyof ExecutionSettings)[];
@@ -81,7 +72,7 @@ export function ExecutionSettingsSection(): JSX.Element {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <h3 id="execution-capture" className="text-xs font-semibold text-[var(--color-ink-muted)]">
-                  {ui.executionCaptureGroup}
+                  <span id="executionCaptureGroup" ref={scrollToSetting} className="scroll-mt-20">{ui.executionCaptureGroup}</span>
                 </h3>
                 <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-ink-muted)]">{ui.executionCaptureHint}</p>
               </div>
@@ -91,12 +82,12 @@ export function ExecutionSettingsSection(): JSX.Element {
                 disabled={captures.every(([key]) => !data[key])}
                 onClick={() => void save(metadataOnly)}
               >
-                {ui.executionOnly}
+                <span id="executionOnly" ref={scrollToSetting} className="scroll-mt-20">{ui.executionOnly}</span>
               </Button>
             </div>
             <div>
               {captures.map(([key, label, description]) => (
-                <Row key={key} title={<label htmlFor={key}>{label}</label>} description={description}>
+                <Row key={key} setting={label} htmlFor={key} description={ui[description]}>
                   <Switch
                     id={key}
                     checked={data[key]}
@@ -117,12 +108,12 @@ export function ExecutionSettingsSection(): JSX.Element {
             }}
           >
             <h3 id="execution-retention" className="text-xs font-semibold text-[var(--color-ink-muted)]">
-              {ui.executionRetentionGroup}
+              <span id="executionRetentionGroup" ref={scrollToSetting} className="scroll-mt-20">{ui.executionRetentionGroup}</span>
             </h3>
             <p className="mt-0.5 mb-3 text-xs leading-relaxed text-[var(--color-ink-muted)]">{ui.executionRetentionHint}</p>
             <div>
               {periods.map(([key, label, description]) => (
-                <Row key={key} title={<label htmlFor={key}>{label}</label>} description={description}>
+                <Row key={key} setting={label} htmlFor={key} description={description && ui[description]}>
                   <NumberInput
                     id={key}
                     required
