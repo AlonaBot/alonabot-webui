@@ -70,7 +70,9 @@ export function CommandPolicyControls({
             options={[
               {
                 value: 'inherit',
-                label: preset === 'inherit' ? labels[permissionPreset(effective)] : ui.commandInherit,
+                label: preset === 'inherit' && effective !== null
+                  ? ui.commandInheritValue.replace('{value}', labels[permissionPreset(effective)])
+                  : ui.commandInherit,
               },
               { value: 'everyone', label: ui.permEveryone },
               { value: 'chat_admin', label: ui.permGroupAdmin },

@@ -4,7 +4,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { Eye, EyeOff, RotateCcw, Search, X } from 'lucide-react';
 import { AdminAPIError } from '../api/client';
 import type { ConfigOption, OptionsPage } from '../api/config';
-import { applyMergePatch, applyPatchToDraftBase } from '../features/plugins/pluginConfig';
+import { applyMergePatch, applyPatchToDraftBase, getValueByDottedPath } from '../features/plugins/pluginConfig';
 import { fieldExamples, fieldText, templateText } from '../i18n/catalog';
 import { useUI } from '../i18n/UI';
 import { cn } from '../lib/cn';
@@ -74,11 +74,13 @@ export type ConfigFormProps = {
   formId?: string;
   /** 为真时隐藏表单自带的底部提交栏，交由外部容器统一渲染。 */
   hideSubmit?: boolean;
-  /** 非默认 Profile 覆盖态时将「已修改」筛选文案显示为「已覆盖」。 */
-  profileOverrideMode?: boolean;
+  profile?: { defaults: Record<string, unknown>; overrides: Record<string, unknown> };
+  fields?: Field[];
 };
 
 interface FormContextValue {
+  overridden?: ReadonlySet<string>;
+  profile?: ConfigFormProps['profile'];
   editablePaths?: readonly string[];
   fieldRevisions: Readonly<Record<string, number>>;
   layout: ConfigFormLayout;
@@ -1018,9 +1020,13 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
   const rawExamples = formContext ? fieldExamples(messages, field) : [];
   const visibleExamples = rawExamples.filter(ex => checkCondition(ex.condition, formContext?.rootEdited ?? {}));
 
-  // 只有值不同于缺省值时才给出「恢复默认」；密钥与对象容器不显示行级重置按钮。
-  const customized = field.type !== 'object' && isFieldCustomized(field, value);
-  const resetTooltip = customized ? formatDefaultPreview(field, messages, ui) : ui.restoreDefault;
+  const customized = formContext?.overridden
+    ? formContext.overridden.has(dottedPath)
+    : field.type !== 'object' && isFieldCustomized(field, value);
+  const resetTooltip = customized ? formatDefaultPreview(
+    formContext?.profile ? { ...field, defaultValue: getValueByDottedPath(formContext.profile.defaults, dottedPath) } : field,
+    messages, ui,
+  ) : ui.restoreDefault;
   const fromPage = isTopLevel && formContext && Object.hasOwn(formContext.fieldRevisions, field.key);
   const highlighted = isTopLevel && formContext?.highlightedKey === field.key;
 
@@ -1046,7 +1052,8 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
               aria-label={resetTooltip}
               onClick={() => {
                 setShowSecret(false);
-                onChange(null);
+                const inherited = formContext?.profile && !Object.hasOwn(formContext.profile.overrides, dottedPath);
+                onChange(inherited ? editableValue(original) : null);
               }}
             >
               <RotateCcw size={13} aria-hidden="true" />
@@ -1240,7 +1247,7 @@ function editablePatch(patch: Record<string, unknown>, paths: readonly string[],
 function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits }): JSX.Element {
   const ui = useUI();
   const layout: ConfigFormLayout = props.layout ?? 'compact';
-  const fields = useMemo(() => fieldsFromSchema(props.schema), [props.schema]);
+  const fields = useMemo(() => props.fields ?? fieldsFromSchema(props.schema), [props.fields, props.schema]);
   const [edited, setEdited] = useState(() => editableValue(props.value) as Record<string, unknown>);
   const [external, setExternal] = useState<{ base: Record<string, unknown>; revisions: Record<string, number> }>();
   const base = external?.base ?? props.value;
@@ -1288,10 +1295,20 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
     [fields, edited],
   );
 
-  const modifiedTopCount = useMemo(
-    () => visibleTopFields.filter(field => isFieldCustomized(field, edited[field.key])).length,
-    [visibleTopFields, edited],
-  );
+  const overridden = useMemo(() => {
+    if (!props.profile) return undefined;
+    const { overrides } = props.profile;
+    return new Set(props.editablePaths?.filter(path => {
+      const current = getValueByDottedPath(edited, path);
+      return current !== null && (Object.hasOwn(overrides, path) || !equalConfigValue(current, getValueByDottedPath(props.value, path)));
+    }));
+  }, [props.profile, props.editablePaths, props.value, edited]);
+  const modified = useMemo(() => {
+    const keys = overridden && new Set(Array.from(overridden, path => path.split('.')[0]));
+    return new Set(visibleTopFields.filter(field => keys ? keys.has(field.key) : isFieldCustomized(field, edited[field.key]))
+      .map(field => field.key));
+  }, [visibleTopFields, overridden, edited]);
+  const modifiedTopCount = modified.size;
 
   // 被筛掉的字段会卸载，筛选前先并入其中没按回车的文字。
   const search = (query: string): void => {
@@ -1306,20 +1323,20 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
   const filteredTopFields = useMemo(() => {
     if (!filteringActive) return visibleTopFields;
     return visibleTopFields.filter(field => {
-      if (filterMode === 'modified' && !isFieldCustomized(field, edited[field.key])) return false;
+      if (filterMode === 'modified' && !modified.has(field.key)) return false;
       return fieldMatchesQuery(field, props.messages, normalizedQuery);
     });
-  }, [visibleTopFields, filteringActive, filterMode, edited, props.messages, normalizedQuery]);
+  }, [visibleTopFields, filteringActive, filterMode, modified, props.messages, normalizedQuery]);
 
   const outlineEntries = useMemo<ConfigOutlineEntry[]>(
     () =>
       filteredTopFields.map(field => ({
         key: field.key,
         label: fieldText(props.messages, field).description ?? field.key,
-        modified: isFieldCustomized(field, edited[field.key]),
+        modified: modified.has(field.key),
         count: fieldCollectionCount(field, edited[field.key]),
       })),
-    [filteredTopFields, props.messages, edited],
+    [filteredTopFields, props.messages, edited, modified],
   );
 
   const showOutlineRail = layout === 'page' && !props.collapseOptional && visibleTopFields.length > 0;
@@ -1381,6 +1398,8 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
 
   const formContextValue = useMemo<FormContextValue>(
     () => ({
+      overridden,
+      profile: props.profile,
       editablePaths: props.editablePaths,
       fieldRevisions: external?.revisions ?? {},
       layout,
@@ -1395,6 +1414,8 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
       highlightedKey,
     }),
     [
+      overridden,
+      props.profile,
       props.editablePaths,
       layout,
       props.options,
@@ -1467,7 +1488,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
     if (patch) props.onSubmit?.(patch, external?.base);
   }
 
-  const modifiedLabel = props.profileOverrideMode ? ui.configFilterOverridden : ui.configFilterModified;
+  const modifiedLabel = props.profile ? ui.configFilterOverridden : ui.configFilterModified;
 
   return (
     <FormContext.Provider value={formContextValue}>

@@ -78,6 +78,7 @@ import { usePolicyWrites } from '../permissions/usePolicyWrites';
 import { describeToolPolicy } from '../profiles/profileTools';
 import { DatabasePanel } from './DatabasePanel';
 import { hasVisibleConfig } from './pluginConfig';
+import { WebSearchConnections, webSearchPluginID } from '../profiles/WebSearchPanel';
 import { PluginConfigPanel } from './PluginConfigPanel';
 import { SourceLink } from './SourceLink';
 import { PluginJobsPanel } from './PluginJobsPanel';
@@ -126,6 +127,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
 
   // 地址里的 ?tab= 决定当前标签，侧栏的插件页面入口与刷新后都能回到同一标签。
   const tabParam = useQueryParam('tab');
+  const connections = useQueryParam('connections');
   useEffect(() => {
     if (
       tabParam === 'config' ||
@@ -795,7 +797,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                 className="flex min-h-0 flex-1 flex-col p-5 md:p-6"
                 contentClassName="flex h-full min-h-0 flex-1 flex-col"
               >
-                <PluginConfigPanel key={shownConfigRevision} id={id} layout="page" />
+                <PluginConfigPanel key={shownConfigRevision} id={id} layout="page" renderDefaultForm={id === webSearchPluginID && connections === '1' ? form => <WebSearchConnections {...form} /> : undefined} />
               </SpotlightCard>
             )}
 
