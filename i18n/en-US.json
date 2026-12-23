@@ -1207,6 +1207,7 @@
     "noAccountChatsHint": "No conversations yet. Send the bot a message to try it.",
     "pruneDone": "Removed unrecognized settings",
     "statusOnline": "Online",
+    "statusReconnecting": "Reconnecting",
     "statusUnavailable": "Unavailable",
     "advancedSettings": "Advanced settings",
     "installAgent": "Install the Agent",

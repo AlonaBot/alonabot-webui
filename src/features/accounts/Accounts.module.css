@@ -215,6 +215,7 @@
 .issueIcon { color: var(--color-warning); }
 .issueText { flex: 1; min-width: 160px; }
 .error { margin: 0; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface)); color: var(--color-danger); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.error[data-tone="warning"] { background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface)); color: var(--color-warning-ink); }
 
 .foot {
   display: flex;
