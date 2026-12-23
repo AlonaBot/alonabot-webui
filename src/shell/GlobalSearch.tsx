@@ -27,7 +27,7 @@ export function GlobalSearch({
   const inputRef = useRef<HTMLInputElement>(null);
   const listID = useId();
 
-  const results = useMemo(() => filterSearch(items, query, true).slice(0, 36), [items, query]);
+  const results = useMemo(() => query.trim() ? filterSearch(items, query) : items.slice(0, 36), [items, query]);
 
   const close = (): void => {
     setOpen(false);

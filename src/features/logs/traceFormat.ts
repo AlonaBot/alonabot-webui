@@ -478,7 +478,7 @@ export function buildTraceQueryParams(
   const accountIds = Array.from(new Set([...instances.map(inst => inst.instance_id), ...Object.keys(filter.sources.accounts)]));
   const otherKeys = Object.keys(filter.sources.other);
 
-  const anySourceDisabled = !filter.sources.core
+  const anySourceDisabled = !filter.sources.core || filter.sources.includeUnknown === false
     || pluginIds.some(id => filter.sources.plugins[id] === false)
     || accountIds.some(id => filter.sources.accounts[id] === false)
     || otherKeys.some(key => filter.sources.other[key] === false);
@@ -546,7 +546,7 @@ export function countActiveTraceFilters(
   const levelsChanged = ALL_LEVEL_KEYS.some(key => filter.levels[key] !== defaults[key]);
   if (levelsChanged) count++;
 
-  const sourceDisabled = !filter.sources.core
+  const sourceDisabled = !filter.sources.core || filter.sources.includeUnknown === false
     || packages.some(pkg => filter.sources.plugins[pkg.ID] === false)
     || instances.some(inst => filter.sources.accounts[inst.instance_id] === false)
     || Object.values(filter.sources.other).some(v => v === false);

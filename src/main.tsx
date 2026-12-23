@@ -12,7 +12,7 @@ import english from '../i18n/en-US.json';
 import chinese from '../i18n/zh-CN.json';
 import { routes } from './routes';
 import { AppShell } from './shell/AppShell';
-import { navigate, usePath } from './shell/router';
+import { loginDestination, navigate, usePath } from './shell/router';
 import { UISettingsContext, type UISettings } from './shell/settings';
 import { checkFactor } from './api/totp';
 import { logout, restoreSession } from './api/auth';
@@ -90,7 +90,6 @@ function AdminApp() {
     const unsubscribe = onSessionExpired(() => {
       queryClient.removeQueries({ queryKey: ['core-info'] });
       setSessionState('unauthenticated');
-      navigate('/login', { replace: true });
     });
     void restore();
     return unsubscribe;
@@ -108,11 +107,12 @@ function AdminApp() {
   useEffect(() => {
     if (sessionState === 'authenticated') {
       if (currentPath === '/' || currentPath === '' || currentPath === '/login') {
-        navigate('/overview', { replace: true });
+        navigate(loginDestination(currentPath === '/login' && window.history.state?.returnTo), { replace: true });
       }
     } else if (sessionState === 'unauthenticated' || sessionState === 'factor') {
       if (currentPath !== '/login') {
-        navigate('/login', { replace: true });
+        const { pathname, search, hash } = window.location;
+        navigate('/login', { replace: true, returnTo: pathname + search + hash });
       }
     }
   }, [sessionState, currentPath]);
@@ -161,7 +161,6 @@ function AdminApp() {
     setAppError(null);
     setJustAuthenticated(true);
     setSessionState('authenticated');
-    navigate('/overview', { replace: true });
     window.setTimeout(() => setJustAuthenticated(false), 750);
   };
 
@@ -216,6 +215,8 @@ function AdminApp() {
     if (sessionState === 'factor' || sessionState === 'unauthenticated') {
       return <LoginPage needsFactor={sessionState === 'factor'} onTokenAccepted={restore} onAuthenticated={handleAuthenticated} onBack={handleLogout} locale={locale} onLocaleChange={handleSetLocale} theme={theme} onThemeChange={setTheme} />;
     }
+
+    if (currentPath === '/login') return null;
 
     const matchedRoute = routes.find(r => r.path === currentPath);
     const isComponentDetail = currentPath.startsWith('/components/');

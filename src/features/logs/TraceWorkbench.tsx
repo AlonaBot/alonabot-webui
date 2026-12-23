@@ -1,3 +1,4 @@
+import { LocalTime } from '../../components/LocalTime';
 import { useQueries, useQuery, skipToken, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
@@ -360,7 +361,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     chain: ui.callChain, logs: ui.logs };
   const startedAt = report ? new Date(report.started_at_ms).toISOString() : span?.started_at ?? trace?.started_at;
   const facts: Field[] = [];
-  if (startedAt && !operation) facts.push([ui.callStarted, new Date(startedAt).toLocaleString()]);
+  if (startedAt && !operation) facts.push([ui.callStarted, <LocalTime value={startedAt} />]);
   if (!report && !span && traceId) facts.push(['Trace ID', <button key="trace" type="button" className="cursor-pointer text-left font-mono text-xs hover:text-[var(--color-accent-strong)]"
     aria-label={ui.logsTraceCopyId} onClick={() => handleCopyText(traceId)}>{copiedValue === traceId ? ui.copied : traceId}</button>]);
   const filters = { all: ui.logsTraceQuickAll, agent: ui.logsCatAgent, command: ui.logsCatCommand, event: ui.logsCatEvent, errors: ui.callErrors };

@@ -88,7 +88,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
   };
 
   const handleOtherToggle = (tag: string): void => {
-    const current = filter.sources.other[tag] ?? true;
+    const current = filter.sources.other[tag] ?? filter.sources.includeUnknown ?? true;
     onFilterChange({
       ...filter,
       sources: { ...filter.sources, other: { ...filter.sources.other, [tag]: !current } },
@@ -318,7 +318,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
                             className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 hover:bg-[var(--color-surface-2)]/80"
                           >
                             <Checkbox
-                              checked={filter.sources.other[tag] ?? true}
+                              checked={filter.sources.other[tag] ?? filter.sources.includeUnknown ?? true}
                               onCheckedChange={() => handleOtherToggle(tag)}
                             />
                             <span className="truncate font-mono text-[11px] text-[var(--color-ink)]">{tag}</span>

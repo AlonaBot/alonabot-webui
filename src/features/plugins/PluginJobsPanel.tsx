@@ -1,3 +1,4 @@
+import { LocalTime } from '../../components/LocalTime';
 import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
 import { AlertCircle, Calendar, Pause, Play, RefreshCw, Search, X } from 'lucide-react';
 import { changePluginJob, listPluginJobs, type PluginJob } from '../../api/packages';
@@ -145,10 +146,10 @@ export function PluginJobsPanel(props: { id: string }): JSX.Element {
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-[var(--color-ink-muted)]">
-                      {job.last_run_at || ui.jobNotRun}
+                      {job.last_run_at ? <LocalTime value={job.last_run_at} /> : ui.jobNotRun}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-[var(--color-ink-muted)]">
-                      {job.next_run_at || ui.jobNotScheduled}
+                      {job.next_run_at ? <LocalTime value={job.next_run_at} /> : ui.jobNotScheduled}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right font-sans">
                       <div className="inline-flex items-center gap-2">

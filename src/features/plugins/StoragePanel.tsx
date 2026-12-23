@@ -1,3 +1,4 @@
+import { LocalTime } from '../../components/LocalTime';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import {
   ArrowUp,
@@ -359,7 +360,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
                         {item.size} B
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-[var(--color-ink-muted)]">
-                        {item.updated_at}
+                        <LocalTime value={item.updated_at} />
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
@@ -505,7 +506,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
                         {entry.dir ? '—' : `${entry.size} B`}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-[var(--color-ink-muted)]">
-                        {entry.modified_at}
+                        <LocalTime value={entry.modified_at} />
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1">

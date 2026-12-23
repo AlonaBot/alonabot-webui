@@ -87,12 +87,20 @@ export function useQueryParam(name: string): string | null {
   return value;
 }
 
+/** loginDestination 只恢复当前历史条目中的站内绝对路径。 */
+export function loginDestination(path: unknown): string {
+  if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//') || /[\\\t\r\n]/.test(path)) {
+    return '/overview';
+  }
+  return path;
+}
+
 /**
  * 客户端页面导航，基于 HTML5 History API 实现。
  * 进入新页面时回到顶部；只改查询串（同一页面内切换标签）时保持滚动位置。
  * 有未保存修改时先询问用户；replace 用于登录、卸载等程序跳转，不询问。
  */
-export function navigate(path: string, options?: { replace?: boolean }): void {
+export function navigate(path: string, options?: { replace?: boolean; returnTo?: string }): void {
   if (typeof window === 'undefined') {
     return;
   }
@@ -100,7 +108,7 @@ export function navigate(path: string, options?: { replace?: boolean }): void {
   const go = (): void => {
     const samePage = target.pathname === window.location.pathname;
     if (options?.replace) {
-      window.history.replaceState({ position: historyPosition }, '', path);
+      window.history.replaceState({ position: historyPosition, returnTo: options.returnTo }, '', path);
     } else {
       window.history.pushState({ position: ++historyPosition }, '', path);
       if (!samePage) window.scrollTo(0, 0);
