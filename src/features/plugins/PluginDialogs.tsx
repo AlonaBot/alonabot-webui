@@ -1,3 +1,4 @@
+import { resolveStatus } from './packageState';
 import { useState, type JSX } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FileUp, GitBranch, Hammer, ScrollText } from 'lucide-react';
@@ -292,6 +293,7 @@ export function ReasonDialog({
   const runtime = useQuery({
     queryKey: ['runtime', pkg.ID],
     queryFn: () => getPluginRuntime(pkg.ID),
+    refetchInterval: 5000,
     enabled: pkg.Role === 'plugin' || pkg.Role === 'agent',
   });
   const reason = runtime.data?.reason;
@@ -327,7 +329,7 @@ export function ReasonDialog({
     >
       <dl className="grid grid-cols-[92px_minmax(0,1fr)] gap-y-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/60 p-3.5 text-xs">
         <dt className="text-[var(--color-ink-muted)]">{ui.instanceState}</dt>
-        <dd className="font-medium text-[var(--color-ink)]">{runtime.data ? ui[`runtime${runtime.data.state}`] : pkg.State}</dd>
+        <dd className="font-medium text-[var(--color-ink)]">{runtime.data ? ui[`runtime${runtime.data.state}`] : resolveStatus(pkg, ui).text}</dd>
         {reason && (
           <>
             <dt className="text-[var(--color-ink-muted)]">{ui.runtimeReason}</dt>

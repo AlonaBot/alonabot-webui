@@ -67,6 +67,20 @@ export function WebSearchPanel({ profileID, component, plugin, onChanged }: WebS
   </>;
 }
 
+/** WebSearchConnections 在搜索关闭时也允许编辑全局连接，保留服务商各自的显示条件。 */
+export function WebSearchConnections(form: ConfigEditorForm): JSX.Element {
+  const fields = useMemo(() => {
+    const parsed = fieldsFromSchema(form.schema);
+    const switches = new Set(parsed.filter(field => field.type === 'bool' && field.profile).map(field => field.key));
+    for (const field of parsed) {
+      if (field.profile || !field.condition) continue;
+      field.condition = Object.fromEntries(Object.entries(field.condition).filter(([key, value]) => !switches.has(key) || value !== true));
+    }
+    return parsed;
+  }, [form.schema]);
+  return <ConfigForm {...form} fields={fields} />;
+}
+
 interface WebSearchOverridesProps {
   form: ConfigEditorForm;
   pluginConfig: PluginConfig;
@@ -112,7 +126,7 @@ function WebSearchOverrides({ form, pluginConfig, plugin, componentID }: WebSear
     </div>
     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-line)]/70 pt-4">
       <span className="text-sm text-[var(--color-ink-muted)]">{ui.webSearchGlobalDescription}</span>
-      <Button size="sm" onClick={() => navigate(`/components/${encodeURIComponent(componentID)}?tab=config&profile=default`)}>{ui.manageWebSearchGlobals}</Button>
+      <Button size="sm" onClick={() => navigate(`/components/${encodeURIComponent(componentID)}?tab=config&profile=default&connections=1`)}>{ui.manageWebSearchGlobals}</Button>
     </div>
   </form>;
 }
