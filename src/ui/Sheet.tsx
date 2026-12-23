@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import { useUI } from '../i18n/UI';
 import { cn } from '../lib/cn';
 import { Button } from './Button';
+import { useReturnFocus } from './useReturnFocus';
 
 export interface SheetProps {
   readonly open: boolean;
@@ -55,6 +56,7 @@ export function Sheet({
   const ui = useUI();
   const mobile = useIsMobileViewport();
   const reduced = useReducedMotion();
+  const returnFocus = useReturnFocus(open);
 
   const panelWidth = width === 'lg' ? 'md:w-[620px]' : 'md:w-[480px]';
   const layerClass = nested ? 'z-[calc(var(--z-dialog)+5)]' : 'z-[var(--z-dialog)]';
@@ -95,6 +97,7 @@ export function Sheet({
               onEscapeKeyDown={block}
               onPointerDownOutside={block}
               onInteractOutside={block}
+              onCloseAutoFocus={returnFocus}
             >
               <motion.aside
                 drag={mobile && !reduced && dismissible ? 'y' : false}
