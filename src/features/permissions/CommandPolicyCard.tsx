@@ -115,6 +115,8 @@ export function CommandPolicyCard({
     const kindBadge = matchLabel(command.match);
     const showRouteID = kindBadge !== null && display !== command.route_id;
     const description = commandDescription(command, locale, policy.default_locale);
+    const declared = permissionText(command.declared_permission, ui);
+    const effective = permissionText(command.effective_permission, ui);
     const shadows = policy.shadows.filter(
       shadow =>
         (shadow.winner.plugin_id === pluginID && shadow.winner.route_id === command.route_id) ||
@@ -185,8 +187,8 @@ export function CommandPolicyCard({
             )}
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-2 text-xs leading-relaxed text-[var(--color-ink-muted)]">
-            <dt>{ui.declaredPermission}</dt><dd className="break-words">{permissionText(command.declared_permission, ui)}</dd>
-            <dt>{ui.effectivePermission}</dt><dd className="break-words">{permissionText(command.effective_permission, ui)}</dd>
+            {declared !== effective && <><dt>{ui.declaredPermission}</dt><dd className="break-words">{declared}</dd></>}
+            <dt>{ui.effectivePermission}</dt><dd className="break-words">{effective}</dd>
           </dl>
           {description && <p className="text-xs leading-relaxed text-[var(--color-ink-muted)]">{description}</p>}
         </div>

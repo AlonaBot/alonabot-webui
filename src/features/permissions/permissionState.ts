@@ -43,17 +43,23 @@ export function permissionParent(overrides: CommandOverride[], scope: CommandSco
 }
 interface PermissionLabels {
   permEveryone: string;
+  permUser: string;
+  permGroupAdmin: string;
+  permAdminOnly: string;
   permissionAnd: string;
   permissionOr: string;
 }
 
-/** permissionText 保留每个分组的括号，避免混合条件改变含义。 */
-export function permissionText(rule: CommandPermission, labels: PermissionLabels): string {
+/** permissionText 用界面名称显示条件；嵌套分组保留括号，避免混合条件改变含义。 */
+export function permissionText(rule: CommandPermission, labels: PermissionLabels, nested = false): string {
   if ('anyone' in rule) return labels.permEveryone;
-  if ('user' in rule) return rule.user;
+  if ('user' in rule) {
+    const names: Record<string, string> = { user: labels.permUser, chat_admin: labels.permGroupAdmin, admin: labels.permAdminOnly };
+    return names[rule.user] ?? rule.user;
+  }
   const { children } = 'all' in rule ? rule.all : rule.any;
-  const operator = 'all' in rule ? labels.permissionAnd : labels.permissionOr;
-  return `(${children.map(child => permissionText(child, labels)).join(` ${operator} `)})`;
+  const text = children.map(child => permissionText(child, labels, true)).join(` ${'all' in rule ? labels.permissionAnd : labels.permissionOr} `);
+  return nested ? `(${text})` : text;
 }
 
 export function matchesCommand(command: CommandPolicy, query: string, permission: string, labels: PermissionLabels): boolean {
