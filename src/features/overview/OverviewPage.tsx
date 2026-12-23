@@ -669,7 +669,7 @@ export function OverviewPage(): JSX.Element {
                   totalLabel={ui.messagesUnit}
                   parts={accounts.slice(0, 5).map(([name, value], i) => ({ label: name, value, color: chartPalette[i % chartPalette.length] }))}
                 />
-                <ul className="flex w-full flex-1 flex-col gap-2.5 text-xs">
+                <ul className="flex w-full min-w-0 flex-1 flex-col gap-2.5 text-xs">
                   {accounts.slice(0, 5).map(([name, value], i) => (
                     <li key={name} className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-2">

@@ -17,6 +17,7 @@ import { Skeleton } from '../../ui/EmptyState';
 import { Switch } from '../../ui/Switch';
 import { toast } from '../../ui/toast';
 import { chatProfile } from '../accounts/accountState';
+import { profileLabel } from './profileLabel';
 
 export function ProfileAssignmentsDialog({
   profile,
@@ -96,7 +97,7 @@ export function ProfileAssignmentsDialog({
       open={open}
       onOpenChange={onOpenChange}
       size="md"
-      title={ui.scopeDialogTitle.replace('{name}', profile.name)}
+      title={ui.scopeDialogTitle.replace('{name}', profileLabel(profile, ui.defaultProfile))}
       footer={
         <Button variant="primary" onClick={() => onOpenChange(false)}>
           {ui.done}
@@ -132,8 +133,8 @@ export function ProfileAssignmentsDialog({
                 .filter(inst => matches(inst.instance_id))
                 .map(inst => {
                   const assigned = assignments.instances[inst.instance_id];
-                  const assignedName =
-                    profiles.find(p => p.id === (assigned ?? 'default'))?.name ?? assigned ?? ui.defaultProfile;
+                  const assignedProfile = profiles.find(p => p.id === (assigned ?? 'default'));
+                  const assignedName = assignedProfile ? profileLabel(assignedProfile, ui.defaultProfile) : (assigned ?? ui.defaultProfile);
                   return (
                     <div key={inst.instance_id} className="flex items-center justify-between gap-3 py-3">
                       <div className="min-w-0">

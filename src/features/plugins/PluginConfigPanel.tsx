@@ -41,6 +41,7 @@ import { LoadingRows } from '../../ui/EmptyState';
 import { Select } from '../../ui/Select';
 import { toast } from '../../ui/toast';
 import { invalidatedProfileModelReferences } from '../models/modelSave';
+import { profileLabel } from '../profiles/profileLabel';
 import {
   applyMergePatch,
   applyProfileOverrides,
@@ -92,7 +93,7 @@ export function PluginConfigPanel({
           size="sm"
           aria-label={ui.profile}
           value={profileID}
-          options={profiles.map(profile => ({ value: profile.id, label: profile.name }))}
+          options={profiles.map(profile => ({ value: profile.id, label: profileLabel(profile, ui.defaultProfile) }))}
           onValueChange={next => {
             if (syncURL) {
               const url = new URL(window.location.href);

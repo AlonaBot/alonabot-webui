@@ -29,6 +29,7 @@ import { changePackage, pluginExampleURL, type Package } from '../../api/package
 import { getProfileAssignments, listProfiles } from '../../api/profiles';
 import { useUI } from '../../i18n/UI';
 import { accountChats, chatProfile } from './accountState';
+import { profileLabel } from '../profiles/profileLabel';
 import { installed, usePackages } from '../../queries/packages';
 import { useInstances } from '../../queries/plugins';
 import { PageHeader } from '../../shell/PageHeader';
@@ -79,7 +80,7 @@ export function AccountsPage(): JSX.Element {
 
   useEffect(() => register([{ id: 'accounts-add', title: ui.addAccount, section: ui.searchActions, icon: Plus, keywords: ['add', 'account', 'bot'], run: () => setAdding(true) }]), [register, ui]);
 
-  const profileName = (id: string) => id === 'default' ? ui.defaultProfile : profiles.data?.find(item => item.id === id)?.name ?? id;
+  const profileName = (id: string) => profileLabel(profiles.data?.find(item => item.id === id) ?? { id, name: id === 'default' ? ui.defaultProfile : id }, ui.defaultProfile);
   const list = instances.data ?? [];
   const pages = Math.max(1, Math.ceil((list.length + 1) / pageSize));
   const current = Math.min(page, pages);
