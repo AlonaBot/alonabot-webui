@@ -1,3 +1,4 @@
+import { LocalTime } from '../../components/LocalTime';
 import { useEffect, useState, type JSX } from 'react';
 import { RefreshCw, Search, Trash2 } from 'lucide-react';
 import { clearPluginConversation, listPluginConversations } from '../../api/conversations';
@@ -101,7 +102,7 @@ export function ConversationsPanel({ id }: { id: string }): JSX.Element {
                       {row.entries}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[var(--color-ink-muted)]">
-                      {row.updated_at}
+                      <LocalTime value={row.updated_at} />
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       <Button size="sm" variant="danger" icon={<Trash2 size={13} />} onClick={() => setClear(row.key)}>

@@ -1,3 +1,4 @@
+import { LocalTime } from '../../components/LocalTime';
 import { useEffect, useState, type JSX } from 'react';
 import { ArrowDown, ArrowUp, Database, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import {
@@ -186,7 +187,7 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
                 { value: '', label: ui.currentVersion },
                 ...generations
                   .filter(item => !item.active)
-                  .map(item => ({ value: item.id, label: `${item.version} · ${item.created_at}` })),
+                  .map(item => ({ value: item.id, label: <>{item.version} · <LocalTime value={item.created_at} /></> })),
               ]}
             />
           </div>

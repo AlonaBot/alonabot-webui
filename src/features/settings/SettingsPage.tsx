@@ -1,7 +1,7 @@
 import { FactorSettings } from '../auth/FactorForm';
 import { useEffect, useState, type FormEvent, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardList, Globe, HardDrive, KeyRound, Laptop, LogOut, Moon, Palette, Shield, Sliders, Sun, Trash2, Wrench } from 'lucide-react';
+import { HardDrive, KeyRound, Laptop, LogOut, Moon, Sun, Trash2 } from 'lucide-react';
 import { rotateAdminToken } from '../../api/auth';
 import {
   clearBuildEnvironment,
@@ -46,7 +46,8 @@ import { toast } from '../../ui/toast';
 import { CoreLifecycleSection } from './CoreLifecycleSection';
 import { ExecutionSettingsSection } from './ExecutionSettingsSection';
 import { RenderServiceSection } from './RenderServiceSection';
-import { Row } from './Row';
+import { settingsSections } from './sections';
+import { Row, scrollToSetting } from './Row';
 
 const storeMirrorKey = 'alonabot.webui.storeMirror';
 const custom = '\u0000custom';
@@ -175,28 +176,32 @@ export function SettingsPage(): JSX.Element {
   };
   const sleepValue = sleepDraft ?? sleep.data;
 
-  const anchors = [
-    { id: 'general', label: ui.general, icon: Palette },
-    { id: 'core-lifecycle', label: ui.coreLifecycleSection, icon: Wrench },
-    { id: 'security', label: ui.security, icon: Shield },
-    { id: 'network', label: ui.networkAndDownloads, icon: Globe },
-    { id: 'system', label: ui.system, icon: Sliders },
-    { id: 'execution', label: ui.executionSettings, icon: ClipboardList },
-  ];
+  const [buildOpen, setBuildOpen] = useState(window.location.hash === '#sourceBuildSettings');
+  useEffect(() => {
+    function locate(): void {
+      if (window.location.pathname !== '/settings') return;
+      const anchor = window.location.hash.slice(1);
+      if (anchor === 'sourceBuildSettings') setBuildOpen(true);
+      document.getElementById(anchor)?.scrollIntoView({ block: 'start' });
+    }
+    locate();
+    window.addEventListener('popstate', locate);
+    return () => window.removeEventListener('popstate', locate);
+  }, []);
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
       {/* 桌面端左侧锚点导航 */}
       <aside className="hidden w-52 shrink-0 lg:sticky lg:top-20 lg:block">
         <nav aria-label={ui.settings} className="alona-glass flex flex-col gap-1 rounded-[18px] p-2">
-          {anchors.map(anchor => (
+          {settingsSections.map(anchor => (
             <a
               key={anchor.id}
               href={`#${anchor.id}`}
               className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent-strong)]"
             >
               <anchor.icon size={15} aria-hidden="true" />
-              <span>{anchor.label}</span>
+              <span>{ui[anchor.label]}</span>
             </a>
           ))}
         </nav>
@@ -205,7 +210,7 @@ export function SettingsPage(): JSX.Element {
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         <SpotlightCard id="general" className="scroll-mt-20 p-5 sm:p-6">
           <h2 className="mb-4 text-base font-bold tracking-tight text-[var(--color-ink)]">{ui.general}</h2>
-          <Row title={ui.uiLanguage} description={ui.uiLanguageDesc}>
+          <Row setting="uiLanguage" description={ui.uiLanguageDesc}>
             <Select
               aria-label={ui.uiLanguage}
               value={locale}
@@ -216,7 +221,7 @@ export function SettingsPage(): JSX.Element {
               ]}
             />
           </Row>
-          <Row title={ui.themeMode} description={ui.themeModeDesc}>
+          <Row setting="themeMode" description={ui.themeModeDesc}>
             <TabBar
               variant="pill"
               value={theme}
@@ -243,14 +248,14 @@ export function SettingsPage(): JSX.Element {
 
         <SpotlightCard id="security" className="scroll-mt-20 p-5 sm:p-6">
           <h2 className="mb-4 text-base font-bold tracking-tight text-[var(--color-ink)]">{ui.security}</h2>
-          <Row title={ui.totpTitle} description={ui.totpDescription}><FactorSettings /></Row>
-          <Row title={ui.rotateToken} description={ui.rotateTokenDesc}>
+          <Row setting="totpTitle" description={ui.totpDescription}><FactorSettings /></Row>
+          <Row setting="rotateToken" description={ui.rotateTokenDesc}>
             <Button size="sm" icon={<KeyRound size={14} />} onClick={() => setRotating(true)}>
               {ui.rotateTokenButton}
             </Button>
           </Row>
           {secretReveal.data && (
-            <Row title={ui.directSecretReveal} description={ui.directSecretRevealDesc}>
+            <Row setting="directSecretReveal" description={ui.directSecretRevealDesc}>
               <Switch
                 aria-label={ui.directSecretReveal}
                 checked={secretReveal.data.direct}
@@ -268,12 +273,12 @@ export function SettingsPage(): JSX.Element {
               />
             </Row>
           )}
-          <Row title={ui.accessControl} description={ui.accessControlDesc}>
+          <Row setting="accessControl" description={ui.accessControlDesc}>
             <Link to="/permissions/users" className="alona-link text-sm font-semibold text-[var(--color-accent)] hover:underline">
               {ui.manageUsers}
             </Link>
           </Row>
-          <Row title={ui.currentSession} description={ui.currentSessionDesc}>
+          <Row setting="currentSession" description={ui.currentSessionDesc}>
             <Button variant="danger" size="sm" icon={<LogOut size={14} />} onClick={() => void logout().catch(error => toast.error(error))}>
               {ui.logout}
             </Button>
@@ -286,7 +291,7 @@ export function SettingsPage(): JSX.Element {
             <Skeleton height={120} />
           ) : (
             <>
-              <Row title={ui.networkProxy} description={ui.networkProxyDesc}>
+              <Row setting="networkProxy" description={ui.networkProxyDesc}>
                 <PresetField
                   ariaLabel={ui.networkProxy}
                   value={downloads.data.proxy ?? ''}
@@ -300,7 +305,7 @@ export function SettingsPage(): JSX.Element {
               </Row>
               {github.data && (
                 <>
-                  <Row title={ui.githubMirror} description={ui.githubMirrorDesc}>
+                  <Row setting="githubMirror" description={ui.githubMirrorDesc}>
                     <PresetField
                       ariaLabel={ui.githubMirror}
                       value={github.data.github_download_prefix}
@@ -312,7 +317,7 @@ export function SettingsPage(): JSX.Element {
                       onCommit={value => saveGitHub({ github_download_prefix: value })}
                     />
                   </Row>
-                  <Row title={ui.githubAPIBase} description={ui.githubAPIBaseTrust}>
+                  <Row setting="githubAPIBase" description={ui.githubAPIBaseTrust}>
                     <PresetField
                       ariaLabel={ui.githubAPIBase}
                       value={github.data.github_api_base}
@@ -323,7 +328,7 @@ export function SettingsPage(): JSX.Element {
                   </Row>
                 </>
               )}
-              <Row title={ui.storeRoute} description={ui.storeRouteDesc}>
+              <Row setting="storeRoute" description={ui.storeRouteDesc}>
                 <Select
                   aria-label={ui.storeRoute}
                   value={['auto', 'github', 'jsdelivr'].includes(storeMirror) ? storeMirror : 'auto'}
@@ -338,9 +343,9 @@ export function SettingsPage(): JSX.Element {
                   ]}
                 />
               </Row>
-              <div className="mt-4">
-                <Disclosure summary={ui.sourceBuildSettings} hint={ui.sourceBuildSettingsHint}>
-                  <Row title={ui.goDownloadBase} description={ui.goDownloadBaseDesc}>
+              <div id="sourceBuildSettings" className="mt-4 scroll-mt-20" ref={scrollToSetting}>
+                <Disclosure open={buildOpen} onOpenChange={setBuildOpen} summary={ui.sourceBuildSettings} hint={ui.sourceBuildSettingsHint}>
+                  <Row setting="goDownloadBase" description={ui.goDownloadBaseDesc}>
                     <PresetField
                       ariaLabel={ui.goDownloadBase}
                       value={downloads.data.go_download_base}
@@ -352,9 +357,9 @@ export function SettingsPage(): JSX.Element {
                       onCommit={value => saveDownload({ go_download_base: value })}
                     />
                   </Row>
-                  <Row title="GOPROXY" description={ui.goProxyDesc}>
+                  <Row setting="goProxy" description={ui.goProxyDesc}>
                     <PresetField
-                      ariaLabel="GOPROXY"
+                      ariaLabel={ui.goProxy}
                       value={downloads.data.goproxy}
                       placeholder="https://goproxy.cn,direct"
                       presets={[
@@ -365,7 +370,7 @@ export function SettingsPage(): JSX.Element {
                     />
                   </Row>
                   <Row
-                    title={ui.buildEnvironment}
+                    setting="buildEnvironment"
                     description={
                       build.data
                         ? build.data.go_version
@@ -394,7 +399,7 @@ export function SettingsPage(): JSX.Element {
         <SpotlightCard id="system" className="scroll-mt-20 p-5 sm:p-6">
           <h2 className="mb-4 text-base font-bold tracking-tight text-[var(--color-ink)]">{ui.system}</h2>
           <RenderServiceSection />
-          <Row title={ui.globalLogLevel} description={ui.globalLogLevelDesc}>
+          <Row setting="globalLogLevel" description={ui.globalLogLevelDesc}>
             <Select
               aria-label={ui.globalLogLevel}
               value={logs.data?.global ?? ''}
@@ -407,7 +412,7 @@ export function SettingsPage(): JSX.Element {
               }))}
             />
           </Row>
-          <Row title={ui.logMessageContent} description={ui.logMessageContentDesc}>
+          <Row setting="logMessageContent" description={ui.logMessageContentDesc}>
             {messageContent.error && <span role="alert" className="text-sm text-[var(--color-danger)]">{messageContent.error.message}</span>}
             {messageContent.data ? (
               <Switch
@@ -423,7 +428,7 @@ export function SettingsPage(): JSX.Element {
               />
             ) : !messageContent.error && <Skeleton width={44} height={24} />}
           </Row>
-          <Row title={ui.coreDefaultLocale} description={ui.coreDefaultLocaleDesc}>
+          <Row setting="coreDefaultLocale" description={ui.coreDefaultLocaleDesc}>
             {(() => {
               const currentLocale = coreLocale.data?.default_locale ?? '';
               const baseLocaleOptions = [
@@ -453,7 +458,7 @@ export function SettingsPage(): JSX.Element {
           </Row>
           {sleepValue && (
             <>
-              <Row title={ui.sleepMode} description={ui.sleepModeDesc}>
+              <Row setting="sleepMode" description={ui.sleepModeDesc}>
                 <Select
                   aria-label={ui.sleepMode}
                   value={sleepValue.mode}
@@ -464,7 +469,7 @@ export function SettingsPage(): JSX.Element {
                   ]}
                 />
               </Row>
-              <Row title={ui.sleepGlobalTimeout} description={ui.sleepGlobalTimeoutDesc}>
+              <Row setting="sleepGlobalTimeout" description={ui.sleepGlobalTimeoutDesc}>
                 <DurationInput
                   aria-label={ui.sleepGlobalTimeout}
                   value={sleepValue.idle_timeout}
@@ -493,7 +498,7 @@ export function SettingsPage(): JSX.Element {
             </>
           )}
           {diagnostics.data && (diagnostics.data.corrections.length > 0 || diagnostics.data.unknown.length > 0) && (
-            <Row title={ui.corrections} description={ui.correctionsDesc}>
+            <Row setting="corrections" description={ui.correctionsDesc}>
               <Button size="sm" variant="danger" icon={<Trash2 size={14} />} onClick={() => setPruning(true)}>
                 {ui.pruneConfig}
               </Button>

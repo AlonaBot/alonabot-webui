@@ -19,6 +19,7 @@ export interface LogFilterState {
   levels: Record<LogLevelKey, boolean>;
   sources: {
     core: boolean;
+    includeUnknown?: boolean;
     plugins: Record<string, boolean>; // pluginId -> boolean
     accounts: Record<string, boolean>; // instanceId -> boolean
     other: Record<string, boolean>; // 历史记录中无法还原的标签
@@ -202,7 +203,7 @@ export function filterLogs(
     // 2. 来源过滤
     const selection = getLogSourceSelection(log, filter.date !== 'today', packages, instances);
     const sourceAllowed = selection.group === 'core' ? filter.sources.core
-      : filter.sources[selection.group][selection.key] ?? true;
+      : filter.sources[selection.group][selection.key] ?? (selection.group !== 'other' || filter.sources.includeUnknown !== false);
 
     if (!sourceAllowed) {
       return false;
@@ -252,6 +253,7 @@ export function parseLogFilter(saved: string | null): LogFilterState {
   const levels = object(value) ? value.levels : null;
   if (!object(value) || !object(levels) || !object(value.sources)
     || !Object.keys(createDefaultFilterState().levels).every(key => typeof levels[key] === 'boolean')
+    || (value.sources.includeUnknown !== undefined && typeof value.sources.includeUnknown !== 'boolean')
     || typeof value.sources.core !== 'boolean'
     || !booleans(value.sources.plugins) || !booleans(value.sources.accounts) || !booleans(value.sources.other)
     || typeof value.query !== 'string' || typeof value.date !== 'string'

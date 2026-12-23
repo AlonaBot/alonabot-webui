@@ -8,15 +8,20 @@ export function Disclosure({
   hint,
   children,
   defaultOpen = false,
+  open: controlledOpen,
+  onOpenChange,
   className,
 }: {
   summary: ReactNode;
   hint?: ReactNode;
   children: ReactNode;
   defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   className?: string;
 }): JSX.Element {
-  const [open, setOpen] = useState(defaultOpen);
+  const [internalOpen, setOpen] = useState(defaultOpen);
+  const open = controlledOpen ?? internalOpen;
   const id = useId();
   return (
     <div
@@ -31,7 +36,7 @@ export function Disclosure({
         className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium text-[var(--color-ink)] transition-colors hover:text-[var(--color-accent-strong)] cursor-pointer disabled:cursor-not-allowed"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen(value => !value)}
+        onClick={() => (onOpenChange ?? setOpen)(!open)}
       >
         <ChevronRight
           size={16}

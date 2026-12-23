@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { AppWindow, Languages, Laptop, Moon, Puzzle, RotateCw, ScrollText, Sun, Wrench } from 'lucide-react';
+import { AppWindow, Languages, Laptop, Moon, Puzzle, RotateCw, ScrollText, Sun } from 'lucide-react';
+import { settingsSearch } from '../features/settings/sections';
 import { changePackage } from '../api/packages';
 import { DraftScopeProvider, useDraftScope } from '../components/UnsavedChanges';
 import { useUI } from '../i18n/UI';
@@ -196,14 +197,6 @@ export function AppShell({
         run: () => setLocale(locale === 'zh-CN' ? 'en-US' : 'zh-CN'),
       },
       {
-        id: 'cmd-core-lifecycle',
-        title: ui.coreLifecycleSection,
-        section: ui.commandSectionActions,
-        icon: Wrench,
-        keywords: ['core', 'update', 'restart', 'lifecycle', '更新', '重启'],
-        run: () => navigate('/settings#core-lifecycle'),
-      },
-      {
         id: 'cmd-logs',
         title: ui.viewLogs,
         section: ui.commandSectionActions,
@@ -218,6 +211,7 @@ export function AppShell({
       ...quickCommands,
       ...componentActions,
       ...registered.filter(item => !(agentMissing && item.id.startsWith('models-'))),
+      ...settingsSearch(ui),
     ];
   }, [mainEntries, bottomEntries, packages, registered, agentMissing, ui, openComponent, setTheme, locale, setLocale]);
 
