@@ -34,6 +34,8 @@ In **System settings → System → Render service**, enable the service, enter 
 
 Check the source, version and platform in the preview before installing from a store, repository, source build or upload. Choose at most one adapter per platform, or select **Install plugin only**. Existing adapters show their version and status. Verify the actual version before confirming a repository outside your stores. Once the plugin is installed, you can retry individual adapters that failed.
 
+When Core includes a newer package, the installed list, store, and update dialog show that version first. You can confirm the update even when GitHub is unavailable. Choose **Upload new release** to use a local file instead.
+
 Filter the plugin store by category and tags. When editing command prefixes or reply preferences in **Platform & Messages**, use the save bar to save or discard the draft.
 
 Under **Profiles → Platform & Messages → Reply**, turn on **Reply when a command is denied** and save. The bot sends a short reply when the user lacks permission or the command is disabled. This setting is off by default. Frequent replies may flood group chats. Other profiles can override the setting or select **Follow default**. The switch is hidden on older Core versions that omit the setting.

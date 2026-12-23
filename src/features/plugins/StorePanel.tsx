@@ -500,18 +500,18 @@ function StoreCard({
             {entry.stars !== undefined ? compact(entry.stars) : '—'}
           </span>
           <span className="tabular-nums inline-flex items-center gap-1 font-mono">
-            {state.installed && state.canUpdate ? (
+            {state.installed && state.version ? (
               <>
                 v{state.installed.Version}
                 <ArrowRight size={11} aria-hidden="true" />
-                <span className="font-semibold text-[var(--color-accent)]">v{entry.version}</span>
+                <span className="font-semibold text-[var(--color-accent)]">v{state.version}</span>
               </>
             ) : (
               `v${entry.version}`
             )}
           </span>
           <span className="flex-1" />
-          {state.canUpdate && installed ? (
+          {state.version && installed ? (
             <Button size="sm" variant="soft" icon={<ArrowUpCircle size={13} />} onClick={() => onUpdate(installed)}>
               {ui.actionUpdate}
             </Button>

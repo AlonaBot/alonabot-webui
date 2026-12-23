@@ -1,4 +1,4 @@
-import { resolveStatus } from './packageState';
+import { resolveStatus, updateVersion } from './packageState';
 import { useState, type JSX } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FileUp, GitBranch, Hammer, ScrollText } from 'lucide-react';
@@ -171,7 +171,8 @@ export function UpdateDialog({
 }): JSX.Element {
   const ui = useUI();
   const repo = repository(pkg.Source);
-  const [mode, setMode] = useState<'source' | 'upload'>(repo ? 'source' : 'upload');
+  const bundled = updateVersion(pkg);
+  const [mode, setMode] = useState<'source' | 'upload'>(bundled || repo ? 'source' : 'upload');
   const [file, setFile] = useState<File | null>(null);
   const [ready, setReady] = useState(false);
   const [pending, setPending] = useState(false);
@@ -195,27 +196,28 @@ export function UpdateDialog({
           <Button onClick={onClose} disabled={pending}>
             {ui.cancel}
           </Button>
-          <Button variant="primary" loading={pending} disabled={mode === 'upload' ? !file : !ready} onClick={() => void submit()}>
+          <Button variant="primary" loading={pending} disabled={mode === 'upload' ? !file : !bundled && !ready} onClick={() => void submit()}>
             {ui.actionUpdate}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4 py-1">
-        {repo && (
+        {(bundled || repo) && (
           <TabBar
             variant="pill"
             value={mode}
             onValueChange={value => setMode(value as 'source' | 'upload')}
             items={[
-              { value: 'source', label: ui.updateFromSource },
+              { value: 'source', label: bundled ? ui.updateBundled : ui.updateFromSource },
               { value: 'upload', label: ui.updateUpload },
             ]}
           />
         )}
-        {mode === 'source' && repo ? (
+        {mode === 'source' ? (
           <div className="max-h-[45dvh] overflow-y-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/50 p-4">
-            <ReleasePreview repo={repo} onLoaded={() => setReady(true)} />
+            {bundled && <p className="text-sm">{ui.bundledUpdateHint.replace('{version}', bundled)}</p>}
+            {repo && <ReleasePreview repo={repo} targetVersion={bundled} onLoaded={() => setReady(true)} />}
           </div>
         ) : (
           <FileDrop file={file} onFileChange={setFile} accept=".tar.gz,.tgz" hint={ui.archiveHint} disabled={pending} />

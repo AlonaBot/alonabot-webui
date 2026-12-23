@@ -5,8 +5,8 @@ import type { Package } from '../../api/packages';
 import { getCoreTelemetry } from '../../api/telemetry';
 import type { HourBucket } from '../../api/webui';
 import { useUI } from '../../i18n/UI';
-import { hasPackageProblem } from './packageState';
-import { compareVersions, repository } from './versions';
+import { hasPackageProblem, updateVersion } from './packageState';
+import { repository } from './versions';
 import { useInstances, useLatestReleases, useStatistics } from '../../queries/plugins';
 import { Button } from '../../ui/Button';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
@@ -102,11 +102,11 @@ export function InstalledPanel({
 
   const newer = (pkg: Package): string | undefined => {
     const release = latest.get(repository(pkg.Source)?.toLowerCase() ?? '')?.data;
-    return release && compareVersions(release.version, pkg.Version) === 1 ? release.version : undefined;
+    return updateVersion(pkg, release?.version);
   };
   const updateFailed = (pkg: Package): boolean => {
     const result = latest.get(repository(pkg.Source)?.toLowerCase() ?? '');
-    return result?.isError === true;
+    return !pkg.available_update && result?.isError === true;
   };
 
   return (

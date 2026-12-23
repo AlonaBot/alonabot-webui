@@ -134,11 +134,13 @@ export function ChangelogDialog({
 
 export function ReleasePreview({
   repo,
+  targetVersion,
   onLoaded,
 }: {
   repo: string;
+  targetVersion?: string;
   onLoaded?: (release: LatestRelease) => void;
-}): JSX.Element {
+}): JSX.Element | null {
   const ui = useUI();
   const [release, setRelease] = useState<LatestRelease | null>(null);
   const [loading, setLoading] = useState(true);
@@ -166,6 +168,8 @@ export function ReleasePreview({
       active = false;
     };
   }, [repo]);
+
+  if (targetVersion && release?.version !== targetVersion) return null;
 
   return (
     <section className="space-y-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/55 p-4 text-xs">

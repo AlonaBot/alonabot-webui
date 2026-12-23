@@ -162,6 +162,8 @@
     "confirmContinue": "I understand, proceed",
     "updatePackageTitle": "Update package",
     "updateFromSource": "Update from bound source",
+    "updateBundled": "Bundled package",
+    "bundledUpdateHint": "Core will install v{version} from the bundled package.",
     "updateUpload": "Upload new release",
     "adapterMissing": "Not installed. Choose one adapter if needed.",
     "adapterResults": "Adapter installation results",

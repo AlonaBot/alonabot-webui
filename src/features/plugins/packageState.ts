@@ -1,6 +1,13 @@
 import type { useUI } from '../../i18n/UI';
 import type { PulseTone } from '../../ui/PulseDot';
 import type { Package } from '../../api/packages';
+import { compareVersions } from './versions';
+
+/** updateVersion 优先采用 Core 已核定的随附版本，仅对远端版本比较新旧。 */
+export function updateVersion(pkg: Package, remote?: string): string | undefined {
+  if (pkg.available_update) return pkg.available_update;
+  return remote && compareVersions(remote, pkg.Version) === 1 ? remote : undefined;
+}
 
 /** hasPackageProblem 只将已启用组件的故障或停止状态计入故障概况。 */
 export function hasPackageProblem(pkg: Package): boolean {
