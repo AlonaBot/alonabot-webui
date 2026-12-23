@@ -234,7 +234,7 @@ export function SettingsPage(): JSX.Element {
         {/* Core 生命周期与在线更新中心 */}
         <CoreLifecycleSection
           core={core.data}
-          latestRelease={latestRelease.data}
+          latestRelease={latestRelease.isError ? null : latestRelease.data}
           onOpenChangelog={() => setChangelogOpen(true)}
           onCoreRestored={async () => {
             await client.invalidateQueries();

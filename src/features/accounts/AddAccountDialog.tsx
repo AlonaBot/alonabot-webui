@@ -186,7 +186,7 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
               {ui.cancel}
             </Button>
             <Button type="submit" form={formId} variant="primary" loading={pending} disabled={!instanceID}>
-              {settingsPage ? ui.save : ui.add}
+              {ui.add}
             </Button>
           </>
         ) : undefined
