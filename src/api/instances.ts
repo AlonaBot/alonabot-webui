@@ -74,7 +74,9 @@ export type AdapterInstance = {
   package_id: string;
   /** 所属适配器组件的状态；被停用或卸载时账号保留但不会运行。 */
   package_state?: 'enabled' | 'disabled' | 'not_installed';
-  state: 'running' | 'stopped' | 'failed';
+  /** reconnecting 表示账号仍在运行，适配器正在恢复平台连接。 */
+  state: 'running' | 'reconnecting' | 'stopped' | 'failed';
+  /** 重连或失败的原因，其余状态为空。 */
   safe_error: string;
   default: boolean;
 };
