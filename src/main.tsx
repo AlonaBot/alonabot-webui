@@ -145,7 +145,9 @@ function AdminApp() {
         if (!active) return;
         const verified = await checkFactor(session.expires_at_unix_ms);
         if (active && !verified) setSessionState('factor');
-      } catch { if (active) void restore(); }
+      } catch {
+        // 会话失效由 onSessionExpired 处理；Core 暂时不可用时保留当前页面和未保存的修改，下次再检查。
+      }
     }
     window.addEventListener('focus', refresh);
     const timer = window.setInterval(refresh, 30000);
