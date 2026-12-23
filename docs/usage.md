@@ -36,6 +36,8 @@ Check the source, version and platform in the preview before installing from a s
 
 Filter the plugin store by category and tags. When editing command prefixes or reply preferences in **Platform & Messages**, use the save bar to save or discard the draft.
 
+Under **Profiles → Platform & Messages → Reply**, turn on **Reply when a command is denied** and save. The bot sends a short reply when the user lacks permission or the command is disabled. This setting is off by default. Frequent replies may flood group chats. Other profiles can override the setting or select **Follow default**. The switch is hidden on older Core versions that omit the setting.
+
 Under **Profiles → Platform & Messages → Message archive**, enable archiving separately for each profile. Changes take effect after you select **Save**. Archiving is off by default, which disables group chat awareness (the Agent's access to earlier archived group messages). **When enabled, all installed plugins can read every archived conversation in this profile.** Messages are kept for 30 days by default, with no per-conversation count limit (0). If you set a count limit, older messages are removed when the age or count limit is reached, whichever comes first.
 
 **Logs** remembers the last view. **Console Logs** shows chronological entries, including standalone events such as component startup. Expand **Details** for structured fields, trace IDs, source locations and errors.

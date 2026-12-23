@@ -1033,6 +1033,8 @@
     "atLeastOnePrefix": "At least one command prefix is required",
     "sectionReply": "Reply",
     "mentionSender": "Mention sender in replies",
+    "commandDenied": "Reply when a command is denied",
+    "commandDeniedDesc": "Send a short reply when the user lacks permission or the command is disabled. Frequent replies may flood group chats.",
     "quoteOriginal": "Quote original message",
     "replyPrefix": "Reply prefix",
     "replyPrefixPlaceholder": "None",
