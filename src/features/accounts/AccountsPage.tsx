@@ -25,7 +25,7 @@ import { useSecretReveal } from '../../components/SecretReveal';
 import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope, type FormDraft, type FormDraftOwner } from '../../components/UnsavedChanges';
 import { applyMergePatch } from '../plugins/pluginConfig';
 import { useUISettings } from '../../shell/settings';
-import { changePackage, pluginExampleURL, type Package } from '../../api/packages';
+import { changePackage, pluginExampleURL } from '../../api/packages';
 import { getProfileAssignments, listProfiles } from '../../api/profiles';
 import { useUI } from '../../i18n/UI';
 import { accountChats, chatProfile } from './accountState';
@@ -45,7 +45,6 @@ import { Sheet } from '../../ui/Sheet';
 import { Switch } from '../../ui/Switch';
 import { toast } from '../../ui/toast';
 import { usePackageActions } from '../plugins/usePackageActions';
-import { AccountSettingsPage } from './AccountSettingsPage';
 import { AddAccountDialog, AdapterIcon, adapterBrandTone, adapterFieldMessages, adapterLabel, officialAdapters } from './AddAccountDialog';
 import { withoutSecretMarkers } from './instanceConfig';
 import styles from './Accounts.module.css';
@@ -228,7 +227,7 @@ export function AccountsPage(): JSX.Element {
     {adding && <AddAccountDialog packages={packages} onClose={() => setAdding(false)} />}
     {deleting && <ConfirmDialog open tone="danger" onOpenChange={open => { if (!open) setDeleting(null); }} title={ui.deleteAccountTitle.replace('{name}', deleting.instance_id)}
       description={ui.deleteAccountDesc} confirmLabel={ui.actionDelete} onConfirm={() => { const target = deleting; setDeleting(null); void change('delete', target); }} />}
-    {inspecting && <ConfigDialog instance={inspecting} pkg={packages.find(item => item.ID === inspecting.package_id)} onClose={() => setInspecting(null)} />}
+    {inspecting && <ConfigDialog instance={inspecting} onClose={() => setInspecting(null)} />}
     {chatList && <ChatsDialog instance={chatList} chats={chats.data ? accountChats(chats.data, chatList.instance_id) : []} assignments={assignments.data} profileName={profileName} onClose={() => setChatList(null)} />}
     {actions.dialogs}
   </>;
@@ -293,7 +292,6 @@ function ChatsDialog({ instance, chats, assignments, profileName, onClose }: {
 
 interface ConfigDialogProps {
   readonly instance: AdapterInstance;
-  readonly pkg?: Package;
   readonly onClose: () => void;
 }
 
@@ -303,15 +301,15 @@ function ConfigDialog(props: ConfigDialogProps): JSX.Element {
   return <DraftScopeProvider scope={drafts}><ConfigSheet {...props} /></DraftScopeProvider>;
 }
 
-function ConfigSheet({ instance, pkg, onClose }: ConfigDialogProps): JSX.Element {
+function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
   const ui = useUI();
   const drafts = useCurrentDraftScope();
   const { locale } = useUISettings();
   const client = useQueryClient();
   const formId = useId();
-  const config = useQuery({ queryKey: ['instance-config', instance.instance_id], queryFn: () => getInstanceConfig(instance.adapter_id, instance.instance_id), gcTime: 0, refetchOnWindowFocus: false });
+  const config = useQuery({ queryKey: ['instance-config', instance.instance_id], queryFn: () => getInstanceConfig(instance.instance_id), gcTime: 0, refetchOnWindowFocus: false });
   const schema = useQuery({ queryKey: ['instance-schema', instance.adapter_id], queryFn: () => getInstanceSchema(instance.adapter_id) });
-  const secrets = useSecretReveal(instance.instance_id, (path, token) => revealInstanceSecret(instance.adapter_id, instance.instance_id, path, token));
+  const secrets = useSecretReveal(instance.instance_id, (path, token) => revealInstanceSecret(instance.instance_id, path, token));
   const [busy, setBusy] = useState(false);
   // 表单以打开时读到的配置为准，每次写入后换成最新配置并重建表单。
   const [saved, setSaved] = useState<{ revision: number; data?: Awaited<ReturnType<typeof getInstanceConfig>> }>({ revision: 0 });
@@ -319,7 +317,7 @@ function ConfigSheet({ instance, pkg, onClose }: ConfigDialogProps): JSX.Element
   /** Core 只保存配置，不会应用到运行中的账号；已停用的账号保持停用。 */
   const saveAndRestart = async (next: Record<string, unknown>): Promise<void> => {
     const before = (await listInstances()).find(item => item.instance_id === instance.instance_id);
-    await updateInstanceConfig(instance.adapter_id, instance.instance_id, next);
+    await updateInstanceConfig(instance.instance_id, next);
     if (before?.package_state !== 'enabled' || before.state === 'stopped') {
       toast.success(ui.accountConfigSaved);
       return;
@@ -352,7 +350,7 @@ function ConfigSheet({ instance, pkg, onClose }: ConfigDialogProps): JSX.Element
   const save = async (): Promise<boolean> => {
     const patch = form.current?.patch();
     if (!data || !patch) return false;
-    const next = withoutSecretMarkers(applyMergePatch(form.current?.base ?? data.config, patch)) as Record<string, unknown>;
+    const next = withoutSecretMarkers(applyMergePatch(data.config, patch)) as Record<string, unknown>;
     return run(() => saveAndRestart(next));
   };
   useDraft(dirty, { save, discard: () => form.current?.reset() });
@@ -361,11 +359,10 @@ function ConfigSheet({ instance, pkg, onClose }: ConfigDialogProps): JSX.Element
   // 没有修改时也能保存，用来让连接失败的账号按原配置重新启动。
   const draft = useMemo<FormDraftOwner>(() => ({ form, onDirtyChange: setDirty, save: () => void latestSave.current() }), []);
   const close = (): void => drafts.guard(onClose);
-  const settingsPage = pkg?.pages?.find(page => page.purpose === 'instance_config');
   const options = useMemo(() => ({
-    list: (path: string, q: string) => listInstanceOptions(instance.adapter_id, instance.instance_id, path, q, locale),
-    resolve: (path: string, values: string[]) => resolveInstanceOptions(instance.adapter_id, instance.instance_id, path, values, locale),
-  }), [instance.adapter_id, instance.instance_id, locale]);
+    list: (path: string, q: string) => listInstanceOptions(instance.instance_id, path, q, locale),
+    resolve: (path: string, values: string[]) => resolveInstanceOptions(instance.instance_id, path, values, locale),
+  }), [instance.instance_id, locale]);
   const error = config.error ?? schema.error;
   const platform = adapterLabel(ui, instance.adapter_id);
   const ready = Boolean(data && schema.data && !error);
@@ -428,7 +425,7 @@ function ConfigSheet({ instance, pkg, onClose }: ConfigDialogProps): JSX.Element
                   </li>
                 ))}
               </ul>
-              <Button size="sm" variant="danger" loading={busy} onClick={() => drafts.guard(() => void run(async () => { await pruneInstanceConfig(instance.adapter_id, instance.instance_id); toast.success(ui.pruneDone); }))}>
+              <Button size="sm" variant="danger" loading={busy} onClick={() => drafts.guard(() => void run(async () => { await pruneInstanceConfig(instance.instance_id); toast.success(ui.pruneDone); }))}>
                 {ui.pruneConfig}
               </Button>
             </div>
@@ -447,20 +444,6 @@ function ConfigSheet({ instance, pkg, onClose }: ConfigDialogProps): JSX.Element
               exampleImageURL={image => pluginExampleURL(instance.package_id, image)}
               onReveal={secrets.reveal}
               onRevealMany={secrets.revealMany}
-              draftAction={
-                settingsPage &&
-                ((draft, applyPatch) => (
-                  <AccountSettingsPage
-                    id={instance.package_id}
-                    page={settingsPage}
-                    mode="edit"
-                    instanceID={instance.instance_id}
-                    schema={schema.data}
-                    draft={draft}
-                    applyPatch={applyPatch}
-                  />
-                ))
-              }
             />
           </fieldset>
         </div>

@@ -49,7 +49,7 @@ export interface PluginConfig extends ConfigDiagnostics {
 // ----------------------------------------------------------------------------
 
 export async function getPluginConfig(id: string): Promise<PluginConfig> {
-  return request<PluginConfig>(`/api/v2/plugins/${encodeURIComponent(id)}/config`);
+  return request<PluginConfig>(`/api/v3/plugins/${encodeURIComponent(id)}/config`);
 }
 
 export async function patchPluginConfig(
@@ -58,7 +58,7 @@ export async function patchPluginConfig(
   patch: Record<string, unknown>,
   baseRevision: number,
 ): Promise<PendingConfig> {
-  const saved = await request<PendingConfig>(`/api/v2/plugins/${encodeURIComponent(id)}/config/pending`, {
+  const saved = await request<PendingConfig>(`/api/v3/plugins/${encodeURIComponent(id)}/config/pending`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ base_generation: baseGeneration, base_revision: baseRevision, patch }),
@@ -68,14 +68,14 @@ export async function patchPluginConfig(
 }
 
 export function getConfigOperation(id: string, operationID: string): Promise<ConfigOperation> {
-  return request<ConfigOperation>(`/api/v2/plugins/${encodeURIComponent(id)}/config/operations/${encodeURIComponent(operationID)}`);
+  return request<ConfigOperation>(`/api/v3/plugins/${encodeURIComponent(id)}/config/operations/${encodeURIComponent(operationID)}`);
 }
 
 /** 应用 Pending；连接中断时核对同一操作，避免重复执行组件回调。 */
 export async function applyPluginConfig(id: string, pluginConfig: PluginConfig): Promise<ConfigOperation> {
   const operationID = crypto.randomUUID();
   try {
-    return await request<ConfigOperation>(`/api/v2/plugins/${encodeURIComponent(id)}/config/apply`, {
+    return await request<ConfigOperation>(`/api/v3/plugins/${encodeURIComponent(id)}/config/apply`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ operation_id: operationID, base_generation: pluginConfig.active_generation, base_revision: pluginConfig.active_revision }),
@@ -94,13 +94,13 @@ export async function applyPluginConfig(id: string, pluginConfig: PluginConfig):
 }
 
 export async function discardPluginConfig(id: string): Promise<void> {
-  await request<void>(`/api/v2/plugins/${encodeURIComponent(id)}/config/pending`, {
+  await request<void>(`/api/v3/plugins/${encodeURIComponent(id)}/config/pending`, {
     method: 'DELETE',
   });
 }
 
 export async function prunePluginConfig(id: string): Promise<PendingConfig> {
-  return request<PendingConfig>(`/api/v2/plugins/${encodeURIComponent(id)}/config/prune`, {
+  return request<PendingConfig>(`/api/v3/plugins/${encodeURIComponent(id)}/config/prune`, {
     method: 'POST',
   });
 }
@@ -112,7 +112,7 @@ export function encodeSecretPath(segments: (string | number)[]): string {
 
 /** 读取组件配置中已保存的密钥；未开启直接查看时须提交管理令牌。 */
 export async function revealPluginSecret(id: string, path: string, token?: string): Promise<{ value: string }> {
-  return request<{ value: string }>(`/api/v2/secrets/${encodeURIComponent(id)}/${encodeURIComponent(path)}/reveal`, {
+  return request<{ value: string }>(`/api/v3/secrets/${encodeURIComponent(id)}/${encodeURIComponent(path)}/reveal`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
   });
 }
@@ -128,7 +128,7 @@ export async function listConfigOptions(
   locale: string,
 ): Promise<OptionsPage> {
   const query = new URLSearchParams({ path, q });
-  return request<OptionsPage>(`/api/v2/plugins/${encodeURIComponent(id)}/config/options?${query.toString()}`, {
+  return request<OptionsPage>(`/api/v3/plugins/${encodeURIComponent(id)}/config/options?${query.toString()}`, {
     headers: { 'Accept-Language': locale },
   });
 }
@@ -139,7 +139,7 @@ export async function resolveConfigOptions(
   values: string[],
   locale: string,
 ): Promise<OptionsPage> {
-  return request<OptionsPage>(`/api/v2/plugins/${encodeURIComponent(id)}/config/options/resolve`, {
+  return request<OptionsPage>(`/api/v3/plugins/${encodeURIComponent(id)}/config/options/resolve`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -150,7 +150,6 @@ export async function resolveConfigOptions(
 }
 
 export async function listInstanceOptions(
-  adapterID: string,
   instanceID: string,
   path: string,
   q: string,
@@ -158,7 +157,7 @@ export async function listInstanceOptions(
 ): Promise<OptionsPage> {
   const query = new URLSearchParams({ path, q });
   return request<OptionsPage>(
-    `/api/v2/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}/options?${query.toString()}`,
+    `/api/v3/instances/${encodeURIComponent(instanceID)}/options?${query.toString()}`,
     {
       headers: { 'Accept-Language': locale },
     },
@@ -166,14 +165,13 @@ export async function listInstanceOptions(
 }
 
 export async function resolveInstanceOptions(
-  adapterID: string,
   instanceID: string,
   path: string,
   values: string[],
   locale: string,
 ): Promise<OptionsPage> {
   return request<OptionsPage>(
-    `/api/v2/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}/options/resolve`,
+    `/api/v3/instances/${encodeURIComponent(instanceID)}/options/resolve`,
     {
       method: 'POST',
       headers: {
@@ -199,7 +197,7 @@ export async function listCoreOptions(
 ): Promise<OptionsPage> {
   const params = new URLSearchParams({ q });
   buildFilterParams(params, filter);
-  return request<OptionsPage>(`/api/v2/core/options/${encodeURIComponent(source)}?${params.toString()}`, {
+  return request<OptionsPage>(`/api/v3/core/options/${encodeURIComponent(source)}?${params.toString()}`, {
     headers: { 'Accept-Language': locale },
   });
 }
@@ -213,7 +211,7 @@ export async function resolveCoreOptions(
   const params = new URLSearchParams();
   buildFilterParams(params, filter);
   const qs = params.toString();
-  const url = `/api/v2/core/options/${encodeURIComponent(source)}/resolve${qs ? `?${qs}` : ''}`;
+  const url = `/api/v3/core/options/${encodeURIComponent(source)}/resolve${qs ? `?${qs}` : ''}`;
   return request<OptionsPage>(url, {
     method: 'POST',
     headers: {

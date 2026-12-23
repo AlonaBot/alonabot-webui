@@ -6,7 +6,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { motion, useReducedMotion } from 'motion/react';
-import type { LucideIcon } from 'lucide-react';
+import type { NavIcon } from '../components/pageIcon';
 import { ChevronLeft, ChevronRight, ChevronsUpDown, EyeOff, GripVertical, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil } from 'lucide-react';
 import { useUI } from '../i18n/UI';
 import { cn } from '../lib/cn';
@@ -31,7 +31,7 @@ import {
 export type NavEntry = {
   id: string;
   label: string;
-  icon: LucideIcon;
+  icon: NavIcon;
   to: string;
   active: boolean;
   disabledReason?: string;

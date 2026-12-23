@@ -4,7 +4,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { Eye, EyeOff, RotateCcw, Search, X } from 'lucide-react';
 import { AdminAPIError } from '../api/client';
 import type { ConfigOption, OptionsPage } from '../api/config';
-import { applyMergePatch, applyPatchToDraftBase, getValueByDottedPath } from '../features/plugins/pluginConfig';
+import { getValueByDottedPath } from '../features/plugins/pluginConfig';
 import { fieldExamples, fieldText, templateText } from '../i18n/catalog';
 import { useUI } from '../i18n/UI';
 import { cn } from '../lib/cn';
@@ -51,9 +51,7 @@ export type ConfigFormProps = {
   schema: unknown;
   value: unknown;
   messages: Record<string, unknown>;
-  /** 页面补丁已并入 draftBase；其余调用方沿用 value 作为补丁基线。 */
-  onSubmit?: (patch: Record<string, unknown>, draftBase?: Record<string, unknown>) => void;
-  draftAction?: (draft: Record<string, unknown>, applyPatch: (patch: Record<string, unknown>) => void) => ReactNode;
+  onSubmit?: (patch: Record<string, unknown>) => void;
   options?: {
     list: (path: string, q: string) => Promise<OptionsPage>;
     resolve: (path: string, values: string[]) => Promise<OptionsPage>;
@@ -82,7 +80,6 @@ interface FormContextValue {
   overridden?: ReadonlySet<string>;
   profile?: ConfigFormProps['profile'];
   editablePaths?: readonly string[];
-  fieldRevisions: Readonly<Record<string, number>>;
   layout: ConfigFormLayout;
   options?: {
     list: (path: string, q: string) => Promise<OptionsPage>;
@@ -208,21 +205,6 @@ function preserveOriginalIdentity(next: object, previous: object | undefined): v
   if (previous) {
     originalValues.set(next, originalValues.get(previous));
   }
-}
-
-// 合并对象时保留未变的行身份；数组整体替换时，新行用页面结果作为原值。
-function mergeEditedValue(before: unknown, after: unknown): unknown {
-  if (equalConfigValue(before, after)) return before;
-  if (after !== null && typeof after === 'object' && !Array.isArray(after)) {
-    const previous = before !== null && typeof before === 'object' && !Array.isArray(before) ? (before as Record<string, unknown>) : {};
-    return Object.fromEntries(
-      Object.entries(after).map(([key, value]) => [
-        key,
-        mergeEditedValue(Object.hasOwn(previous, key) ? previous[key] : undefined, value),
-      ]),
-    );
-  }
-  return editableValue(after);
 }
 
 function submissionFields(
@@ -1027,7 +1009,6 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
     formContext?.profile ? { ...field, defaultValue: getValueByDottedPath(formContext.profile.defaults, dottedPath) } : field,
     messages, ui,
   ) : ui.restoreDefault;
-  const fromPage = isTopLevel && formContext && Object.hasOwn(formContext.fieldRevisions, field.key);
   const highlighted = isTopLevel && formContext?.highlightedKey === field.key;
 
   const titleNode = (
@@ -1040,7 +1021,6 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
         </label>
       )}
       {field.required && <span className="alona-required-mark">· {ui.required}</span>}
-      {fromPage && <span className={styles.updated}>{ui.accountConfigFieldChanged}</span>}
       {customized && (
         <>
           <span className={styles.modifiedDot} aria-hidden="true" />
@@ -1178,7 +1158,6 @@ function Fields({
   missing: string[];
   onChange: (value: unknown) => void;
 }): JSX.Element {
-  const formContext = useContext(FormContext);
   return (
     <div className={styles.fieldList}>
       {fields
@@ -1192,11 +1171,7 @@ function Fields({
         )
         .map(field => (
           <FieldControl
-            key={
-              path.length === 0 && formContext && Object.hasOwn(formContext.fieldRevisions, field.key)
-                ? `${field.key}:${formContext.fieldRevisions[field.key]}`
-                : field.key
-            }
+            key={field.key}
             field={field}
             value={Object.hasOwn(value, field.key) ? value[field.key] : undefined}
             original={original && Object.hasOwn(original, field.key) ? original[field.key] : undefined}
@@ -1249,8 +1224,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
   const layout: ConfigFormLayout = props.layout ?? 'compact';
   const fields = useMemo(() => props.fields ?? fieldsFromSchema(props.schema), [props.fields, props.schema]);
   const [edited, setEdited] = useState(() => editableValue(props.value) as Record<string, unknown>);
-  const [external, setExternal] = useState<{ base: Record<string, unknown>; revisions: Record<string, number> }>();
-  const base = external?.base ?? props.value;
+  const base = props.value;
   const [error, setError] = useState<Error | null>(null);
   const [resetVersion, setResetVersion] = useState(0);
   const latestEdited = useRef(edited);
@@ -1278,9 +1252,6 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
 
   const missing = error instanceof MissingSecretsError ? error.paths : [];
   const isDirty = useMemo(() => JSON.stringify(edited) !== JSON.stringify(props.value), [edited, props.value]);
-  const optionalUpdated = fields.some(
-    field => !field.required && !field.invisible && external && Object.hasOwn(external.revisions, field.key),
-  );
 
   const visibleTopFields = useMemo(
     () =>
@@ -1401,7 +1372,6 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
       overridden,
       profile: props.profile,
       editablePaths: props.editablePaths,
-      fieldRevisions: external?.revisions ?? {},
       layout,
       options: props.options,
       exampleImageURL: props.exampleImageURL,
@@ -1426,28 +1396,9 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
       edited,
       fields,
       props.messages,
-      external,
       highlightedKey,
     ],
   );
-
-  function applyDraftPatch(patch: Record<string, unknown>): void {
-    const next = mergeEditedValue(edited, applyMergePatch(edited, patch)) as Record<string, unknown>;
-    const revisions = { ...external?.revisions };
-    for (const key of Object.keys(patch)) {
-      if (!equalConfigValue(edited[key], next[key])) {
-        Object.defineProperty(revisions, key, {
-          value: (Object.hasOwn(revisions, key) ? revisions[key] : 0) + 1,
-          enumerable: true,
-          configurable: true,
-        });
-      }
-    }
-    // 页面有权限改隐藏字段和删除字段；以合入页面结果后的配置为表单补丁基线。
-    setExternal({ base: applyPatchToDraftBase(base as Record<string, unknown>, edited, patch), revisions });
-    setEdited(next);
-    setError(null);
-  }
 
   function change(next: unknown): void {
     setEdited(next as Record<string, unknown>);
@@ -1470,7 +1421,6 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
 
   useFormDraft(props.draft, isDirty || edits.active, {
     patch: createPatch,
-    base: external?.base,
     reset() {
       setEdited(editableValue(props.value) as Record<string, unknown>);
       setError(null);
@@ -1485,7 +1435,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
       return;
     }
     const patch = createPatch();
-    if (patch) props.onSubmit?.(patch, external?.base);
+    if (patch) props.onSubmit?.(patch);
   }
 
   const modifiedLabel = props.profile ? ui.configFilterOverridden : ui.configFilterModified;
@@ -1493,8 +1443,6 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
   return (
     <FormContext.Provider value={formContextValue}>
       <div className={cn(styles.root, layout === 'page' && styles.pageRoot)}>
-        {props.draftAction?.(edited, applyDraftPatch)}
-
         <div className={cn(styles.pageGrid, showOutlineRail && styles.pageGridWithRail)}>
           <form
             id={props.formId}
@@ -1536,11 +1484,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
                 />
                 {fields.some(field => !field.required && !field.invisible) && (
                   <div className="mt-3">
-                    <Disclosure
-                      key={optionalUpdated ? 'updated' : 'normal'}
-                      summary={ui.advancedSettings}
-                      defaultOpen={optionalUpdated}
-                    >
+                    <Disclosure summary={ui.advancedSettings}>
                       <Fields
                         key={resetVersion}
                         fields={fields.filter(field => !field.required)}

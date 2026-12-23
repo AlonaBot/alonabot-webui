@@ -51,8 +51,8 @@ export async function bootstrap(): Promise<string | null> {
     setCSRFToken(result.csrf_token);
     return result.token;
   } catch (error) {
-    // 旧版 Core 无此接口；远程连接和已确认代次沿用普通登录。
-    if (error instanceof AdminAPIError && [401, 403, 404, 409].includes(error.status)) return null;
+    // 远程连接和已确认代次沿用普通登录。
+    if (error instanceof AdminAPIError && [401, 403, 409].includes(error.status)) return null;
     throw error;
   }
 }

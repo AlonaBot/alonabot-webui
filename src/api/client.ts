@@ -139,8 +139,8 @@ export async function request<T = unknown>(
   });
 
   if (!response.ok) {
-    // 受保护请求收到 401 触发会话过期（login 失败留在登录页展示，不触发全局过期通知）
-    if (response.status === 401 && !isLogin) {
+    // 业务接口也可自行返回 401，只有 Core 标记的认证失败才清除管理会话。
+    if (response.status === 401 && !isLogin && (!path.startsWith('/plugins/') || response.headers.get('X-Alonabot-Auth-Failure') === '1')) {
       notifySessionExpired();
     }
     throw await parseErrorResponse(response);
@@ -181,6 +181,6 @@ export function adminRequest<T>(path: string, options?: { method?: string; heade
   return request<T>(path, options);
 }
 
-export const pluginPath = (id: string) => `/api/v2/plugins/${encodeURIComponent(id)}`;
+export const pluginPath = (id: string) => `/api/v3/plugins/${encodeURIComponent(id)}`;
 
 export const jsonBody = (body: unknown, method = 'POST'): RequestOptions => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

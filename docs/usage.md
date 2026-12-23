@@ -2,7 +2,7 @@
 
 [简体中文](usage.zh-CN.md)
 
-For WebUI built from this source tree, use Core with installation previews, component protocol 3 and Admin API 2. Open the Core address (default `http://127.0.0.1:7650`), and sign in with its management token. See [settings documentation](https://alonabot.github.io/en/docs/usage/settings) for authentication, listen addresses, proxies, and deployment settings.
+For WebUI built from this source tree, use Core with installation previews, component protocol 3 and Admin API 3. Open the Core address (default `http://127.0.0.1:7650`), and sign in with its management token. See [settings documentation](https://alonabot.github.io/en/docs/usage/settings) for authentication, listen addresses, proxies, and deployment settings.
 
 ### WebUI two-factor authentication
 
@@ -22,7 +22,7 @@ Other Profiles can allow, ask, or deny the tool and operation independently. **I
 
 In **Permissions → Commands**, search by command path, regex, text pattern, or route ID. Path commands support name and alias edits. Keyword, starts-with, ends-with, and full-match commands show each trigger and whether matching ignores case. Expand **Raw** or search by route ID to edit a raw route.
 
-Open **System settings → Core version and lifecycle** to inspect the runtime environment and confirm a restart, shutdown, or online Core update. Available actions follow the capabilities returned by Core. Restart and update recovery detect a new process; updates also verify its target version. Failures show their original reason, and a recovery timeout offers continued waiting or a page refresh. After shutdown, start Core again through the host or service manager. Environments such as containers or read-only directories show host upgrade commands. Older Core versions without lifecycle endpoints show an explanation.
+Open **System settings → Core version and lifecycle** to inspect the runtime environment and confirm a restart, shutdown, or online Core update. Available actions follow the capabilities returned by Core. Restart and update recovery detect a new process; updates also verify its target version. Failures show their original reason, and a recovery timeout offers continued waiting or a page refresh. After shutdown, start Core again through the host or service manager. Environments such as containers or read-only directories show host upgrade commands.
 
 In **Profiles**, pick a conversation from the directory or enter its full SID, such as `tg1:group:-100123#45`. The SID includes the bot, chat type, chat ID, and optional topic. It identifies a conversation in the directory, profile assignments, and profile allowlists and blocklists. Global chat blocks still apply across all bots on a platform, for example `telegram:group:-100123`. Core migrates the directory and policies on upgrade.
 
@@ -38,7 +38,7 @@ When Core includes a newer package, the installed list, store, and update dialog
 
 Filter the plugin store by category and tags. When editing command prefixes or reply preferences in **Platform & Messages**, use the save bar to save or discard the draft.
 
-Under **Profiles → Platform & Messages → Reply**, turn on **Reply when a command is denied** and save. The bot sends a short reply when the user lacks permission or the command is disabled. This setting is off by default. Frequent replies may flood group chats. Other profiles can override the setting or select **Follow default**. The switch is hidden on older Core versions that omit the setting.
+Under **Profiles → Platform & Messages → Reply**, turn on **Reply when a command is denied** and save. The bot sends a short reply when the user lacks permission or the command is disabled. This setting is off by default. Frequent replies may flood group chats. Other profiles can override the setting or select **Follow default**.
 
 Under **Profiles → Platform & Messages → Message archive**, enable archiving separately for each profile. Changes take effect after you select **Save**. Archiving is off by default, which disables group chat awareness (the Agent's access to earlier archived group messages). **When enabled, all installed plugins can read every archived conversation in this profile.** Messages are kept for 30 days by default, with no per-conversation count limit (0). If you set a count limit, older messages are removed when the age or count limit is reached, whichever comes first.
 
@@ -62,7 +62,11 @@ In **System Settings → Execution records**, choose which context, responses, a
 
 **Reconnecting** means the account could not reach the chat platform at startup, or the adapter is restoring a lost connection. The account card shows the reason and changes to **Online** once connected. Rejected credentials and invalid settings show **Failed** instead: correct them, then start the account again.
 
-When an adapter provides a setup page, select **Open setup assistant** while adding or editing an account to scan a QR code or authorize the account. Review the marked changes in the form, then select **Save**.
+Choose an adapter and enter the instance ID and configuration to add an account. Review the form and select **Save** to update an existing account.
+
+Open an extension page from the sidebar or global search and bookmark its address. After a component upgrade, WebUI looks up the new entry by component ID and page ID.
+
+Command cards show declared and effective permissions with parentheses around AND and OR groups. Changes apply to the selected plugin, group or command. Choose **Inherit** to clear its permission override.
 
 Set how long a plugin stays idle before it sleeps in **System Settings → System**, or override it under **Advanced** in the plugin details. Enter a number and choose seconds, minutes, or hours.
 

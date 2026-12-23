@@ -8,22 +8,21 @@ import { encodeSecretPath, type ConfigDiagnostics } from './config';
 
 /** 读取 Adapter 实例配置 Schema。 */
 export async function getInstanceSchema(adapterID: string): Promise<unknown> {
-  return request<unknown>(`/api/v2/adapters/${encodeURIComponent(adapterID)}/instance-schema`);
+  return request<unknown>(`/api/v3/adapters/${encodeURIComponent(adapterID)}/instance-schema`);
 }
 
 /** 读取指定 Adapter 实例的脱敏配置（凭证形如 {$secret_set:true}）。 */
 export async function getInstanceConfig(
-  adapterID: string,
   instanceID: string,
 ): Promise<ConfigDiagnostics & { config: Record<string, unknown> }> {
   return request<ConfigDiagnostics & { config: Record<string, unknown> }>(
-    `/api/v2/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}`,
+    `/api/v3/instances/${encodeURIComponent(instanceID)}`,
   );
 }
 
 /** 整体替换账号配置；省略的 secret 字段由 Core 保留原值。 */
-export async function updateInstanceConfig(adapterID: string, instanceID: string, config: Record<string, unknown>): Promise<void> {
-  await request<void>(`/api/v2/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}`, {
+export async function updateInstanceConfig(instanceID: string, config: Record<string, unknown>): Promise<void> {
+  await request<void>(`/api/v3/instances/${encodeURIComponent(instanceID)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ config }),
@@ -31,9 +30,9 @@ export async function updateInstanceConfig(adapterID: string, instanceID: string
 }
 
 /** 读取账号配置中已保存的密钥；未开启直接查看时须提交管理令牌。 */
-export function revealInstanceSecret(adapterID: string, instanceID: string, path: string[], token?: string): Promise<{ value: string }> {
+export function revealInstanceSecret(instanceID: string, path: string[], token?: string): Promise<{ value: string }> {
   return request<{ value: string }>(
-    `/api/v2/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}/secrets/${encodeURIComponent(encodeSecretPath(path))}/reveal`,
+    `/api/v3/instances/${encodeURIComponent(instanceID)}/secrets/${encodeURIComponent(encodeSecretPath(path))}/reveal`,
     jsonBody({ token }),
   );
 }
@@ -45,7 +44,7 @@ export async function createInstance(input: {
   config: Record<string, unknown>;
   confirm?: boolean;
 }): Promise<void> {
-  await request<void>('/api/v2/adapter/instances/create', {
+  await request<void>('/api/v3/instances', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -59,13 +58,9 @@ export async function createInstance(input: {
 
 /** 启停或删除指定 Adapter 实例。 */
 export async function changeInstance(action: 'start' | 'stop' | 'delete', instanceID: string): Promise<void> {
-  await request<void>(`/api/v2/adapter/instances/${action}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      instance_id: instanceID,
-    }),
-  });
+  const path = `/api/v3/instances/${encodeURIComponent(instanceID)}`;
+  if (action === 'delete') await request<void>(path, { method: 'DELETE' });
+  else await request<void>(`${path}/${action}`, { method: 'POST' });
 }
 
 export type AdapterInstance = {
@@ -83,13 +78,13 @@ export type AdapterInstance = {
 
 /** listInstances 读取 Core 持久配置中的账号及当前运行状态。 */
 export async function listInstances(): Promise<AdapterInstance[]> {
-  const result = await request<{ instances: AdapterInstance[] }>('/api/v2/adapter/instances');
+  const result = await request<{ instances: AdapterInstance[] }>('/api/v3/instances');
   return result.instances;
 }
 
-export async function pruneInstanceConfig(adapterID: string, instanceID: string): Promise<void> {
+export async function pruneInstanceConfig(instanceID: string): Promise<void> {
   await request<void>(
-    `/api/v2/adapters/${encodeURIComponent(adapterID)}/instances/${encodeURIComponent(instanceID)}/prune`,
+    `/api/v3/instances/${encodeURIComponent(instanceID)}/prune`,
     {
       method: 'POST',
     },

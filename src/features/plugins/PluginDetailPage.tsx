@@ -32,13 +32,11 @@ import {
   getPluginRuntime,
   getPluginSleepPolicy,
   listGenerations,
-  listPackages,
   listPluginJobs,
   packageIconURL,
   rollbackPackage,
   setPluginSleepPolicy,
   type Generation,
-  type Package,
   type PluginRuntime,
   type SleepPolicy,
 } from '../../api/packages';
@@ -51,6 +49,7 @@ import {
 } from '../../api/policies';
 import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraftScope } from '../../components/UnsavedChanges';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
+import { pageIcon } from '../../components/pageIcon';
 import { PluginPageFrame } from '../../components/PluginPageFrame';
 import { UninstallDialog } from './PluginDialogs';
 import { usePackageActions } from './usePackageActions';
@@ -111,8 +110,8 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
 
   const [showChangelog, setShowChangelog] = useState(false);
   const [autoContent, setAutoContent] = useState(true);
-  const [pkg, setPkg] = useState<Package | null>(null);
-  const cachedPackages = usePackages();
+  const packages = usePackages();
+  const pkg = packages.data?.find(item => item.ID === id && !item.Uninstalled);
   const [loading, setLoading] = useState(true);
   const [retained, setRetained] = useState<readonly Generation[]>([]);
   const [generationError, setGenerationError] = useState<string | null>(null);
@@ -122,28 +121,8 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
     `${generation.id} ${generation.version}`.toLowerCase().includes(generationQuery.trim().toLowerCase()),
   );
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'config' | `page:${string}` | 'commands' | 'tools' | 'jobs' | 'data' | 'versions' | 'advanced'>(
-    'config',
-  );
-
-  // 地址里的 ?tab= 决定当前标签，侧栏的插件页面入口与刷新后都能回到同一标签。
-  const tabParam = useQueryParam('tab');
+  const activeTab = useQueryParam('tab') ?? 'config';
   const connections = useQueryParam('connections');
-  useEffect(() => {
-    if (
-      tabParam === 'config' ||
-      tabParam === 'commands' ||
-      tabParam === 'tools' ||
-      tabParam === 'jobs' ||
-      tabParam === 'data' ||
-      tabParam === 'versions' ||
-      tabParam === 'advanced'
-    ) {
-      setActiveTab(tabParam);
-    } else if (tabParam?.startsWith('page:')) {
-      setActiveTab(tabParam as `page:${string}`);
-    }
-  }, [tabParam]);
 
   const [allowedInstances, setAllowedInstancesState] = useState<AllowedInstances | null>(null);
   const [allAdapterInstances, setAllAdapterInstances] = useState<AdapterInstance[]>([]);
@@ -254,10 +233,9 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
     const report = (error: unknown): void =>
       setErrorBanner(previous => [previous, error instanceof Error ? error.message : String(error)].filter(Boolean).join('\n'));
     await Promise.all([
-      listPackages()
-        .then(async packages => {
-          const found = packages.find(item => item.ID === id && !item.Uninstalled);
-          setPkg(found ?? null);
+      packages.refetch({ throwOnError: true })
+        .then(async ({ data }) => {
+          const found = data?.find(item => item.ID === id && !item.Uninstalled);
           if (!found) setErrorBanner(ui.packageNotFound);
           await Promise.all([
             found?.Role === 'plugin' || found?.Role === 'agent' ? readSleep() : undefined,
@@ -310,20 +288,6 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
       sleepRead.current += 1;
     };
   }, [id]);
-
-  useEffect(() => {
-    let active = true;
-    listPackages()
-      .then(values => {
-        if (active) setPkg(values.find(value => value.ID === id && !value.Uninstalled) ?? null);
-      })
-      .catch(error => {
-        if (active) setErrorBanner(error instanceof Error ? error.message : String(error));
-      });
-    return () => {
-      active = false;
-    };
-  }, [id, locale]);
 
   useEffect(() => {
     if (activeTab !== 'advanced' || !allowedInstances) return;
@@ -503,14 +467,13 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
     );
   };
 
-  const shown = pkg ?? cachedPackages.data?.find(item => item.ID === id && !item.Uninstalled) ?? null;
   const isWebUI = pkg?.Role === 'webui';
   const hasDatabase = (generations ?? retained).some(generation => generation.has_db);
   // Core 的 KV 接口只读写当前代次的数据库；代次读取失败时仍请求 KV，让面板显示实际错误。
   const hasActiveDatabase =
     generationError !== null || (generations ?? retained).some(generation => generation.active && generation.has_db);
   const shownDataView = !hasDatabase && dataView === 'database' ? 'storage' : dataView;
-  const pages = pkg?.pages?.filter(page => page.purpose !== 'instance_config');
+  const pages = pkg?.Enabled ? pkg.pages : undefined;
   const hasSleep = pkg?.Role === 'plugin' || pkg?.Role === 'agent';
 
   const hasCommands = commandPolicies !== null && commandPolicies.commands.length > 0;
@@ -539,15 +502,18 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
         ]
       : []),
     ...(!isWebUI && pages
-      ? pages.map(p => ({
-          value: `page:${p.path}`,
-          label: (
-            <span className="inline-flex items-center gap-1.5">
-              <FileText size={15} aria-hidden="true" />
-              {p.title}
-            </span>
-          ),
-        }))
+      ? pages.map(p => {
+          const PageIcon = pageIcon(p);
+          return {
+            value: `page:${p.id}`,
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <PageIcon size={15} aria-hidden="true" />
+                {p.title}
+              </span>
+            ),
+          };
+        })
       : []),
     ...(hasCommands
       ? [
@@ -697,20 +663,20 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
 
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
-                {shown ? (
-                  <h1 className="text-xl font-bold tracking-tight text-[var(--color-ink)]">{shown.Name || id}</h1>
+                {pkg ? (
+                  <h1 className="text-xl font-bold tracking-tight text-[var(--color-ink)]">{pkg.Name || id}</h1>
                 ) : (
                   <Skeleton width={180} height={28} />
                 )}
                 {renderStatus()}
               </div>
-              {shown ? (
-                <p className="truncate font-mono text-xs text-[var(--color-ink-muted)]"><SourceLink source={shown.Source || id} /></p>
+              {pkg ? (
+                <p className="truncate font-mono text-xs text-[var(--color-ink-muted)]"><SourceLink source={pkg.Source || id} /></p>
               ) : (
                 <Skeleton width={240} height={14} />
               )}
-              {shown?.Description && (
-                <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">{shown.Description}</p>
+              {pkg?.Description && (
+                <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">{pkg.Description}</p>
               )}
             </div>
           </div>
@@ -786,8 +752,12 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
           <div className="shrink-0">
             <TabBar
               value={shownTab}
-              onValueChange={next => drafts.guard(() => setActiveTab(next as typeof activeTab))}
-              aria-label={shown?.Name || id}
+              onValueChange={next => drafts.guard(() => {
+                const url = new URL(window.location.href);
+                url.searchParams.set('tab', next);
+                navigate(url.pathname + url.search + url.hash, { replace: true });
+              })}
+              aria-label={pkg?.Name || id}
               items={tabs}
             />
           </div>
@@ -804,8 +774,8 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
 
             {!isWebUI &&
               pages?.map(p =>
-                shownTab === `page:${p.path}` ? (
-                  <PluginPageFrame key={p.path} id={id} path={p.path} title={p.title} />
+                shownTab === `page:${p.id}` ? (
+                  <PluginPageFrame key={p.id} page={p} />
                 ) : null,
               )}
 
@@ -837,7 +807,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
             {shownTab === 'commands' && commandPolicies && (
               <CommandPolicyCard
                 pluginID={id}
-                name={shown?.Name || id}
+                name={pkg?.Name || id}
                 policy={commandPolicies}
                 writes={policyWrites}
                 collapsed={collapsedPolicies}
@@ -848,7 +818,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
             {shownTab === 'tools' && (
               <ToolPolicyCard
                 pluginID={id}
-                name={shown?.Name || id}
+                name={pkg?.Name || id}
                 rows={toolRows}
                 writes={policyWrites}
                 open={!collapsedPolicies.has(id)}

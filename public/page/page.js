@@ -4,8 +4,6 @@
  * 在 window.AlonaBot 上提供与 WebUI postMessage 桥通信的接口：
  * - request(method, path, body?) → Promise<Response 数据>
  * - t(key, args?) → Promise<string>
- * - getConfigContext() → Promise<配置上下文>
- * - completeConfig({patch}) → Promise<{}>
  * - onTheme(fn)
  * - onLocale(fn)
  */
@@ -138,27 +136,6 @@
     });
   }
 
-  function utf8ToBase64(str) {
-    var bytes = new TextEncoder().encode(str);
-    var binary = '';
-    var len = bytes.byteLength;
-    for (var i = 0; i < len; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    return btoa(binary);
-  }
-
-  function base64ToUtf8(b64) {
-    if (!b64) return '';
-    var binary = atob(b64);
-    var len = binary.length;
-    var bytes = new Uint8Array(len);
-    for (var i = 0; i < len; i++) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    return new TextDecoder().decode(bytes);
-  }
-
   function request(method, path, body) {
     if (!inIframe) {
       return Promise.reject(new Error('AlonaBot bridge request is only available inside iframe'));
@@ -179,11 +156,11 @@
       } else {
         bodyStr = String(body);
       }
-      payload.body_base64 = utf8ToBase64(bodyStr);
+      payload.body = bodyStr;
     }
 
     return sendBridgeRequest('request', payload).then(function(result) {
-      var bodyText = result.body_base64 ? base64ToUtf8(result.body_base64) : '';
+      var bodyText = result.body;
       var data = bodyText;
       var headers = result.headers || {};
       var contentType = (headers['content-type'] || headers['Content-Type'] || '').toLowerCase();
@@ -202,10 +179,7 @@
         ok: result.status >= 200 && result.status < 300,
         headers: headers,
         body: bodyText,
-        data: data,
-        body_base64: result.body_base64,
-        text: function() { return Promise.resolve(bodyText); },
-        json: function() { return Promise.resolve(data); }
+        data: data
       };
     });
   }
@@ -215,14 +189,6 @@
     return sendBridgeRequest('translate', { key: key, args: args }).then(function(result) {
       return result.text;
     });
-  }
-
-  function getConfigContext() {
-    return sendBridgeRequest('config.context', {});
-  }
-
-  function completeConfig(options) {
-    return sendBridgeRequest('config.complete', { patch: options.patch });
   }
 
   function onTheme(fn) {
@@ -290,12 +256,7 @@
       case 'translate':
         return typeof result.text === 'string';
       case 'request':
-        return typeof result.status === 'number' && isStringRecord(result.headers) && typeof result.body_base64 === 'string';
-      case 'config.context':
-        return (result.mode === 'create' || result.mode === 'edit') && typeof result.instance_id === 'string' &&
-          isRecord(result.config) && isRecord(result.schema);
-      case 'config.complete':
-        return Object.keys(result).length === 0;
+        return typeof result.status === 'number' && isStringRecord(result.headers) && typeof result.body === 'string';
     }
     return false;
   }
@@ -359,8 +320,6 @@
   var AlonaBot = {
     request: request,
     t: t,
-    getConfigContext: getConfigContext,
-    completeConfig: completeConfig,
     onTheme: onTheme,
     onLocale: onLocale
   };

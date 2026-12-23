@@ -22,6 +22,7 @@ import {
   commandTree,
   commandTriggers,
   matchesCommand,
+  permissionText,
   scopeEnabled,
   scopeKey,
   type CommandTree,
@@ -72,7 +73,6 @@ export function CommandPolicyCard({
       path={command?.declared_names[0]}
       enabledOnly={enabledOnly}
       enabled={command?.enabled ?? scopeEnabled(policy.overrides, scope)}
-      permissions={command ? (command.permissions ?? []) : undefined}
       onChange={change =>
         void writes.mutate(
           () => setPluginPolicy(pluginID, commandOverride(policy.overrides, scope, change)),
@@ -86,7 +86,7 @@ export function CommandPolicyCard({
     />
   );
 
-  const matches = (command: CommandPolicy): boolean => matchesCommand(command, query, permission);
+  const matches = (command: CommandPolicy): boolean => matchesCommand(command, query, permission, ui);
 
   const matchLabel = (match: CommandPolicy['match']): string | null => {
     switch (match) {
@@ -184,6 +184,10 @@ export function CommandPolicyCard({
               </span>
             )}
           </div>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-2 text-xs leading-relaxed text-[var(--color-ink-muted)]">
+            <dt>{ui.declaredPermission}</dt><dd className="break-words">{permissionText(command.declared_permission, ui)}</dd>
+            <dt>{ui.effectivePermission}</dt><dd className="break-words">{permissionText(command.effective_permission, ui)}</dd>
+          </dl>
           {description && <p className="text-xs leading-relaxed text-[var(--color-ink-muted)]">{description}</p>}
         </div>
 

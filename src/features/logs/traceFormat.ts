@@ -458,7 +458,7 @@ export function extractSpanReceipt(attrs: Record<string, unknown> | undefined): 
 
 export const TRACE_PAGE_SIZE = 10;
 
-/** 将前端 LogFilterState 转换为 /api/v2/logs/query 的请求参数；若来源全部取消勾选则返回 empty=true。 */
+/** 将前端 LogFilterState 转换为 /api/v3/logs/query 的请求参数；若来源全部取消勾选则返回 empty=true。 */
 export function buildTraceQueryParams(
   filter: LogFilterState,
   packages: Package[],

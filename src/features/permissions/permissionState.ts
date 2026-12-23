@@ -1,4 +1,4 @@
-import type { CommandOverride, CommandPolicy, CommandScope, PluginPolicies } from '../../api/policies';
+import type { CommandOverride, CommandPermission, CommandPolicy, CommandScope, PluginPolicies } from '../../api/policies';
 
 /** commandTriggers 保留路径别名及每条文本匹配模式的边界。 */
 export function commandTriggers(command: CommandPolicy): string[] {
@@ -25,8 +25,8 @@ export function scopeKey(scope: CommandScope): string {
 }
 export function permissionPreset(permissions: string[] | null): string {
   if (permissions === null) return 'inherit';
-  if (permissions.length === 0 || (permissions.length === 1 && permissions[0] === 'user')) return 'everyone';
-  if (permissions.length === 1 && ['chat_admin', 'admin'].includes(permissions[0])) return permissions[0];
+  if (permissions.length === 0) return 'everyone';
+  if (permissions.length === 1 && ['user', 'chat_admin', 'admin'].includes(permissions[0])) return permissions[0];
   return 'custom';
 }
 export function commandDescription(command: CommandPolicy, locale: string, defaultLocale?: string): string | undefined {
@@ -41,11 +41,28 @@ export function permissionParent(overrides: CommandOverride[], scope: CommandSco
       && entry.scope.group.every((token, index) => group[index] === token))))
     .sort((a, b) => (b.scope.kind === 'group' ? b.scope.group.length : 0) - (a.scope.kind === 'group' ? a.scope.group.length : 0))[0];
 }
-export function matchesCommand(command: CommandPolicy, query: string, permission: string): boolean {
+interface PermissionLabels {
+  permEveryone: string;
+  permissionAnd: string;
+  permissionOr: string;
+}
+
+/** permissionText 保留每个分组的括号，避免混合条件改变含义。 */
+export function permissionText(rule: CommandPermission, labels: PermissionLabels): string {
+  if ('anyone' in rule) return labels.permEveryone;
+  if ('user' in rule) return rule.user;
+  const { children } = 'all' in rule ? rule.all : rule.any;
+  const operator = 'all' in rule ? labels.permissionAnd : labels.permissionOr;
+  return `(${children.map(child => permissionText(child, labels)).join(` ${operator} `)})`;
+}
+
+export function matchesCommand(command: CommandPolicy, query: string, permission: string, labels: PermissionLabels): boolean {
+  const rule = command.effective_permission;
+  const preset = 'anyone' in rule ? 'everyone' : 'user' in rule ? permissionPreset([rule.user]) : 'custom';
   const term = query.trim().toLowerCase();
   return (
-    (!permission || permissionPreset(command.permissions ?? []) === permission) &&
-    [command.route_id, ...commandTriggers(command)].some(name => name.toLowerCase().includes(term))
+    (!permission || preset === permission) &&
+    (!term || [command.route_id, ...commandTriggers(command), permissionText(rule, labels), permissionText(command.declared_permission, labels)].some(name => name.toLowerCase().includes(term)))
   );
 }
 /** scopeEnabled 沿插件与组的父链计算开关状态，父级禁用持续生效。 */

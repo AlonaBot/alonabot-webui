@@ -125,7 +125,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
       return next;
     });
 
-  const matches = (command: CommandPolicy): boolean => matchesCommand(command, query, permission);
+  const matches = (command: CommandPolicy): boolean => matchesCommand(command, query, permission, ui);
 
   const packageByID = new Map((toolPackages.data ?? []).map(value => [value.ID, value]));
   const visibleTools = (directory.data?.policies ?? [])
@@ -203,6 +203,7 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
               options={[
                 { value: '', label: ui.allPermissions },
                 { value: 'everyone', label: ui.permEveryone },
+                { value: 'user', label: ui.permUser },
                 { value: 'chat_admin', label: ui.permGroupAdmin },
                 { value: 'admin', label: ui.permAdminOnly },
                 { value: 'custom', label: ui.customPermissions },

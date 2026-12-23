@@ -3,7 +3,13 @@ import { currentCSRFToken, getClientLocale, jsonBody, notifyPackagesChanged, not
 import type { Changelog } from './core';
 import { waitTask } from './tasks';
 
-export type PackagePage = { path: string; title: string; purpose?: string };
+export interface PackagePage {
+  component_id: string;
+  id: string;
+  title: string;
+  icon?: string;
+  entry: string;
+}
 
 export type InstallTarget = Pick<Package, 'ID' | 'Role' | 'Source' | 'Version' | 'AdapterID'> & {
   Commit: string;
@@ -55,14 +61,14 @@ export type PluginJob = {
 /** 获取全部组件包列表。 */
 export async function listPackages(): Promise<Package[]> {
   const lang = getClientLocale();
-  return request<Package[]>('/api/v2/packages', {
+  return request<Package[]>('/api/v3/packages', {
     headers: { 'Accept-Language': lang },
   });
 }
 
 /** 返回组件图标的绝对路径 URL。 */
 export function packageIconURL(id: string): string {
-  return `/api/v2/packages/${encodeURIComponent(id)}/icon`;
+  return `/api/v3/packages/${encodeURIComponent(id)}/icon`;
 }
 
 /** 安装组件（远程 Source: "owner/repo" 或浏览器本地上传 FormData）。 */
@@ -71,7 +77,7 @@ export async function installPackage(
   onLog?: (log: string) => void,
   preview = false,
 ): Promise<Package> {
-  const endpoint = preview ? '/api/v2/packages/install/preview' : '/api/v2/packages/install';
+  const endpoint = preview ? '/api/v3/packages/install/preview' : '/api/v3/packages/install';
   let pkg: Package;
   if (!(input instanceof FormData) && input.Build) {
     // 源码构建在 Core 里作为后台任务运行，返回任务 ID，这里等它结束。
@@ -105,12 +111,12 @@ export async function updatePackage(
   let result: { warnings?: string[] };
   if (input instanceof FormData) {
     input.set('id', id);
-    result = await request<{ warnings?: string[] }>('/api/v2/packages/update', {
+    result = await request<{ warnings?: string[] }>('/api/v3/packages/update', {
       method: 'POST',
       body: input,
     });
   } else {
-    result = await request<{ warnings?: string[] }>('/api/v2/packages/update', {
+    result = await request<{ warnings?: string[] }>('/api/v3/packages/update', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -134,7 +140,7 @@ export async function changePackage(
   if (action === 'disable') {
     body.confirm = confirm ?? false;
   }
-  await request<void>(`/api/v2/packages/${action}`, {
+  await request<void>(`/api/v3/packages/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -144,7 +150,7 @@ export async function changePackage(
 
 /** 卸载组件。purge: 0 保留数据和配置，1 清除数据，2 清除数据和配置。 */
 export async function uninstallPackage(id: string, purge: 0 | 1 | 2, confirm?: boolean): Promise<void> {
-  await request<void>('/api/v2/packages/uninstall', {
+  await request<void>('/api/v3/packages/uninstall', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -158,7 +164,7 @@ export async function uninstallPackage(id: string, purge: 0 | 1 | 2, confirm?: b
 
 /** 回退组件到指定代次。 */
 export async function rollbackPackage(id: string, generation: string, confirm?: boolean): Promise<void> {
-  await request<void>('/api/v2/packages/rollback', {
+  await request<void>('/api/v3/packages/rollback', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -172,12 +178,12 @@ export async function rollbackPackage(id: string, generation: string, confirm?: 
 /** listGenerations 读取按提交时间降序排列的保留代次。 */
 export async function listGenerations(id: string): Promise<Generation[]> {
   const result = await request<{ generations: Generation[] }>(
-    `/api/v2/plugins/${encodeURIComponent(id)}/generations`,
+    `/api/v3/plugins/${encodeURIComponent(id)}/generations`,
   );
   return result.generations;
 }
 
-export function getPackageChangelog(id: string, locale: string): Promise<Changelog> { return request(`/api/v2/packages/${encodeURIComponent(id)}/changelog`, { headers: { 'Accept-Language': locale } }); }
+export function getPackageChangelog(id: string, locale: string): Promise<Changelog> { return request(`/api/v3/packages/${encodeURIComponent(id)}/changelog`, { headers: { 'Accept-Language': locale } }); }
 
 export function pluginExampleURL(id: string, image: string): string {
   const stripped = image.startsWith('examples/') ? image.slice('examples/'.length) : image;
@@ -186,11 +192,11 @@ export function pluginExampleURL(id: string, image: string): string {
     .filter(Boolean)
     .map(seg => encodeURIComponent(seg))
     .join('/');
-  return `/api/v2/packages/${encodeURIComponent(id)}/examples/${encodedSegments}`;
+  return `/api/v3/packages/${encodeURIComponent(id)}/examples/${encodedSegments}`;
 }
 
 export async function listPluginJobs(id: string): Promise<{ jobs: PluginJob[] }> {
-  return request<{ jobs: PluginJob[] }>(`/api/v2/plugins/${encodeURIComponent(id)}/jobs`);
+  return request<{ jobs: PluginJob[] }>(`/api/v3/plugins/${encodeURIComponent(id)}/jobs`);
 }
 
 export async function changePluginJob(
@@ -199,7 +205,7 @@ export async function changePluginJob(
   action: 'pause' | 'resume',
 ): Promise<void> {
   await request<void>(
-    `/api/v2/plugins/${encodeURIComponent(id)}/jobs/${encodeURIComponent(jobID)}/${action}`,
+    `/api/v3/plugins/${encodeURIComponent(id)}/jobs/${encodeURIComponent(jobID)}/${action}`,
     {
       method: 'POST',
     },
@@ -212,19 +218,16 @@ export async function changePluginJob(
 
 export async function requestPluginPage(
   id: string,
-  input: { method: string; path: string; headers?: Record<string, string>; body_base64?: string },
-): Promise<{ status: number; headers: Record<string, string>; body_base64: string }> {
+  input: { method: string; path: string; headers?: Record<string, string>; body?: string },
+): Promise<{ status: number; headers: Record<string, string>; body: string }> {
   const headers = new Headers(input.headers);
   if (input.method !== 'GET' && input.method !== 'HEAD' && currentCSRFToken) headers.set('X-Alonabot-CSRF', currentCSRFToken);
-  const body = input.body_base64 === undefined ? undefined : Uint8Array.from(atob(input.body_base64), char => char.charCodeAt(0));
+  headers.set('X-Alonabot-Page-Component', id);
   const response = await fetch(`/plugins/${encodeURIComponent(id)}/${input.path}`, {
-    method: input.method, headers, body, credentials: 'same-origin', redirect: 'error',
+    method: input.method, headers, body: input.body, credentials: 'same-origin', redirect: 'error',
   });
-  if (response.status === 401) notifySessionExpired();
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return { status: response.status, headers: Object.fromEntries(response.headers), body_base64: btoa(binary) };
+  if (response.status === 401 && response.headers.get('X-Alonabot-Auth-Failure') === '1') notifySessionExpired();
+  return { status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() };
 }
 
 /** SleepPolicy 返回原始覆盖、生效策略与自动休眠的准入原因，suspension 单独说明手动休眠。 */

@@ -1,5 +1,5 @@
-// 资源开销与运行时间遥测接口；Core 返回 404 时展示业务统计。
-import { AdminAPIError, request } from './client';
+// 资源开销与运行时间遥测接口。
+import { request } from './client';
 
 export interface HostTelemetry {
   readonly cpu_cores: number;
@@ -71,16 +71,9 @@ export interface CoreTelemetry {
 
 export type TelemetryWindow = '5m' | '15m' | '30m';
 
-/** 拉取 Core 与组件资源遥测；Core 返回 404 时返回 null，调用方展示业务统计。 */
-export async function getCoreTelemetry(windowSize: TelemetryWindow = '30m'): Promise<CoreTelemetry | null> {
-  try {
-    return await request<CoreTelemetry>(`/api/v2/core/telemetry?window=${encodeURIComponent(windowSize)}`);
-  } catch (error: unknown) {
-    if (error instanceof AdminAPIError && error.status === 404) {
-      return null;
-    }
-    throw error;
-  }
+/** 拉取 Core 与组件资源遥测。 */
+export function getCoreTelemetry(windowSize: TelemetryWindow = '30m'): Promise<CoreTelemetry> {
+  return request<CoreTelemetry>(`/api/v3/core/telemetry?window=${encodeURIComponent(windowSize)}`);
 }
 
 /** 格式化内存字节数为紧凑可读文本。 */
