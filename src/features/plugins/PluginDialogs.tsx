@@ -1,9 +1,9 @@
-import { LocalTime } from '../../components/LocalTime';
 import { useState, type JSX } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FileUp, GitBranch, Hammer, ScrollText } from 'lucide-react';
 import { getPluginRuntime, type Package } from '../../api/packages';
 import { ReleasePreview } from '../../components/ChangelogDialog';
+import { LocalTime } from '../../components/LocalTime';
 import { useUI } from '../../i18n/UI';
 import { repository } from './versions';
 import { navigate } from '../../shell/router';
