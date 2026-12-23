@@ -92,7 +92,8 @@ export function EChart({ option, height = 220, className, ariaLabel, onBarClick 
     if (!chart || !onBarClick) return;
     const select = ({ dataIndex }: { dataIndex: number }): void => onBarClick(dataIndex);
     chart.on('click', 'series.bar', select);
-    return () => { chart.off('click', select); };
+    // 卸载时创建图表的 effect 先清理，此时实例已销毁。
+    return () => { instanceRef.current?.off('click', select); };
   }, [onBarClick]);
 
   return (

@@ -43,6 +43,7 @@ import { ProfileAISection } from './ProfileAISection';
 import { ProfileHistoryCard } from './ProfileHistoryCard';
 import { ProfileAssignmentsDialog } from './ProfileAssignmentsDialog';
 import { PROFILE_COLORS, profileColorToken } from './profileColors';
+import { profileLabel } from './profileLabel';
 import { ProfilePlatformSection } from './ProfilePlatformSection';
 import { ProfilePluginsSection } from './ProfilePluginsSection';
 
@@ -175,7 +176,7 @@ function ProfilesWorkspace(): JSX.Element {
     return register([
       ...profiles.map(p => ({
         id: `profile-switch-${p.id}`,
-        title: `${ui.profile}: ${p.name}`,
+        title: `${ui.profile}: ${profileLabel(p, ui.defaultProfile)}`,
         section: ui.profiles,
         keywords: [p.name, p.id, 'profile'],
         run: () => handleSelectProfile(p.id),
@@ -271,8 +272,8 @@ function ProfilesWorkspace(): JSX.Element {
   const filteredProfiles = useMemo(() => {
     const q = profileQuery.trim().toLowerCase();
     if (!q) return profiles;
-    return profiles.filter(p => `${p.name} ${p.id}`.toLowerCase().includes(q));
-  }, [profiles, profileQuery]);
+    return profiles.filter(p => `${profileLabel(p, ui.defaultProfile)} ${p.id}`.toLowerCase().includes(q));
+  }, [profiles, profileQuery, ui]);
 
   if (!currentProfile) {
     return (
@@ -441,7 +442,7 @@ function ProfilesWorkspace(): JSX.Element {
                     aria-hidden="true"
                   />
                   <span className="relative z-10 min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{profile.name}</span>
+                    <span className="block truncate text-sm font-semibold">{profileLabel(profile, ui.defaultProfile)}</span>
                     <span className="block truncate text-[11px] text-[var(--color-ink-muted)]">
                       {ui.sessionCount.replace('{count}', String(profile.sessions))}
                     </span>
@@ -485,7 +486,7 @@ function ProfilesWorkspace(): JSX.Element {
                         style={{ backgroundColor: currentColor.dot, boxShadow: `0 0 0 4px ${currentColor.ring}` }}
                         aria-hidden="true"
                       />
-                      <span className="truncate text-base font-bold text-[var(--color-ink)]">{currentProfile.name}</span>
+                      <span className="truncate text-base font-bold text-[var(--color-ink)]">{profileLabel(currentProfile, ui.defaultProfile)}</span>
                       <ChevronDown size={16} className="shrink-0 text-[var(--color-ink-muted)]" />
                     </button>
                   }
@@ -505,7 +506,7 @@ function ProfilesWorkspace(): JSX.Element {
                         onSelect={() => handleSelectProfile(profile.id)}
                       >
                         <span className="flex items-center justify-between gap-3">
-                          <span className="truncate">{profile.name}</span>
+                          <span className="truncate">{profileLabel(profile, ui.defaultProfile)}</span>
                           <span className="text-xs text-[var(--color-ink-muted)]">{profile.sessions}</span>
                         </span>
                       </MenuItem>
@@ -527,7 +528,7 @@ function ProfilesWorkspace(): JSX.Element {
                 />
                 <div className="min-w-0">
                   <h1 className="truncate text-xl font-bold tracking-tight text-[var(--color-ink)]">
-                    {currentProfile.name}
+                    {profileLabel(currentProfile, ui.defaultProfile)}
                   </h1>
                   <p className="font-mono text-xs text-[var(--color-ink-muted)]">{currentProfile.id}</p>
                 </div>

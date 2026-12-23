@@ -21,6 +21,7 @@ import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
 import { conversationRows, removeConversation, type ConversationRow } from './conversationState';
 import { profileColorToken } from '../profiles/profileColors';
+import { profileLabel } from '../profiles/profileLabel';
 import { installed, usePackages } from '../../queries/packages';
 import { navigate } from '../../shell/router';
 import { useUISettings } from '../../shell/settings';
@@ -82,8 +83,7 @@ export function ConversationsPage(): JSX.Element {
     () => new Map((profiles.data ?? []).map(entry => [entry.id, entry])),
     [profiles.data],
   );
-  const profileName = (id: string): string =>
-    id === 'default' ? ui.defaultProfile : (profileByID.get(id)?.name ?? id);
+  const profileName = (id: string): string => profileLabel(profileByID.get(id) ?? { id, name: id === 'default' ? ui.defaultProfile : id }, ui.defaultProfile);
 
   const rows = useMemo(() => chats.data && assignments.data
     ? conversationRows(chats.data, assignments.data, records.data ?? [])
@@ -387,7 +387,10 @@ export function ConversationsPage(): JSX.Element {
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
-                        <span className="rounded-md bg-[var(--color-surface-2)] px-2 py-0.5 font-mono text-xs text-[var(--color-ink-muted)]">
+                        <span
+                          title={row.instance || undefined}
+                          className="inline-block max-w-[24ch] truncate rounded-md bg-[var(--color-surface-2)] px-2 py-0.5 align-middle font-mono text-xs text-[var(--color-ink-muted)]"
+                        >
                           {row.instance || '—'}
                         </span>
                       </td>

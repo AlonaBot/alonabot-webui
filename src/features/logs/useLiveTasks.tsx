@@ -1,5 +1,5 @@
 import { useMutation, useMutationState, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useState, type JSX } from 'react';
 import { AdminAPIError } from '../../api/client';
 import {
   cancelLiveTask, decideConfirmation, getLiveTasks, isConfirmationGone,
@@ -37,16 +37,6 @@ function actionKey({ choice, id }: Pick<LiveAction, 'choice' | 'id'>): string {
   return choice === 'cancel' ? `cancel:${id}` : `confirm:${id}`;
 }
 
-/** useReturnFocus 在弹层关闭后把焦点还给打开它的控件；返回的函数须在打开前调用。 */
-function useReturnFocus(open: boolean): () => void {
-  const opener = useRef<Element | null>(null);
-  useEffect(() => {
-    // Radix 只会还给 Dialog.Trigger，这些弹层由状态控制，没有 Trigger。
-    if (!open && opener.current instanceof HTMLElement) opener.current.focus();
-  }, [open]);
-  return () => { opener.current = document.activeElement; };
-}
-
 /**
  * useLiveTasks 轮询实时任务并提供取消与确认操作。
  *
@@ -56,7 +46,6 @@ export function useLiveTasks(): LiveTasks {
   const ui = useUI();
   const client = useQueryClient();
   const [action, setAction] = useState<LiveAction | null>(null);
-  const rememberFocus = useReturnFocus(action !== null);
   const labels = { allow: ui.liveAllow, deny: ui.liveDeny, cancel: ui.liveCancel };
   const actingKeys = new Set(useMutationState({
     filters: { mutationKey, exact: true, status: 'pending' },
@@ -91,10 +80,7 @@ export function useLiveTasks(): LiveTasks {
   const isActing: LiveTasks['isActing'] = target => actingKeys.has(actionKey(target));
   return {
     query, data: query.isError ? undefined : query.data, labels, isActing,
-    request: next => {
-      rememberFocus();
-      setAction(next);
-    },
+    request: setAction,
     dialog: action && <ConfirmDialog open title={labels[action.choice]} confirmLabel={labels[action.choice]}
       tone={action.choice === 'allow' ? 'default' : 'danger'} pending={isActing(action)}
       onOpenChange={open => { if (!open) setAction(null); }} onConfirm={() => {
