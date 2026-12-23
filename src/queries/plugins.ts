@@ -20,11 +20,11 @@ export function useSleepPolicy(id: string) {
 }
 
 /**
- * 每个有 GitHub 来源的组件的最新 Release。结果按仓库缓存 10 分钟；
+ * 仅为没有随附更新的组件查询 GitHub 最新 Release。结果按仓库缓存 10 分钟；
  * 单个仓库失败只影响该卡片的「检查更新失败」提示。
  */
 export function useLatestReleases(packages: readonly Package[]) {
-  const repos = [...new Set(packages.map(item => repository(item.Source)).filter((repo): repo is string => repo !== null))];
+  const repos = [...new Set(packages.filter(pkg => !pkg.available_update).map(item => repository(item.Source)).filter((repo): repo is string => repo !== null))];
   const results = useQueries({
     queries: repos.map(repo => ({
       queryKey: ['latest-release', repo.toLowerCase()],

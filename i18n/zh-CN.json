@@ -162,6 +162,8 @@
     "confirmContinue": "已知晓，确认执行",
     "updatePackageTitle": "更新组件",
     "updateFromSource": "沿用原来源更新",
+    "updateBundled": "随附安装包",
+    "bundledUpdateHint": "将使用 Core 随附的安装包更新至 v{version}。",
     "updateUpload": "上传新版本",
     "adapterMissing": "未安装，可选择一个适配器",
     "adapterResults": "选装结果",

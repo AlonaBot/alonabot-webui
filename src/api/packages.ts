@@ -19,6 +19,7 @@ export type Package = {
   Role: string;
   AdapterID: string;
   Version: string;
+  available_update?: string;
   Source: string;
   PublisherKeyID: string;
   Pin: string;

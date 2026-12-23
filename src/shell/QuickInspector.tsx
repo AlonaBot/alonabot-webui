@@ -8,14 +8,13 @@ import { MiniSparkline } from '../components/charts/MiniSparkline';
 import { SaveBar, type DraftScope } from '../components/UnsavedChanges';
 import { useUI } from '../i18n/UI';
 import { useLiveUptime } from '../lib/useLiveUptime';
-import { resolveStatus } from '../features/plugins/packageState';
+import { resolveStatus, updateVersion } from '../features/plugins/packageState';
 import { hasVisibleConfig } from '../features/plugins/pluginConfig';
 import { PluginConfigPanel } from '../features/plugins/PluginConfigPanel';
 import { UpdateDialog } from '../features/plugins/PluginDialogs';
 import { SourceLink } from '../features/plugins/SourceLink';
 import { canSuspend, SuspendButton } from '../features/plugins/SuspendAction';
 import { packageName, usePackageActions } from '../features/plugins/usePackageActions';
-import { compareVersions } from '../features/plugins/versions';
 import { installed, usePackages } from '../queries/packages';
 import { useLatestReleases, useStatistics } from '../queries/plugins';
 import { Alert } from '../ui/Alert';
@@ -98,7 +97,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
 
   const busy = pkg !== null && actions.busy.has(pkg.ID);
   const [release] = useLatestReleases(pkg ? [pkg] : []).values();
-  const updatable = pkg && release?.data && compareVersions(release.data.version, pkg.Version) === 1;
+  const updatable = pkg && updateVersion(pkg, release?.data?.version);
 
   const activity = useMemo(() => {
     const buckets = statsQuery.data?.buckets ?? [];
