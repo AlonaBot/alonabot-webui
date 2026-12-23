@@ -56,6 +56,8 @@ Cache hit rate divides total cache reads by total input tokens. Call details inc
 
 In **System Settings → Execution records**, choose which context, responses, and tool and delivery content to capture, or select **Record execution metadata only**. Switches take effect immediately. Request snapshots and error details require all three switches. Metadata, bodies and media previews default to 30, 7 and 7 days respectively. Saved retention changes apply immediately. Shortening a period removes expired content right away, and it cannot be recovered. Model usage statistics are kept separately for the long term.
 
+**Reconnecting** means the account could not reach the chat platform at startup, or the adapter is restoring a lost connection. The account card shows the reason and changes to **Online** once connected. Rejected credentials and invalid settings show **Failed** instead: correct them, then start the account again.
+
 When an adapter provides a setup page, select **Open setup assistant** while adding or editing an account to scan a QR code or authorize the account. Review the marked changes in the form, then select **Save**.
 
 Set how long a plugin stays idle before it sleeps in **System Settings → System**, or override it under **Advanced** in the plugin details. Enter a number and choose seconds, minutes, or hours.
