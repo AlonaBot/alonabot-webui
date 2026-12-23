@@ -1033,6 +1033,8 @@
     "atLeastOnePrefix": "至少保留一个命令前缀",
     "sectionReply": "回复",
     "mentionSender": "回复时 @ 发送人",
+    "commandDenied": "命令被拒绝时提示",
+    "commandDeniedDesc": "用户没有权限或命令已停用时回复一句提示。群聊中可能刷屏。",
     "quoteOriginal": "引用原消息",
     "replyPrefix": "回复前缀",
     "replyPrefixPlaceholder": "无",

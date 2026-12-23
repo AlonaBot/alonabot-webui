@@ -27,6 +27,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
 
   const [mentionSender, setMentionSender] = useState<boolean | null>(null);
   const [quote, setQuote] = useState<boolean | null>(null);
+  const [commandDenied, setCommandDenied] = useState<boolean | null>();
   const [replyPrefix, setReplyPrefix] = useState<string | null>(null);
   const [forwardThreshold, setForwardThreshold] = useState<number | null>(null);
 
@@ -36,6 +37,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
     setPrefixes(platform.command_prefixes);
     setMentionSender(platform.reply.mention_sender);
     setQuote(platform.reply.quote);
+    setCommandDenied(platform.reply.command_denied);
     setReplyPrefix(platform.reply.prefix);
     setForwardThreshold(platform.reply.forward_threshold);
   };
@@ -103,6 +105,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
       !equalConfigValue(prefixes, currentPlatform.command_prefixes) ||
       mentionSender !== currentPlatform.reply.mention_sender ||
       quote !== currentPlatform.reply.quote ||
+      commandDenied !== currentPlatform.reply.command_denied ||
       replyPrefix !== currentPlatform.reply.prefix ||
       forwardThreshold !== currentPlatform.reply.forward_threshold);
 
@@ -118,6 +121,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
       reply: {
         mention_sender: mentionSender,
         quote,
+        command_denied: commandDenied,
         prefix: replyPrefix,
         forward_threshold: forwardThreshold,
       },
@@ -305,6 +309,23 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
                 onCheckedChange={setQuote}
               />
             </div>
+
+            {commandDenied !== undefined && (
+              <div className="flex items-center justify-between gap-4 py-3.5">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-[var(--color-ink)]">{ui.commandDenied}</span>
+                    {inheritBadge(commandDenied !== null, () => setCommandDenied(null))}
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--color-ink-muted)]">{ui.commandDeniedDesc}</p>
+                </div>
+                <Switch
+                  aria-label={ui.commandDenied}
+                  checked={commandDenied ?? defaultPlatform.reply.command_denied ?? false}
+                  onCheckedChange={setCommandDenied}
+                />
+              </div>
+            )}
 
             <div className="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
               <div className="flex flex-wrap items-center gap-2">

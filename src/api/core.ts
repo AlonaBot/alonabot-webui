@@ -108,11 +108,11 @@ export async function setDefaultLocale(locale: string): Promise<void> {
 
 export async function getDefaultPlatform(): Promise<{
   command_prefixes: string[];
-  reply: { mention_sender: boolean; quote: boolean; prefix: string; forward_threshold: number };
+  reply: { mention_sender: boolean; quote: boolean; command_denied?: boolean; prefix: string; forward_threshold: number };
 }> {
   return request<{
     command_prefixes: string[];
-    reply: { mention_sender: boolean; quote: boolean; prefix: string; forward_threshold: number };
+    reply: { mention_sender: boolean; quote: boolean; command_denied?: boolean; prefix: string; forward_threshold: number };
   }>('/api/v2/profiles/default/platform');
 }
 

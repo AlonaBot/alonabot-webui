@@ -81,6 +81,7 @@ export type ProfilePlatform = {
   reply: {
     mention_sender: boolean | null;
     quote: boolean | null;
+    command_denied?: boolean | null;
     prefix: string | null;
     forward_threshold: number | null;
   };
