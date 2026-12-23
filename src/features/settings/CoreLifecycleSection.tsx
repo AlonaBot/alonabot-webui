@@ -558,9 +558,8 @@ export function CoreLifecycleSection({
         <SettingRow
           title={ui.coreVersionStatus}
           description={
-            hasUpdate && latestRelease
-              ? `${ui.newVersionAvailable}: v${targetVersion}`
-              : ui.coreUpToDateHint
+            latestRelease === undefined ? ui.loading : latestRelease === null ? ui.updateCheckFailed :
+              hasUpdate ? `${ui.newVersionAvailable}: v${targetVersion}` : ui.coreUpToDateHint
           }
         >
           <Button size="sm" variant="secondary" onClick={onOpenChangelog}>

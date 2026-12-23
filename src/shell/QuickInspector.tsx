@@ -2,13 +2,13 @@ import { useMemo, useState, type JSX } from 'react';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { ArrowUpCircle, ArrowUpRight, Cpu, HardDrive, Layers, Moon, Package as PackageIcon, RefreshCw, RotateCw, ScrollText, Timer } from 'lucide-react';
 import { getRecentLogs } from '../api/logs';
-import { packageIconURL, type Package } from '../api/packages';
+import { packageIconURL } from '../api/packages';
 import { formatMemoryBytes, formatUptime, getCoreTelemetry, isComponentSleeping } from '../api/telemetry';
 import { MiniSparkline } from '../components/charts/MiniSparkline';
 import { SaveBar, type DraftScope } from '../components/UnsavedChanges';
 import { useUI } from '../i18n/UI';
 import { useLiveUptime } from '../lib/useLiveUptime';
-import { hasPackageProblem } from '../features/plugins/packageState';
+import { resolveStatus } from '../features/plugins/packageState';
 import { hasVisibleConfig } from '../features/plugins/pluginConfig';
 import { PluginConfigPanel } from '../features/plugins/PluginConfigPanel';
 import { UpdateDialog } from '../features/plugins/PluginDialogs';
@@ -35,15 +35,6 @@ export interface QuickInspectorProps {
   readonly onClose: () => void;
   /** 配置标签的草稿范围；关闭、切标签与离开前先询问。 */
   readonly drafts: DraftScope;
-}
-
-function resolvePulseTone(pkg: Package): PulseTone {
-  if (!pkg.Enabled) return 'off';
-  if (hasPackageProblem(pkg) || pkg.RuntimeState === 'FAILED') return 'danger';
-  if (pkg.RuntimeState === 'WAKING' || pkg.RuntimeState === 'QUIESCING') return 'waking';
-  if (pkg.RuntimeState === 'SUSPENDED' || pkg.State === 'Installed') return 'idle';
-  if (pkg.RuntimeState === 'ACTIVE' || pkg.State === 'Activated') return 'running';
-  return 'danger';
 }
 
 const inspectorToneBadge: Readonly<Record<PulseTone, string>> = {
@@ -74,7 +65,7 @@ const levelBadge: Record<string, string> = {
 export function QuickInspector({ componentID, tab: requestedTab, onTabChange, onClose, drafts }: QuickInspectorProps): JSX.Element {
   const ui = useUI();
   const actions = usePackageActions();
-  const packagesQuery = usePackages();
+  const packagesQuery = usePackages({ statusID: componentID });
   const statsQuery = useStatistics('24h');
   const configQuery = useQuery({
     queryKey: ['plugin-config-visible', componentID],
@@ -144,7 +135,8 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
   };
 
   const self = pkg?.Role === 'webui';
-  const tone = pkg ? resolvePulseTone(pkg) : 'off';
+  const status = pkg && resolveStatus(pkg, ui);
+  const tone = status?.tone ?? 'off';
 
   return (
     <Sheet
@@ -202,7 +194,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${inspectorToneBadge[tone]}`}
               >
                 <PulseDot tone={tone} size="sm" />
-                {pkg.Enabled ? (pkg.RuntimeState ? ui[`runtime${pkg.RuntimeState}`] : pkg.State) : ui.stateStopped}
+                {status?.text}
               </span>
             </div>
             <div className="flex items-center gap-1.5">

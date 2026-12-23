@@ -4,7 +4,7 @@ import { packageIconURL, type Package } from '../../api/packages';
 import { formatMemoryBytes, formatUptime, isComponentSleeping, type ComponentTelemetry } from '../../api/telemetry';
 import { MiniSparkline } from '../../components/charts/MiniSparkline';
 import { useUI } from '../../i18n/UI';
-import { hasPackageProblem } from './packageState';
+import { resolveStatus } from './packageState';
 import { useInspector } from '../../shell/inspector';
 import { navigate } from '../../shell/router';
 import { Button } from '../../ui/Button';
@@ -29,26 +29,6 @@ const statusPillTone: Readonly<Record<PulseTone, string>> = {
   off:
     'border-[var(--color-line)] bg-[var(--color-surface-2)] text-[var(--color-ink-muted)]',
 };
-
-function resolveStatus(pkg: Package, ui: ReturnType<typeof useUI>): { tone: PulseTone; text: string } {
-  if (!pkg.Enabled) return { tone: 'off', text: ui.stateStopped };
-  if (hasPackageProblem(pkg) || pkg.RuntimeState === 'FAILED') {
-    return { tone: 'danger', text: pkg.RuntimeState === 'FAILED' ? ui.runtimeFAILED : ui.stateProblem };
-  }
-  if (pkg.RuntimeState) {
-    const toneMap: Record<string, PulseTone> = {
-      ACTIVE: 'running',
-      WAKING: 'waking',
-      QUIESCING: 'waking',
-      SUSPENDED: 'idle',
-      STOPPED: 'off',
-    };
-    return { tone: toneMap[pkg.RuntimeState] ?? 'idle', text: ui[`runtime${pkg.RuntimeState}`] };
-  }
-  if (pkg.State === 'Activated') return { tone: 'running', text: ui.stateRunning };
-  if (pkg.State === 'Installed') return { tone: 'idle', text: ui.stateInstalled };
-  return { tone: 'danger', text: pkg.State || ui.stateDegraded };
-}
 
 /** 已安装组件 Bento 卡片：Spotlight 聚光、活体脉冲、24h 活动微图，点击卡片打开 Quick Inspector。 */
 export function PluginCard({

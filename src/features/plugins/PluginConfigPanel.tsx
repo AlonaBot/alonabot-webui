@@ -58,7 +58,9 @@ class PendingConflict extends Error {
 export function PluginConfigPanel({
   id,
   layout = 'compact',
+  renderDefaultForm,
 }: {
+  renderDefaultForm?: ProfileConfigEditorProps['renderForm'];
   id: string;
   layout?: ConfigFormLayout;
 }): JSX.Element {
@@ -120,6 +122,7 @@ export function PluginConfigPanel({
         profileID={profileID}
         layout={layout}
         toolbarLeft={profileSelector}
+        renderForm={profileID === 'default' ? renderDefaultForm : undefined}
       />
     </div>
   );
@@ -307,11 +310,11 @@ function TargetConfigEditor({
     return applyPluginConfig(id, before);
   };
 
-  const save = async (): Promise<boolean> => {
+  const save = async (applyPending = false): Promise<boolean> => {
     const before = pluginConfig;
-    const patch = unresolved ? {} : form.current?.patch();
+    const patch = unresolved || applyPending ? {} : form.current?.patch();
     if (!before || !patch) return false;
-    if (!unresolved && !unapplied && Object.keys(patch).length === 0) {
+    if (!unresolved && !unapplied && !applyPending && Object.keys(patch).length === 0) {
       settleFailure();
       form.current?.reset();
       return true;
@@ -341,7 +344,7 @@ function TargetConfigEditor({
         setError(ui.configSavedReadFailed + ' ' + (readError instanceof Error ? readError.message : String(readError)));
       }
       if (result?.error_message) toast.error(describeOperation(result), `${id} · ${ui.configAppliedWithError}`);
-      else toast.success(ui.saveSuccess, result?.mode === 'restart' ? ui.configAppliedRestart : ui.configAppliedHot);
+      else toast.success(ui.saveSuccess, result?.mode === 'none' ? undefined : result?.mode === 'restart' ? ui.configAppliedRestart : ui.configAppliedHot);
       onChanged?.();
       return true;
     } catch (err) {
@@ -398,7 +401,9 @@ function TargetConfigEditor({
     }
   };
 
-  useDraft(formDirty || unresolved !== null || unapplied !== null, { save, discard });
+  const hasDraft = formDirty || unresolved !== null || unapplied !== null;
+  useDraft(hasDraft, { save, discard });
+  const applyPending = (): void => { void save(true); };
 
   const draftOwner = useMemo<FormDraftOwner>(
     () => ({ form, onDirtyChange: setFormDirty, save: drafts.save }),
@@ -419,7 +424,7 @@ function TargetConfigEditor({
         draft: draftOwner,
         layout,
         searchable: true,
-        profileOverrideMode: !isDefault,
+        profile: isDefault ? undefined : { defaults: pluginConfig.active, overrides: profilePlugin?.overrides ?? {} },
       }
     : null;
 
@@ -503,7 +508,7 @@ function TargetConfigEditor({
                 ].filter(Boolean).join('\n')}
               </span>
               {!latest && (
-                <Button size="sm" variant="secondary" loading={applying} onClick={drafts.save}>
+                <Button size="sm" variant="secondary" loading={applying} onClick={hasDraft ? drafts.save : applyPending}>
                   {unresolved ? ui.configCheckStatus : ui.retry}
                 </Button>
               )}
@@ -517,6 +522,7 @@ function TargetConfigEditor({
                 <span>{ui.configApplyPending}</span>
               </div>
               <div className="flex items-center gap-2">
+                {!failed && <Button size="sm" loading={applying} disabled={busy} onClick={hasDraft ? drafts.save : applyPending}>{formDirty ? ui.save : ui.applyChanges}</Button>}
                 <Button size="sm" variant="secondary" disabled={busy || applying} onClick={() => drafts.guard(() => setConfirmation('discard'))}>
                   {ui.discardPending}
                 </Button>

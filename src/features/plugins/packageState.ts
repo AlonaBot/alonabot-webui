@@ -1,6 +1,29 @@
+import type { useUI } from '../../i18n/UI';
+import type { PulseTone } from '../../ui/PulseDot';
 import type { Package } from '../../api/packages';
 
 /** hasPackageProblem 只将已启用组件的故障或停止状态计入故障概况。 */
 export function hasPackageProblem(pkg: Package): boolean {
   return !pkg.Uninstalled && pkg.Enabled && (pkg.State === 'Degraded' || pkg.State === 'Stopped');
+}
+
+/** resolveStatus 为组件卡片和弹窗提供一致的状态颜色和文案。 */
+export function resolveStatus(pkg: Package, ui: ReturnType<typeof useUI>): { tone: PulseTone; text: string } {
+  if (!pkg.Enabled) return { tone: 'off', text: ui.stateStopped };
+  if (hasPackageProblem(pkg) || pkg.RuntimeState === 'FAILED') {
+    return { tone: 'danger', text: pkg.RuntimeState === 'FAILED' ? ui.runtimeFAILED : ui.stateProblem };
+  }
+  if (pkg.RuntimeState) {
+    const toneMap: Record<string, PulseTone> = {
+      ACTIVE: 'running',
+      WAKING: 'waking',
+      QUIESCING: 'waking',
+      SUSPENDED: 'idle',
+      STOPPED: 'off',
+    };
+    return { tone: toneMap[pkg.RuntimeState] ?? 'idle', text: ui[`runtime${pkg.RuntimeState}`] };
+  }
+  if (pkg.State === 'Activated') return { tone: 'running', text: ui.stateRunning };
+  if (pkg.State === 'Installed') return { tone: 'idle', text: ui.stateInstalled };
+  return { tone: 'danger', text: pkg.State || ui.stateDegraded };
 }
