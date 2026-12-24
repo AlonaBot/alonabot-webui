@@ -5,7 +5,7 @@ import { useCurrentDraftScope, useDraft } from '../../components/UnsavedChanges'
 import { useUI } from '../../i18n/UI';
 import { equalConfigValue } from '../../schema/patch';
 import { Button } from '../../ui/Button';
-import { Skeleton } from '../../ui/EmptyState';
+import { EmptyState, Skeleton } from '../../ui/EmptyState';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 import { Switch } from '../../ui/Switch';
 import { toast } from '../../ui/toast';
@@ -43,6 +43,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
   };
 
   const loadData = async (): Promise<void> => {
+    setLoading(true);
     try {
       const current = await getProfilePlatform(profileID);
       setCurrentPlatform(current);
@@ -62,7 +63,6 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
   };
 
   useEffect(() => {
-    setLoading(true);
     void loadData();
   }, [profileID]);
 
@@ -153,7 +153,10 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
   if (!currentPlatform || !defaultPlatform) {
     return (
       <SpotlightCard className="p-5">
-        <Skeleton height={160} />
+        {loading ? <Skeleton height={160} /> : (
+          <EmptyState size="sm" tone="error" title={ui.configLoadFailed}
+            action={<Button size="sm" onClick={() => void loadData()}>{ui.retry}</Button>} />
+        )}
       </SpotlightCard>
     );
   }

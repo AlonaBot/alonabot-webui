@@ -58,10 +58,14 @@ export function SessionAccessCard({ profileID }: { profileID: string }): JSX.Ele
 
   const title = (session: string): string => chats.data?.find(chat => chat.session === session)?.title || session;
 
-  if (!access.data) {
+  // 会话名称和全局禁止会影响卡片高度，一并读完再显示。
+  if (!access.data || chats.isLoading || denies.isLoading) {
     return (
       <SpotlightCard className="p-5">
-        <Skeleton height={96} />
+        {access.error && !access.isFetching ? (
+          <EmptyState size="sm" tone="error" title={ui.configLoadFailed} description={access.error.message}
+            action={<Button size="sm" onClick={() => void access.refetch()}>{ui.retry}</Button>} />
+        ) : <Skeleton height={96} />}
       </SpotlightCard>
     );
   }
