@@ -77,3 +77,15 @@ export interface ModelCapability {
 export async function getAgentModelCapabilities(id: string): Promise<{ models: ModelCapability[] }> {
   return request(`/plugins/${encodeURIComponent(id)}/models/capabilities`, { method: 'GET' });
 }
+
+export interface AgentSkill {
+  name: string;
+  description: string;
+  /** 技能页的总开关；关闭时任何配置文件都不能使用。 */
+  enabled: boolean;
+}
+
+/** getAgentSkills 读取 Agent 已安装的技能。 */
+export async function getAgentSkills(id: string): Promise<{ skills: AgentSkill[] }> {
+  return request(`/plugins/${encodeURIComponent(id)}/pages/api/skills`, { method: 'GET' });
+}

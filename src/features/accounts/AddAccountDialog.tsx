@@ -5,7 +5,7 @@ import { isConfirmationError } from '../../api/client';
 import { assignInstanceProfile, listProfiles } from '../../api/profiles';
 import { createInstance, getInstanceSchema, listInstances } from '../../api/instances';
 import { pluginExampleURL, type Package } from '../../api/packages';
-import { ConfigForm, schemaDefaults } from '../../components/ConfigForm';
+import { ConfigFieldRow, ConfigForm, schemaDefaults } from '../../components/ConfigForm';
 import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope, type FormDraft, type FormDraftOwner } from '../../components/UnsavedChanges';
 import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
@@ -52,14 +52,14 @@ export function AdapterIcon({ adapterID, size = 22 }: { adapterID: string; size?
 /** 官方 Adapter 的配置字段用面向用户的名称；其他 Adapter 沿用自己的 Schema 文案。 */
 export function adapterFieldMessages(ui: Record<string, string>, adapterID: string): Record<string, unknown> {
   return { config: adapterID === 'telegram'
-    ? { token: { description: ui.botToken }, api_base_url: { description: ui.apiBaseURL }, proxy_mode: { description: ui.proxyMode, labels: [ui.proxyModeNone, ui.proxyModeCore, ui.proxyModeCustom] }, proxy: { description: ui.proxyURL },
+    ? { token: { description: ui.botToken, hint: ui.botTokenHint }, api_base_url: { description: ui.apiBaseURL }, proxy_mode: { description: ui.proxyMode, labels: [ui.proxyModeNone, ui.proxyModeCore, ui.proxyModeCustom] }, proxy: { description: ui.proxyURL },
       file_base_url: { description: ui.fileBaseURL, hint: ui.fileBaseURLHint }, auto_sync_commands: { description: ui.autoSyncCommands, hint: ui.autoSyncCommandsHint },
       clear_commands_on_disable: { description: ui.clearCommandsOnDisable, hint: ui.clearCommandsOnDisableHint } }
     : adapterID === 'onebot11' ? { ws_url: { description: ui.webSocketURL }, access_token: { description: ui.accessToken, hint: ui.accessTokenHint },
       mode: { description: ui.connectionMode, labels: [ui.connectionModeForward, ui.connectionModeReverse] }, self_id: { description: ui.selfID },
       media_url_base: { description: ui.mediaURLBase, hint: ui.mediaURLBaseHint },
       media_dir: { description: ui.mediaDir, hint: ui.mediaDirHint, items: { local: { description: ui.mediaDirLocal }, remote: { description: ui.mediaDirRemote, hint: ui.mediaDirRemoteHint } } } }
-    : adapterID === 'qq' ? { app_id: { description: ui.qqAppID }, app_secret: { description: ui.qqAppSecret },
+    : adapterID === 'qq' ? { app_id: { description: ui.qqAppID, hint: ui.qqAppHint }, app_secret: { description: ui.qqAppSecret },
       mode: { description: ui.qqMode, hint: ui.qqModeHint, labels: ['Webhook', 'WebSocket'] }, sandbox: { description: ui.qqSandbox },
       guild_messages: { description: ui.qqGuildMessages, labels: [ui.qqGuildMentions, ui.qqGuildAll] } } : {} };
 }
@@ -70,7 +70,7 @@ interface AddAccountDialogProps {
 }
 
 /**
- * 添加机器人账号：选适配器 → 填名称与适配器表单 → 选配置文件。
+ * 添加机器人账号：选适配器 → 填名称与连接信息 → 选配置文件。
  * 账号建好后再指定配置文件；后一步失败时账号保留并提示。
  */
 export function AddAccountDialog(props: AddAccountDialogProps): JSX.Element {
@@ -175,22 +175,22 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
       title={ui.addBotAccount}
       dismissible={!pending}
       size="lg"
+      anchorTop
       footer={
-        formReady ? (
+        pkg && !schema.isError ? (
           <>
             <Button variant="secondary" onClick={close} disabled={pending}>
               {ui.cancel}
             </Button>
-            <Button type="submit" form={formId} variant="primary" loading={pending} disabled={!instanceID}>
+            <Button type="submit" form={formId} variant="primary" loading={pending} disabled={!formReady || !instanceID}>
               {ui.add}
             </Button>
           </>
         ) : undefined
       }
     >
-      <div className="space-y-5">
-        <section className="space-y-2.5">
-          <h3 className="m-0 text-xs font-semibold text-[var(--color-ink-muted)]">{ui.accountSectionPlatform}</h3>
+      <div>
+        <ConfigFieldRow label={ui.accountSectionPlatform}>
           <RadioGroup
             variant="card"
             columns={Math.min(choices.length, 2)}
@@ -204,7 +204,7 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
               description: item.pkg ? undefined : ui.adapterNotInstalled,
             }))}
           />
-        </section>
+        </ConfigFieldRow>
 
         {!choice ? (
           <EmptyState title={ui.adapterRequired} />
@@ -215,60 +215,29 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
               {ui.installAdapter.replace('{name}', adapterLabel(ui, adapterID))}
             </Button>
           </div>
-        ) : schema.isPending ? (
-          <div className={styles.formSkeleton}>
-            <Skeleton height={40} />
-            <Skeleton height={40} />
-            <Skeleton height={40} />
-          </div>
         ) : schema.isError ? (
           <EmptyState tone="error" title={ui.noInstanceSchema} description={schema.error.message} />
         ) : (
           <>
-            <section className="space-y-3 border-t border-[var(--color-line)]/80 pt-4">
-              <h3 className="m-0 text-xs font-semibold text-[var(--color-ink-muted)]">{ui.accountSectionBasics}</h3>
-              <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor={nameId} className="text-[13px] font-semibold text-[var(--color-ink)]">
-                    {ui.instanceName}
-                    <span className="alona-required-mark ml-1.5">· {ui.required}</span>
-                  </label>
-                  <Input
-                    ref={nameInput}
-                    id={nameId}
-                    value={name}
-                    placeholder={ui.instanceNamePlaceholder}
-                    disabled={pending}
-                    onChange={event => setName(event.target.value)}
-                    autoFocus
-                  />
-                  <small className="text-xs leading-relaxed text-[var(--color-ink-muted)]">{ui.instanceNameHint}</small>
+            <ConfigFieldRow label={ui.instanceName} hint={ui.instanceNameHint} required htmlFor={nameId}>
+              <Input
+                ref={nameInput}
+                id={nameId}
+                value={name}
+                placeholder={ui.instanceNamePlaceholder}
+                disabled={pending}
+                onChange={event => setName(event.target.value)}
+                autoFocus
+              />
+            </ConfigFieldRow>
+            <fieldset disabled={pending} className={styles.newSchema}>
+              {schema.isPending ? (
+                <div className={styles.formSkeleton}>
+                  <Skeleton width={120} />
+                  <Skeleton height={36} />
                 </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-[13px] font-semibold text-[var(--color-ink)]">{ui.configProfile}</span>
-                  <Select
-                    variant="outline"
-                    size="md"
-                    className="h-9 w-full rounded-[var(--radius-sm)]"
-                    aria-label={ui.configProfile}
-                    value={profile}
-                    onValueChange={setProfile}
-                    options={(profiles.data ?? [{ id: 'default', name: ui.defaultProfile }]).map(item => ({
-                      value: item.id,
-                      label: profileLabel(item, ui.defaultProfile),
-                    }))}
-                  />
-                </div>
-              </div>
-            </section>
-
-            <section className="space-y-3 border-t border-[var(--color-line)]/80 pt-4">
-              <h3 className="m-0 text-xs font-semibold text-[var(--color-ink-muted)]">{ui.accountSectionConnection}</h3>
-              {adapterID === 'telegram' && <p className={styles.tip}>{ui.botTokenHint}</p>}
-              {adapterID === 'qq' && <p className={styles.tip}>{ui.qqAppHint}</p>}
-              <fieldset disabled={pending} className={styles.schema}>
-                {/* 实例选项端点要求实例已存在，创建前沿用表单的普通文本输入。 */}
+              ) : (
+                /* 实例选项端点要求实例已存在，创建前沿用表单的普通文本输入。 */
                 <ConfigForm
                   key={pkg.ID}
                   draft={draft}
@@ -279,9 +248,23 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
                   messages={messages}
                   exampleImageURL={image => pluginExampleURL(pkg.ID, image)}
                   collapseOptional
+                  beforeOptional={
+                    <ConfigFieldRow label={ui.configProfile}>
+                      <Select
+                        className="w-full"
+                        aria-label={ui.configProfile}
+                        value={profile}
+                        onValueChange={setProfile}
+                        options={(profiles.data ?? [{ id: 'default', name: ui.defaultProfile }]).map(item => ({
+                          value: item.id,
+                          label: profileLabel(item, ui.defaultProfile),
+                        }))}
+                      />
+                    </ConfigFieldRow>
+                  }
                 />
-              </fieldset>
-            </section>
+              )}
+            </fieldset>
           </>
         )}
       </div>

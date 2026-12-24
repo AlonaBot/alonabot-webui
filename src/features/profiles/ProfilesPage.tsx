@@ -33,7 +33,7 @@ import { navigate } from '../../shell/router';
 import { SearchContext } from '../../shell/search';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog, Dialog as SharedDialog } from '../../ui/Dialog';
-import { Skeleton } from '../../ui/EmptyState';
+import { EmptyState, Skeleton } from '../../ui/EmptyState';
 import { Menu, MenuItem, MenuSeparator } from '../../ui/Menu';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 import { TabBar } from '../../ui/Tabs';
@@ -452,7 +452,7 @@ function ProfilesWorkspace(): JSX.Element {
               );
             })}
             {filteredProfiles.length === 0 && (
-              <p className="px-3 py-6 text-center text-xs text-[var(--color-ink-muted)]">{ui.noEntries}</p>
+              <EmptyState size="sm" title={ui.noEntries} />
             )}
           </div>
 

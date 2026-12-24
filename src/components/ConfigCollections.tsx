@@ -12,6 +12,7 @@ import { OptionSelect } from '../ui/NativeAdapters';
 import { Sheet } from '../ui/Sheet';
 import { Textarea } from '../ui/Textarea';
 import { PendingEditsProvider, usePendingEdit, usePendingEdits } from './UnsavedChanges';
+import { EmptyState } from '../ui/EmptyState';
 
 export const COLLAPSED_TAG_LIMIT = 6;
 export const TAG_SEARCH_THRESHOLD = 12;
@@ -719,9 +720,7 @@ export function ObjectListSheetControl({
           </div>
 
           {filtered.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[var(--color-line)] px-4 py-8 text-center text-xs text-[var(--color-ink-muted)]">
-              {query ? ui.noMatchingConfigFields : ui.collectionEmpty}
-            </div>
+            <EmptyState size="sm" title={query ? ui.noMatchingConfigFields : ui.collectionEmpty} />
           ) : (
             <div className="space-y-2.5">
               {filtered.map(({ entry, index, info }) => (
@@ -996,9 +995,7 @@ export function TemplateListSheetControl({
           </div>
 
           {filtered.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[var(--color-line)] px-4 py-8 text-center text-xs text-[var(--color-ink-muted)]">
-              {query ? ui.noMatchingConfigFields : ui.collectionEmpty}
-            </div>
+            <EmptyState size="sm" title={query ? ui.noMatchingConfigFields : ui.collectionEmpty} />
           ) : (
             <div className="space-y-2.5">
               {filtered.map(({ entry, index, info }) => {
@@ -1340,9 +1337,7 @@ export function DictSheetControl({
           </div>
 
           {filtered.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[var(--color-line)] px-4 py-8 text-center text-xs text-[var(--color-ink-muted)]">
-              {query ? ui.noMatchingConfigFields : ui.collectionEmpty}
-            </div>
+            <EmptyState size="sm" title={query ? ui.noMatchingConfigFields : ui.collectionEmpty} />
           ) : (
             <div className="space-y-2.5">
               {filtered.map(({ row, index }) => {

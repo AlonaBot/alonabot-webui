@@ -14,6 +14,7 @@ import { SpotlightCard } from '../../ui/SpotlightCard';
 import { Switch } from '../../ui/Switch';
 import { toast } from '../../ui/toast';
 import { fieldDottedPath } from '../plugins/pluginConfig';
+import { EmptyState } from '../../ui/EmptyState';
 
 export function ProfilePluginsSection({
   profileID,
@@ -247,7 +248,7 @@ export function ProfilePluginsSection({
             );
           })}
           {shown.length === 0 && (
-            <p className="py-10 text-center text-sm text-[var(--color-ink-muted)]">{ui.noEntries}</p>
+            <EmptyState size="sm" title={ui.noEntries} />
           )}
         </SpotlightCard>
       </fieldset>

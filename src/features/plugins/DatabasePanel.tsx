@@ -364,7 +364,7 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
                       </tbody>
                     </table>
                     {!data.rows.length && (
-                      <p className="py-8 text-center text-sm text-[var(--color-ink-muted)]">{ui.noEntries}</p>
+                      <EmptyState size="sm" title={ui.noEntries} />
                     )}
                   </div>
                 </SpotlightCard>

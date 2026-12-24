@@ -59,6 +59,12 @@
 }
 
 /* 骨架屏占位块扫光动画 */
+@keyframes alona-skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes alona-shimmer {
   0% {
     background-position: 200% 0;
@@ -205,7 +211,10 @@
       var(--color-surface-2) 75%
     );
     background-size: 200% 100%;
-    animation: alona-shimmer 1.6s ease-in-out infinite;
+    /* 很快就能加载完时不闪一下占位条。 */
+    animation:
+      alona-shimmer 1.6s ease-in-out infinite,
+      alona-skeleton-in 0.2s ease-out 0.15s backwards;
   }
 
   /* 暗底终端专用骨架占位条：低对比灰色半透明扫光，适配终端背景 */
@@ -233,7 +242,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .alona-skeleton {
-      animation: none;
+      animation: alona-skeleton-in 0.01s 0.15s backwards;
       background: var(--color-surface-2);
     }
 

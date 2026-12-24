@@ -8,6 +8,7 @@ import { formatLogLevel, parseSourceLocation } from './logsFormat';
 import { spanFields } from './spanFields';
 import { formatPreciseClock, shortenTraceId } from './traceFormat';
 import { spanTitle } from './traceIcons';
+import { EmptyState } from '../../ui/EmptyState';
 
 export type StepLogScope = 'direct' | 'subtree' | 'all';
 interface StepInspectorPanelProps {
@@ -138,14 +139,14 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
       )}
       {/* 关联日志列表 */}
       <Panel className="px-3 py-1">{logsError ? (
-        <div className="alona-trace-step-empty alona-is-error">{logsError}</div>
+        <EmptyState size="sm" tone="error" title={logsError} />
       ) : logsLoading && logs.length === 0 ? (
         <div className="alona-trace-step-empty">
           <Loader2 size={14} className="animate-spin text-[var(--color-accent)]" aria-hidden="true" />
           <span>{ui.logsTraceLoadingLogs}</span>
         </div>
       ) : logs.length === 0 ? (
-        <div className="alona-trace-step-empty">{ui.logsTraceNoStepLogs}</div>
+        <EmptyState size="sm" title={ui.logsTraceNoStepLogs} />
       ) : (
         <Tooltip.Provider delayDuration={200}>
           <div className="alona-trace-step-log-list">

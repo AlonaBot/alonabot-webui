@@ -49,7 +49,8 @@
   // 模板中的节点不会加载资源或执行脚本；图片只保留说明文字，链接只放行安全协议。
   function renderMarkdown(text) {
     const template = document.createElement('template');
-    template.innerHTML = marked.parse(text);
+    // 开头的 YAML 属性按代码显示，否则会被当成分隔线和标题。
+    template.innerHTML = marked.parse(text.replace(/^---\r?\n(?=[\w-]+:)([\s\S]*?\r?\n)---[ \t]*(?=\r?\n|$)/, '~~~yaml\n$1~~~'));
     for (const image of template.content.querySelectorAll('img')) image.replaceWith(image.alt);
     for (const anchor of template.content.querySelectorAll('a')) {
       if (/^(https?:\/\/|mailto:)/i.test(anchor.getAttribute('href'))) {

@@ -20,10 +20,22 @@ const editorLabels = JSON.stringify(Object.fromEntries(
   ]),
 ));
 
+/** 页面首次绘制要用的外观与语言；写进文档本身，避免先画成默认样子再重画。 */
+export interface PageAppearance {
+  readonly locale: string;
+  readonly theme: 'light' | 'dark';
+  readonly tokens: Readonly<Record<string, string>>;
+}
+
 /** assemblePluginPage 在扩展业务脚本之前插入公共资源，并保留原页面的相对地址。 */
-export function assemblePluginPage(html: string, pageURL: string, resources: PageResources, pageID: string): string {
+export function assemblePluginPage(html: string, pageURL: string, resources: PageResources, pageID: string, appearance: PageAppearance): string {
   const page = new DOMParser().parseFromString(html, 'text/html');
-  page.documentElement.dataset.page = pageID;
+  const root = page.documentElement;
+  root.dataset.page = pageID;
+  root.dataset.theme = appearance.theme;
+  root.dataset.abLocale = appearance.locale;
+  for (const [name, value] of Object.entries(appearance.tokens)) root.style.setProperty(name, value);
+
   const originalBase = page.querySelector('base[href]');
   const base = originalBase ?? page.createElement('base');
   base.setAttribute('href', new URL(originalBase?.getAttribute('href') ?? '', pageURL).href);
@@ -42,5 +54,5 @@ export function assemblePluginPage(html: string, pageURL: string, resources: Pag
   });
   // 重新解析 srcDoc 时，普通外部脚本按声明顺序执行，先建立公共 API 再解析业务脚本。
   page.head.prepend(base, ...styles, ...scripts);
-  return '<!doctype html>\n' + page.documentElement.outerHTML;
+  return '<!doctype html>\n' + root.outerHTML;
 }

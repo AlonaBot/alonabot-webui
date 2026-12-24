@@ -1,7 +1,7 @@
 import { LocalTime } from '../../components/LocalTime';
 import { useQueries, useQuery, skipToken, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { ArrowLeft, RefreshCw, MousePointerClick } from 'lucide-react';
 import { AdminAPIError } from '../../api/client';
 import { getTraceDetail, getTraceSpans, getTraceExecutions, queryTraceLogs, subscribeTraceStream,
   type ExecutionReport, type SpanSummary, type TraceSummary, type CaptureStatus, type TraceQueryCounts } from '../../api/logs';
@@ -25,6 +25,7 @@ import { callTitle, getStatusLabel, isNormalStatus, spanTitle, statusClass } fro
 import { buildTraceQueryParams, clampSplitRatio, compareSeq, computeDurationMs, DEFAULT_SPLIT_RATIO, formatDurationMs,
   loadSplitRatio, MAX_SPLIT_RATIO, MIN_SPLIT_RATIO, normalizeTraceId, resolveTraceEntryCategory, ROOT_BUCKET, saveSplitRatio,
   TRACE_PAGE_SIZE, type SpanTree, type TraceEntryFilter } from './traceFormat';
+import { EmptyState } from '../../ui/EmptyState';
 
 interface TraceWorkbenchProps {
   readonly filter: LogFilterState;
@@ -381,8 +382,8 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
         {!showLive && livePendingCount > 0 && <Button size="sm" className="m-2" variant="soft" onClick={() => changeEntry('agent')}>{ui.pendingCalls.replace('{count}', String(livePendingCount))}</Button>}
         <TraceStreamList rows={calls} packages={packages} now={live.query.dataUpdatedAt} selected={selected} expanded={expanded} activeStep={activeStep}
           steps={steps} spanTree={spanTree} messages={messages} onCall={id => { if (id !== selected) linkedTrace.current = null; setExpanded(id !== selected || !expanded); setSelected(id); selectStep(null); }} onStep={selectStep} />
-        {traceUnavailable ? <p className="p-3">{ui.logsTraceDisabled}</p> : listError ? <p role="alert" className="p-3">{listError}</p>
-          : listLoading ? <p className="p-3">{ui.loading}</p> : !calls.length && <p className="p-3">{ui.logsTraceEmpty}</p>}
+        {traceUnavailable ? <EmptyState title={ui.logsTraceDisabled} /> : listError ? <EmptyState tone="error" title={listError} />
+          : listLoading ? <p className="p-3">{ui.loading}</p> : !calls.length && <div className="grid h-[90%] place-items-center"><EmptyState title={ui.logsTraceEmpty} /></div>}
       </div>
       {(page > 1 || nextCursor) && <div className="border-t border-[var(--color-line)] bg-[var(--color-surface)] p-1.5">
         <Pager page={page} count={total === undefined ? undefined : Math.ceil(total / TRACE_PAGE_SIZE)} hasNext={!!nextCursor} onChange={next => void changePage(next)} />
@@ -412,7 +413,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
       <div className="alona-trace-mobile-backbar">
         <Button size="sm" variant="ghost" icon={<ArrowLeft size={14} />} onClick={() => setMobileDetailOpen(false)}>{ui.logsTraceBackToList}</Button>
       </div>
-      {!selected ? <div className="alona-trace-detail-empty">{ui.logsTraceSelectPrompt}</div> :
+      {!selected ? <div className="alona-trace-detail-empty"><EmptyState icon={<MousePointerClick size={22} />} title={ui.logsTraceSelectPrompt} /></div> :
         <>
           <header className="flex shrink-0 flex-wrap items-center gap-2 px-5 pt-4 pb-2 text-sm [overflow-wrap:anywhere]">
             <h2 className="line-clamp-2 min-w-0 flex-[1_1_10rem] text-base font-semibold">{title}</h2>

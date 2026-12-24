@@ -1,10 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { CornerDownLeft, Search, Sparkles } from 'lucide-react';
+import { CornerDownLeft, Search, Sparkles, SearchX } from 'lucide-react';
 import { useUI } from '../i18n/UI';
 import { cn } from '../lib/cn';
 import { filterSearch, type SearchItem } from './search';
+import { EmptyState } from '../ui/EmptyState';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 
@@ -159,7 +160,7 @@ export function GlobalSearch({
 
                     <div id={listID} role="listbox" className="max-h-[min(56dvh,420px)] overflow-y-auto p-2">
                       {results.length === 0 ? (
-                        <p className="py-10 text-center text-sm text-[var(--color-ink-muted)]">{ui.searchEmpty}</p>
+                        <EmptyState size="sm" icon={<SearchX size={18} />} title={ui.searchEmpty} />
                       ) : (
                         groups.map(group => (
                           <div key={group.section} role="group" aria-label={group.section} className="mb-2 last:mb-0">

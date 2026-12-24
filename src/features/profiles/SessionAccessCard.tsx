@@ -8,7 +8,7 @@ import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';
 import { Dialog } from '../../ui/Dialog';
-import { Skeleton } from '../../ui/EmptyState';
+import { EmptyState, Skeleton } from '../../ui/EmptyState';
 import { SelectionTools, toggle } from '../../ui/SelectionTools';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 import { TabBar } from '../../ui/Tabs';
@@ -139,9 +139,7 @@ export function SessionAccessCard({ profileID }: { profileID: string }): JSX.Ele
               </div>
             </>
           ) : (
-            <p className="rounded-xl border border-dashed border-[var(--color-line)] px-4 py-4 text-center text-xs text-[var(--color-ink-muted)]">
-              {value.mode === 'allow' ? ui.sessionAccessEmptyAllow : ui.sessionAccessEmptyDeny}
-            </p>
+            <EmptyState size="sm" title={value.mode === 'allow' ? ui.sessionAccessEmptyAllow : ui.sessionAccessEmptyDeny} />
           )}
           {value.mode !== 'all' && (
             <Button size="sm" variant="soft" icon={<Plus size={14} />} disabled={busy} onClick={() => setPicking(true)}>
@@ -283,9 +281,7 @@ function PickSessions({
             </label>
           ))}
           {shown.length === 0 && (
-            <p className="py-8 text-center text-sm text-[var(--color-ink-muted)]">
-              {chats.length === 0 ? ui.noConversationsHint : ui.noMatchingConversations}
-            </p>
+            <EmptyState size="sm" title={chats.length === 0 ? ui.noConversationsHint : ui.noMatchingConversations} />
           )}
         </div>
       </div>

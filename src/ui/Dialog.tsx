@@ -29,6 +29,7 @@ export function Dialog({
   size = 'md',
   dismissible = true,
   raised = false,
+  anchorTop = false,
   returnFocusRef,
 }: {
   open: boolean;
@@ -41,6 +42,8 @@ export function Dialog({
   dismissible?: boolean;
   /** 显示在嵌套抽屉之上，用于任何界面都可能弹出的确认。 */
   raised?: boolean;
+  /** 顶边固定，内容增减时只向下伸缩；用于高度会变化的表单，避免整个弹窗上下跳动。 */
+  anchorTop?: boolean;
   returnFocusRef?: RefObject<HTMLElement | null>;
 }): JSX.Element {
   const ui = useUI();
@@ -67,7 +70,7 @@ export function Dialog({
                 transition={{ duration: reduced ? 0.01 : 0.16 }}
               />
             </RadixDialog.Overlay>
-            <div className={cn('pointer-events-none fixed inset-0 flex items-center justify-center p-4', layerClass)}>
+            <div className={cn('pointer-events-none fixed inset-0 flex justify-center p-4', anchorTop ? 'items-start pt-[8dvh]' : 'items-center', layerClass)}>
               <RadixDialog.Content
                 asChild
                 forceMount

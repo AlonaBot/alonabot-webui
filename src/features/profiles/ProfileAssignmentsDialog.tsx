@@ -13,7 +13,7 @@ import {
 import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
 import { Dialog as SharedDialog } from '../../ui/Dialog';
-import { Skeleton } from '../../ui/EmptyState';
+import { EmptyState, Skeleton } from '../../ui/EmptyState';
 import { Switch } from '../../ui/Switch';
 import { toast } from '../../ui/toast';
 import { chatProfile } from '../accounts/accountState';
@@ -158,7 +158,7 @@ export function ProfileAssignmentsDialog({
                   );
                 })}
               {instances.length === 0 && (
-                <p className="py-5 text-center text-xs text-[var(--color-ink-muted)]">{ui.noEntries}</p>
+                <EmptyState size="sm" title={ui.noEntries} />
               )}
             </div>
           </section>
@@ -241,7 +241,7 @@ export function ProfileAssignmentsDialog({
                 </div>
               ))}
               {dedicated.length === 0 && (
-                <p className="py-5 text-center text-xs text-[var(--color-ink-muted)]">{ui.noDedicatedSessions}</p>
+                <EmptyState size="sm" title={ui.noDedicatedSessions} />
               )}
             </div>
           </section>
@@ -260,7 +260,7 @@ export function ProfileAssignmentsDialog({
                 </div>
               ))}
               {inherited.length === 0 && (
-                <p className="py-5 text-center text-xs text-[var(--color-ink-muted)]">{ui.noEntries}</p>
+                <EmptyState size="sm" title={ui.noEntries} />
               )}
             </div>
           </section>

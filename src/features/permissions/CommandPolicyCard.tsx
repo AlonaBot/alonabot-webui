@@ -29,6 +29,7 @@ import {
 } from './permissionState';
 import { PolicyPluginIcon } from './PolicyPluginIcon';
 import type { PolicyWrites } from './usePolicyWrites';
+import { EmptyState } from '../../ui/EmptyState';
 
 /** CommandPolicyCard 展示并编辑一个组件的命令开关、权限与名称，权限页和组件详情页共用。 */
 export function CommandPolicyCard({
@@ -302,9 +303,7 @@ export function CommandPolicyCard({
               </details>
             )}
             {policy.commands.length === 0 && (
-              <p className="py-4 text-center text-xs text-[var(--color-ink-muted)]">
-                {ui.noRegisteredCommands}
-              </p>
+              <EmptyState size="sm" title={ui.noRegisteredCommands} />
             )}
             {policy.overrides
               .filter(

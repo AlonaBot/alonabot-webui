@@ -57,7 +57,7 @@ export function Checkbox({
       data-disabled={disabled || undefined}
     >
       <span className="mt-0.5 inline-flex">{box}</span>
-      <label htmlFor={inputID} className="flex cursor-pointer flex-col text-sm text-[var(--color-ink)] select-none">
+      <label htmlFor={inputID} className="flex min-w-0 cursor-pointer flex-col text-sm text-[var(--color-ink)] select-none">
         <span>{label}</span>
         {description && <span className="mt-0.5 text-xs text-[var(--color-ink-muted)]">{description}</span>}
       </label>

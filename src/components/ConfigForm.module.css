@@ -56,6 +56,12 @@
   padding-bottom: 4px;
 }
 
+.beforeOptional:not(:first-child) {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent);
+}
+
 .fieldRow[data-highlighted="true"] {
   border-radius: 12px;
   background: color-mix(in srgb, var(--color-accent-soft) 68%, transparent);
