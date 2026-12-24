@@ -61,14 +61,14 @@ export type PluginJob = {
 /** 获取全部组件包列表。 */
 export async function listPackages(): Promise<Package[]> {
   const lang = getClientLocale();
-  return request<Package[]>('/api/v3/packages', {
+  return request<Package[]>('/api/v1/packages', {
     headers: { 'Accept-Language': lang },
   });
 }
 
 /** 返回组件图标的绝对路径 URL。 */
 export function packageIconURL(id: string): string {
-  return `/api/v3/packages/${encodeURIComponent(id)}/icon`;
+  return `/api/v1/packages/${encodeURIComponent(id)}/icon`;
 }
 
 /** 安装组件（远程 Source: "owner/repo" 或浏览器本地上传 FormData）。 */
@@ -77,7 +77,7 @@ export async function installPackage(
   onLog?: (log: string) => void,
   preview = false,
 ): Promise<Package> {
-  const endpoint = preview ? '/api/v3/packages/install/preview' : '/api/v3/packages/install';
+  const endpoint = preview ? '/api/v1/packages/install/preview' : '/api/v1/packages/install';
   let pkg: Package;
   if (!(input instanceof FormData) && input.Build) {
     // 源码构建在 Core 里作为后台任务运行，返回任务 ID，这里等它结束。
@@ -111,12 +111,12 @@ export async function updatePackage(
   let result: { warnings?: string[] };
   if (input instanceof FormData) {
     input.set('id', id);
-    result = await request<{ warnings?: string[] }>('/api/v3/packages/update', {
+    result = await request<{ warnings?: string[] }>('/api/v1/packages/update', {
       method: 'POST',
       body: input,
     });
   } else {
-    result = await request<{ warnings?: string[] }>('/api/v3/packages/update', {
+    result = await request<{ warnings?: string[] }>('/api/v1/packages/update', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -140,7 +140,7 @@ export async function changePackage(
   if (action === 'disable') {
     body.confirm = confirm ?? false;
   }
-  await request<void>(`/api/v3/packages/${action}`, {
+  await request<void>(`/api/v1/packages/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -150,7 +150,7 @@ export async function changePackage(
 
 /** 卸载组件。purge: 0 保留数据和配置，1 清除数据，2 清除数据和配置。 */
 export async function uninstallPackage(id: string, purge: 0 | 1 | 2, confirm?: boolean): Promise<void> {
-  await request<void>('/api/v3/packages/uninstall', {
+  await request<void>('/api/v1/packages/uninstall', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -164,7 +164,7 @@ export async function uninstallPackage(id: string, purge: 0 | 1 | 2, confirm?: b
 
 /** 回退组件到指定代次。 */
 export async function rollbackPackage(id: string, generation: string, confirm?: boolean): Promise<void> {
-  await request<void>('/api/v3/packages/rollback', {
+  await request<void>('/api/v1/packages/rollback', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -178,12 +178,12 @@ export async function rollbackPackage(id: string, generation: string, confirm?: 
 /** listGenerations 读取按提交时间降序排列的保留代次。 */
 export async function listGenerations(id: string): Promise<Generation[]> {
   const result = await request<{ generations: Generation[] }>(
-    `/api/v3/plugins/${encodeURIComponent(id)}/generations`,
+    `/api/v1/plugins/${encodeURIComponent(id)}/generations`,
   );
   return result.generations;
 }
 
-export function getPackageChangelog(id: string, locale: string): Promise<Changelog> { return request(`/api/v3/packages/${encodeURIComponent(id)}/changelog`, { headers: { 'Accept-Language': locale } }); }
+export function getPackageChangelog(id: string, locale: string): Promise<Changelog> { return request(`/api/v1/packages/${encodeURIComponent(id)}/changelog`, { headers: { 'Accept-Language': locale } }); }
 
 export function pluginExampleURL(id: string, image: string): string {
   const stripped = image.startsWith('examples/') ? image.slice('examples/'.length) : image;
@@ -192,11 +192,11 @@ export function pluginExampleURL(id: string, image: string): string {
     .filter(Boolean)
     .map(seg => encodeURIComponent(seg))
     .join('/');
-  return `/api/v3/packages/${encodeURIComponent(id)}/examples/${encodedSegments}`;
+  return `/api/v1/packages/${encodeURIComponent(id)}/examples/${encodedSegments}`;
 }
 
 export async function listPluginJobs(id: string): Promise<{ jobs: PluginJob[] }> {
-  return request<{ jobs: PluginJob[] }>(`/api/v3/plugins/${encodeURIComponent(id)}/jobs`);
+  return request<{ jobs: PluginJob[] }>(`/api/v1/plugins/${encodeURIComponent(id)}/jobs`);
 }
 
 export async function changePluginJob(
@@ -205,7 +205,7 @@ export async function changePluginJob(
   action: 'pause' | 'resume',
 ): Promise<void> {
   await request<void>(
-    `/api/v3/plugins/${encodeURIComponent(id)}/jobs/${encodeURIComponent(jobID)}/${action}`,
+    `/api/v1/plugins/${encodeURIComponent(id)}/jobs/${encodeURIComponent(jobID)}/${action}`,
     {
       method: 'POST',
     },
