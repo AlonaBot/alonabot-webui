@@ -27,6 +27,7 @@ export interface LogFilterState {
   query: string;
   date: string; // 'today' 或 'YYYY-MM-DD'
   containsCategory?: SpanCategory | '';
+  showIdleJobs?: boolean;
 }
 
 /** 格式化桌面终端时间，保留 YYYY-MM-DD HH:mm:ss.SSS 毫秒精度。 */
@@ -267,6 +268,7 @@ export function parseLogFilter(saved: string | null): LogFilterState {
   return {
     levels: levels as LogFilterState['levels'], sources: sources as LogFilterState['sources'], query, date,
     containsCategory: typeof value.containsCategory === 'string' ? value.containsCategory as SpanCategory | '' : '',
+    showIdleJobs: value.showIdleJobs === true,
   };
 }
 

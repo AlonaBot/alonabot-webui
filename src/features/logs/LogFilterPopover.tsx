@@ -361,6 +361,11 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
                     ]}
                   />
                 </label>
+                <Checkbox
+                  checked={!!filter.showIdleJobs}
+                  onCheckedChange={showIdleJobs => onFilterChange({ ...filter, showIdleJobs })}
+                  label={ui.logsShowIdleJobs}
+                />
               </div>
             )}
 

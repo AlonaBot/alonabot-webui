@@ -302,6 +302,8 @@ export interface TraceSummary {
   logs_by_level: TraceLogsByLevel;
   partial_expired: boolean;
   incomplete: boolean;
+  /** 空跑的定时检查：没有失败，没写日志，也没有调用任何步骤。 */
+  idle: boolean;
   seq: string;
 }
 
@@ -393,6 +395,7 @@ export interface TraceLogQueryParams {
   spanId?: string;
   rootCategory?: string[];
   containsCategory?: string;
+  hideIdleJobs?: boolean;
   limit?: number;
   cursor?: string;
 }
@@ -427,6 +430,7 @@ export function buildTraceLogQueryString(params: TraceLogQueryParams): string {
   if (params.spanId) search.set('span_id', params.spanId);
   for (const category of params.rootCategory ?? []) search.append('root_category', category);
   if (params.containsCategory) search.set('contains_category', params.containsCategory);
+  if (params.hideIdleJobs) search.set('hide_idle_jobs', 'true');
   if (typeof params.limit === 'number' && params.limit > 0) {
     search.set('limit', String(params.limit));
   }

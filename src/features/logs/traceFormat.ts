@@ -458,6 +458,11 @@ export function extractSpanReceipt(attrs: Record<string, unknown> | undefined): 
 
 export const TRACE_PAGE_SIZE = 10;
 
+/** hidesIdleJobs 默认隐藏定时空跑；搜索时照常列出，避免搜不到已有的作业。 */
+export function hidesIdleJobs(filter: LogFilterState): boolean {
+  return !filter.showIdleJobs && !filter.query.trim();
+}
+
 /** 将前端 LogFilterState 转换为 /api/v3/logs/query 的请求参数；若来源全部取消勾选则返回 empty=true。 */
 export function buildTraceQueryParams(
   filter: LogFilterState,
@@ -521,6 +526,7 @@ export function buildTraceQueryParams(
     params.containsCategory = 'continuation';
   }
   if (filter.containsCategory) params.containsCategory = filter.containsCategory;
+  if (hidesIdleJobs(filter)) params.hideIdleJobs = true;
 
   const hasServerFilter = Boolean(
     filter.date !== 'today'
@@ -555,6 +561,7 @@ export function countActiveTraceFilters(
   if (filter.date !== 'today') count++;
   if (viewMode === 'trace') {
     if (filter.containsCategory) count++;
+    if (filter.showIdleJobs) count++;
   }
   return count;
 }

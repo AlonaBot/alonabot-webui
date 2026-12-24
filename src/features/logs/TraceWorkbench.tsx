@@ -22,7 +22,7 @@ import { TechnicalDetails } from './TechnicalDetails';
 import { TraceStreamList } from './TraceStreamList';
 import { useLiveTasks } from './useLiveTasks';
 import { callTitle, getStatusLabel, isNormalStatus, spanTitle, statusClass } from './traceIcons';
-import { buildTraceQueryParams, clampSplitRatio, compareSeq, computeDurationMs, DEFAULT_SPLIT_RATIO, formatDurationMs,
+import { buildTraceQueryParams, clampSplitRatio, compareSeq, computeDurationMs, DEFAULT_SPLIT_RATIO, formatDurationMs, hidesIdleJobs,
   loadSplitRatio, MAX_SPLIT_RATIO, MIN_SPLIT_RATIO, normalizeTraceId, resolveTraceEntryCategory, ROOT_BUCKET, saveSplitRatio,
   TRACE_PAGE_SIZE, type SpanTree, type TraceEntryFilter } from './traceFormat';
 import { EmptyState } from '../../ui/EmptyState';
@@ -254,6 +254,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
       onCapture: payload => setCapture(payload.capture),
       onTrace: incoming => {
         if (incoming.root_category !== 'event' && incoming.root_category !== 'command') return;
+        if (incoming.idle && hidesIdleJobs(effectiveFilter)) return;
         if (spec.hasServerFilter || !atTop.current) {
           setPendingUpdates(count => count + 1);
           return;
@@ -271,7 +272,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
       onReset: () => setReloadNonce(n => n + 1),
       onError: () => onStreamStateChange('disconnected'),
     });
-  }, [isLive, filter.date, pageCursor, resumeCursor, listLoading, spec.hasServerFilter, onStreamStateChange]);
+  }, [isLive, filter.date, pageCursor, resumeCursor, listLoading, spec.hasServerFilter, effectiveFilter, onStreamStateChange]);
 
   // 5. 实时任务与历史快照分开加载，任一查询失败仍可使用另一侧数据。
   const showLive = entryFilter === 'all' || entryFilter === 'agent';

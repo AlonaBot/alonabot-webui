@@ -1,5 +1,5 @@
 // 会话列表与插件会话记录。
-import { jsonBody, request } from './client';
+import { AdminAPIError, jsonBody, request } from './client';
 
 export interface Chat {
   session: string;
@@ -34,7 +34,14 @@ export async function listPluginConversations(id: string): Promise<ConversationR
   );
 }
 
+/** clearPluginConversation 优先由 Agent 清除，它会停掉正在生成的回复并删除图片；Agent 未运行或没有此接口时只清除 Core 条目。 */
 export async function clearPluginConversation(id: string, key: string): Promise<void> {
+  try {
+    await request<unknown>(`/plugins/${encodeURIComponent(id)}/pages/api/conversation?${new URLSearchParams({ key })}`, { method: 'DELETE' });
+    return;
+  } catch (error) {
+    if (!(error instanceof AdminAPIError) || (error.status !== 404 && error.status !== 503)) throw error;
+  }
   await request<void>(
     `/api/v3/plugins/${encodeURIComponent(id)}/conversations/${encodeURIComponent(key)}`,
     {
