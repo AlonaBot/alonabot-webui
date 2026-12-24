@@ -328,6 +328,8 @@ function TargetConfigEditor({
     const saved = await patchPluginConfig(id, before.active_generation, patch, before.active_revision);
     onWritten();
     if (saved.operation) return saved.operation;
+    // 首次启用前没有可应用的代次，启用时会使用这份配置。
+    if (!before.active_generation) return undefined;
     const latest = await getPluginConfig(id);
     if (!latest.pending) return undefined;
     if (!equalConfigValue(latest.pending.config, saved.config)) {
@@ -370,7 +372,7 @@ function TargetConfigEditor({
         setError(ui.configSavedReadFailed + ' ' + (readError instanceof Error ? readError.message : String(readError)));
       }
       if (result?.error_message) toast.error(describeOperation(result), `${id} · ${ui.configAppliedWithError}`);
-      else toast.success(ui.saveSuccess, result?.mode === 'none' ? undefined : result?.mode === 'restart' ? ui.configAppliedRestart : ui.configAppliedHot);
+      else toast.success(ui.saveSuccess, result?.mode === 'none' || (!result && !before.active_generation) ? undefined : result?.mode === 'restart' ? ui.configAppliedRestart : ui.configAppliedHot);
       onChanged?.();
       return true;
     } catch (err) {
@@ -537,7 +539,7 @@ function TargetConfigEditor({
             </div>
           )}
 
-          {isDefault && pluginConfig.pending && !unapplied && (
+          {isDefault && pluginConfig.active_generation && pluginConfig.pending && !unapplied && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--color-accent)_35%,transparent)] bg-[var(--color-accent-soft)] px-4 py-3 text-xs text-[var(--color-accent-strong)]">
               <div className="flex flex-wrap items-center gap-2">
                 <strong className="font-semibold">{ui.pendingConfig}</strong>
