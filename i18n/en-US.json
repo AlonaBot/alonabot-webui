@@ -462,6 +462,7 @@
     "logsTraceCopyId": "Copy ID",
     "logsTraceFilterSection": "Trace View Filters",
     "logsTraceContainsCategory": "Contains step category",
+    "logsShowIdleJobs": "Show scheduled checks that did nothing",
     "logsTraceCategoryAll": "All categories",
     "logsCatAgent": "Agent",
     "logsCatEvent": "Event",

@@ -462,6 +462,7 @@
     "logsTraceCopyId": "复制编号",
     "logsTraceFilterSection": "调用视图筛选",
     "logsTraceContainsCategory": "包含步骤类别",
+    "logsShowIdleJobs": "显示空跑的定时检查",
     "logsTraceCategoryAll": "全部类别",
     "logsCatAgent": "Agent",
     "logsCatEvent": "事件",
