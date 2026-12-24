@@ -32,7 +32,7 @@ import {
 import { ActionDialog } from '../../ui/Dialog';
 import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
-import { Skeleton } from '../../ui/EmptyState';
+import { EmptyState, Skeleton } from '../../ui/EmptyState';
 import { Pagination } from '../../ui/Pagination';
 import { Select } from '../../ui/Select';
 import { SpotlightCard } from '../../ui/SpotlightCard';
@@ -398,7 +398,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
                 </tbody>
               </table>
               {kv?.total === 0 && (
-                <p className="py-8 text-center text-sm text-[var(--color-ink-muted)]">{ui.noEntries}</p>
+                <EmptyState size="sm" title={ui.noEntries} />
               )}
             </div>
           </SpotlightCard>
@@ -559,7 +559,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
                 </tbody>
               </table>
               {files && filteredFiles.length === 0 && (
-                <p className="py-8 text-center text-sm text-[var(--color-ink-muted)]">{ui.noEntries}</p>
+                <EmptyState size="sm" title={ui.noEntries} />
               )}
             </div>
           </SpotlightCard>

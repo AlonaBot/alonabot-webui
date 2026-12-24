@@ -14,7 +14,7 @@ import { buildPatch, equalConfigValue, isSecretSet, MissingSecretsError } from '
 import { Button } from '../ui/Button';
 import { Checkbox } from '../ui/Checkbox';
 import { Disclosure } from '../ui/Disclosure';
-import { Spinner } from '../ui/EmptyState';
+import { EmptyState, Spinner } from '../ui/EmptyState';
 import { Input } from '../ui/Input';
 import { NumberInput } from '../ui/NumberInput';
 import { OptionSelect } from '../ui/NativeAdapters';
@@ -64,6 +64,8 @@ export type ConfigFormProps = {
   editablePaths?: readonly string[];
   /** 为真时只直接显示必填项，其余顶层字段收进「高级设置」。用于新建账号这类首次填写的表单。 */
   collapseOptional?: boolean;
+  /** 折叠选填项时，显示在必填项与「高级设置」之间的内容。 */
+  beforeOptional?: ReactNode;
   /** page 模式在宽屏呈现横排设置行与右侧粘性导览栏；compact 模式用于抽屉、弹窗与嵌入表单。 */
   layout?: ConfigFormLayout;
   /** 启用筛选条（page 模式下展示在右侧导览栏，compact 模式下字段达到阈值时展示在顶部）。 */
@@ -1141,6 +1143,29 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
   );
 }
 
+/** ConfigFieldRow 让不来自 Schema 的字段与配置表单使用同一套标题、说明和间距。 */
+export function ConfigFieldRow({ label, hint, required, htmlFor, children }: {
+  label: string;
+  hint?: string;
+  required?: boolean;
+  htmlFor?: string;
+  children: ReactNode;
+}): JSX.Element {
+  const ui = useUI();
+  return (
+    <div className={cn(styles.fieldRow, styles.compactRow, styles.fullLayout)}>
+      <div className={styles.meta}>
+        <span className={styles.titleLine}>
+          {htmlFor ? <label htmlFor={htmlFor} className={styles.label}>{label}</label> : <span className={styles.label}>{label}</span>}
+          {required && <span className="alona-required-mark">· {ui.required}</span>}
+        </span>
+        {hint && <p className={styles.hint}>{hint}</p>}
+      </div>
+      <div className={styles.control}>{children}</div>
+    </div>
+  );
+}
+
 function Fields({
   fields,
   value = {},
@@ -1482,6 +1507,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
                   missing={missing}
                   onChange={change}
                 />
+                {props.beforeOptional && <div className={styles.beforeOptional}>{props.beforeOptional}</div>}
                 {fields.some(field => !field.required && !field.invisible) && (
                   <div className="mt-3">
                     <Disclosure summary={ui.advancedSettings}>
@@ -1500,19 +1526,22 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
                 )}
               </>
             ) : filteredTopFields.length === 0 && filteringActive ? (
-              <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--color-line)] px-4 py-10 text-center">
-                <p className="m-0 text-sm text-[var(--color-ink-muted)]">{ui.noMatchingConfigFields}</p>
-                <Button
-                  size="sm"
-                  variant="soft"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setFilterMode('all');
-                  }}
-                >
-                  {ui.clearFilter}
-                </Button>
-              </div>
+              <EmptyState
+                size="sm"
+                title={ui.noMatchingConfigFields}
+                action={
+                  <Button
+                    size="sm"
+                    variant="soft"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setFilterMode('all');
+                    }}
+                  >
+                    {ui.clearFilter}
+                  </Button>
+                }
+              />
             ) : (
               <Fields
                 key={resetVersion}

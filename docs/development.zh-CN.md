@@ -68,6 +68,8 @@ alonabot plugin enable alonabot-webui-admin --data-dir ./data
 
 对 `public/page/` 下的 `page.js`、`qrcode.js` 和 `elements.js` 分别运行 `node --check`，再运行 `npm run typecheck` 和 `npm run build`。确认三个脚本与 `page.css` 均在 `dist/page/`。
 
+`assemblePluginPage` 把首次的主题、令牌和语言写在页面的 `<html>` 上。`page.js` 在页面加载完且首轮请求都有结果后发送 `ready`，`PluginPageFrame` 收到后才显示页面，加载完 1 秒仍未收到时直接显示。
+
 Core 管理请求使用 `/api/v3/`，实例统一使用 `/api/v3/instances`，认证使用 `/api/auth/`。配置文件的会话指派从 `{instance, session, profile}` 改为 `{session, profile}`，会话黑白名单从实例和会话对象数组改为 `sessions: string[]`。删除目录会话时仅提交经过 URL 编码的 `session` 查询参数。清除 Agent 历史时仍传回完整的记录键。
 
 全局工具策略页和默认配置文件共用 `GET /api/v3/tools/policies` 的缓存，保存全局覆盖成功后使该目录失效。目录的 [`ToolPolicy.identities`](../src/api/policies.ts) 区分工具和操作。全局及默认配置文件按 `plugin_id/service` 更新选中的键，同名工具与操作共用一条覆盖。普通配置文件按 `tool` 或 `operation` 独立更新选中的条目，已保存的历史覆盖按原身份继续编辑。

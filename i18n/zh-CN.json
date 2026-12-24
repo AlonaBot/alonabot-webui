@@ -1587,8 +1587,6 @@
     "itemLabelFallback": "条目 #{index}",
     "collectionHasErrors": "包含待补全的必填项或密钥",
     "accountSectionPlatform": "选择平台",
-    "accountSectionBasics": "基本信息",
-    "accountSectionConnection": "连接配置",
     "webSearch": "网页搜索",
     "webSearchDescription": "让 AI Agent 获取实时网页信息。",
     "webSearchNotInstalled": "安装官方网页搜索插件后即可设置。安装时会在本机编译，首次可能需要几分钟。",

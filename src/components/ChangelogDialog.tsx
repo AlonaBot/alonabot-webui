@@ -6,9 +6,9 @@ import { getPackageChangelog } from '../api/packages';
 import { getLatestRelease, getSeenVersion, setSeenVersion, type LatestRelease } from '../api/webui';
 import chinese from '../../i18n/zh-CN.json';
 import { useUI } from '../i18n/UI';
-import { compareVersions, unreadEntries } from '../features/plugins/versions';
+import { compareVersions, splitReleaseTitle, unreadEntries } from '../features/plugins/versions';
 import { Dialog as SharedDialog } from '../ui/Dialog';
-import { Skeleton } from '../ui/EmptyState';
+import { EmptyState, Skeleton } from '../ui/EmptyState';
 import { Markdown, safeLink } from './Markdown';
 
 export function ChangelogDialog({
@@ -65,7 +65,9 @@ export function ChangelogDialog({
           });
           return;
         }
-        setEntries(unreadEntries(installed, seen.version));
+        // 只显示最新一版；版本号都无法比较时没有可靠的先后，手动查看就列出全部。
+        const latest = unreadEntries(installed, seen.version).slice(0, 1);
+        setEntries(installed.length || automatic ? latest : value.entries);
         setActualLocale(value.locale);
       })
       .catch(err => {
@@ -85,7 +87,8 @@ export function ChangelogDialog({
     if (saving) return;
     setSaving(true);
     try {
-      if (entries.length) await setSeenVersion(component, entries[0].version);
+      const read = entries[0] && compareVersions(entries[0].version, normalizedVersion);
+      if (read === 0 || read === -1) await setSeenVersion(component, entries[0].version);
       onClose();
     } catch (err) {
       setError(String(err));
@@ -110,23 +113,20 @@ export function ChangelogDialog({
       )}
       {loading && <Skeleton height={120} />}
       <div className="space-y-4 text-sm leading-relaxed text-[var(--color-ink)]" lang={actualLocale}>
-        {entries.map(entry => (
-          <article
-            key={entry.version}
-            className="rounded-xl border border-[var(--color-line)]/80 bg-[var(--color-surface-2)]/55 p-4"
-          >
-            <h3 className="mb-2 flex items-baseline gap-2 font-mono text-sm font-bold text-[var(--color-ink)]">
-              <span>{entry.version}</span>
-              <small className="font-sans text-xs font-normal text-[var(--color-ink-muted)]">{entry.date && <LocalTime value={entry.date} />}</small>
-            </h3>
-            <div className="space-y-2 text-xs leading-relaxed text-[var(--color-ink-muted)]">
-              <Markdown text={entry.markdown} />
-            </div>
-          </article>
-        ))}
-        {!loading && !entries.length && !error && (
-          <p className="py-6 text-center text-sm text-[var(--color-ink-muted)]">{ui.noChangelog}</p>
-        )}
+        {entries.map(entry => {
+          const { date, body } = splitReleaseTitle(entry.version, entry.markdown);
+          const released = entry.date || date;
+          return (
+            <article key={entry.version} className="border-t border-[var(--color-line)]/80 pt-4 first:border-t-0 first:pt-0">
+              <h3 className="mb-3 flex items-baseline gap-2.5 text-[17px] font-semibold text-[var(--color-ink)]">
+                <span>{entry.version}</span>
+                {released && <small className="text-xs font-normal text-[var(--color-ink-muted)]"><LocalTime value={released} /></small>}
+              </h3>
+              <Markdown text={body} />
+            </article>
+          );
+        })}
+        {!loading && !entries.length && !error && <EmptyState size="sm" title={ui.noChangelog} />}
       </div>
     </SharedDialog>
   );
@@ -191,7 +191,7 @@ export function ReleasePreview({
           {ui.loadingUpdate}
         </p>
       )}
-      {!loading && !release && !failed && <p className="text-[var(--color-ink-muted)]">{ui.noPublishedRelease}</p>}
+      {!loading && !release && !failed && <EmptyState size="sm" title={ui.noPublishedRelease} />}
       {release && (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">

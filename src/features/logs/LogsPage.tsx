@@ -54,6 +54,7 @@ import { cn } from '../../lib/cn';
 import { TraceWorkbench } from './TraceWorkbench';
 import { Tooltip as Hint } from '../../ui/Tooltip';
 import { Button } from '../../ui/Button';
+import { EmptyState } from '../../ui/EmptyState';
 
 const storageFilterKey = 'alonabot.webui.logs.filters';
 
@@ -654,8 +655,10 @@ export function LogsPage(): JSX.Element {
           {/* 记录列表 */}
           {filteredLogs.length === 0 ? (
             loading ? <div className="alona-logs-loading"><LogsSkeleton /></div> : <div className="alona-logs-empty-view">
-              <span>{logs.length === 0 ? ui.logsEmpty : ui.logsNoMatching}</span>
-              {logs.length > 0 && <Button size="sm" variant="soft" onClick={() => setFilter(createDefaultFilterState(filter.date))}>{ui.logsReset}</Button>}
+              <EmptyState
+                title={logs.length === 0 ? ui.logsEmpty : ui.logsNoMatching}
+                action={logs.length > 0 && <Button size="sm" variant="soft" onClick={() => setFilter(createDefaultFilterState(filter.date))}>{ui.logsReset}</Button>}
+              />
             </div>
           ) : (
             <div className="alona-logs-record-list" role="log">

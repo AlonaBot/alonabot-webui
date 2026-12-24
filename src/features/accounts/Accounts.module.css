@@ -386,10 +386,11 @@
 /* 对话框与抽屉辅助样式（表单控件统一样式交由 ConfigForm 与 ui 原语控制） */
 .installPrompt { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-surface-2); font-size: var(--text-sm); }
 .installHint { margin: 0; color: var(--color-ink-muted); line-height: 1.5; }
-.tip { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--color-accent-soft); color: var(--color-accent-strong); font-size: 12.5px; line-height: 1.5; }
 .formSkeleton { display: flex; flex-direction: column; gap: 12px; }
 .form { display: flex; flex-direction: column; gap: 14px; }
 .schema { min-width: 0; margin: 0; padding: 0; border: 0; }
+/* 接在名称与配置文件两行之后，沿用配置表单的行分隔。 */
+.newSchema { composes: schema; margin-top: 8px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent); }
 .affected { margin: 0; padding: 12px 16px 12px 32px; border-radius: 10px; background: var(--color-surface-2); font-family: var(--font-mono); font-size: 13px; }
 .chatList { display: flex; flex-direction: column; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
 .notice { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 16px; border-radius: 10px; font-size: 13px; }

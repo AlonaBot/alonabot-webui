@@ -40,9 +40,15 @@
     }
   })();
 
-  var currentTheme = 'light';
-  var currentLocale = 'en-US';
+  // WebUI 把当前主题、令牌和语言写在 <html> 上，首次绘制就用正确的外观。
+  var initialRoot = document.documentElement;
+  var currentTheme = initialRoot.getAttribute('data-theme') || 'light';
+  var currentLocale = initialRoot.getAttribute('data-ab-locale') || 'en-US';
   var currentTokens = Object.assign({}, DEFAULT_TOKENS);
+  Object.keys(DEFAULT_TOKENS).forEach(function(name) {
+    var value = initialRoot.style.getPropertyValue(name);
+    if (value) currentTokens[name] = value;
+  });
   var themeListeners = [];
   var localeListeners = [];
   var pendingRequests = new Map();
@@ -112,6 +118,18 @@
   function postToParent(message) {
     if (!inIframe) return;
     window.parent.postMessage(message, '*');
+  }
+
+  var loaded = false;
+  var announced = false;
+
+  // 页面加载完、首轮请求都有结果后通知 WebUI 显示页面；回调里接着发出的请求也算在首轮内。
+  function announceWhenSettled() {
+    setTimeout(function() {
+      if (announced || !loaded || pendingRequests.size > 0) return;
+      announced = true;
+      postToParent({ channel: CHANNEL, id: nextId(), op: 'ready' });
+    }, 0);
   }
 
   function sendBridgeRequest(op, payload) {
@@ -283,6 +301,7 @@
           return;
         }
         pendingRequests.delete(data.id);
+        announceWhenSettled();
         if (data.ok) {
           pending.resolve(data.result);
         } else {
@@ -304,13 +323,19 @@
     }
   });
 
-  // 初始化：应用默认浅色样式，并在 iframe 环境中发送 hello 握手
-  applyThemeAndTokens('light', DEFAULT_TOKENS);
+  window.addEventListener('load', function() {
+    loaded = true;
+    announceWhenSettled();
+  });
+
+  // 初始化：应用初始外观，并在 iframe 环境中发送 hello 握手
+  applyThemeAndTokens(currentTheme, currentTokens);
   if (inIframe) {
     sendBridgeRequest('hello')
       .then(function(result) {
         applyThemeAndTokens(result.theme, result.tokens);
-        applyLocale(result.locale);
+        // 语言没变就不再通知，避免页面重复翻译和重画。
+        if (result.locale !== currentLocale) applyLocale(result.locale);
       })
       .catch(function(err) {
         console.error('AlonaBot hello failed:', err);

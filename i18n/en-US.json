@@ -1587,8 +1587,6 @@
     "itemLabelFallback": "Item #{index}",
     "collectionHasErrors": "Contains missing required fields or secrets",
     "accountSectionPlatform": "Platform",
-    "accountSectionBasics": "Account details",
-    "accountSectionConnection": "Connection",
     "webSearch": "Web search",
     "webSearchDescription": "Give the AI agent access to current web information.",
     "webSearchNotInstalled": "Install the official web search plugin to set this up. It is compiled on this machine, and the first install may take a few minutes.",

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
 import { AdminAPIError } from '../../api/client';
 import {
@@ -23,7 +24,6 @@ import {
   listProfiles,
   patchProfilePlugin,
   pruneProfilePlugin,
-  type Profile,
   type ProfilePlugin,
 } from '../../api/profiles';
 import { ConfigForm, type ConfigFormLayout, type ConfigFormProps } from '../../components/ConfigForm';
@@ -37,7 +37,7 @@ import { navigate } from '../../shell/router';
 import { useUISettings } from '../../shell/settings';
 import { Button } from '../../ui/Button';
 import { Dialog as SharedDialog } from '../../ui/Dialog';
-import { LoadingRows } from '../../ui/EmptyState';
+import { EmptyState, LoadingRows } from '../../ui/EmptyState';
 import { Select } from '../../ui/Select';
 import { toast } from '../../ui/toast';
 import { invalidatedProfileModelReferences } from '../models/modelSave';
@@ -67,17 +67,10 @@ export function PluginConfigPanel({
   const ui = useUI();
   const drafts = useCurrentDraftScope();
   const syncURL = layout === 'page';
-  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const profiles = useQuery({ queryKey: ['profiles'], queryFn: listProfiles, refetchOnMount: 'always' });
   const [profileID, setProfileID] = useState(() =>
     syncURL ? new URLSearchParams(window.location.search).get('profile') || 'default' : 'default',
   );
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    listProfiles()
-      .then(setProfiles)
-      .catch(err => setError(err instanceof Error ? err.message : String(err)));
-  }, []);
 
   useEffect(() => {
     if (!syncURL) return;
@@ -86,35 +79,35 @@ export function PluginConfigPanel({
     return () => window.removeEventListener('popstate', sync);
   }, [syncURL]);
 
-  const profileSelector =
-    profiles.length > 0 ? (
-      <div className="flex items-center gap-2.5">
-        <span className="text-xs font-semibold text-[var(--color-ink-muted)]">{ui.profile}</span>
-        <Select
-          variant="filled"
-          size="sm"
-          aria-label={ui.profile}
-          value={profileID}
-          options={profiles.map(profile => ({ value: profile.id, label: profileLabel(profile, ui.defaultProfile) }))}
-          onValueChange={next => {
-            if (syncURL) {
-              const url = new URL(window.location.href);
-              url.searchParams.set('profile', next);
-              url.searchParams.set('tab', 'config');
-              navigate(url.pathname + url.search);
-            } else {
-              drafts.guard(() => setProfileID(next));
-            }
-          }}
-        />
-      </div>
-    ) : null;
+  // 列表返回前先显示当前项，避免这一行晚出现时把表单推下去。
+  const profileSelector = (
+    <div className="flex items-center gap-2.5">
+      <span className="text-xs font-semibold text-[var(--color-ink-muted)]">{ui.profile}</span>
+      <Select
+        variant="filled"
+        size="sm"
+        aria-label={ui.profile}
+        value={profileID}
+        options={(profiles.data ?? [{ id: profileID, name: profileID === 'default' ? ui.defaultProfile : profileID }]).map(profile => ({ value: profile.id, label: profileLabel(profile, ui.defaultProfile) }))}
+        onValueChange={next => {
+          if (syncURL) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('profile', next);
+            url.searchParams.set('tab', 'config');
+            navigate(url.pathname + url.search);
+          } else {
+            drafts.guard(() => setProfileID(next));
+          }
+        }}
+      />
+    </div>
+  );
 
   return (
     <div className={cn(layout === 'page' ? 'flex h-full min-h-0 flex-1 flex-col gap-3' : 'space-y-4')}>
-      {error && (
+      {profiles.error && (
         <p className="alona-plugins-error-banner shrink-0" role="alert">
-          {error}
+          {profiles.error.message}
         </p>
       )}
       <ProfileConfigEditor
@@ -122,7 +115,7 @@ export function PluginConfigPanel({
         profileID={profileID}
         layout={layout}
         toolbarLeft={profileSelector}
-        renderForm={profileID === 'default' ? renderDefaultForm : undefined}
+        renderForm={renderDefaultForm && ((form, config) => (form.profile ? <ConfigForm {...form} /> : renderDefaultForm(form, config)))}
       />
     </div>
   );
@@ -141,28 +134,86 @@ interface ProfileConfigEditorProps {
 }
 
 /** ProfileConfigEditor 编辑组件在一个 Profile 下的配置；修改留在本地草稿，由所在界面的保存栏提交。 */
-export function ProfileConfigEditor(props: ProfileConfigEditorProps): JSX.Element {
-  return <TargetConfigEditor key={`${props.id}:${props.profileID}`} {...props} />;
+export function ProfileConfigEditor({ id, profileID, layout = 'compact', toolbarLeft, ...props }: ProfileConfigEditorProps): JSX.Element {
+  const [loaded, setLoaded] = useState<LoadedTarget | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      getPluginConfig(id),
+      getDefaultPlatform(),
+      profileID === 'default' ? Promise.resolve([]) : getProfilePlugins(profileID),
+    ])
+      .then(([config, platform, plugins]): LoadedTarget => ({
+        id,
+        profileID,
+        config,
+        prefix: platform.command_prefixes[0] ?? '/',
+        profilePlugin: plugins.find(plugin => plugin.plugin_id === id) ?? null,
+        error: null,
+      }))
+      .catch((err: unknown): LoadedTarget => ({
+        id,
+        profileID,
+        config: null,
+        prefix: '',
+        profilePlugin: null,
+        error: err instanceof Error ? err.message : String(err),
+      }))
+      .then(next => { if (active) setLoaded(next); });
+    return () => {
+      active = false;
+    };
+  }, [id, profileID]);
+
+  return (
+    <div className={cn(layout === 'page' ? 'flex h-full min-h-0 flex-1 flex-col gap-3.5' : 'space-y-4')}>
+      {toolbarLeft && <div className="shrink-0 border-b border-[var(--color-line)]/80 pb-3.5">{toolbarLeft}</div>}
+      {loaded ? (
+        <TargetConfigEditor
+          key={`${loaded.id}:${loaded.profileID}`}
+          {...props}
+          layout={layout}
+          initial={loaded}
+          stale={loaded.id !== id || loaded.profileID !== profileID}
+        />
+      ) : (
+        <LoadingRows />
+      )}
+    </div>
+  );
+}
+
+/** 一次读取到的编辑目标。换目标时，旧表单留到新的读取完成再替换，避免闪烁。 */
+interface LoadedTarget {
+  readonly id: string;
+  readonly profileID: string;
+  readonly config: PluginConfig | null;
+  readonly prefix: string;
+  readonly profilePlugin: ProfilePlugin | null;
+  readonly error: string | null;
 }
 
 function TargetConfigEditor({
-  id,
-  profileID,
-  layout = 'compact',
-  toolbarLeft,
+  initial,
+  stale,
+  layout,
   renderForm,
   onChanged,
-}: ProfileConfigEditorProps): JSX.Element {
+}: Pick<ProfileConfigEditorProps, 'layout' | 'renderForm' | 'onChanged'> & {
+  readonly initial: LoadedTarget;
+  /** 正在读取另一个目标，这份表单即将被替换，不再接受操作。 */
+  readonly stale: boolean;
+}): JSX.Element {
+  const { id, profileID, prefix } = initial;
   const ui = useUI();
   const { locale } = useUISettings();
-  const [pluginConfig, setPluginConfig] = useState<PluginConfig | null>(null);
+  const [pluginConfig, setPluginConfig] = useState(initial.config);
   const [latest, setLatest] = useState<PluginConfig | null>(null);
-  const [prefix, setPrefix] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(initial.error);
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [confirmation, setConfirmation] = useState<'prune' | 'discard' | null>(null);
-  const [profilePlugin, setProfilePlugin] = useState<ProfilePlugin | null>(null);
+  const [profilePlugin, setProfilePlugin] = useState(initial.profilePlugin);
   const isDefault = profileID === 'default';
   const [secretRevision, setSecretRevision] = useState(0);
   const { reveal, revealMany, dialog: reauthDialog } = useSecretReveal(`${id}/${profileID}`, (path, token) => revealPluginSecret(id, encodeSecretPath(path), token));
@@ -179,31 +230,6 @@ function TargetConfigEditor({
       setLatest(null);
     });
     return value;
-  }, [id, profileID, isDefault]);
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      getPluginConfig(id),
-      getDefaultPlatform(),
-      isDefault ? Promise.resolve([]) : getProfilePlugins(profileID),
-    ])
-      .then(([value, platform, plugins]) => {
-        if (active) {
-          setPluginConfig(value);
-          setPrefix(platform.command_prefixes[0] ?? '/');
-          setProfilePlugin(plugins.find(plugin => plugin.plugin_id === id) ?? null);
-        }
-      })
-      .catch(err => {
-        if (active) setError(err instanceof Error ? err.message : String(err));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
   }, [id, profileID, isDefault]);
 
   const mutate = async (action: () => Promise<unknown>): Promise<void> => {
@@ -429,18 +455,14 @@ function TargetConfigEditor({
     : null;
 
   return (
-    <div className={cn(layout === 'page' ? 'flex h-full min-h-0 flex-1 flex-col gap-3.5' : 'space-y-4')}>
-      {toolbarLeft && <div className="shrink-0 border-b border-[var(--color-line)]/80 pb-3.5">{toolbarLeft}</div>}
-
+    <div inert={stale} className={cn(layout === 'page' ? 'flex min-h-0 flex-1 flex-col gap-3.5' : 'space-y-4')}>
       {error && !failed && (
         <p className="alona-plugins-error-banner shrink-0" role="alert">
           {error}
         </p>
       )}
-      {loading ? (
-        <LoadingRows />
-      ) : pluginConfig?.schema == null ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">{pluginConfig ? ui.noConfig : ''}</p>
+      {!pluginConfig ? null : pluginConfig.schema == null ? (
+        <EmptyState size="sm" title={ui.noConfig} />
       ) : (
         <>
           {latest && (

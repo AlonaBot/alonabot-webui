@@ -1,40 +1,44 @@
 import type { JSX, ReactNode } from 'react';
+import { Inbox, TriangleAlert } from 'lucide-react';
 import { useUI } from '../i18n/UI';
 import { cn } from '../lib/cn';
 
-/** 空状态或页面级错误：光环图标、标题、说明与可选主操作。 */
+/** 空状态或页面级错误：光环图标、标题、说明与可选主操作。所有空数据都用它显示，sm 用于卡片、表格和弹窗内部。 */
 export function EmptyState({
   icon,
   title,
   description,
   action,
   tone = 'default',
+  size = 'md',
 }: {
   icon?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
   tone?: 'default' | 'error';
+  size?: 'sm' | 'md';
 }): JSX.Element {
+  const Icon = tone === 'error' ? TriangleAlert : Inbox;
   return (
     <div
       data-tone={tone}
       role={tone === 'error' ? 'alert' : undefined}
-      className="flex flex-col items-center justify-center px-6 py-12 text-center"
+      className={cn('flex flex-col items-center justify-center text-center', size === 'sm' ? 'px-4 py-6' : 'px-6 py-12')}
     >
-      {icon && (
-        <div
-          className={cn(
-            'mb-3.5 inline-flex h-12 w-12 items-center justify-center rounded-2xl border',
-            tone === 'error'
-              ? 'border-[color-mix(in_srgb,var(--color-danger)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-danger)_12%,transparent)] text-[var(--color-danger)]'
-              : 'border-[var(--color-glass-border)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]',
-          )}
-        >
-          {icon}
-        </div>
-      )}
-      <p className="text-sm font-semibold text-[var(--color-ink)]">{title}</p>
+      <div
+        className={cn(
+          'inline-flex items-center justify-center border',
+          size === 'sm' ? 'mb-2.5 h-9 w-9 rounded-xl' : 'mb-3.5 h-12 w-12 rounded-2xl',
+          tone === 'error'
+            ? 'border-[color-mix(in_srgb,var(--color-danger)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-danger)_12%,transparent)] text-[var(--color-danger)]'
+            : 'border-[var(--color-glass-border)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]',
+        )}
+        aria-hidden="true"
+      >
+        {icon ?? <Icon size={size === 'sm' ? 18 : 22} />}
+      </div>
+      <p className={cn('m-0 font-semibold text-[var(--color-ink)]', size === 'sm' ? 'text-[13px]' : 'text-sm')}>{title}</p>
       {description && (
         <div className="mt-1.5 max-w-[420px] text-xs leading-relaxed text-[var(--color-ink-muted)]">
           {description}

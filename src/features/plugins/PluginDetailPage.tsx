@@ -612,7 +612,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
   const isConfigWorkbench = !preparing && shownTab === 'config';
 
   return (
-    <div className={cn(isConfigWorkbench ? 'flex flex-col gap-4 md:h-[calc(100dvh-128px)] md:min-h-[540px]' : 'space-y-5')}>
+    <div className={cn(isConfigWorkbench ? 'flex flex-col gap-5 md:h-[calc(100dvh-128px)] md:min-h-[540px]' : 'space-y-5')}>
       {pkg && (
         <>
           <ChangelogDialog
@@ -1100,7 +1100,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                           {allowedMore && <p className="text-xs text-[var(--color-ink-muted)]">{ui.searchMoreOptions}</p>}
                           <div className="space-y-1">
                             {allowedCandidates.length === 0 ? (
-                              <p className="py-4 text-center text-xs text-[var(--color-ink-muted)]">{ui.noInstances}</p>
+                              <EmptyState size="sm" title={ui.noInstances} />
                             ) : (
                               allowedCandidates.map(instanceID => {
                                 const inst = allAdapterInstances.find(instance => instance.instance_id === instanceID);

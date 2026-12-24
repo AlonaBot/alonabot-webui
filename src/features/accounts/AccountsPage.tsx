@@ -1,5 +1,5 @@
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type MouseEvent } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ChevronRight,
@@ -67,6 +67,8 @@ export function AccountsPage(): JSX.Element {
   const actions = usePackageActions();
   const packages = installed(usePackages().data);
   const instances = useInstances();
+  // 提前取好各平台的表单定义，打开弹窗和切换平台时无需等待。
+  useQueries({ queries: packages.filter(item => item.Role === 'adapter').map(item => ({ queryKey: ['instance-schema', item.AdapterID], queryFn: () => getInstanceSchema(item.AdapterID) })) });
   const chats = useQuery({ queryKey: ['chats'], queryFn: listChats });
   const profiles = useQuery({ queryKey: ['profiles'], queryFn: listProfiles });
   const assignments = useQuery({ queryKey: ['profile-assignments'], queryFn: getProfileAssignments });

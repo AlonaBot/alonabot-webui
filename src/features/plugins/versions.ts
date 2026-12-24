@@ -23,3 +23,8 @@ export function repository(source: string): string | null {
 export function unreadEntries<T extends { version: string }>(entries: T[], seen: string | null): T[] {
   return entries.filter(entry => compareVersions(entry.version, entry.version) === 0 && (!seen || compareVersions(entry.version, seen) === 1));
 }
+/** 发行记录开头常重复写「组件名 版本 - 日期」；取出日期并去掉这一行，其他写法原样保留。 */
+export function splitReleaseTitle(version: string, markdown: string): { date?: string; body: string } {
+  const title = /^\s*#{1,2} (?:\S+ )?\[?v?([^\s\]]+)\]?(?: - (\d{4}-\d{2}-\d{2}))?[ \t]*(?:\r?\n|$)/.exec(markdown);
+  return title?.[1] === version ? { date: title[2], body: markdown.slice(title[0].length) } : { body: markdown };
+}

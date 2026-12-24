@@ -76,6 +76,8 @@ The sandbox omits `allow-same-origin`. The parent checks the sender window and o
 
 Run `node --check` on `page.js`, `qrcode.js` and `elements.js` in `public/page/`, then run `npm run typecheck` and `npm run build`. Verify all three scripts and `page.css` in `dist/page/`.
 
+`assemblePluginPage` writes the initial theme, tokens and language onto the page's `<html>`. `page.js` sends `ready` once the page has loaded and its first round of requests has settled; `PluginPageFrame` reveals the page then, or one second after loading if `ready` has not arrived.
+
 Core management requests use `/api/v3/`, instances use `/api/v3/instances` and authentication uses `/api/auth/`. Session assignment sends `{session, profile}` in place of `{instance, session, profile}`; session access sends `sessions: string[]` in place of an array of instance and session pairs. To delete a chat directory entry, send only the URL-encoded `session` query parameter. Agent history keys are still passed through unchanged when clearing history.
 
 Global tool policies and the default Profile share the cache for `GET /api/v3/tools/policies`. Saving a global override invalidates the directory. [`ToolPolicy.identities`](../src/api/policies.ts) distinguishes tools from operations. The global page and default Profile update selected `plugin_id/service` keys, with one shared override for a tool and operation of the same name. Other Profiles update selected `tool` or `operation` entries independently and retain the original identity of saved overrides.

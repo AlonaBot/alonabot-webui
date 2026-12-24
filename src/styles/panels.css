@@ -533,6 +533,29 @@
   }
 
   /* 插件 iframe 沙箱框：无边框透明直融画布，继承宿主 color-scheme 避免暗色下不透明底色断层 */
+  /* 占位条与页面叠放；页面就绪前透明，就绪后一次显示。 */
+  .alona-plugin-page {
+    display: grid;
+  }
+
+  .alona-plugin-page[hidden] {
+    display: none;
+  }
+
+  .alona-plugin-page > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .alona-plugin-page > iframe {
+    transition: opacity 0.15s ease-out;
+  }
+
+  .alona-plugin-page > iframe[aria-busy='true'] {
+    opacity: 0;
+    transition: none;
+  }
+
   .alona-plugin-page-frame {
     display: block;
     width: 100%;
@@ -1166,10 +1189,6 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    padding: 24px;
-    color: var(--color-ink-muted);
-    font-size: 12.5px;
   }
 
   .alona-trace-meta-mono {
@@ -1495,10 +1514,6 @@
     padding: 28px 16px;
     color: var(--color-ink-muted);
     font-size: 12px;
-  }
-
-  .alona-trace-step-empty.alona-is-error {
-    color: var(--color-danger);
   }
 
   .alona-trace-step-log-list {

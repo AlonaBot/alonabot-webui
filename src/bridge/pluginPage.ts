@@ -2,6 +2,7 @@ import { AdminAPIError } from '../api/client';
 import { getPluginConfig } from '../api/config';
 import { requestPluginPage } from '../api/packages';
 import { pickLocale } from '../i18n/catalog';
+import type { PageAppearance } from './pluginPageDocument';
 
 const channel = 'alonabot.plugin';
 
@@ -59,7 +60,8 @@ function stringRecord(value: unknown): value is Record<string, string> {
   return value !== null && typeof value === 'object' && !Array.isArray(value) && Object.values(value).every(entry => typeof entry === 'string');
 }
 
-function themeState() {
+/** themeState 读取当前主题和传给扩展页面的设计令牌。 */
+export function themeState(): Pick<PageAppearance, 'theme' | 'tokens'> {
   const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
   const computed = getComputedStyle(document.documentElement);
   const tokens = Object.fromEntries(Object.entries(tokenNames).map(([name, source]) => [`--ab-${name}`, computed.getPropertyValue(source).trim()]));
@@ -67,7 +69,7 @@ function themeState() {
 }
 
 /** bindPluginPage 将消息和响应限定到当前 iframe 窗口，释放后丢弃在途结果。 */
-export function bindPluginPage(frame: HTMLIFrameElement, input: { id: string; locale: string; openSearch: () => void }): { setLocale: (locale: string) => void; dispose: () => void } {
+export function bindPluginPage(frame: HTMLIFrameElement, input: { id: string; locale: string; openSearch: () => void; onReady: () => void }): { setLocale: (locale: string) => void; dispose: () => void } {
   const target = frame.contentWindow;
   let locale = input.locale;
   let ready = false;
@@ -87,6 +89,7 @@ export function bindPluginPage(frame: HTMLIFrameElement, input: { id: string; lo
       let result: unknown;
       switch (op) {
         case 'hello': ready = true; result = { locale, ...themeState() }; break;
+        case 'ready': input.onReady(); return;
         case 'shortcut':
           if (message.key !== 'mod+k') throw new AdminAPIError(400, 'unsupported shortcut', 'INVALID_ARGUMENT');
           input.openSearch(); result = {}; break;

@@ -5,7 +5,7 @@ import { clearPluginConversation, listPluginConversations } from '../../api/conv
 import { ActionDialog } from '../../ui/Dialog';
 import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
-import { LoadingRows } from '../../ui/EmptyState';
+import { EmptyState, LoadingRows } from '../../ui/EmptyState';
 import { Pagination } from '../../ui/Pagination';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 
@@ -114,7 +114,7 @@ export function ConversationsPanel({ id }: { id: string }): JSX.Element {
               </tbody>
             </table>
             {!filtered.length && (
-              <p className="py-8 text-center text-sm text-[var(--color-ink-muted)]">{ui.noEntries}</p>
+              <EmptyState size="sm" title={ui.noEntries} />
             )}
           </div>
         </SpotlightCard>
