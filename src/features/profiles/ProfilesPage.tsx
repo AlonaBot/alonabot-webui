@@ -32,12 +32,13 @@ import { cn } from '../../lib/cn';
 import { navigate } from '../../shell/router';
 import { SearchContext } from '../../shell/search';
 import { Button } from '../../ui/Button';
+import { ContentSwap } from '../../ui/ContentSwap';
 import { ConfirmDialog, Dialog as SharedDialog } from '../../ui/Dialog';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
 import { Menu, MenuItem, MenuSeparator } from '../../ui/Menu';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 import { TabBar } from '../../ui/Tabs';
-import { toast } from '../../ui/toast';
+import { errorMessage, toast } from '../../ui/toast';
 import { SessionAccessCard } from './SessionAccessCard';
 import { ProfileAISection } from './ProfileAISection';
 import { ProfileAssignmentsDialog } from './ProfileAssignmentsDialog';
@@ -70,8 +71,9 @@ function ProfilesWorkspace(): JSX.Element {
   const [packages, setPackages] = useState<Package[]>([]);
   const [profilePlugins, setProfilePlugins] = useState<ProfilePlugin[]>([]);
   const [pluginsProfileID, setPluginsProfileID] = useState('');
-  const [activeTab, setActiveTab] = useState<'ai' | 'platform' | 'plugins'>('ai');
+  const [selectedTab, setSelectedTab] = useState<'ai' | 'platform' | 'plugins'>('ai');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [scopeDialogOpen, setScopeDialogOpen] = useState(false);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -116,6 +118,7 @@ function ProfilesWorkspace(): JSX.Element {
   const loadData = useCallback(async () => {
     const version = ++requestVersion.current;
     setLoading(true);
+    setLoadError(null);
     try {
       const [profList, pkgList] = await Promise.all([listProfiles(), listPackages()]);
       const targetID = profList.some(p => p.id === selectedProfileID) ? selectedProfileID : 'default';
@@ -127,7 +130,10 @@ function ProfilesWorkspace(): JSX.Element {
       setPluginsProfileID(targetID);
       if (targetID !== selectedProfileID) handleSelectProfile(targetID);
     } catch (err: unknown) {
-      if (version === requestVersion.current) toast.error(err);
+      if (version === requestVersion.current) {
+        setLoadError(errorMessage(err));
+        toast.error(err);
+      }
     } finally {
       if (version === requestVersion.current) setLoading(false);
     }
@@ -152,11 +158,8 @@ function ProfilesWorkspace(): JSX.Element {
     [packages],
   );
 
-  useEffect(() => {
-    if (!loading && !agentPackage && activeTab === 'ai') {
-      setActiveTab('platform');
-    }
-  }, [agentPackage, activeTab, loading]);
+  // 没有 Agent 时不显示 AI 标签。
+  const activeTab = selectedTab === 'ai' && !agentPackage ? 'platform' : selectedTab;
 
   const agentProfilePlugin = profilePlugins.find(p => p.plugin_id === agentPackage?.ID);
 
@@ -286,7 +289,7 @@ function ProfilesWorkspace(): JSX.Element {
         </SpotlightCard>
         <div className="space-y-4">
           <SpotlightCard className="p-5">
-            <Skeleton height={34} width={220} />
+            <Skeleton height={93} />
           </SpotlightCard>
           <SpotlightCard className="p-5">
             <Skeleton height={220} />
@@ -611,7 +614,7 @@ function ProfilesWorkspace(): JSX.Element {
           <div className="mt-4">
             <TabBar
               value={activeTab}
-              onValueChange={value => guard(() => setActiveTab(value as typeof activeTab))}
+              onValueChange={value => guard(() => setSelectedTab(value as typeof activeTab))}
               aria-label={ui.profiles}
               items={tabItems}
             />
@@ -632,18 +635,18 @@ function ProfilesWorkspace(): JSX.Element {
         )}
 
         {/* 分区内容 */}
-        <motion.div
-          key={`${currentProfile.id}:${activeTab}`}
-          initial={reduced ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: reduced ? 0.01 : 0.14, ease: 'easeOut' }}
-          className="space-y-5"
-        >
-          {pluginsProfileID !== currentProfile.id && activeTab !== 'platform' && (
+        <ContentSwap
+          id={`${currentProfile.id}:${activeTab}`}
+          placeholder={
             <SpotlightCard className="p-5">
-              <Skeleton height={160} />
+              <Skeleton height={220} />
             </SpotlightCard>
-          )}
+          }
+        >
+          {pluginsProfileID !== currentProfile.id && activeTab !== 'platform' && (loadError
+            ? <EmptyState tone="error" title={ui.configLoadFailed} description={loadError}
+                action={<Button size="sm" onClick={() => void loadData()}>{ui.retry}</Button>} />
+            : <Skeleton />)}
           {pluginsProfileID === currentProfile.id && activeTab === 'ai' && agentPackage && agentProfilePlugin && (
             <ProfileAISection
               profileID={currentProfile.id}
@@ -668,7 +671,7 @@ function ProfilesWorkspace(): JSX.Element {
               onChanged={loadData}
             />
           )}
-        </motion.div>
+        </ContentSwap>
         <SaveBar scope={drafts} floating />
       </div>
 

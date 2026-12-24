@@ -14,7 +14,7 @@ import { SpotlightCard } from '../../ui/SpotlightCard';
 import { Switch } from '../../ui/Switch';
 import { toast } from '../../ui/toast';
 import { fieldDottedPath } from '../plugins/pluginConfig';
-import { EmptyState } from '../../ui/EmptyState';
+import { EmptyState, Skeleton } from '../../ui/EmptyState';
 
 export function ProfilePluginsSection({
   profileID,
@@ -31,7 +31,7 @@ export function ProfilePluginsSection({
   const { locale } = useUISettings();
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
-  const [pluginConfigs, setPluginConfigs] = useState<Record<string, PluginConfig>>({});
+  const [pluginConfigs, setPluginConfigs] = useState<Record<string, PluginConfig> | null>(null);
 
   const summaryIDs = plugins
     .filter(plugin => Object.keys(plugin.overrides).length > 0)
@@ -71,7 +71,7 @@ export function ProfilePluginsSection({
   }
 
   function fieldLabel(pluginID: string, path: string): string {
-    const pluginConfig = pluginConfigs[pluginID];
+    const pluginConfig = pluginConfigs?.[pluginID];
     if (!pluginConfig) return path;
     const messages = { config: pluginConfig.i18n[pickLocale(Object.keys(pluginConfig.i18n), [locale])] ?? {} };
     function find(fields: Field[]): Field | undefined {
@@ -101,6 +101,15 @@ export function ProfilePluginsSection({
         }
       }
     });
+
+  // 覆盖项的名称来自插件配置，读完再显示，避免文字长短变化引起换行。
+  if (!pluginConfigs) {
+    return (
+      <SpotlightCard className="p-5">
+        <Skeleton height={160} />
+      </SpotlightCard>
+    );
+  }
 
   return (
     <div className="space-y-4">
