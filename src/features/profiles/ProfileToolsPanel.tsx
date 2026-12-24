@@ -324,7 +324,7 @@ export function ProfileToolsPanel({
               ref={toolList}
               aria-label={ui.sectionTools}
               tabIndex={0}
-              className="max-h-[min(440px,60dvh)] space-y-2.5 overflow-y-auto rounded-xl"
+              className="relative max-h-[min(440px,60dvh)] space-y-2.5 overflow-y-auto rounded-xl"
             >
               {visiblePluginIDs.map(id => {
                 const rows = visible.filter(({ row }) => row.pluginID === id);

@@ -64,7 +64,7 @@ alonabot plugin enable alonabot-webui-admin --data-dir ./data
 
 沙箱省略 `allow-same-origin`，父桥核对消息窗口与不透明来源。`window.AlonaBot.request(method, path, body?)` 返回 Promise，结果为 `{status, ok, headers, body, data}`。`body` 保留原文，`data` 为解析后的 JSON 或原文。父桥丢弃页面传入的 `x-alonabot-*`，按来源组件设置 `X-Alonabot-Page-Component`。业务 401 仅在带有 `X-Alonabot-Auth-Failure: 1` 时触发登录过期。`hello` 提供初始语言与主题，页面用 `t` 翻译，用 `onLocale` 和 `onTheme` 订阅变化。徽章使用 `.ab-badge`。
 
-`<ab-select>` 接受子选项或动态赋值 `.options = [{label, value, disabled}]`，支持 `.value`、`.disabled`、键盘和冒泡的 `change`。给 `<ab-markdown>` 或 `<ab-markdown-editor>` 的 `.value` 赋 Markdown 字符串。两者用 `marked` 渲染 GitHub 风格的 Markdown。原始 HTML 显示为文字，图片只显示说明文字，只有 HTTP(S) 和 mailto 链接可以点击。编辑器触发 `input`，提供编辑、双栏、预览三种模式，手机隐藏双栏。
+`<ab-select>` 接受子选项或动态赋值 `.options = [{label, value, disabled}]`，支持 `.value`、`.disabled`、键盘和冒泡的 `change`。给 `<ab-markdown>` 或 `<ab-markdown-editor>` 的 `.value` 赋 Markdown 字符串。两者用 `marked` 渲染 GitHub 风格的 Markdown。开头的 YAML 属性显示为代码块，原始 HTML 显示为文字，图片只显示说明文字，只有 HTTP(S) 和 mailto 链接可以点击。编辑器触发 `input`，提供编辑、双栏、预览三种模式，手机隐藏双栏。
 
 对 `public/page/` 下的 `page.js`、`qrcode.js` 和 `elements.js` 分别运行 `node --check`，再运行 `npm run typecheck` 和 `npm run build`。确认三个脚本与 `page.css` 均在 `dist/page/`。
 

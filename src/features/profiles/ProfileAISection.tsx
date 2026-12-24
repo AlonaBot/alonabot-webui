@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import * as Popover from '@radix-ui/react-popover';
-import { Bot, ChevronDown, MessageCircle, Plus, RotateCcw, Sparkles, Wrench, X } from 'lucide-react';
+import { BookOpen, Bot, ChevronDown, MessageCircle, Plus, RotateCcw, Sparkles, Wrench, X } from 'lucide-react';
 import type { PluginConfig } from '../../api/config';
 import type { Package } from '../../api/packages';
 import type { ProfilePlugin } from '../../api/profiles';
@@ -19,6 +19,7 @@ import { buildChatModelPatch, normalizeFallbackModels, parseModels } from '../mo
 import { FallbackModelsEditor } from '../models/FallbackModelsEditor';
 import { changedFields } from '../plugins/pluginConfig';
 import { ProfileConfigEditor, type ConfigEditorForm } from '../plugins/PluginConfigPanel';
+import { ProfileSkillsPanel, type SkillStates } from './ProfileSkillsPanel';
 import { ProfileToolsPanel } from './ProfileToolsPanel';
 import { WebSearchPanel, webSearchPluginID } from './WebSearchPanel';
 
@@ -48,6 +49,7 @@ export function ProfileAISection({
         onChanged={onChanged}
         renderForm={(form, pluginConfig) => (
           <AIForm
+            agentID={agent.ID}
             form={form}
             pluginConfig={pluginConfig}
             profileID={profileID}
@@ -67,9 +69,10 @@ export function ProfileAISection({
 /**
  * AIForm 编辑 Agent 的 AI 设置，全部修改属于同一份草稿。
  *
- * 上下文压缩和工具排在网页搜索之后，而网页搜索有自己的表单，因此这两组单独成表单，经 Portal 放进 trailingSlot。工具列表很长，固定排在最后。
+ * 上下文压缩、技能和工具排在网页搜索之后，而网页搜索有自己的表单，因此这几组单独成表单，经 Portal 放进 trailingSlot。工具列表很长，固定排在最后。
  */
 function AIForm({
+  agentID,
   form,
   pluginConfig,
   profileID,
@@ -77,6 +80,7 @@ function AIForm({
   toolPolicies,
   trailingSlot,
 }: {
+  agentID: string;
   form: ConfigEditorForm;
   pluginConfig: PluginConfig;
   profileID: string;
@@ -116,6 +120,21 @@ function AIForm({
   const inherited = (name: string): boolean =>
     Object.hasOwn(patch, name) ? patch[name] === null : !Object.hasOwn(plugin.overrides, name);
 
+  // 旧版 Agent 没有技能启用设置，不显示技能区块。
+  const hasSkills = schemaFields.some(field => field.key === 'skills' && field.type === 'dict' && field.profile);
+  const isDefault = profileID === 'default';
+  const baseSkills = (base.skills ?? {}) as SkillStates;
+  const ownSkills = !isDefault && inherited('skills') ? {} : ((value('skills') ?? {}) as SkillStates);
+  const changeSkills = (next: SkillStates): void => {
+    // 默认配置文件里没有列出的技能就是启用，重新打开时不留多余的记录；其他配置文件一项都没设置时整体跟随默认。
+    if (isDefault) change('skills', Object.fromEntries(Object.entries(next).filter(([name, on]) => !on || Object.hasOwn(baseSkills, name))));
+    else change('skills', Object.keys(next).length ? next : null);
+  };
+  // 保存按合并补丁写入，要显式去掉本配置文件不再单独设置的技能，包括从默认带来的条目。
+  const savedPatch = !isDefault && patch.skills
+    ? { ...patch, skills: { ...Object.fromEntries(Object.keys(baseSkills).map(name => [name, null])), ...(patch.skills as SkillStates) } }
+    : patch;
+
   const models = parseModels(pluginConfig.active).filter(model => model.type === 'chat');
   const modelOptions = (name: string) => {
     const candidates = models
@@ -134,7 +153,7 @@ function AIForm({
   // 没按回车的唤醒词也算未保存修改，保存时一并加入。
   const typedWord = triggerValues.includes('wake_word') && !wakeWords.includes(word.trim()) ? word.trim() : '';
   useFormDraft(form.draft, Object.keys(patch).length > 0 || typedWord !== '', {
-    patch: () => ([element, trailingElement].every(section => section.current?.reportValidity() ?? true) ? (typedWord ? { ...patch, wake_words: [...wakeWords, typedWord] } : patch) : null),
+    patch: () => ([element, trailingElement].every(section => section.current?.reportValidity() ?? true) ? (typedWord ? { ...savedPatch, wake_words: [...wakeWords, typedWord] } : savedPatch) : null),
     reset() {
       setEdits({});
       setWord('');
@@ -165,6 +184,7 @@ function AIForm({
     { key: 'model', title: ui.sectionModel, icon: Bot, keys: ['chat_model', 'image_caption_model'] },
     { key: 'chat', title: ui.sectionChat, icon: MessageCircle, keys: ['default_persona', 'triggers', 'wake_words', 'member_sessions'] },
     { key: 'compression', title: ui.sectionCompression, icon: Sparkles, keys: ['compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt'] },
+    { key: 'skills', title: ui.sectionSkills, icon: BookOpen, keys: [] },
     { key: 'tools', title: ui.sectionTools, icon: Wrench, keys: ['tool_search'] },
   ] as const;
   const trailingStart = groups.findIndex(group => group.key === 'compression');
@@ -189,7 +209,7 @@ function AIForm({
       .filter(field => (group.keys as readonly string[]).includes(field.key))
       .filter(field => field.key !== 'wake_words' || triggerValues.includes('wake_word'))
       .filter(field => !['compression_model', 'compression_prompt'].includes(field.key) || value('compression_mode') === 'summary');
-    if (visibleFields.length === 0 && group.key !== 'tools') return null;
+    if (visibleFields.length === 0 && group.key !== 'tools' && !(group.key === 'skills' && hasSkills)) return null;
     return (
       <SpotlightCard key={group.key} className="p-5">
         <div className="mb-4 flex items-center gap-2.5">
@@ -426,6 +446,9 @@ function AIForm({
             />
           )}
         </div>
+        {group.key === 'skills' && (
+          <ProfileSkillsPanel agentID={agentID} own={ownSkills} defaults={isDefault ? undefined : ((pluginConfig.active.skills ?? {}) as SkillStates)} onChange={changeSkills} />
+        )}
         {group.key === 'tools' && (
           <div className={visibleFields.length > 0 ? 'mt-4' : undefined}>
             {toolPolicies}

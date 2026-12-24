@@ -1,41 +1,13 @@
-@layer components {
-  .form :global(.alona-config-field) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 42%);
-    column-gap: 24px;
+/* 与其他配置文件的覆盖行一致：宽屏标题在左、控件在右，窄屏沿用公共表单的上下排列。 */
+@media (min-width: 641px) {
+  .form :global(.alona-config-field) > div {
+    flex-direction: row;
     align-items: center;
-    padding: 16px 0;
-    margin: 0;
-    border-bottom: 1px solid var(--color-line);
+    justify-content: space-between;
+    gap: 24px;
   }
 
-  .form :global(.alona-config-field:last-of-type) {
-    border-bottom: 0;
-  }
-
-  .form :global(.alona-field-hint) {
-    grid-column: 1;
-    grid-row: 2;
-    margin: 5px 0 0;
-    font-size: 14px;
-  }
-
-  .form :global(.alona-config-field) > :not(:global(.alona-field-hint)) {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    justify-self: end;
-  }
-
-  @media (max-width: 640px) {
-    .form :global(.alona-config-field) {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 8px;
-    }
-
-    .form :global(.alona-config-field) > :not(:global(.alona-field-hint)) {
-      grid-column: 1;
-      grid-row: 3;
-      justify-self: start;
-    }
+  .form :global(.alona-config-field) > div > :last-child {
+    max-width: 42%;
   }
 }
