@@ -463,7 +463,7 @@ export function hidesIdleJobs(filter: LogFilterState): boolean {
   return !filter.showIdleJobs && !filter.query.trim();
 }
 
-/** 将前端 LogFilterState 转换为 /api/v3/logs/query 的请求参数；若来源全部取消勾选则返回 empty=true。 */
+/** 将前端 LogFilterState 转换为 /api/v1/logs/query 的请求参数；若来源全部取消勾选则返回 empty=true。 */
 export function buildTraceQueryParams(
   filter: LogFilterState,
   packages: Package[],

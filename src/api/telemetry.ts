@@ -73,7 +73,7 @@ export type TelemetryWindow = '5m' | '15m' | '30m';
 
 /** 拉取 Core 与组件资源遥测。 */
 export function getCoreTelemetry(windowSize: TelemetryWindow = '30m'): Promise<CoreTelemetry> {
-  return request<CoreTelemetry>(`/api/v3/core/telemetry?window=${encodeURIComponent(windowSize)}`);
+  return request<CoreTelemetry>(`/api/v1/core/telemetry?window=${encodeURIComponent(windowSize)}`);
 }
 
 /** 格式化内存字节数为紧凑可读文本。 */

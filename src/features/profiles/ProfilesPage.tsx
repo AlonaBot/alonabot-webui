@@ -40,7 +40,6 @@ import { TabBar } from '../../ui/Tabs';
 import { toast } from '../../ui/toast';
 import { SessionAccessCard } from './SessionAccessCard';
 import { ProfileAISection } from './ProfileAISection';
-import { ProfileHistoryCard } from './ProfileHistoryCard';
 import { ProfileAssignmentsDialog } from './ProfileAssignmentsDialog';
 import { PROFILE_COLORS, profileColorToken } from './profileColors';
 import { profileLabel } from './profileLabel';
@@ -658,7 +657,6 @@ function ProfilesWorkspace(): JSX.Element {
           {activeTab === 'platform' && (
             <>
               <ProfilePlatformSection profileID={currentProfile.id} />
-              <ProfileHistoryCard profileID={currentProfile.id} />
               <SessionAccessCard key={currentProfile.id} profileID={currentProfile.id} />
             </>
           )}

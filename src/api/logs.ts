@@ -8,11 +8,11 @@ export interface LogMessageContent {
 }
 
 export async function getLogMessageContent(): Promise<LogMessageContent> {
-  return request<LogMessageContent>('/api/v3/logs/message-content');
+  return request<LogMessageContent>('/api/v1/logs/message-content');
 }
 
 export async function setLogMessageContent(messageContent: boolean): Promise<LogMessageContent> {
-  return request<LogMessageContent>('/api/v3/logs/message-content', {
+  return request<LogMessageContent>('/api/v1/logs/message-content', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message_content: messageContent }),
@@ -28,12 +28,12 @@ export type LogLevels = {
 
 /** 获取全局及来源日志级别。 */
 export async function getLogLevels(): Promise<LogLevels> {
-  return request<LogLevels>('/api/v3/logs/levels');
+  return request<LogLevels>('/api/v1/logs/levels');
 }
 
 /** 设置特定组件的日志级别。 */
 export async function setPackageLogLevel(id: string, level: SourceLogLevel): Promise<LogLevels> {
-  return request<LogLevels>('/api/v3/logs/levels', {
+  return request<LogLevels>('/api/v1/logs/levels', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -65,12 +65,12 @@ export type DiagnosticsOptions = {
 
 /** 获取今日最近已缓冲的日志记录（时间升序）。 */
 export async function getRecentLogs(): Promise<LogRecord[]> {
-  return request<LogRecord[]>('/api/v3/logs/recent');
+  return request<LogRecord[]>('/api/v1/logs/recent');
 }
 
 /** 获取指定日期的历史日志记录（按日志文件续写顺序）。 */
 export async function getLogHistory(date: string): Promise<LogRecord[]> {
-  return request<LogRecord[]>(`/api/v3/logs/history?date=${encodeURIComponent(date)}`);
+  return request<LogRecord[]>(`/api/v1/logs/history?date=${encodeURIComponent(date)}`);
 }
 
 /** 解析 Content-Disposition 中的 attachment 文件名。 */
@@ -151,7 +151,7 @@ export function subscribeLogs(handlers: {
 
   const startStream = async () => {
     try {
-      const response = await request<Response>('/api/v3/logs/stream', {
+      const response = await request<Response>('/api/v1/logs/stream', {
         headers: { Accept: 'text/event-stream' },
         signal: abortController.signal,
       }, async response => response);
@@ -209,7 +209,7 @@ export function subscribeLogs(handlers: {
 export async function downloadDiagnostics(
   input: DiagnosticsOptions,
 ): Promise<{ blob: Blob; filename: string }> {
-  return request('/api/v3/diagnostics', {
+  return request('/api/v1/diagnostics', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
@@ -220,7 +220,7 @@ export async function downloadDiagnostics(
 }
 
 export async function setGlobalLogLevel(level: GlobalLogLevel): Promise<LogLevels> {
-  return request<LogLevels>('/api/v3/logs/levels', {
+  return request<LogLevels>('/api/v1/logs/levels', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ global: level }),
@@ -400,7 +400,7 @@ export interface TraceLogQueryParams {
   cursor?: string;
 }
 
-/** 构造 /api/v3/logs/query 查询串，保留重复筛选维度并确保互斥字段干净。 */
+/** 构造 /api/v1/logs/query 查询串，保留重复筛选维度并确保互斥字段干净。 */
 export function buildTraceLogQueryString(params: TraceLogQueryParams): string {
   const search = new URLSearchParams();
   if (params.view) search.set('view', params.view);
@@ -445,7 +445,7 @@ export async function queryTraceLogs(
   signal?: AbortSignal,
 ): Promise<TraceQueryResponse> {
   return request<TraceQueryResponse>(
-    `/api/v3/logs/query${buildTraceLogQueryString(params)}`,
+    `/api/v1/logs/query${buildTraceLogQueryString(params)}`,
     { signal },
   );
 }
@@ -456,7 +456,7 @@ export async function getTraceDetail(
   signal?: AbortSignal,
 ): Promise<TraceDetailResponse> {
   return request<TraceDetailResponse>(
-    `/api/v3/traces/${encodeURIComponent(traceId)}`,
+    `/api/v1/traces/${encodeURIComponent(traceId)}`,
     { signal },
   );
 }
@@ -473,7 +473,7 @@ export async function getTraceSpans(
   if (params.cursor) search.set('cursor', params.cursor);
   const qs = search.toString();
   return request<TraceSpansPageResponse>(
-    `/api/v3/traces/${encodeURIComponent(traceId)}/spans${qs ? `?${qs}` : ''}`,
+    `/api/v1/traces/${encodeURIComponent(traceId)}/spans${qs ? `?${qs}` : ''}`,
     { signal },
   );
 }
@@ -486,7 +486,7 @@ export async function locateTraceSpan(
 ): Promise<TraceSpanLocateResponse> {
   const search = new URLSearchParams({ span_id: spanId });
   return request<TraceSpanLocateResponse>(
-    `/api/v3/traces/${encodeURIComponent(traceId)}/spans?${search.toString()}`,
+    `/api/v1/traces/${encodeURIComponent(traceId)}/spans?${search.toString()}`,
     { signal },
   );
 }
@@ -506,7 +506,7 @@ export async function getTraceLogs(
   if (params.cursor) search.set('cursor', params.cursor);
   const qs = search.toString();
   return request<TraceLogsPageResponse>(
-    `/api/v3/traces/${encodeURIComponent(traceId)}/logs${qs ? `?${qs}` : ''}`,
+    `/api/v1/traces/${encodeURIComponent(traceId)}/logs${qs ? `?${qs}` : ''}`,
     { signal },
   );
 }
@@ -578,7 +578,7 @@ export function parseAndDispatchTraceSSEEvent(
   }
 }
 
-/** 订阅追踪实时流（GET /api/v3/logs/stream?format=trace），返回取消函数。 */
+/** 订阅追踪实时流（GET /api/v1/logs/stream?format=trace），返回取消函数。 */
 export function subscribeTraceStream(handlers: TraceStreamHandlers): () => void {
   const abortController = new AbortController();
   let cancelled = false;
@@ -588,7 +588,7 @@ export function subscribeTraceStream(handlers: TraceStreamHandlers): () => void 
     try {
       const search = new URLSearchParams({ format: 'trace' });
       if (handlers.cursor) search.set('cursor', handlers.cursor);
-      const response = await request<Response>(`/api/v3/logs/stream?${search.toString()}`, {
+      const response = await request<Response>(`/api/v1/logs/stream?${search.toString()}`, {
         headers: { Accept: 'text/event-stream' },
         signal: abortController.signal,
       }, async res => res);
@@ -651,7 +651,7 @@ export interface ExecutionSettings {
 
 export type ExecutionSettingsPatch = Partial<ExecutionSettings>;
 
-const executionSettingsPath = '/api/v3/logs/execution-settings';
+const executionSettingsPath = '/api/v1/logs/execution-settings';
 
 export function getExecutionSettings(): Promise<ExecutionSettings> {
   return request<ExecutionSettings>(executionSettingsPath);
@@ -714,7 +714,7 @@ export interface ExecutionReport {
 export async function getTraceExecutions(traceId: string, signal?: AbortSignal): Promise<ExecutionReport[]> {
   try {
     const reports = await request<ExecutionReport[] | null>(
-      `/api/v3/traces/${encodeURIComponent(traceId)}/executions`, { signal },
+      `/api/v1/traces/${encodeURIComponent(traceId)}/executions`, { signal },
     );
     return reports ?? [];
   } catch (error) {
@@ -807,7 +807,7 @@ export async function getUsageStatistics(params: UsageQueryParams, signal?: Abor
     if (value !== undefined && value !== '') query.set(field, String(value));
   }
   if (!query.has('timezone')) query.set('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const result = await request<UsageStatisticsResponse>(`/api/v3/usage?${query}`, { signal });
+  const result = await request<UsageStatisticsResponse>(`/api/v1/usage?${query}`, { signal });
   return {
     totals: result.totals,
     trend: result.trend ?? [],
@@ -871,16 +871,16 @@ export interface ConfirmationDecisionResponse extends ExecutionResult {
 }
 
 export async function getLiveTasks(signal?: AbortSignal): Promise<LiveTasksResponse> {
-  const result = await request<LiveTasksResponse>('/api/v3/execution/tasks', { signal });
+  const result = await request<LiveTasksResponse>('/api/v1/execution/tasks', { signal });
   return { ...result, tasks: result.tasks ?? [], confirmations: result.confirmations ?? [] };
 }
 
 export function cancelLiveTask(runId: string): Promise<CancelTaskResponse> {
-  return request(`/api/v3/execution/tasks/${encodeURIComponent(runId)}/cancel`, { method: 'POST' });
+  return request(`/api/v1/execution/tasks/${encodeURIComponent(runId)}/cancel`, { method: 'POST' });
 }
 
 export function decideConfirmation(id: string, decision: ConfirmationDecisionResponse['decision']): Promise<ConfirmationDecisionResponse> {
-  return request(`/api/v3/execution/confirmations/${encodeURIComponent(id)}`, {
+  return request(`/api/v1/execution/confirmations/${encodeURIComponent(id)}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision }),
   });
 }

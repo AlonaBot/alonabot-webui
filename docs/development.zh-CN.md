@@ -60,7 +60,7 @@ alonabot plugin enable alonabot-webui-admin --data-dir ./data
 
 插件详情的「命令」「工具」标签与权限页共用 `CommandPolicyCard`、`ToolPolicyCard` 和 `usePolicyWrites`。插件详情提供详情页的数据库表格、KV/文件存储、导出与清空，以及 Agent 会话摘要与清除；Agent 页面提供会话正文。外壳保留配置、任务与插件页面入口，共用 `/permissions/users` 用户页。
 
-侧栏、搜索和浏览器收藏使用 `/pages/{component_id}/{id}`。WebUI 从 `GET /api/v3/packages` 的 `pages` 读取本地化标题、图标和当前代次的 `entry`。缺省图标使用 AppWindow。`PluginPageFrame` 携管理会话读取 HTML，入口变更后重新装配。`src/bridge/pluginPageDocument.ts` 以入口地址解析相对资源，在业务脚本之前注入公共样式与同步脚本。页面通过 `document.documentElement.dataset.page` 读取页面 ID。
+侧栏、搜索和浏览器收藏使用 `/pages/{component_id}/{id}`。WebUI 从 `GET /api/v1/packages` 的 `pages` 读取本地化标题、图标和当前代次的 `entry`。缺省图标使用 AppWindow。`PluginPageFrame` 携管理会话读取 HTML，入口变更后重新装配。`src/bridge/pluginPageDocument.ts` 以入口地址解析相对资源，在业务脚本之前注入公共样式与同步脚本。页面通过 `document.documentElement.dataset.page` 读取页面 ID。
 
 沙箱省略 `allow-same-origin`，父桥核对消息窗口与不透明来源。`window.AlonaBot.request(method, path, body?)` 返回 Promise，结果为 `{status, ok, headers, body, data}`。`body` 保留原文，`data` 为解析后的 JSON 或原文。父桥丢弃页面传入的 `x-alonabot-*`，按来源组件设置 `X-Alonabot-Page-Component`。业务 401 仅在带有 `X-Alonabot-Auth-Failure: 1` 时触发登录过期。`hello` 提供初始语言与主题，页面用 `t` 翻译，用 `onLocale` 和 `onTheme` 订阅变化。徽章使用 `.ab-badge`。
 
@@ -70,9 +70,9 @@ alonabot plugin enable alonabot-webui-admin --data-dir ./data
 
 `assemblePluginPage` 把首次的主题、令牌和语言写在页面的 `<html>` 上。`page.js` 在页面加载完且首轮请求都有结果后发送 `ready`，`PluginPageFrame` 收到后才显示页面，加载完 1 秒仍未收到时直接显示。
 
-Core 管理请求使用 `/api/v3/`，实例统一使用 `/api/v3/instances`，认证使用 `/api/auth/`。配置文件的会话指派从 `{instance, session, profile}` 改为 `{session, profile}`，会话黑白名单从实例和会话对象数组改为 `sessions: string[]`。删除目录会话时仅提交经过 URL 编码的 `session` 查询参数。清除 Agent 历史时仍传回完整的记录键。
+Core 管理请求使用 `/api/v1/`，实例统一使用 `/api/v1/instances`，认证使用 `/api/auth/`。配置文件的会话指派从 `{instance, session, profile}` 改为 `{session, profile}`，会话黑白名单从实例和会话对象数组改为 `sessions: string[]`。删除目录会话时仅提交经过 URL 编码的 `session` 查询参数。清除 Agent 历史时仍传回完整的记录键。
 
-全局工具策略页和默认配置文件共用 `GET /api/v3/tools/policies` 的缓存，保存全局覆盖成功后使该目录失效。目录的 [`ToolPolicy.identities`](../src/api/policies.ts) 区分工具和操作。全局及默认配置文件按 `plugin_id/service` 更新选中的键，同名工具与操作共用一条覆盖。普通配置文件按 `tool` 或 `operation` 独立更新选中的条目，已保存的历史覆盖按原身份继续编辑。
+全局工具策略页和默认配置文件共用 `GET /api/v1/tools/policies` 的缓存，保存全局覆盖成功后使该目录失效。目录的 [`ToolPolicy.identities`](../src/api/policies.ts) 区分工具和操作。全局及默认配置文件按 `plugin_id/service` 更新选中的键，同名工具与操作共用一条覆盖。普通配置文件按 `tool` 或 `operation` 独立更新选中的条目，已保存的历史覆盖按原身份继续编辑。
 
 平台动作按版本列为 Adapter 包所属的操作行。「配置文件 → 工具」区分平台动作并提示缺省允许，保存使用原操作键。调用时 Core 仍核对实际目标和最新策略。
 
@@ -86,6 +86,6 @@ Core 管理请求使用 `/api/v3/`，实例统一使用 `/api/v3/instances`，�
 
 ## 调用视图与模型用量
 
-`TraceWorkbench` 向 `/api/v3/logs/query` 发送 `view=trace&root_category=event&root_category=command`，在分页前筛选。Agent 筛选保留两种入口，限定 Agent 来源，并默认传 `contains_category=continuation`。手选步骤类别会替换该参数。Agent 图标始终要求来源为 Agent 且包含 `continuation`。仅异常按 `error` 和 `critical` 查询。指定调用通过 `?trace=` 独立加载。列表每页 10 条，标题取自 `/api/v3/traces/{id}/executions` 中的用户消息。实时任务直接读取 `/api/v3/execution/tasks`，按有效追踪编号与历史调用合并。只有「全部」和「Agent」置顶实时项，其他入口按实时确认请求数显示提示。确认仅归入同一运行中唯一包含其时间区间的工具。Agent 与 Core 的确认编号各自生成。将 `admin` 审计的 `allowed`、`denied` 分别与 `succeeded`、`denied` 配对，处理时刻须在确认开始后或同时，距确认结束最多 1 秒，按差值从小到大一对一匹配。工具按 `executed`、`failed`、`skipped`、`unknown` 计数，后两项结合所属确认细分为已拒绝、已取消或确认超时。
+`TraceWorkbench` 向 `/api/v1/logs/query` 发送 `view=trace&root_category=event&root_category=command`，在分页前筛选。Agent 筛选保留两种入口，限定 Agent 来源，并默认传 `contains_category=continuation`。手选步骤类别会替换该参数。Agent 图标始终要求来源为 Agent 且包含 `continuation`。仅异常按 `error` 和 `critical` 查询。指定调用通过 `?trace=` 独立加载。列表每页 10 条，标题取自 `/api/v1/traces/{id}/executions` 中的用户消息。实时任务直接读取 `/api/v1/execution/tasks`，按有效追踪编号与历史调用合并。只有「全部」和「Agent」置顶实时项，其他入口按实时确认请求数显示提示。确认仅归入同一运行中唯一包含其时间区间的工具。Agent 与 Core 的确认编号各自生成。将 `admin` 审计的 `allowed`、`denied` 分别与 `succeeded`、`denied` 配对，处理时刻须在确认开始后或同时，距确认结束最多 1 秒，按差值从小到大一对一匹配。工具按 `executed`、`failed`、`skipped`、`unknown` 计数，后两项结合所属确认细分为已拒绝、已取消或确认超时。
 
-模型管理入口由 Agent 的模型能力接口判断。模型页统计和总览、模型列表的今日用量读取 `/api/v3/usage`。今日查询使用 `presetRange('today')`，按 `model` 配置名汇总。`plugin` 指调用方插件，今日查询省略它以包含 Agent 自身对话。`models/usageFormat.ts` 统一计算缓存命中率，按上报缓存读取的请求或模型行合计读取量和输入量后相除。
+模型管理入口由 Agent 的模型能力接口判断。模型页统计和总览、模型列表的今日用量读取 `/api/v1/usage`。今日查询使用 `presetRange('today')`，按 `model` 配置名汇总。`plugin` 指调用方插件，今日查询省略它以包含 Agent 自身对话。`models/usageFormat.ts` 统一计算缓存命中率，按上报缓存读取的请求或模型行合计读取量和输入量后相除。
