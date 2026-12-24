@@ -15,7 +15,7 @@ export async function listChats(): Promise<Chat[]> {
   const chats: Chat[] = [];
   let total: number;
   do {
-    const page = await request<{ chats: Chat[]; total: number }>(`/api/v2/chats?offset=${chats.length}&limit=50`);
+    const page = await request<{ chats: Chat[]; total: number }>(`/api/v3/chats?offset=${chats.length}&limit=50`);
     chats.push(...page.chats);
     total = page.total;
   } while (chats.length < total);
@@ -30,13 +30,13 @@ export interface ConversationRecord {
 
 export async function listPluginConversations(id: string): Promise<ConversationRecord[]> {
   return request<ConversationRecord[]>(
-    `/api/v2/plugins/${encodeURIComponent(id)}/conversations`,
+    `/api/v3/plugins/${encodeURIComponent(id)}/conversations`,
   );
 }
 
 export async function clearPluginConversation(id: string, key: string): Promise<void> {
   await request<void>(
-    `/api/v2/plugins/${encodeURIComponent(id)}/conversations/${encodeURIComponent(key)}`,
+    `/api/v3/plugins/${encodeURIComponent(id)}/conversations/${encodeURIComponent(key)}`,
     {
       method: 'DELETE',
     },
@@ -46,7 +46,7 @@ export async function clearPluginConversation(id: string, key: string): Promise<
 /** deleteChat 删除 Core 聊天目录条目及该会话的单独 Profile 绑定。 */
 export async function deleteChat(session: string): Promise<void> {
   const params = new URLSearchParams({ session });
-  await request<void>(`/api/v2/chats?${params}`, { method: 'DELETE' });
+  await request<void>(`/api/v3/chats?${params}`, { method: 'DELETE' });
 }
 
 /** deleteAgentChatMemory 清除指定会话在 Agent 中的会话笔记（memory_record）。 */

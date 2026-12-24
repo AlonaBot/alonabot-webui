@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { AppWindow, Languages, Laptop, Moon, Puzzle, RotateCw, ScrollText, Sun } from 'lucide-react';
+import { Languages, Laptop, Moon, Puzzle, RotateCw, ScrollText, Sun } from 'lucide-react';
+import { pageIcon } from '../components/pageIcon';
 import { settingsSearch } from '../features/settings/sections';
 import { changePackage } from '../api/packages';
 import { DraftScopeProvider, useDraftScope } from '../components/UnsavedChanges';
@@ -14,15 +15,15 @@ import { InspectorContext, type InspectorTab } from './inspector';
 import { MobileTabBar } from './MobileTabBar';
 import { PageHeaderSlots } from './PageHeader';
 import { QuickInspector } from './QuickInspector';
-import { leave, navigate, usePath, useQueryParam } from './router';
+import { leave, navigate, usePath } from './router';
 import { SearchContext, type SearchItem } from './search';
 import { useUISettings } from './settings';
 import { Sidebar, type NavEntry } from './Sidebar';
 import { TopBar } from './TopBar';
 
-/** 插件页面在详情页里以标签打开；侧栏与搜索共用这个地址。 */
+/** 侧栏、搜索和浏览器收藏共用稳定的组件与页面 ID。 */
 export function pluginPagePath(pluginID: string, page: string): string {
-  return `/pages/${encodeURIComponent(pluginID)}?path=${encodeURIComponent(page)}`;
+  return `/pages/${encodeURIComponent(pluginID)}/${encodeURIComponent(page)}`;
 }
 
 /**
@@ -51,7 +52,6 @@ export function AppShell({
   const { locale, setLocale, setTheme } = useUISettings();
   const labels = ui as Record<string, string>;
   const path = usePath();
-  const pagePath = useQueryParam('path');
   // 外壳侧栏与命令面板不因 403 抛出到顶层，确保页面边界展示 403 状态页时导航仍保持可用。
   const packageQuery = usePackages({ throwOnError: false });
   const packages = useMemo(() => installed(packageQuery.data), [packageQuery.data]);
@@ -76,19 +76,17 @@ export function AppShell({
     () =>
       packages.flatMap(item =>
         (item.pages ?? [])
-          .filter(page => page.purpose !== 'instance_config')
           .map(page => ({
-            id: `page:${item.ID}:${page.path}`,
+            id: `page:${page.component_id}:${page.id}`,
             label: page.title,
-            icon: AppWindow,
-            to: pluginPagePath(item.ID, page.path),
-            active: path === `/pages/${encodeURIComponent(item.ID)}` && pagePath === page.path,
+            icon: pageIcon(page),
+            to: pluginPagePath(page.component_id, page.id),
+            active: path === pluginPagePath(page.component_id, page.id),
             disabledReason: item.Enabled ? undefined : ui.pluginPageDisabled,
           })),
       ),
-    [packages, path, pagePath, ui],
+    [packages, path, ui],
   );
-  const onPluginPage = pageEntries.some(entry => entry.active);
 
   const routeEntry = useCallback(
     (route: (typeof routes)[number]): NavEntry => ({
@@ -96,10 +94,10 @@ export function AppShell({
       label: labels[route.label],
       icon: route.icon,
       to: route.path,
-      active: path === route.path || (path.startsWith(`${route.path}/`) && !(route.path === '/components' && onPluginPage)),
+      active: path === route.path || path.startsWith(`${route.path}/`),
       disabledReason: route.id === 'models' && agentMissing ? ui.modelsNeedAgent : undefined,
     }),
-    [labels, path, onPluginPage, agentMissing, ui],
+    [labels, path, agentMissing, ui],
   );
 
   const mainEntries = useMemo(

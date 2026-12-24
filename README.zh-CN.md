@@ -95,7 +95,7 @@ alonabot plugin install --source AlonaBot/alonabot-webui --yes
 alonabot plugin enable alonabot-webui-admin
 ```
 
-从本仓源码构建 WebUI 时，使用支持组件协议 2 和 Admin API 2 的 Core 0.6。打开 Core 网页地址（默认 `http://127.0.0.1:7650`），使用管理 token 登录。完整操作见[使用与配置](docs/usage.zh-CN.md)。
+从本仓源码构建 WebUI 时，使用支持组件协议 3 和 Admin API 3 的 Core 0.7。打开 Core 网页地址（默认 `http://127.0.0.1:7650`），使用管理 token 登录。完整操作见[使用与配置](docs/usage.zh-CN.md)。
 
 ## 配置
 

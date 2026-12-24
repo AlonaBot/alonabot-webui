@@ -14,7 +14,6 @@ export function CommandPolicyControls({
   overrides,
   scope,
   enabled,
-  permissions,
   path,
   enabledOnly,
   label,
@@ -25,7 +24,6 @@ export function CommandPolicyControls({
   overrides: CommandOverride[];
   scope: CommandScope;
   enabled: boolean;
-  permissions?: string[] | null;
   path?: string[];
   enabledOnly?: boolean;
   label: string;
@@ -37,14 +35,15 @@ export function CommandPolicyControls({
   const override = commandOverride(overrides, scope, {});
   const preset = permissionPreset(override.permissions);
   const parent = permissionParent(overrides, scope, path);
-  const effective = override.permissions ?? permissions ?? parent?.permissions ?? null;
+  const effective = override.permissions ?? parent?.permissions ?? null;
 
   const labels: Record<string, string> = {
     inherit: ui.commandInherit,
     everyone: ui.permEveryone,
+    user: ui.permUser,
     chat_admin: ui.permGroupAdmin,
     admin: ui.permAdminOnly,
-    custom: `${ui.customPermissions}: ${effective?.join(', ')}`,
+    custom: `${ui.customPermissions}: ${effective?.join(` ${ui.permissionOr} `)}`,
   };
   const inheritTitle =
     parent?.scope.kind === 'group'
@@ -75,18 +74,19 @@ export function CommandPolicyControls({
                   : ui.commandInherit,
               },
               { value: 'everyone', label: ui.permEveryone },
+              { value: 'user', label: ui.permUser },
               { value: 'chat_admin', label: ui.permGroupAdmin },
               { value: 'admin', label: ui.permAdminOnly },
               {
                 value: 'custom',
                 label:
                   preset === 'custom'
-                    ? `${ui.customPermissions}: ${override.permissions?.join(', ')}`
+                    ? `${ui.customPermissions}: ${override.permissions?.join(` ${ui.permissionOr} `)}`
                     : ui.customPermissions,
               },
             ]}
             onValueChange={value => {
-              if (value === 'custom') onCustom(effective);
+              if (value === 'custom') onCustom(override.permissions);
               else onChange({ permissions: value === 'inherit' ? null : value === 'everyone' ? [] : [value] });
             }}
           />

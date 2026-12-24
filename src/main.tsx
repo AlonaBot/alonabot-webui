@@ -25,6 +25,7 @@ import { compareVersions } from './features/plugins/versions';
 import { ChangelogDialog } from './components/ChangelogDialog';
 import { useTheme } from './theme/theme';
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { packagesKey } from './queries/packages';
 import { queryClient } from './queries/client';
 import { Toaster } from './ui/Toaster';
 import { TooltipProvider } from './ui/Tooltip';
@@ -184,6 +185,7 @@ function AdminApp() {
   const handleSetLocale = useCallback((tag: string) => {
     localStorage.setItem(languageStorageKey, tag);
     setClientLocale(tag);
+    void queryClient.invalidateQueries({ queryKey: packagesKey });
     setLocale(tag);
   }, []);
 
@@ -221,7 +223,7 @@ function AdminApp() {
     const matchedRoute = routes.find(r => r.path === currentPath);
     const isComponentDetail = currentPath.startsWith('/components/');
     const componentId = isComponentDetail ? decodeURIComponent(currentPath.slice('/components/'.length)) : '';
-    const pagePlugin = currentPath.startsWith('/pages/') ? decodeURIComponent(currentPath.slice('/pages/'.length)) : '';
+    const page = /^\/pages\/([^/]+)\/([^/]+)$/.exec(currentPath);
 
     return (
       <UISettingsContext.Provider value={uiSettingsValue}>
@@ -252,8 +254,8 @@ function AdminApp() {
           <ErrorBoundary key={currentPath} path={currentPath} onReauthenticate={() => void handleLogout()}>
             {currentPath === '/403' ? (
               <StatusPage code={403} path={currentPath} onReauthenticate={() => void handleLogout()} />
-            ) : pagePlugin ? (
-              <PluginPageView id={pagePlugin} />
+            ) : page ? (
+              <PluginPageView id={decodeURIComponent(page[1])} pageID={decodeURIComponent(page[2])} />
             ) : isComponentDetail && componentId ? (
               <PluginDetailPage key={componentId} id={componentId} />
             ) : matchedRoute ? (

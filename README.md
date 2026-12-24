@@ -95,7 +95,7 @@ alonabot plugin install --source AlonaBot/alonabot-webui --yes
 alonabot plugin enable alonabot-webui-admin
 ```
 
-When building WebUI from this source tree, use Core 0.6 with component protocol 2 and Admin API 2. Open the Core web address (default `http://127.0.0.1:7650`) and sign in with its management token. See [usage and configuration](docs/usage.md) for the full workflow.
+When building WebUI from this source tree, use Core 0.7 with component protocol 3 and Admin API 3. Open the Core web address (default `http://127.0.0.1:7650`) and sign in with its management token. See [usage and configuration](docs/usage.md) for the full workflow.
 
 ## Configuration
 

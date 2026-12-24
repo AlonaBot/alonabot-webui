@@ -9,7 +9,7 @@ const forward: ProxyOptions = { target: core, changeOrigin: true, headers: { ori
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { proxy: { '/api': forward, '/plugins': forward } },
+  server: { proxy: { '/api': forward, '/plugins': forward, '/plugin-pages': forward } },
   build: {
     rollupOptions: {
       output: {

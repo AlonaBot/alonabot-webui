@@ -7,7 +7,6 @@ import { createInstance, getInstanceSchema, listInstances } from '../../api/inst
 import { pluginExampleURL, type Package } from '../../api/packages';
 import { ConfigForm, schemaDefaults } from '../../components/ConfigForm';
 import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope, type FormDraft, type FormDraftOwner } from '../../components/UnsavedChanges';
-import { applyMergePatch } from '../plugins/pluginConfig';
 import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
@@ -18,7 +17,6 @@ import { Select } from '../../ui/Select';
 import { toast } from '../../ui/toast';
 import { profileLabel } from '../profiles/profileLabel';
 import { usePackageActions } from '../plugins/usePackageActions';
-import { AccountSettingsPage } from './AccountSettingsPage';
 import styles from './Accounts.module.css';
 
 
@@ -108,7 +106,6 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
   const messages = adapterFieldMessages(ui, adapterID);
   // 新建表单带上 Schema 缺省值，依赖它的条件字段（如连接模式）一开始就能显示。
   const initial = useMemo(() => schema.data === undefined ? {} : schemaDefaults(schema.data), [schema.data]);
-  const settingsPage = choice?.pkg?.pages?.find(page => page.purpose === 'instance_config');
   const formReady = Boolean(choice && pkg && !schema.isPending && !schema.isError && schema.data !== undefined);
 
   /** 返回账号是否已建好。 */
@@ -153,8 +150,7 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
     }
     const patch = form.current?.patch();
     if (!patch) return false;
-    const base = form.current?.base;
-    return create(base ? (applyMergePatch(base, patch) as Record<string, unknown>) : patch);
+    return create(patch);
   };
   useDraft(name !== '' || profile !== 'default' || formDirty, {
     save,
@@ -283,20 +279,6 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
                   messages={messages}
                   exampleImageURL={image => pluginExampleURL(pkg.ID, image)}
                   collapseOptional
-                  draftAction={
-                    settingsPage &&
-                    ((draft, applyPatch) => (
-                      <AccountSettingsPage
-                        id={pkg.ID}
-                        page={settingsPage}
-                        mode="create"
-                        instanceID={instanceID}
-                        schema={schema.data}
-                        draft={draft}
-                        applyPatch={applyPatch}
-                      />
-                    ))
-                  }
                 />
               </fieldset>
             </section>

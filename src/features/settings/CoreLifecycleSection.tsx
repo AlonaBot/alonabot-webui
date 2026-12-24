@@ -128,7 +128,7 @@ export function CoreLifecycleSection({
   const updateStatusQuery = useQuery({
     queryKey: ['core-update-status'],
     queryFn: getCoreUpdateStatus,
-    enabled: lifecycleQuery.data !== null && !lifecycleQuery.isError && reconnect?.mode !== 'restart',
+    enabled: !lifecycleQuery.isError && reconnect?.mode !== 'restart',
     refetchInterval: query => {
       if (reconnectTimedOut) return false;
       const state = query.state.data?.state;
@@ -243,7 +243,7 @@ export function CoreLifecycleSection({
     targetVersion,
   ]);
 
-  // 脉冲轮询 GET /api/v2/core 判定新进程上线；总等待期限独立计时，超时时主动中止在途请求。
+  // 脉冲轮询 GET /api/v3/core 判定新进程上线；总等待期限独立计时，超时时主动中止在途请求。
   useEffect(() => {
     if (!reconnect || reconnectTimedOut) return;
 
@@ -689,7 +689,7 @@ export function CoreLifecycleSection({
           </div>
         )}
 
-        {/* 生命周期控制行（重启 / 停机）或旧版 Core 404 降级说明 */}
+        {/* 生命周期控制行（重启 / 停机） */}
         <SettingRow
           title={ui.coreLifecycleControls}
           description={
@@ -727,10 +727,6 @@ export function CoreLifecycleSection({
                 {ui.coreShutdownButton}
               </Button>
             </>
-          ) : lifecycleQuery.isSuccess ? (
-            <span className="rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 py-1 font-mono text-[11px] text-[var(--color-ink-muted)]">
-              Admin API v1
-            </span>
           ) : null}
         </SettingRow>
       </SpotlightCard>

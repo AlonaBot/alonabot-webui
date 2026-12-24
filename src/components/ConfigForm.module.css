@@ -174,13 +174,6 @@
   opacity: 0.3;
 }
 
-.updated {
-  display: inline-block;
-  margin-inline-start: 4px;
-  color: var(--color-accent-strong);
-  font-size: var(--text-xs);
-  font-weight: 500;
-}
 
 @media (hover: none) {
   .resetButton {

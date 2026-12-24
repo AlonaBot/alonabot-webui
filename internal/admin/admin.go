@@ -1,7 +1,7 @@
 // Package admin 提供官方 WebUI 的双重验证、统计、用户目录、插件源与更新后台。
 //
 // 双重验证保存在组件数据目录，统计与用户记录写入受管 SQLite；Core 管理数据由浏览器经 Admin API 读取。
-// 路由沿用 SDK 的管理会话认证，连接由 SDK 随 Session 关闭。
+// 后台路由要求有效的管理会话，连接由 SDK 随 Session 关闭。
 package admin
 
 import (
@@ -25,6 +25,7 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/component"
 	eventapi "github.com/AlonaBot/AlonaBot/sdk/event"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/request"
 	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
 )
 
@@ -55,7 +56,7 @@ func Register(p *sdk.Plugin) {
 	p.On(eventapi.CommandInvoked).ID("observe.command").Handle(func(c *sdk.EventContext, payload *message.CommandInvokedPayload) error {
 		return recordCommand(c, c.Event(), payload)
 	})
-	p.AfterSend().ID("observe.outgoing").Handle(func(c *sdk.AfterSendContext, to string, result *message.SendResult, sendErr error) error {
+	p.AfterSend().ID("observe.outgoing").Handle(func(c *sdk.SendContext, to string, result *message.SendResult, sendErr error) error {
 		if c.EditingRef() != "" {
 			return nil
 		}
@@ -63,22 +64,22 @@ func Register(p *sdk.Plugin) {
 	})
 
 	// 3. 登记管理路由，首次请求时取得组件数据目录。
-	p.HTTP(http.MethodGet, "/stats").Handle(http.HandlerFunc(statisticsHTTP))
-	p.HTTP(http.MethodGet, "/users").Handle(http.HandlerFunc(usersHTTP))
-	p.HTTP(http.MethodDelete, "/users").Handle(http.HandlerFunc(usersHTTP))
-	p.HTTP(http.MethodGet, "/changelog/seen").Handle(http.HandlerFunc(seenHTTP))
-	p.HTTP(http.MethodPut, "/changelog/seen").Handle(http.HandlerFunc(seenHTTP))
+	p.HTTP(http.MethodGet, "/stats").Permission(request.WebUI).Handle(http.HandlerFunc(statisticsHTTP))
+	p.HTTP(http.MethodGet, "/users").Permission(request.WebUI).Handle(http.HandlerFunc(usersHTTP))
+	p.HTTP(http.MethodDelete, "/users").Permission(request.WebUI).Handle(http.HandlerFunc(usersHTTP))
+	p.HTTP(http.MethodGet, "/changelog/seen").Permission(request.WebUI).Handle(http.HandlerFunc(seenHTTP))
+	p.HTTP(http.MethodPut, "/changelog/seen").Permission(request.WebUI).Handle(http.HandlerFunc(seenHTTP))
 	factor := &secondFactor{sessions: make(map[string]int64), pending: make(map[string]pendingBinding)}
 	var initialize sync.Once
-	p.HTTP(http.MethodPost, "/totp").Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	p.HTTP(http.MethodPost, "/totp").Permission(request.WebUI).Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		initialize.Do(func() { factor.dir = filepath.Join(component.DataDir(r.Context()), "auth") })
 		factor.serve(w, r)
 	}))
 	client := &http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone()}
 	p.OnStop(func(context.Context) error { client.CloseIdleConnections(); return nil })
 	store := &catalog{client: client}
-	p.HTTP(http.MethodGet, "/store").Handle(http.HandlerFunc(store.storeHTTP))
-	p.HTTP(http.MethodGet, "/store/check").Handle(http.HandlerFunc(store.checkHTTP))
+	p.HTTP(http.MethodGet, "/store").Permission(request.WebUI).Handle(http.HandlerFunc(store.storeHTTP))
+	p.HTTP(http.MethodGet, "/store/check").Permission(request.WebUI).Handle(http.HandlerFunc(store.checkHTTP))
 }
 
 func transaction(ctx context.Context, fn func(*sql.Tx) error) (err error) {

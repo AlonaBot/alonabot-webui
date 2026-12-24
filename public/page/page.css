@@ -288,8 +288,7 @@ label,
   margin-bottom: 4px;
 }
 
-.ab-badge,
-.ab-tag {
+.ab-badge {
   display: inline-flex;
   align-items: center;
   font-size: 12px;
@@ -355,3 +354,13 @@ label,
   font-size: 13px;
   color: var(--ab-text-muted);
 }
+
+ab-select, ab-markdown { display: block; }
+ab-markdown { overflow-wrap: anywhere; }
+ab-markdown pre { overflow-x: auto; }
+ab-markdown a { color: var(--ab-accent); }
+ab-markdown-editor { display: grid; gap: 10px; }
+ab-markdown-editor[data-mode="split"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ab-editor-tools { display: flex; gap: 6px; grid-column: 1 / -1; }
+.ab-editor-tools [aria-pressed="true"] { background: var(--ab-accent-soft); color: var(--ab-accent); }
+ab-markdown-editor > [hidden], .ab-editor-tools > [hidden] { display: none; }
