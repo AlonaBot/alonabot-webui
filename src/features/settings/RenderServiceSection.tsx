@@ -93,7 +93,12 @@ export function RenderServiceSection(): JSX.Element {
           <Switch aria-labelledby="render-service" checked={enabled ?? render.data.enabled} disabled={saving || testing} onCheckedChange={setEnabled} />
         )}
       </div>
-      {render.error && <span role="alert" className="text-sm text-[var(--color-danger)]">{render.error.message}</span>}
+      {render.error && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-[var(--color-danger)]">
+          <span>{render.error.message}</span>
+          <Button size="sm" variant="ghost" onClick={() => void render.refetch()}>{ui.retry}</Button>
+        </div>
+      )}
       {render.data ? (
         <form className="w-full" onSubmit={save}>
           <fieldset className="grid min-w-0 gap-3 sm:grid-cols-2" disabled={saving || testing}>
@@ -141,7 +146,7 @@ export function RenderServiceSection(): JSX.Element {
           <h4 className="font-semibold">{ui.renderStatus}</h4>
           <Button size="sm" variant="ghost" loading={status.isFetching} disabled={saving} onClick={() => void status.refetch()}>{ui.refresh}</Button>
         </div>
-        <div aria-live="polite" className="space-y-1">
+        <div aria-live="polite" className="min-h-[2.75rem] space-y-1">
           {status.error ? <p role="alert">{status.error.message}</p> : status.data ? (
             <>
               <p>{descriptions[status.data.status]}</p>
