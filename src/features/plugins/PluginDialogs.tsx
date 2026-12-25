@@ -215,7 +215,7 @@ export function UpdateDialog({
           />
         )}
         {mode === 'source' ? (
-          <div className="max-h-[45dvh] overflow-y-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/50 p-4">
+          <div className="max-h-[45dvh] min-h-[160px] overflow-y-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/50 p-4">
             {bundled && <p className="text-sm">{ui.bundledUpdateHint.replace('{version}', bundled)}</p>}
             {repo && <ReleasePreview repo={repo} targetVersion={bundled} onLoaded={() => setReady(true)} />}
           </div>

@@ -31,6 +31,7 @@ import {
 } from '../../api/data';
 import { ActionDialog } from '../../ui/Dialog';
 import { useUI } from '../../i18n/UI';
+import { cn } from '../../lib/cn';
 import { Button } from '../../ui/Button';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
 import { Pagination } from '../../ui/Pagination';
@@ -61,6 +62,8 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
   const [selectedView, setView] = useState<'summary' | 'kv' | 'files'>('summary');
   const [kv, setKV] = useState<Awaited<ReturnType<typeof listPluginKV>> | null>(null);
   const [files, setFiles] = useState<Awaited<ReturnType<typeof listPluginFiles>> | null>(null);
+  const [kvLoading, setKVLoading] = useState(false);
+  const [filesLoading, setFilesLoading] = useState(false);
   // 组件从未运行过时数据目录不存在；目录存在但为空时仍可上传和新建目录。
   const [filesRoot, setFilesRoot] = useState<'loading' | 'missing' | 'present'>('loading');
   const view = (selectedView === 'kv' && !hasDatabase) || (selectedView === 'files' && filesRoot === 'missing') ? 'summary' : selectedView;
@@ -80,6 +83,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
   async function loadKV(): Promise<void> {
     if (!hasDatabase) return;
     const sequence = ++kvSequence.current;
+    setKVLoading(true);
     setKVError('');
     try {
       const result = await listPluginKV(id, { prefix, offset: (page - 1) * 20, limit: 20 });
@@ -88,13 +92,15 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
       setPage(current => Math.min(current, Math.max(1, Math.ceil(result.total / 20))));
     } catch (err) {
       if (sequence !== kvSequence.current) return;
-      setKV(null);
       setKVError(String(err));
+    } finally {
+      if (sequence === kvSequence.current) setKVLoading(false);
     }
   }
 
   async function loadFiles(): Promise<void> {
     const sequence = ++fileSequence.current;
+    setFilesLoading(true);
     setFileError('');
     try {
       const result = await listPluginFiles(id, path);
@@ -103,18 +109,23 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
       setFilesRoot('present');
     } catch (err) {
       if (sequence !== fileSequence.current) return;
-      setFiles(null);
       if (!path && err instanceof AdminAPIError && err.status === 404 && err.code === 'NOT_FOUND') {
+        setFiles(null);
         setFilesRoot('missing');
         return;
       }
       setFilesRoot('present');
       setFileError(String(err));
+    } finally {
+      if (sequence === fileSequence.current) setFilesLoading(false);
     }
   }
 
   useEffect(() => {
     setKV(null);
+  }, [id, hasDatabase]);
+
+  useEffect(() => {
     void loadKV();
     return () => {
       kvSequence.current++;
@@ -123,6 +134,10 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
 
   useEffect(() => {
     setFiles(null);
+    setFilesRoot('loading');
+  }, [id]);
+
+  useEffect(() => {
     void loadFiles();
     return () => {
       fileSequence.current++;
@@ -203,7 +218,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
                   <div>
                     <h3 className="text-sm font-semibold text-[var(--color-ink)]">KV</h3>
                     <div className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
-                      {!hasDatabase ? ui.noKVData : kv ? `${kv.total} ${ui.key}` : <Skeleton width={80} height={14} />}
+                      {!hasDatabase ? ui.noKVData : kvError ? '—' : kv ? `${kv.total} ${ui.key}` : <Skeleton width={80} height={14} />}
                     </div>
                   </div>
                 </div>
@@ -212,9 +227,12 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
                 </Button>
               </div>
               {kvError && (
-                <pre role="alert" className="alona-form-error mt-3 mb-0 whitespace-pre-wrap">
-                  {kvError}
-                </pre>
+                <div role="alert" className="alona-form-error mt-3 mb-0 flex items-start justify-between gap-2">
+                  <pre className="m-0 min-w-0 whitespace-pre-wrap break-words">{kvError}</pre>
+                  <Button size="sm" variant="secondary" loading={kvLoading} onClick={() => void loadKV()}>
+                    {ui.retry}
+                  </Button>
+                </div>
               )}
             </SpotlightCard>
 
@@ -227,7 +245,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
                   <div>
                     <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.files}</h3>
                     <div className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
-                      {filesRoot === 'missing' ? ui.noDataFiles : files ? `${files.entries.length} ${ui.entries}` : <Skeleton width={80} height={14} />}
+                      {filesRoot === 'missing' ? ui.noDataFiles : fileError ? '—' : files ? `${files.entries.length} ${ui.entries}` : <Skeleton width={80} height={14} />}
                     </div>
                   </div>
                 </div>
@@ -236,9 +254,12 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
                 </Button>
               </div>
               {fileError && (
-                <pre role="alert" className="alona-form-error mt-3 mb-0 whitespace-pre-wrap">
-                  {fileError}
-                </pre>
+                <div role="alert" className="alona-form-error mt-3 mb-0 flex items-start justify-between gap-2">
+                  <pre className="m-0 min-w-0 whitespace-pre-wrap break-words">{fileError}</pre>
+                  <Button size="sm" variant="secondary" loading={filesLoading} onClick={() => void loadFiles()}>
+                    {ui.retry}
+                  </Button>
+                </div>
               )}
             </SpotlightCard>
           </div>
@@ -320,7 +341,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
                 />
               </div>
               <div className="flex items-center gap-2">
-                <Button size="sm" variant="secondary" iconOnly aria-label={ui.refresh} onClick={() => void loadKV()}>
+                <Button size="sm" variant="secondary" iconOnly loading={kvLoading} aria-label={ui.refresh} onClick={() => void loadKV()}>
                   <RefreshCw size={14} />
                 </Button>
                 <Button
@@ -336,12 +357,15 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
           </SpotlightCard>
 
           {kvError && (
-            <pre role="alert" className="alona-form-error whitespace-pre-wrap">
-              {kvError}
-            </pre>
+            <div role="alert" className="alona-form-error flex items-start justify-between gap-2">
+              <pre className="m-0 min-w-0 whitespace-pre-wrap break-words">{kvError}</pre>
+              <Button size="sm" variant="secondary" loading={kvLoading} onClick={() => void loadKV()}>
+                {ui.retry}
+              </Button>
+            </div>
           )}
 
-          <SpotlightCard className="overflow-hidden">
+          <SpotlightCard className={cn('overflow-hidden transition-opacity duration-150', kvLoading && kv && 'opacity-60')}>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-xs">
                 <thead>
@@ -445,7 +469,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" variant="secondary" iconOnly aria-label={ui.refresh} onClick={() => void loadFiles()}>
+                <Button size="sm" variant="secondary" iconOnly loading={filesLoading} aria-label={ui.refresh} onClick={() => void loadFiles()}>
                   <RefreshCw size={14} />
                 </Button>
                 <Button size="sm" variant="secondary" icon={<FolderPlus size={14} />} onClick={() => setDirectory('')}>
@@ -469,12 +493,15 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
           </SpotlightCard>
 
           {fileError && (
-            <pre role="alert" className="alona-form-error whitespace-pre-wrap">
-              {fileError}
-            </pre>
+            <div role="alert" className="alona-form-error flex items-start justify-between gap-2">
+              <pre className="m-0 min-w-0 whitespace-pre-wrap break-words">{fileError}</pre>
+              <Button size="sm" variant="secondary" loading={filesLoading} onClick={() => void loadFiles()}>
+                {ui.retry}
+              </Button>
+            </div>
           )}
 
-          <SpotlightCard className="overflow-hidden">
+          <SpotlightCard className={cn('overflow-hidden transition-opacity duration-150', filesLoading && files && 'opacity-60')}>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-xs">
                 <thead>

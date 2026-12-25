@@ -1,5 +1,5 @@
 import { useMemo, useState, type JSX } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Filter, PackageOpen, Store } from 'lucide-react';
 import type { Package } from '../../api/packages';
 import { getCoreTelemetry } from '../../api/telemetry';
@@ -60,6 +60,7 @@ export function InstalledPanel({
     queryKey: ['core-telemetry', '5m'],
     queryFn: () => getCoreTelemetry('5m'),
     refetchInterval: 5000,
+    placeholderData: keepPreviousData,
     retry: false,
   });
 
@@ -159,10 +160,13 @@ export function InstalledPanel({
       {loading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="alona-glass flex flex-col gap-3 rounded-[18px] p-4">
+            <div key={i} className="alona-glass flex min-h-[204px] flex-col gap-3 rounded-[18px] p-4">
               <Skeleton height={44} width="65%" />
-              <Skeleton height={16} />
-              <Skeleton height={32} />
+              <Skeleton height={36} />
+              <Skeleton height={28} width="55%" />
+              <div className="mt-auto pt-3">
+                <Skeleton height={32} />
+              </div>
             </div>
           ))}
         </div>

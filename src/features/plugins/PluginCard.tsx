@@ -108,12 +108,12 @@ export function PluginCard({
                 {pkg.Role}
               </span>
             </div>
-            <div className="tabular-nums mt-0.5 flex items-center gap-1 font-mono text-[11px] text-[var(--color-ink-muted)]">
-              <span>v{pkg.Version}</span>
+            <div className="tabular-nums mt-0.5 flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap font-mono text-[11px] text-[var(--color-ink-muted)]">
+              <span className="truncate">v{pkg.Version}</span>
               {latest && (
                 <>
-                  <ArrowRight size={11} aria-hidden="true" />
-                  <span className="font-semibold text-[var(--color-accent)]">v{latest}</span>
+                  <ArrowRight size={11} className="shrink-0" aria-hidden="true" />
+                  <span className="truncate font-semibold text-[var(--color-accent)]">v{latest}</span>
                 </>
               )}
             </div>
@@ -139,38 +139,42 @@ export function PluginCard({
           {pkg.Description || (self ? ui.webuiSelfDescription : pkg.Source || ui.unknownMetadata)}
         </p>
 
-        {metrics && (isComponentSleeping(metrics, pkg.RuntimeState) ? (
-          <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--color-success)_28%,transparent)] bg-[color-mix(in_srgb,var(--color-success)_10%,var(--color-surface))] px-2.5 py-1 text-[11px] font-medium text-[var(--color-success)]">
-            <Moon size={12} aria-hidden="true" />
-            <span>{ui.telemetrySleepingZero}</span>
-          </div>
-        ) : metrics.in_process ? (
-          <div className="inline-flex w-fit items-center gap-1.5 rounded-lg bg-[var(--color-surface-2)]/70 px-2.5 py-1 font-mono text-[11px] text-[var(--color-ink-muted)]">
-            <Layers size={12} aria-hidden="true" />
-            <span>{ui.telemetryInProcess}</span>
-          </div>
-        ) : metrics.running ? (
-          <div className="tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg bg-[var(--color-surface-2)]/70 px-2.5 py-1.5 font-mono text-[11px] text-[var(--color-ink-muted)]">
-            <span className="inline-flex items-center gap-1 text-[var(--color-ink)]">
-              <Cpu size={11} className="text-[var(--color-accent)]" aria-hidden="true" />
-              {metrics.cpu_percent.toFixed(1)}%
-            </span>
-            <span>·</span>
-            <span className="text-[var(--color-ink)]">{formatMemoryBytes(metrics.rss_bytes)}</span>
-            <span>·</span>
-            <span>UP {formatUptime(metrics.uptime_seconds)}</span>
-            {metrics.process_count > 1 && (
-              <>
+        {(metrics || pkg.Enabled) && (
+          <div className="flex min-h-[28px] items-center">
+            {metrics && (isComponentSleeping(metrics, pkg.RuntimeState) ? (
+              <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--color-success)_28%,transparent)] bg-[color-mix(in_srgb,var(--color-success)_10%,var(--color-surface))] px-2.5 py-1 text-[11px] font-medium text-[var(--color-success)]">
+                <Moon size={12} aria-hidden="true" />
+                <span>{ui.telemetrySleepingZero}</span>
+              </div>
+            ) : metrics.in_process ? (
+              <div className="inline-flex w-fit items-center gap-1.5 rounded-lg bg-[var(--color-surface-2)]/70 px-2.5 py-1 font-mono text-[11px] text-[var(--color-ink-muted)]">
+                <Layers size={12} aria-hidden="true" />
+                <span>{ui.telemetryInProcess}</span>
+              </div>
+            ) : metrics.running ? (
+              <div className="tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg bg-[var(--color-surface-2)]/70 px-2.5 py-1.5 font-mono text-[11px] text-[var(--color-ink-muted)]">
+                <span className="inline-flex items-center gap-1 text-[var(--color-ink)]">
+                  <Cpu size={11} className="text-[var(--color-accent)]" aria-hidden="true" />
+                  {metrics.cpu_percent.toFixed(1)}%
+                </span>
                 <span>·</span>
-                <span>{ui.telemetryProcesses.replace('{count}', String(metrics.process_count))}</span>
-              </>
-            )}
+                <span className="text-[var(--color-ink)]">{formatMemoryBytes(metrics.rss_bytes)}</span>
+                <span>·</span>
+                <span>UP {formatUptime(metrics.uptime_seconds)}</span>
+                {metrics.process_count > 1 && (
+                  <>
+                    <span>·</span>
+                    <span>{ui.telemetryProcesses.replace('{count}', String(metrics.process_count))}</span>
+                  </>
+                )}
+              </div>
+            ) : null)}
           </div>
-        ) : null)}
+        )}
 
         {!self && <MiniSparkline values={activity} label={ui.activityLast24h} height={32} tone={state.tone === 'danger' ? 'danger' : 'accent'} />}
 
-        <footer className="mt-auto flex items-center gap-1.5 border-t border-[var(--color-line)]/65 pt-3">
+        <footer className="mt-auto flex min-h-[45px] items-center gap-1.5 border-t border-[var(--color-line)]/65 pt-3">
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusPillTone[state.tone]}`}
           >

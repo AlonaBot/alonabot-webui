@@ -15,6 +15,7 @@ import {
 import type { Generation } from '../../api/packages';
 import { ActionDialog } from '../../ui/Dialog';
 import { useUI } from '../../i18n/UI';
+import { cn } from '../../lib/cn';
 import { Button } from '../../ui/Button';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
 import { Pagination } from '../../ui/Pagination';
@@ -68,12 +69,22 @@ export function rowValues(fields: Record<string, Field>, original: Record<string
   );
 }
 
+type RowsResult = Awaited<ReturnType<typeof listPluginRows>>;
+
+interface TablesState {
+  readonly id: string;
+  readonly generation: string;
+  readonly tables: DataTable[];
+}
+
 export function DatabasePanel({ id, generations }: { id: string; generations: readonly Generation[] }): JSX.Element {
   const ui = useUI();
   const [generation, setGeneration] = useState('');
-  const [tables, setTables] = useState<DataTable[] | null>(null);
+  const [tablesState, setTablesState] = useState<TablesState | null>(null);
+  const [tablesLoading, setTablesLoading] = useState(true);
   const [tableName, setTableName] = useState('');
-  const [data, setData] = useState<Awaited<ReturnType<typeof listPluginRows>> | null>(null);
+  const [rowsState, setRowsState] = useState<{ table: DataTable; data: RowsResult } | null>(null);
+  const [rowsLoading, setRowsLoading] = useState(false);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
   const [order, setOrder] = useState('');
@@ -85,29 +96,43 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
   const [editing, setEditing] = useState<{ row?: DataRow; fields: Record<string, Field> } | null>(null);
   const [deleting, setDeleting] = useState<DataRow | null>(null);
 
+  const tables = tablesState?.id === id ? tablesState.tables : null;
+  const tablesReady = tablesState?.id === id && tablesState.generation === generation;
   const table = tables?.find(item => item.name === tableName);
-  const writable = generation === '' && Boolean(table?.writable);
+  const activeTable = tablesReady ? table : undefined;
+  const writable = generation === '' && Boolean(activeTable?.writable);
   const selected = generations.find(item => (generation === '' ? item.active : item.id === generation));
   const missing = selected !== undefined && !selected.has_db;
 
   useEffect(() => {
+    setTablesState(null);
+    setRowsState(null);
+  }, [id]);
+
+  useEffect(() => {
     let active = true;
-    setTables(null);
     setError('');
     if (missing) {
-      setTables([]);
+      setTablesState({ id, generation, tables: [] });
+      setRowsState(null);
+      setTablesLoading(false);
       return;
     }
+    setTablesLoading(true);
     listPluginTables(id, generation)
       .then(result => {
         if (!active) return;
-        setTables(result.tables);
+        setTablesState({ id, generation, tables: result.tables });
+        if (result.tables.length === 0) setRowsState(null);
         setTableName(current =>
           result.tables.some(item => item.name === current) ? current : (result.tables[0]?.name ?? ''),
         );
       })
       .catch(err => {
         if (active) setError(String(err));
+      })
+      .finally(() => {
+        if (active) setTablesLoading(false);
       });
     return () => {
       active = false;
@@ -115,26 +140,29 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
   }, [id, generation, refresh, missing]);
 
   useEffect(() => {
-    if (!table) {
-      setData(null);
+    if (!activeTable) {
+      setRowsLoading(false);
       return;
     }
     let active = true;
-    setData(null);
+    setRowsLoading(true);
     setError('');
-    listPluginRows(id, table.name, { offset: (page - 1) * 50, limit: 50, generation, order, desc, where })
+    listPluginRows(id, activeTable.name, { offset: (page - 1) * 50, limit: 50, generation, order, desc, where })
       .then(result => {
         if (!active) return;
-        setData(result);
+        setRowsState({ table: activeTable, data: result });
         setPage(current => Math.min(current, Math.max(1, Math.ceil(result.total / 50))));
       })
       .catch(err => {
         if (active) setError(String(err));
+      })
+      .finally(() => {
+        if (active) setRowsLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [id, table, generation, page, order, desc, where]);
+  }, [id, activeTable, generation, page, order, desc, where]);
 
   function resetQuery(): void {
     setPage(1);
@@ -193,7 +221,7 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
           </div>
 
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="secondary" iconOnly aria-label={ui.refresh} onClick={reload}>
+            <Button size="sm" variant="secondary" iconOnly loading={tablesLoading || rowsLoading} aria-label={ui.refresh} onClick={reload}>
               <RefreshCw size={14} />
             </Button>
             <Button
@@ -209,16 +237,34 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
         </div>
       </SpotlightCard>
 
-      {error && (
-        <pre role="alert" className="alona-form-error whitespace-pre-wrap">
-          {error}
-        </pre>
+      {error && tables !== null && (rowsState !== null || tables.length === 0 || !table) && (
+        <div role="alert" className="alona-form-error flex items-start justify-between gap-2">
+          <pre className="m-0 min-w-0 whitespace-pre-wrap break-words">{error}</pre>
+          <Button size="sm" variant="secondary" loading={tablesLoading || rowsLoading} onClick={reload}>
+            {ui.retry}
+          </Button>
+        </div>
       )}
 
       {tables === null ? (
-        <SpotlightCard className="p-5">
-          <Skeleton height={120} />
-        </SpotlightCard>
+        error ? (
+          <SpotlightCard className="p-6">
+            <EmptyState
+              tone="error"
+              title={ui.database}
+              description={error}
+              action={
+                <Button size="sm" variant="primary" loading={tablesLoading} onClick={reload}>
+                  {ui.retry}
+                </Button>
+              }
+            />
+          </SpotlightCard>
+        ) : (
+          <SpotlightCard className="p-5">
+            <Skeleton height={120} />
+          </SpotlightCard>
+        )
       ) : !tables.length ? (
         <SpotlightCard className="p-6">
           <EmptyState icon={<Database size={22} />} title={ui.noTables} />
@@ -279,15 +325,15 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
               </form>
             </SpotlightCard>
 
-            {data ? (
+            {rowsState ? (
               <>
-                <SpotlightCard className="overflow-hidden">
+                <SpotlightCard className={cn('overflow-hidden transition-opacity duration-150', (tablesLoading || rowsLoading) && 'opacity-60')}>
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-xs">
                       <thead>
                         <tr className="border-b border-[var(--color-line)] text-left text-[var(--color-ink-muted)]">
                           <th className="px-4 py-3 font-mono font-medium">rowid</th>
-                          {table.columns.map(column => (
+                          {rowsState.table.columns.map(column => (
                             <th
                               key={column.name}
                               aria-sort={order === column.name ? (desc ? 'descending' : 'ascending') : 'none'}
@@ -316,12 +362,12 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--color-line)]/70">
-                        {data.rows.map((row, index) => (
+                        {rowsState.data.rows.map((row, index) => (
                           <tr key={row.rowid ?? index} className="transition-colors hover:bg-[var(--color-surface-2)]/50">
                             <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[var(--color-ink-muted)]">
                               {row.rowid ?? '—'}
                             </td>
-                            {table.columns.map(column => {
+                            {rowsState.table.columns.map(column => {
                               const cell = row.values[column.name];
                               return (
                                 <td key={column.name} className="max-w-[280px] truncate px-4 py-2.5 font-mono text-[var(--color-ink)]">
@@ -341,7 +387,7 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
                                   size="sm"
                                   variant="ghost"
                                   iconOnly
-                                  disabled={!writable || row.rowid === null}
+                                  disabled={!writable || !tablesReady || row.rowid === null || rowsState.table.name !== table.name}
                                   aria-label={`${ui.modify}: ${row.rowid}`}
                                   onClick={() => setEditing({ row, fields: rowFields(table.columns, row) })}
                                 >
@@ -351,7 +397,7 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
                                   size="sm"
                                   variant="ghost"
                                   iconOnly
-                                  disabled={!writable || row.rowid === null}
+                                  disabled={!writable || !tablesReady || row.rowid === null || rowsState.table.name !== table.name}
                                   aria-label={`${ui.actionDelete}: ${row.rowid}`}
                                   onClick={() => setDeleting(row)}
                                 >
@@ -363,7 +409,7 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
                         ))}
                       </tbody>
                     </table>
-                    {!data.rows.length && (
+                    {!rowsState.data.rows.length && (
                       <EmptyState size="sm" title={ui.noEntries} />
                     )}
                   </div>
@@ -371,11 +417,24 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
 
                 <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--color-ink-muted)]">
                   <span className="tabular-nums">
-                    {data.total} {ui.databaseRows}
+                    {rowsState.data.total} {ui.databaseRows}
                   </span>
-                  <Pagination page={page} total={data.total} size={50} onChange={setPage} />
+                  <Pagination page={page} total={rowsState.data.total} size={50} onChange={setPage} disabled={rowsLoading} />
                 </div>
               </>
+            ) : error ? (
+              <SpotlightCard className="p-6">
+                <EmptyState
+                  tone="error"
+                  title={table.name}
+                  description={error}
+                  action={
+                    <Button size="sm" variant="primary" loading={rowsLoading} onClick={reload}>
+                      {ui.retry}
+                    </Button>
+                  }
+                />
+              </SpotlightCard>
             ) : (
               <SpotlightCard className="p-5">
                 <Skeleton height={120} />
