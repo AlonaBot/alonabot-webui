@@ -5,6 +5,7 @@ import { useUI } from '../i18n/UI';
 import { isForbiddenAPIError } from '../queries/client';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
+import { componentLoadErrors } from './loadComponent';
 import { Disclosure } from './Disclosure';
 
 export interface ErrorBoundaryProps {
@@ -42,5 +43,7 @@ function Fallback({ error, onRetry }: { error: Error; onRetry: () => void }): JS
   const ui = useUI();
   return <EmptyState tone="error" icon={<TriangleAlert size={22} />} title={ui.pageCrashed}
     description={<Disclosure summary={error.message}><pre style={{ textAlign: 'left', fontSize: 12 }}>{error.stack}</pre></Disclosure>}
-    action={<Button variant="primary" onClick={onRetry}>{ui.retry}</Button>} />;
+    action={componentLoadErrors.has(error)
+      ? <Button variant="primary" onClick={() => window.location.reload()}>{ui.refresh}</Button>
+      : <Button variant="primary" onClick={onRetry}>{ui.retry}</Button>} />;
 }

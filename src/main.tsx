@@ -2,15 +2,16 @@
 import './styles/theme.css';
 import './styles/base.css';
 import './styles/panels.css';
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { Suspense, useEffect, useMemo, useState, useCallback } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ChartCanvas } from './components/charts/EChart';
 import { LanguageSwitch } from './components/LanguageSwitch';
 import { TokenRevealDialog } from './features/auth/TokenRevealDialog';
 import { UIContext } from './i18n/UI';
 import { pickLocale } from './i18n/catalog';
 import english from '../i18n/en-US.json';
 import chinese from '../i18n/zh-CN.json';
-import { routes } from './routes';
+import { matchPage, PagePrefetch, routes } from './routes';
 import { AppShell } from './shell/AppShell';
 import { loginDestination, navigate, usePath } from './shell/router';
 import { UISettingsContext, type UISettings } from './shell/settings';
@@ -19,7 +20,6 @@ import { logout, restoreSession } from './api/auth';
 import { AdminAPIError, onSessionExpired, setClientLocale } from './api/client';
 import { getCore } from './api/core';
 import { LoginPage } from './features/auth/LoginPage';
-import { PluginDetailPage } from './features/plugins/PluginDetailPage';
 import { getLatestRelease, type LatestRelease } from './api/webui';
 import { compareVersions } from './features/plugins/versions';
 import { ChangelogDialog } from './components/ChangelogDialog';
@@ -30,14 +30,24 @@ import { queryClient } from './queries/client';
 import { Toaster } from './ui/Toaster';
 import { TooltipProvider } from './ui/Tooltip';
 import { ErrorBoundary } from './ui/ErrorBoundary';
-import { Spinner } from './ui/EmptyState';
+import { LoadingRows, Spinner } from './ui/EmptyState';
 import { StatusPage } from './features/errors/StatusPage';
-import { PluginPageView } from './features/plugins/PluginPageView';
 
 const languageStorageKey = 'alonabot.webui.locale';
+const initialPath = window.location.pathname === '/' ? loginDestination(null) : window.location.pathname;
+const initialPage = matchPage(initialPath);
+const initialPageLoad = initialPage?.load();
+if (initialPage?.id === 'overview') void ChartCanvas.load();
 const catalogs = { 'en-US': english, 'zh-CN': chinese };
 
 function AdminApp() {
+  const [starting, setStarting] = useState(Boolean(initialPageLoad));
+
+  useEffect(() => {
+    // 导入失败时也结束启动等待，由页面错误边界展示原始错误。
+    const finish = (): void => setStarting(false);
+    void initialPageLoad?.then(finish, finish);
+  }, []);
   const [theme, setTheme] = useTheme();
   const [locale, setLocale] = useState(() => {
     const saved = localStorage.getItem(languageStorageKey);
@@ -199,7 +209,7 @@ function AdminApp() {
   }), [locale, handleSetLocale, theme, setTheme, handleLogout, handleTokenRotated]);
 
   const renderContent = () => {
-    if (sessionState === 'checking' || sessionState === 'failed') {
+    if (sessionState === 'checking' || sessionState === 'failed' || (sessionState === 'authenticated' && starting && (currentPath === initialPath || currentPath === '/'))) {
       return (
         <div className="alona-shell-empty-view">
           {appError ? (
@@ -220,10 +230,7 @@ function AdminApp() {
 
     if (currentPath === '/login') return null;
 
-    const matchedRoute = routes.find(r => r.path === currentPath);
-    const isComponentDetail = currentPath.startsWith('/components/');
-    const componentId = isComponentDetail ? decodeURIComponent(currentPath.slice('/components/'.length)) : '';
-    const page = /^\/pages\/([^/]+)\/([^/]+)$/.exec(currentPath);
+    const matchedRoute = matchPage(currentPath);
 
     return (
       <UISettingsContext.Provider value={uiSettingsValue}>
@@ -252,17 +259,16 @@ function AdminApp() {
           ) : null}
 
           <ErrorBoundary key={currentPath} path={currentPath} onReauthenticate={() => void handleLogout()}>
-            {currentPath === '/403' ? (
-              <StatusPage code={403} path={currentPath} onReauthenticate={() => void handleLogout()} />
-            ) : page ? (
-              <PluginPageView id={decodeURIComponent(page[1])} pageID={decodeURIComponent(page[2])} />
-            ) : isComponentDetail && componentId ? (
-              <PluginDetailPage key={componentId} id={componentId} />
-            ) : matchedRoute ? (
-              matchedRoute.render()
-            ) : (
-              <StatusPage code={404} path={currentPath} />
-            )}
+            <Suspense fallback={<LoadingRows />}>
+              {currentPath === '/403' ? (
+                <StatusPage code={403} path={currentPath} onReauthenticate={() => void handleLogout()} />
+              ) : matchedRoute ? (
+                matchedRoute.render()
+              ) : (
+                <StatusPage code={404} path={currentPath} />
+              )}
+              <PagePrefetch />
+            </Suspense>
           </ErrorBoundary>
         </AppShell>
       </UISettingsContext.Provider>

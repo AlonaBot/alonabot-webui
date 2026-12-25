@@ -11,19 +11,20 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: { proxy: { '/api': forward, '/plugins': forward, '/plugin-pages': forward } },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id: string): string | undefined {
-          if (id.includes('node_modules/echarts') || id.includes('node_modules/zrender')) {
-            return 'vendor-echarts';
-          }
-          if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) {
-            return 'vendor-motion';
-          }
-          if (id.includes('node_modules/@radix-ui')) {
-            return 'vendor-radix';
-          }
-          return undefined;
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-motion', test: /node_modules\/(motion|framer-motion)/, priority: 2 },
+            { name: 'vendor-radix', test: /node_modules\/@radix-ui/, priority: 1 },
+            {
+              name: 'shell', test: /src\/main\.tsx$/, priority: 1,
+            },
+            {
+              name: 'shared',
+              minShareCount: 2,
+            },
+          ],
         },
       },
     },
