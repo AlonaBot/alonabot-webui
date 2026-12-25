@@ -1,5 +1,4 @@
 import { todayUsage } from './usageFormat';
-import { UsageStatisticsView } from './UsageStatisticsView';
 import { useContext, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Bot, Download, MoreVertical, Pencil, Plus, Power, Trash2 } from 'lucide-react';
@@ -21,12 +20,13 @@ import { Alert } from '@/ui/Alert';
 import { Button } from '@/ui/Button';
 import { ContentSwap } from '@/ui/ContentSwap';
 import { ConfirmDialog } from '@/ui/Dialog';
-import { EmptyState, LoadingRows, Skeleton } from '@/ui/EmptyState';
+import { EmptyState, Skeleton } from '@/ui/EmptyState';
 import { Menu, MenuItem } from '@/ui/Menu';
 import { SpotlightCard } from '@/ui/SpotlightCard';
 import { TabBar } from '@/ui/Tabs';
 import { toast } from '@/ui/toast';
 import { usePackageActions } from '@/features/plugins/usePackageActions';
+import { EmptyProvidersCard } from './EmptyProvidersCard';
 import { ModelDialog } from './ModelDialog';
 import { modelActionsID, modelTypeIcons, ModelRow, type ModelTestResult } from './ModelRow';
 import { ProviderDialog } from './ProviderDialog';
@@ -96,9 +96,9 @@ export function ModelsPage(): JSX.Element {
   }, [config.data, config.error, translation.data, translation.error]);
   const hasRoutes = !(capabilities.error && isMissingModelRoute(capabilities.error));
   const [tests, setTests] = useState<Record<string, ModelTestResult>>({});
-  const [tab, setTab] = useState<ModelType | 'all' | 'usage'>('all');
-  const type = tab === 'usage' ? 'all' : tab;
-  const [providerDialog, setProviderDialog] = useState<{ config: PluginConfig; provider?: ConfiguredProvider; deleting?: boolean } | null>(null);
+  const [tab, setTab] = useState<ModelType | 'all'>('all');
+  const type = tab;
+  const [providerDialog, setProviderDialog] = useState<{ config: PluginConfig; provider?: ConfiguredProvider; initialTemplateKey?: string; deleting?: boolean } | null>(null);
   const [picking, setPicking] = useState<{ type: ModelType; provider: ConfiguredProvider; config: PluginConfig } | null>(null);
   const [editing, setEditing] = useState<{ model: ConfiguredModel; config: PluginConfig } | null>(null);
   const [deleting, setDeleting] = useState<{ model: ConfiguredModel; config: PluginConfig } | null>(null);
@@ -153,10 +153,10 @@ export function ModelsPage(): JSX.Element {
     returnFocus.current = null;
   }, [busy, dialogOpen]);
 
-  const addProvider = (): void => {
+  const addProvider = (initialTemplateKey?: string): void => {
     if (!pluginConfig) return;
     rememberFocus();
-    setProviderDialog({ config: pluginConfig });
+    setProviderDialog({ config: pluginConfig, initialTemplateKey });
   };
 
   const closeDialogs = () => { setProviderDialog(null); setPicking(null); setEditing(null); setDeleting(null); };
@@ -264,9 +264,26 @@ export function ModelsPage(): JSX.Element {
     }
   };
 
-  const header = <PageHeader left={<TabBar variant="pill" value={tab} onValueChange={next => setTab(next as typeof tab)} aria-label={ui.modelType}
-    items={[...(hasRoutes && ready ? (['all', ...MODEL_TYPES] as const).map(key => ({ value: key, label: labels[key], count: counts[key] }))
-      : [{ value: 'all', label: ui.models }]), { value: 'usage', label: ui.usageTitle }]} />} />;
+  const showTypeTabs = hasRoutes && ready && providers.length > 0;
+  const header = (
+    <PageHeader
+      left={
+        showTypeTabs ? (
+          <TabBar
+            variant="pill"
+            value={tab}
+            onValueChange={next => setTab(next as ModelType | 'all')}
+            aria-label={ui.modelType}
+            items={(['all', ...MODEL_TYPES] as const).map(key => ({
+              value: key,
+              label: labels[key],
+              count: counts[key],
+            }))}
+          />
+        ) : undefined
+      }
+    />
+  );
 
   const modelsPlaceholder = (
     <div className={styles.page}>
@@ -300,37 +317,45 @@ export function ModelsPage(): JSX.Element {
   </fieldset>;
 
   const modelsBody = packages.isError ? (
-    <EmptyState
-      tone="error"
-      icon={<AlertTriangle size={22} />}
-      title={ui.modelsLoadFailed}
-      description={packages.error.message}
-      action={<Button variant="primary" onClick={() => void packages.refetch()}>{ui.retry}</Button>}
-    />
+    <SpotlightCard className="mx-auto max-w-2xl p-6">
+      <EmptyState
+        tone="error"
+        icon={<AlertTriangle size={22} />}
+        title={ui.modelsLoadFailed}
+        description={packages.error.message}
+        action={<Button variant="primary" onClick={() => void packages.refetch()}>{ui.retry}</Button>}
+      />
+    </SpotlightCard>
   ) : packages.isPending ? (
     <Skeleton height={240} />
   ) : !agent ? (
-    <EmptyState
-      icon={<Bot size={22} />}
-      title={ui.noAgentInstalled}
-      description={ui.noAgentDesc}
-      action={<Button variant="primary" icon={<Download size={16} />} loading={actions.busy.has(officialAgent)} onClick={() => void actions.install({ Source: officialAgent })}>{ui.installAgent}</Button>}
-    />
+    <SpotlightCard className="mx-auto max-w-2xl p-6">
+      <EmptyState
+        icon={<Bot size={22} />}
+        title={ui.noAgentInstalled}
+        description={ui.noAgentDesc}
+        action={<Button variant="primary" icon={<Download size={16} />} loading={actions.busy.has(officialAgent)} onClick={() => void actions.install({ Source: officialAgent })}>{ui.installAgent}</Button>}
+      />
+    </SpotlightCard>
   ) : !agent.Enabled ? (
-    <EmptyState
-      icon={<Power size={22} />}
-      title={ui.agentDisabledTitle}
-      description={ui.agentDisabledDesc}
-      action={<Button variant="primary" icon={<Power size={16} />} loading={actions.busy.has(agent.ID)} onClick={() => void actions.toggle(agent)}>{ui.enableAgent}</Button>}
-    />
+    <SpotlightCard className="mx-auto max-w-2xl p-6">
+      <EmptyState
+        icon={<Power size={22} />}
+        title={ui.agentDisabledTitle}
+        description={ui.agentDisabledDesc}
+        action={<Button variant="primary" icon={<Power size={16} />} loading={actions.busy.has(agent.ID)} onClick={() => void actions.toggle(agent)}>{ui.enableAgent}</Button>}
+      />
+    </SpotlightCard>
   ) : (config.error && !config.data) || (translation.error && !translation.data) ? (
-    <EmptyState
-      tone="error"
-      icon={<AlertTriangle size={22} />}
-      title={ui.modelsLoadFailed}
-      description={config.error?.message ?? translation.error?.message}
-      action={<Button variant="primary" onClick={() => void (config.error ? config : translation).refetch()}>{ui.retry}</Button>}
-    />
+    <SpotlightCard className="mx-auto max-w-2xl p-6">
+      <EmptyState
+        tone="error"
+        icon={<AlertTriangle size={22} />}
+        title={ui.modelsLoadFailed}
+        description={config.error?.message ?? translation.error?.message}
+        action={<Button variant="primary" onClick={() => void (config.error ? config : translation).refetch()}>{ui.retry}</Button>}
+      />
+    </SpotlightCard>
   ) : !pluginConfig || !translation.data ? (
     <Skeleton height={240} />
   ) : (
@@ -354,12 +379,17 @@ export function ModelsPage(): JSX.Element {
       )}
 
       {!hasRoutes ? <><p className={styles.hint}>{ui.noModelManagementRoute}</p>{configEditor}</>
-        : !current ? <EmptyState icon={<Bot size={22} />} title={type === 'all' ? ui.noModelsConfigured : ui.typeTabEmpty.replace('{type}', labels[type])}
-          description={ui.noModelsHint}
-          action={<Button variant="primary" icon={<Plus size={16} />} disabled={busy || !schema.providers} onClick={addProvider}>{ui.addProvider}</Button>} />
+        : !current ? (
+          <EmptyProvidersCard
+            pluginConfig={pluginConfig}
+            messages={messages}
+            disabled={busy || !schema.providers}
+            onSelectTemplate={addProvider}
+          />
+        )
         : <div className={styles.page}><div className={styles.columns}>
           <ProviderList providers={providers} current={current.name} countOf={name => grouped.get(name)?.length ?? 0}
-            canAdd={!busy && !!schema.providers} onSelect={selectProvider} onAdd={addProvider} />
+            canAdd={!busy && !!schema.providers} onSelect={selectProvider} onAdd={() => addProvider()} />
           <SpotlightCard className={cn(styles.providerCard, 'overflow-clip')}>
             <header className={styles.providerHead}>
               <div className={styles.providerMeta}>
@@ -404,11 +434,11 @@ export function ModelsPage(): JSX.Element {
   return <>
     {header}
 
-    <ContentSwap id={tab === 'usage' ? 'usage' : 'models'} placeholder={tab === 'usage' ? <LoadingRows height={110} /> : modelsPlaceholder}>
-      {tab === 'usage' ? <UsageStatisticsView /> : modelsBody}
+    <ContentSwap id="models" placeholder={modelsPlaceholder}>
+      {modelsBody}
     </ContentSwap>
 
-    {agent && providerDialog && <ProviderDialog agentId={agent.ID} pluginConfig={providerDialog.config} messages={messages} modelType={type} provider={providerDialog.provider} deleting={providerDialog.deleting} busy={busy} onClose={() => setProviderDialog(null)} onSave={saveProvider} />}
+    {agent && providerDialog && <ProviderDialog agentId={agent.ID} pluginConfig={providerDialog.config} messages={messages} modelType={type} initialTemplateKey={providerDialog.initialTemplateKey} provider={providerDialog.provider} deleting={providerDialog.deleting} busy={busy} onClose={() => setProviderDialog(null)} onSave={saveProvider} />}
     {agent && picking && <ModelPickerDialog agentId={agent.ID} pluginConfig={picking.config} provider={picking.provider} type={picking.type} labels={labels} busy={busy} onClose={() => setPicking(null)} onSave={patch => save(patch, { base: picking.config })} />}
     {editing && <ModelDialog key={editing.model.name} model={editing.model} capability={capabilityFor(editing.model)} typeLabel={labels[editing.model.type]} pluginConfig={editing.config} busy={busy} error={null} onClose={() => setEditing(null)} onSave={(patch, name, provider) => save(patch, { base: editing.config, provider, focus: modelActionsID(name) })} />}
     {deleting && <ConfirmDialog open tone="danger" pending={busy} onOpenChange={open => { if (!open) setDeleting(null); }} title={ui.deleteModelConfirmTitle} confirmLabel={ui.deleteModelConfirm}

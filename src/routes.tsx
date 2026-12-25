@@ -1,6 +1,6 @@
 import { useEffect, type JSX } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { ShieldCheck, Bot, Box, LayoutDashboard, MessageSquare, Puzzle, ScrollText, Settings, Shield, SlidersHorizontal } from 'lucide-react';
+import { ShieldCheck, Bot, Box, ChartColumn, LayoutDashboard, MessageSquare, Puzzle, ScrollText, Settings, Shield, SlidersHorizontal } from 'lucide-react';
 import type { UIMessages } from './i18n/UI';
 import { loadComponent } from './ui/loadComponent';
 
@@ -12,6 +12,7 @@ const PermissionsPage = loadComponent(() => import('./features/permissions/Permi
 const ConversationsPage = loadComponent(() => import('./features/conversations/ConversationsPage').then(module => module.ConversationsPage));
 const SettingsPage = loadComponent(() => import('./features/settings/SettingsPage').then(module => module.SettingsPage));
 const ModelsPage = loadComponent(() => import('./features/models/ModelsPage').then(module => module.ModelsPage));
+const UsagePage = loadComponent(() => import('./features/models/UsagePage').then(module => module.UsagePage));
 const ProfilesPage = loadComponent(() => import('./features/profiles/ProfilesPage').then(module => module.ProfilesPage));
 const LogsPage = loadComponent(() => import('./features/logs/LogsPage').then(module => module.LogsPage));
 const PluginDetailPage = loadComponent(() => import('./features/plugins/PluginDetailPage').then(module => module.PluginDetailPage));
@@ -84,6 +85,14 @@ export const routes: RouteEntry[] = [
     icon: Box,
     group: 'main',
     component: ModelsPage,
+  },
+  {
+    id: 'usage',
+    path: '/usage',
+    label: 'modelUsageNav',
+    icon: ChartColumn,
+    group: 'main',
+    component: UsagePage,
   },
   {
     id: 'profiles',
