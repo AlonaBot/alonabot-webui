@@ -387,11 +387,12 @@ export function OptionsFromControl({
   useEffect(() => {
     setDegraded(false);
     setError(null);
+    setPage({ options: [], more: false });
+    setResolved(null);
   }, [optionsAPI, path]);
 
   useEffect(() => {
     let active = true;
-    setResolved(null);
     setResolveError(null);
     const values = JSON.parse(selectedKey) as string[];
     if (values.length) {
@@ -405,6 +406,8 @@ export function OptionsFromControl({
           setResolveError(caught instanceof Error ? caught.message : String(caught));
           if (caught instanceof AdminAPIError && caught.code === 'UNAVAILABLE') setDegraded(true);
         });
+    } else {
+      setResolved(null);
     }
     return () => {
       active = false;
@@ -416,7 +419,6 @@ export function OptionsFromControl({
     let active = true;
     setLoading(true);
     setError(null);
-    setPage({ options: [], more: false });
     void optionsAPI
       .list(path, query)
       .then(result => {
@@ -553,23 +555,25 @@ export function OptionsFromControl({
                   }
                 }}
               >
-                {loading && (
+                {loading && page.options.length === 0 && (
                   <div className="alona-options-loading">
                     <Spinner size={16} />
                   </div>
                 )}
-                {page.options.map(option => (
-                  <button
-                    type="button"
-                    key={option.value}
-                    className="alona-option-item"
-                    aria-pressed={selected.includes(option.value)}
-                    onClick={() => choose(option.value)}
-                  >
-                    <span>{option.label}</span>
-                    {option.description && <small className="text-[var(--color-ink-muted)]">{option.description}</small>}
-                  </button>
-                ))}
+                <div className={cn(loading && page.options.length > 0 && 'opacity-60 transition-opacity')}>
+                  {page.options.map(option => (
+                    <button
+                      type="button"
+                      key={option.value}
+                      className="alona-option-item"
+                      aria-pressed={selected.includes(option.value)}
+                      onClick={() => choose(option.value)}
+                    >
+                      <span>{option.label}</span>
+                      {option.description && <small className="text-[var(--color-ink-muted)]">{option.description}</small>}
+                    </button>
+                  ))}
+                </div>
                 {!loading && page.options.length === 0 && <p className="alona-options-empty">{ui.noMatches}</p>}
                 {page.more && <p className="alona-options-empty">{ui.searchMoreOptions}</p>}
                 {query && !page.options.some(option => option.value === query) && (

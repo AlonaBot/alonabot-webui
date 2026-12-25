@@ -1,12 +1,17 @@
-import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { listInstances } from '../api/instances';
 import { getPluginSleepPolicy, type Package } from '../api/packages';
-import { getLatestRelease, getStatistics, getStore, type StatisticsRange, type StoreQueryInput } from '../api/webui';
+import { getLatestRelease, getStatistics, getStore, type Statistics, type StatisticsRange, type StoreQueryInput } from '../api/webui';
 import { repository } from '../features/plugins/versions';
 
-/** 小时统计；总览与插件卡片的活跃度共用，每分钟后台刷新一次。 */
-export function useStatistics(range: StatisticsRange) {
-  return useQuery({ queryKey: ['statistics', range], queryFn: () => getStatistics(range), refetchInterval: 60_000 });
+/** 小时统计；总览与插件卡片的活跃度共用，每分钟后台刷新一次，切换时间范围时保留旧值避免页面坍塌。 */
+export function useStatistics(range: StatisticsRange): UseQueryResult<Statistics> {
+  return useQuery({
+    queryKey: ['statistics', range],
+    queryFn: () => getStatistics(range),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  });
 }
 
 /** 账号列表；平台断线和恢复不经过本页操作，定时读取才能看到。 */

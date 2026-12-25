@@ -186,15 +186,30 @@ export interface FormDraftOwner {
 
 /** useFormDraft 向编辑器交付最新的表单草稿与修改状态；没有编辑器时不做任何事。 */
 export function useFormDraft(owner: FormDraftOwner | undefined, dirty: boolean, form: FormDraft): void {
+  const latest = useRef(form);
+  latest.current = form;
+  const handle = useMemo<FormDraft>(
+    () => ({
+      patch: () => latest.current.patch(),
+      reset: () => latest.current.reset(),
+    }),
+    [],
+  );
   useLayoutEffect(() => {
     if (!owner) return;
-    owner.form.current = form;
-    return () => { owner.form.current = null; };
-  });
+    owner.form.current = handle;
+    return () => {
+      // 仅当仍是本实例注册的句柄时才清理，避免 ContentSwap 新旧表单交接时误清掉新表单句柄。
+      if (owner.form.current === handle) {
+        owner.form.current = null;
+        owner.onDirtyChange(false);
+      }
+    };
+  }, [owner, handle]);
   useLayoutEffect(() => {
-    owner?.onDirtyChange(dirty);
-    return () => owner?.onDirtyChange(false);
-  }, [owner, dirty]);
+    if (!owner || owner.form.current !== handle) return;
+    owner.onDirtyChange(dirty);
+  }, [owner, handle, dirty]);
 }
 
 /** 一张表单里尚未并入的编辑。 */

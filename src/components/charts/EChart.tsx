@@ -72,7 +72,10 @@ export function EChart({ option, height = 220, className, ariaLabel, onBarClick 
     instanceRef.current = chart;
 
     const observer = new ResizeObserver(() => {
-      chart.resize();
+      // 容器隐藏或尺寸暂为零时不收缩画布，避免重新显现时闪烁重绘。
+      if (node.clientWidth > 0 && node.clientHeight > 0) {
+        chart.resize();
+      }
     });
     observer.observe(node);
 

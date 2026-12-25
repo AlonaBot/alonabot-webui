@@ -17,17 +17,41 @@ interface Content {
   readonly node: ReactNode;
 }
 
+export interface ContentSwapProps {
+  readonly id: string;
+  readonly placeholder?: ReactNode;
+  readonly className?: string;
+  readonly onSettled?: (id: string) => void;
+  readonly children: ReactNode;
+}
+
 /**
  * ContentSwap 切换整块内容时避免高度反复变化：新内容先在不可见处加载，其中的占位全部消失后一次换上。
  * 等待期间保留旧内容并禁止操作；首次显示没有旧内容，改用 placeholder。
  */
-export function ContentSwap({ id, placeholder, children }: { id: string; placeholder: ReactNode; children: ReactNode }): JSX.Element {
+export function ContentSwap({ id, placeholder, className = 'space-y-5', onSettled, children }: ContentSwapProps): JSX.Element {
   const [settled, setSettled] = useState<string | null>(null);
   const shown = useRef<Content | null>(null);
+  const onSettledRef = useRef(onSettled);
+  onSettledRef.current = onSettled;
   const waiting = settled !== id;
+  const parentReport = useContext(PlaceholderContext);
+
   useLayoutEffect(() => {
     if (!waiting) shown.current = { id, node: children };
   });
+
+  // 嵌套在另一个 ContentSwap 中时，向父级登记等待状态，确保内层就绪后外层再统一换上。
+  useLayoutEffect(() => {
+    if (!waiting || !parentReport) return;
+    parentReport(1);
+    return () => parentReport(-1);
+  }, [waiting, parentReport]);
+
+  const handleSettled = useCallback((settledID: string) => {
+    setSettled(settledID);
+    onSettledRef.current?.(settledID);
+  }, []);
 
   const current: Content = { id, node: children };
   const previous = waiting ? shown.current : null;
@@ -35,7 +59,12 @@ export function ContentSwap({ id, placeholder, children }: { id: string; placeho
     <div className="relative" aria-busy={waiting}>
       {waiting && !previous && placeholder}
       {(previous ? [previous, current] : [current]).map(content => (
-        <Stage key={content.id} role={!waiting ? 'shown' : content === previous ? 'leaving' : 'loading'} onSettled={() => setSettled(content.id)}>
+        <Stage
+          key={content.id}
+          role={!waiting ? 'shown' : content === previous ? 'leaving' : 'loading'}
+          className={className}
+          onSettled={() => handleSettled(content.id)}
+        >
           {content.node}
         </Stage>
       ))}
@@ -43,7 +72,17 @@ export function ContentSwap({ id, placeholder, children }: { id: string; placeho
   );
 }
 
-function Stage({ role, onSettled, children }: { role: 'shown' | 'leaving' | 'loading'; onSettled: () => void; children: ReactNode }): JSX.Element {
+function Stage({
+  role,
+  className,
+  onSettled,
+  children,
+}: {
+  role: 'shown' | 'leaving' | 'loading';
+  className: string;
+  onSettled: () => void;
+  children: ReactNode;
+}): JSX.Element {
   const placeholders = useRef(0);
   const [, check] = useReducer((count: number) => count + 1, 0);
   const report = useCallback((delta: 1 | -1) => {
@@ -58,7 +97,7 @@ function Stage({ role, onSettled, children }: { role: 'shown' | 'leaving' | 'loa
     <div
       inert={role !== 'shown'}
       className={cn(
-        'space-y-5',
+        className,
         // 保留真实宽度供内部测量，高度为零避免撑大页面。
         role === 'loading' && 'invisible absolute inset-x-0 top-0 h-0 overflow-hidden',
         // 等待较久时才变淡，快速切换看不到变化。

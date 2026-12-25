@@ -8,7 +8,7 @@ import chinese from '../../i18n/zh-CN.json';
 import { useUI } from '../i18n/UI';
 import { compareVersions, splitReleaseTitle, unreadEntries } from '../features/plugins/versions';
 import { Dialog as SharedDialog } from '../ui/Dialog';
-import { EmptyState, Skeleton } from '../ui/EmptyState';
+import { EmptyState, LoadingRows, Skeleton } from '../ui/EmptyState';
 import { Markdown, safeLink } from './Markdown';
 
 export function ChangelogDialog({
@@ -105,29 +105,35 @@ export function ChangelogDialog({
       }}
       title={`${ui.changelog} · ${name ?? component}`}
       size="lg"
+      anchorTop
     >
       {error && (
         <pre role="alert" className="alona-form-error whitespace-pre-wrap break-words">
           {error}
         </pre>
       )}
-      {loading && <Skeleton height={120} />}
-      <div className="space-y-4 text-sm leading-relaxed text-[var(--color-ink)]" lang={actualLocale}>
-        {entries.map(entry => {
-          const { date, body } = splitReleaseTitle(entry.version, entry.markdown);
-          const released = entry.date || date;
-          return (
-            <article key={entry.version} className="border-t border-[var(--color-line)]/80 pt-4 first:border-t-0 first:pt-0">
-              <h3 className="mb-3 flex items-baseline gap-2.5 text-[17px] font-semibold text-[var(--color-ink)]">
-                <span>{entry.version}</span>
-                {released && <small className="text-xs font-normal text-[var(--color-ink-muted)]"><LocalTime value={released} /></small>}
-              </h3>
-              <Markdown text={body} />
-            </article>
-          );
-        })}
-        {!loading && !entries.length && !error && <EmptyState size="sm" title={ui.noChangelog} />}
-      </div>
+      {loading ? (
+        <div className="min-h-[220px]">
+          <LoadingRows rows={4} height={46} />
+        </div>
+      ) : (
+        <div className="min-h-[220px] space-y-4 text-sm leading-relaxed text-[var(--color-ink)]" lang={actualLocale}>
+          {entries.map(entry => {
+            const { date, body } = splitReleaseTitle(entry.version, entry.markdown);
+            const released = entry.date || date;
+            return (
+              <article key={entry.version} className="border-t border-[var(--color-line)]/80 pt-4 first:border-t-0 first:pt-0">
+                <h3 className="mb-3 flex items-baseline gap-2.5 text-[17px] font-semibold text-[var(--color-ink)]">
+                  <span>{entry.version}</span>
+                  {released && <small className="text-xs font-normal text-[var(--color-ink-muted)]"><LocalTime value={released} /></small>}
+                </h3>
+                <Markdown text={body} />
+              </article>
+            );
+          })}
+          {!entries.length && !error && <EmptyState size="sm" title={ui.noChangelog} />}
+        </div>
+      )}
     </SharedDialog>
   );
 }
@@ -187,9 +193,9 @@ export function ReleasePreview({
         </p>
       )}
       {loading && (
-        <p role="status" className="text-[var(--color-ink-muted)]">
-          {ui.loadingUpdate}
-        </p>
+        <div role="status" aria-label={ui.loadingUpdate}>
+          <Skeleton height={120} radius={10} />
+        </div>
       )}
       {!loading && !release && !failed && <EmptyState size="sm" title={ui.noPublishedRelease} />}
       {release && (

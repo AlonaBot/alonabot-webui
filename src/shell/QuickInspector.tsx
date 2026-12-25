@@ -1,5 +1,5 @@
-import { useMemo, useState, type JSX } from 'react';
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { useMemo, useRef, useState, type JSX } from 'react';
+import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
 import { ArrowUpCircle, ArrowUpRight, Cpu, HardDrive, Layers, Moon, Package as PackageIcon, RefreshCw, RotateCw, ScrollText, Timer } from 'lucide-react';
 import { getRecentLogs } from '../api/logs';
 import { packageIconURL } from '../api/packages';
@@ -19,6 +19,7 @@ import { installed, usePackages } from '../queries/packages';
 import { useLatestReleases, useStatistics } from '../queries/plugins';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
+import { ContentSwap } from '../ui/ContentSwap';
 import { EmptyState, LoadingRows } from '../ui/EmptyState';
 import { PulseDot, type PulseTone } from '../ui/PulseDot';
 import { Sheet } from '../ui/Sheet';
@@ -77,6 +78,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
     queryKey: ['core-telemetry', '5m'],
     queryFn: () => getCoreTelemetry('5m'),
     enabled: componentID !== null,
+    placeholderData: keepPreviousData,
     refetchInterval: 5000,
     retry: false,
   });
@@ -89,6 +91,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
 
   const [updating, setUpdating] = useState(false);
   const [iconFailed, setIconFailed] = useState(false);
+  const tabScrollRef = useRef<HTMLDivElement>(null);
 
   const pkg = useMemo(
     () => installed(packagesQuery.data).find(item => item.ID === componentID) ?? null,
@@ -174,7 +177,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
         ) : undefined
       }
     >
-      {!pkg ? (
+      {!pkg || configQuery.isPending ? (
         <LoadingRows rows={3} height={54} />
       ) : (
         <div className="flex flex-col gap-4 md:h-full">
@@ -242,168 +245,202 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
             ]}
           />
 
-          {/* 桌面端只滚动标签内容，控制栏与标签栏保持原位；key 让每个标签从顶部开始。 */}
-          <div key={tab} className="md:-mx-5 md:-mb-4 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-5 md:pb-4">
-            {tab === 'overview' && (
-              <div className="flex flex-col gap-4">
-                {(telemetryQuery.error || telemetryQuery.data?.error) && (
-                  <Alert
-                    compact
-                    tone={telemetryQuery.error ? 'danger' : 'warning'}
-                    title={telemetryQuery.error ? ui.telemetryLoadFailed : ui.telemetryIssue}
-                    description={telemetryQuery.error ? telemetryQuery.error.message : telemetryQuery.data?.error}
-                    monoDescription
-                    action={
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        loading={telemetryQuery.isFetching}
-                        icon={<RefreshCw size={12} />}
-                        onClick={() => void telemetryQuery.refetch()}
-                      >
-                        {ui.retry}
-                      </Button>
-                    }
-                  />
-                )}
-                {componentMetrics && (
-                  <div className="flex flex-col gap-2">
-                    {componentSleeping && (
-                      <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--color-success)_28%,transparent)] bg-[color-mix(in_srgb,var(--color-success)_10%,var(--color-surface))] px-3 py-1 text-xs font-medium text-[var(--color-success)]">
-                        <Moon size={13} aria-hidden="true" />
-                        <span>{ui.telemetrySleepingZero}</span>
-                      </div>
+          {/* 桌面端只滚动标签内容，控制栏与标签栏保持原位；新标签就绪后再复位滚动位置，避免切换坍塌。 */}
+          <div
+            ref={tabScrollRef}
+            className="md:-mx-5 md:-mb-4 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-5 md:pb-4 md:[scrollbar-gutter:stable]"
+          >
+            <ContentSwap
+              id={`${pkg.ID}:${tab}`}
+              className="space-y-0"
+              placeholder={<LoadingRows rows={4} height={48} />}
+              onSettled={() => {
+                tabScrollRef.current?.scrollTo({ top: 0 });
+              }}
+            >
+              {tab === 'overview' && (
+                telemetryQuery.isPending && !telemetryQuery.data ? (
+                  <LoadingRows rows={4} height={48} />
+                ) : (
+                  <div className="flex flex-col gap-4">
+                    {(telemetryQuery.error || telemetryQuery.data?.error) && (
+                      <Alert
+                        compact
+                        tone={telemetryQuery.error ? 'danger' : 'warning'}
+                        title={telemetryQuery.error ? ui.telemetryLoadFailed : ui.telemetryIssue}
+                        description={telemetryQuery.error ? telemetryQuery.error.message : telemetryQuery.data?.error}
+                        monoDescription
+                        action={
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            loading={telemetryQuery.isFetching}
+                            icon={<RefreshCw size={12} />}
+                            onClick={() => void telemetryQuery.refetch()}
+                          >
+                            {ui.retry}
+                          </Button>
+                        }
+                      />
                     )}
-                    {componentMetrics.in_process ? (
-                      <div className="flex items-center gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3 text-xs text-[var(--color-ink-muted)]">
-                        <Layers size={14} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
-                        <span>{ui.telemetryInProcessHint}</span>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="grid grid-cols-3 gap-2.5">
-                          <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3">
-                            <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
-                              <Cpu size={13} aria-hidden="true" /> CPU
-                            </div>
-                            <div className="tabular-nums mt-1 font-mono text-base font-semibold text-[var(--color-ink)]">
-                              {componentMetrics.cpu_percent.toFixed(1)}%
-                            </div>
-                          </div>
-                          <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3">
-                            <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
-                              <HardDrive size={13} aria-hidden="true" /> RAM
-                            </div>
-                            <div className="tabular-nums mt-1 font-mono text-base font-semibold text-[var(--color-ink)]">
-                              {formatMemoryBytes(componentMetrics.rss_bytes)}
-                            </div>
-                          </div>
-                          <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3">
-                            <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
-                              <Timer size={13} aria-hidden="true" /> {ui.telemetryUptime}
-                            </div>
-                            <div className="tabular-nums mt-1 font-mono text-base font-semibold text-[var(--color-ink)]">
-                              {componentMetrics.running && componentUptime !== null ? formatUptime(componentUptime) : '—'}
-                            </div>
-                          </div>
-                        </div>
-                        {componentMetrics.running && componentMetrics.pid > 0 && (
-                          <div className="tabular-nums flex items-center justify-between px-1 font-mono text-[11px] text-[var(--color-ink-muted)]">
-                            <span>PID {componentMetrics.pid}</span>
-                            <span>{ui.telemetryProcesses.replace('{count}', String(componentMetrics.process_count))}</span>
+                    {componentMetrics && (
+                      <div className="flex flex-col gap-2">
+                        {componentSleeping && (
+                          <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--color-success)_28%,transparent)] bg-[color-mix(in_srgb,var(--color-success)_10%,var(--color-surface))] px-3 py-1 text-xs font-medium text-[var(--color-success)]">
+                            <Moon size={13} aria-hidden="true" />
+                            <span>{ui.telemetrySleepingZero}</span>
                           </div>
                         )}
-                      </>
+                        {componentMetrics.in_process ? (
+                          <div className="flex items-center gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3 text-xs text-[var(--color-ink-muted)]">
+                            <Layers size={14} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
+                            <span>{ui.telemetryInProcessHint}</span>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="grid grid-cols-3 gap-2.5">
+                              <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3">
+                                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
+                                  <Cpu size={13} aria-hidden="true" /> CPU
+                                </div>
+                                <div className="tabular-nums mt-1 font-mono text-base font-semibold text-[var(--color-ink)]">
+                                  {componentMetrics.cpu_percent.toFixed(1)}%
+                                </div>
+                              </div>
+                              <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3">
+                                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
+                                  <HardDrive size={13} aria-hidden="true" /> RAM
+                                </div>
+                                <div className="tabular-nums mt-1 font-mono text-base font-semibold text-[var(--color-ink)]">
+                                  {formatMemoryBytes(componentMetrics.rss_bytes)}
+                                </div>
+                              </div>
+                              <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3">
+                                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
+                                  <Timer size={13} aria-hidden="true" /> {ui.telemetryUptime}
+                                </div>
+                                <div className="tabular-nums mt-1 font-mono text-base font-semibold text-[var(--color-ink)]">
+                                  {componentMetrics.running && componentUptime !== null ? formatUptime(componentUptime) : '—'}
+                                </div>
+                              </div>
+                            </div>
+                            {componentMetrics.running && componentMetrics.pid > 0 && (
+                              <div className="tabular-nums flex items-center justify-between px-1 font-mono text-[11px] text-[var(--color-ink-muted)]">
+                                <span>PID {componentMetrics.pid}</span>
+                                <span>{ui.telemetryProcesses.replace('{count}', String(componentMetrics.process_count))}</span>
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    {pkg.Description && (
+                      <p className="rounded-xl border border-[var(--color-line)]/70 bg-[var(--color-surface)]/70 p-3.5 text-sm leading-relaxed text-[var(--color-ink-muted)]">
+                        {pkg.Description}
+                      </p>
+                    )}
+
+                    {!self && (
+                      <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3.5">
+                        <div className="mb-2 flex items-center justify-between text-xs">
+                          <span className="font-medium text-[var(--color-ink)]">{ui.activityLast24h}</span>
+                          <span className="tabular-nums font-mono text-[var(--color-ink-muted)]">
+                            {activity.reduce((sum, n) => sum + n, 0).toLocaleString()}
+                          </span>
+                        </div>
+                        <MiniSparkline values={activity} label={ui.activityLast24h} height={44} />
+                      </div>
+                    )}
+
+                    <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-y-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3.5 text-xs">
+                      <dt className="text-[var(--color-ink-muted)]">{ui.version}</dt>
+                      <dd className="font-mono text-[var(--color-ink)]">v{pkg.Version}</dd>
+                      <dt className="text-[var(--color-ink-muted)]">{ui.source}</dt>
+                      <dd className="truncate font-mono text-[var(--color-ink)]"><SourceLink source={pkg.Source || '—'} /></dd>
+                      {pkg.Author && (
+                        <>
+                          <dt className="text-[var(--color-ink-muted)]">{ui.author}</dt>
+                          <dd className="text-[var(--color-ink)]">{pkg.Author}</dd>
+                        </>
+                      )}
+                    </dl>
+
+                    {pkg.Warnings && pkg.Warnings.length > 0 && (
+                      <div className="rounded-xl border border-[color-mix(in_srgb,var(--color-warning)_40%,transparent)] bg-[color-mix(in_srgb,var(--color-warning)_10%,transparent)] p-3.5 text-xs text-[var(--color-warning-ink)]">
+                        <ul className="list-disc space-y-1 pl-4">
+                          {pkg.Warnings.map((warning, idx) => (
+                            <li key={idx}>{warning}</li>
+                          ))}
+                        </ul>
+                      </div>
                     )}
                   </div>
-                )}
+                )
+              )}
 
-                {pkg.Description && (
-                  <p className="rounded-xl border border-[var(--color-line)]/70 bg-[var(--color-surface)]/70 p-3.5 text-sm leading-relaxed text-[var(--color-ink-muted)]">
-                    {pkg.Description}
-                  </p>
-                )}
-
-                {!self && (
-                  <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3.5">
-                    <div className="mb-2 flex items-center justify-between text-xs">
-                      <span className="font-medium text-[var(--color-ink)]">{ui.activityLast24h}</span>
-                      <span className="tabular-nums font-mono text-[var(--color-ink-muted)]">
-                        {activity.reduce((sum, n) => sum + n, 0).toLocaleString()}
-                      </span>
-                    </div>
-                    <MiniSparkline values={activity} label={ui.activityLast24h} height={44} />
-                  </div>
-                )}
-
-                <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-y-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3.5 text-xs">
-                  <dt className="text-[var(--color-ink-muted)]">{ui.version}</dt>
-                  <dd className="font-mono text-[var(--color-ink)]">v{pkg.Version}</dd>
-                  <dt className="text-[var(--color-ink-muted)]">{ui.source}</dt>
-                  <dd className="truncate font-mono text-[var(--color-ink)]"><SourceLink source={pkg.Source || '—'} /></dd>
-                  {pkg.Author && (
-                    <>
-                      <dt className="text-[var(--color-ink-muted)]">{ui.author}</dt>
-                      <dd className="text-[var(--color-ink)]">{pkg.Author}</dd>
-                    </>
-                  )}
-                </dl>
-
-                {pkg.Warnings && pkg.Warnings.length > 0 && (
-                  <div className="rounded-xl border border-[color-mix(in_srgb,var(--color-warning)_40%,transparent)] bg-[color-mix(in_srgb,var(--color-warning)_10%,transparent)] p-3.5 text-xs text-[var(--color-warning-ink)]">
-                    <ul className="list-disc space-y-1 pl-4">
-                      {pkg.Warnings.map((warning, idx) => (
-                        <li key={idx}>{warning}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {tab === 'config' && (
-              <div className="pt-0.5">
-                <PluginConfigPanel id={pkg.ID} layout="compact" />
-              </div>
-            )}
-
-            {tab === 'logs' && (
-              <div className="flex flex-col gap-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-[var(--color-ink-muted)]">{ui.inspectorRecentLogsHint}</span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon={<ScrollText size={14} />}
-                    onClick={() => {
-                      onClose();
-                      navigate(`/logs?source=${encodeURIComponent(pkg.ID)}`);
-                    }}
-                  >
-                    {ui.viewLogs}
-                  </Button>
+              {tab === 'config' && (
+                <div className="pt-0.5">
+                  <PluginConfigPanel id={pkg.ID} layout="compact" />
                 </div>
-                {logsQuery.isPending ? (
-                  <LoadingRows rows={4} height={42} />
-                ) : componentLogs.length === 0 ? (
-                  <EmptyState icon={<ScrollText size={18} />} title={ui.inspectorNoLogs} />
-                ) : (
-                  <div className="flex flex-col gap-1.5 rounded-xl border border-[var(--color-console-line)] bg-[var(--color-console-bg)] p-3 font-mono text-xs text-[var(--color-console-text)]">
-                    {componentLogs.map((record, idx) => (
-                      <div key={`${record.time}-${idx}`} className="flex items-start gap-2 border-b border-[var(--color-console-line)]/70 pb-1.5 last:border-b-0 last:pb-0">
-                        <span className="tabular-nums shrink-0 text-[11px] text-[var(--color-console-dim)]">
-                          {new Date(record.time).toLocaleTimeString()}
-                        </span>
-                        <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${levelBadge[record.level] ?? 'bg-slate-500/20 text-slate-300'}`}>
-                          {record.level}
-                        </span>
-                        <span className="min-w-0 flex-1 break-words leading-relaxed">{record.message}</span>
-                      </div>
-                    ))}
+              )}
+
+              {tab === 'logs' && (
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-[var(--color-ink-muted)]">{ui.inspectorRecentLogsHint}</span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={<ScrollText size={14} />}
+                      onClick={() => {
+                        onClose();
+                        navigate(`/logs?source=${encodeURIComponent(pkg.ID)}`);
+                      }}
+                    >
+                      {ui.viewLogs}
+                    </Button>
                   </div>
-                )}
-              </div>
-            )}
+                  {logsQuery.isError ? (
+                    <EmptyState
+                      size="sm"
+                      tone="error"
+                      title={ui.logsLoadFailed}
+                      description={logsQuery.error.message}
+                      action={
+                        <Button
+                          size="sm"
+                          variant="soft"
+                          loading={logsQuery.isFetching}
+                          icon={<RefreshCw size={13} />}
+                          onClick={() => void logsQuery.refetch()}
+                        >
+                          {ui.retry}
+                        </Button>
+                      }
+                    />
+                  ) : logsQuery.isPending ? (
+                    <LoadingRows rows={4} height={42} />
+                  ) : componentLogs.length === 0 ? (
+                    <EmptyState size="sm" icon={<ScrollText size={18} />} title={ui.inspectorNoLogs} />
+                  ) : (
+                    <div className="flex flex-col gap-1.5 rounded-xl border border-[var(--color-console-line)] bg-[var(--color-console-bg)] p-3 font-mono text-xs text-[var(--color-console-text)]">
+                      {componentLogs.map((record, idx) => (
+                        <div key={`${record.time}-${idx}`} className="flex items-start gap-2 border-b border-[var(--color-console-line)]/70 pb-1.5 last:border-b-0 last:pb-0">
+                          <span className="tabular-nums shrink-0 text-[11px] text-[var(--color-console-dim)]">
+                            {new Date(record.time).toLocaleTimeString()}
+                          </span>
+                          <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${levelBadge[record.level] ?? 'bg-slate-500/20 text-slate-300'}`}>
+                            {record.level}
+                          </span>
+                          <span className="min-w-0 flex-1 break-words leading-relaxed">{record.message}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </ContentSwap>
           </div>
         </div>
       )}
