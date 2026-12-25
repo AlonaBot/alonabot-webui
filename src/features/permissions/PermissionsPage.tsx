@@ -18,6 +18,7 @@ import {
 } from '../../api/policies';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
+import { useGroupExpansion } from '../../lib/useGroupExpansion';
 import { usePackages } from '../../queries/packages';
 import { useToolPolicies } from '../../queries/toolPolicies';
 import { Button } from '../../ui/Button';
@@ -344,7 +345,7 @@ function ToolsTabPanel(): JSX.Element {
   const [query, setQuery] = useState('');
   const [toolPolicy, setToolPolicyFilter] = useState('');
   const [category, setCategory] = useState('');
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const tools = useGroupExpansion(Boolean(query.trim() || plugin || toolPolicy || category));
   const [batchPolicy, setBatchPolicy] = useState<ToolPolicyValue>('allow');
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
@@ -386,14 +387,6 @@ function ToolsTabPanel(): JSX.Element {
   const effects = toolEffectLabels(ui);
   const refreshing = directory.isFetching || toolPackages.isFetching;
 
-  const toggle = (key: string): void =>
-    setCollapsed(previous => {
-      const next = new Set(previous);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-
   const packageByID = new Map((toolPackages.data ?? []).map(value => [value.ID, value]));
   const visibleTools = (directory.data?.policies ?? [])
     .map(tool => describeToolPolicy(tool, packageByID.get(tool.plugin_id)))
@@ -408,12 +401,11 @@ function ToolsTabPanel(): JSX.Element {
             : matchesToolPolicy(state, toolPolicy)) &&
         `${tool.plugin_id} ${tool.service}`.toLowerCase().includes(query.trim().toLowerCase()),
     );
-  const selectableTools = visibleTools.filter(({ tool, writable }) => writable && !collapsed.has(tool.plugin_id));
-  const selectablePicked = selectableTools.filter(({ tool }) => selected.has(toolKey(tool))).length;
-  const pickedTools = visibleTools.filter(({ tool, writable }) => writable && selected.has(toolKey(tool)));
+  const selectableTools = visibleTools.filter(({ tool, writable }) => writable && tools.isOpen(tool.plugin_id));
+  const pickedTools = selectableTools.filter(({ tool }) => selected.has(toolKey(tool)));
   const toolPlugins = [...new Set(visibleTools.map(({ tool }) => tool.plugin_id))];
   const filterPackages = (toolPackages.data ?? []).filter(value => !value.Uninstalled);
-  const allCollapsed = toolPlugins.length > 0 && toolPlugins.every(key => collapsed.has(key));
+  const allCollapsed = toolPlugins.every(id => !tools.isOpen(id));
 
   return (
     <div className="space-y-4">
@@ -426,6 +418,7 @@ function ToolsTabPanel(): JSX.Element {
             value={plugin}
             onValueChange={next => {
               setPlugin(next);
+              tools.resetFilter();
               setSelected(new Set());
             }}
             options={[
@@ -441,6 +434,7 @@ function ToolsTabPanel(): JSX.Element {
             value={toolPolicy}
             onValueChange={next => {
               setToolPolicyFilter(next);
+              tools.resetFilter();
               setSelected(new Set());
             }}
             options={[
@@ -466,6 +460,7 @@ function ToolsTabPanel(): JSX.Element {
               value={query}
               onChange={event => {
                 setQuery(event.target.value);
+                tools.resetFilter();
                 setSelected(new Set());
               }}
               className="h-8 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
@@ -488,16 +483,8 @@ function ToolsTabPanel(): JSX.Element {
             size="sm"
             variant="secondary"
             icon={allCollapsed ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-            onClick={() =>
-              setCollapsed(previous => {
-                const next = new Set(previous);
-                for (const key of toolPlugins) {
-                  if (allCollapsed) next.delete(key);
-                  else next.add(key);
-                }
-                return next;
-              })
-            }
+            disabled={toolPlugins.length === 0}
+            onClick={() => tools.setOpen(toolPlugins, allCollapsed)}
           >
             {allCollapsed ? ui.expandAll : ui.collapseAll}
           </Button>
@@ -521,6 +508,7 @@ function ToolsTabPanel(): JSX.Element {
                 value={category}
                 onValueChange={next => {
                   setCategory(next);
+                  tools.resetFilter();
                   setSelected(new Set());
                 }}
                 options={[
@@ -532,7 +520,7 @@ function ToolsTabPanel(): JSX.Element {
                 <Checkbox
                   aria-label={ui.selectAll}
                   disabled={busy || selectableTools.length === 0}
-                  checked={selectablePicked > 0 && (selectablePicked === selectableTools.length || 'indeterminate')}
+                  checked={pickedTools.length > 0 && (pickedTools.length === selectableTools.length || 'indeterminate')}
                   onCheckedChange={checked =>
                     setSelected(previous => {
                       const next = new Set(previous);
@@ -591,8 +579,8 @@ function ToolsTabPanel(): JSX.Element {
               name={packageByID.get(id)?.Name || id}
               rows={visibleTools.filter(({ tool }) => tool.plugin_id === id)}
               writes={writes}
-              open={!collapsed.has(id)}
-              onToggle={() => toggle(id)}
+              open={tools.isOpen(id)}
+              onToggle={() => tools.setOpen([id], !tools.isOpen(id))}
               selection={{
                 has: tool => selected.has(toolKey(tool)),
                 onChange: (tool, checked) => {
