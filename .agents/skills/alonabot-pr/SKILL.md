@@ -22,7 +22,7 @@ gh pr checks PR_NUMBER --repo AlonaBot/alonabot-webui
 gh run view RUN_ID --repo AlonaBot/alonabot-webui --log-failed
 ```
 
-`Repository` 检查空白与 main 文件范围；`Component checks` 只在改动 Go、依赖、组件资源或 CI 时运行。前端改动另运行类型检查与构建，组件校验前先构建静态资源。没有运行组件检查不等于验证通过。
+`Repository` 检查空白与 main 文件范围；`Component checks` 只在改动 Go、依赖、组件资源或 CI 时运行。前端改动另运行类型检查与构建，组件校验前先构建静态资源。race 测试只在发布流程和手动触发时运行。没有运行组件检查不等于验证通过。
 
 ## 修复 CI 的实际原因
 
