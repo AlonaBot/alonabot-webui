@@ -11,6 +11,7 @@ import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
 import { fieldsFromSchema } from '../../schema/model';
 import { Button } from '../../ui/Button';
+import { NumberInput } from '../../ui/NumberInput';
 import { Select } from '../../ui/Select';
 import { Slider } from '../../ui/Slider';
 import { SpotlightCard } from '../../ui/SpotlightCard';
@@ -23,7 +24,8 @@ import { ProfileSkillsPanel, type SkillStates } from './ProfileSkillsPanel';
 import { ProfileToolsPanel } from './ProfileToolsPanel';
 import { WebSearchPanel, webSearchPluginID } from './WebSearchPanel';
 
-const AI_FIELD_NAMES = ['chat_model', 'image_caption_model', 'default_persona', 'triggers', 'wake_words', 'member_sessions', 'compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt', 'tool_search'];
+const TOOL_FIELD_NAMES = ['tool_search', 'tool_call_limit', 'command_timeout_seconds'];
+const AI_FIELD_NAMES = ['chat_model', 'image_caption_model', 'default_persona', 'triggers', 'wake_words', 'member_sessions', 'compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt', ...TOOL_FIELD_NAMES];
 
 export function ProfileAISection({
   profileID,
@@ -168,6 +170,8 @@ function AIForm({
     wake_words: ui.wakeWords,
     member_sessions: ui.memberSessions,
     tool_search: ui.toolSearch,
+    tool_call_limit: ui.toolCallLimit,
+    command_timeout_seconds: ui.commandTimeoutSeconds,
     compression_mode: ui.compressionMode,
     compression_model: ui.compressionModel,
     compression_threshold: ui.compressionThreshold,
@@ -176,6 +180,8 @@ function AIForm({
   const descriptionByKey: Record<string, string | undefined> = {
     member_sessions: ui.memberSessionsDesc,
     tool_search: ui.toolSearchDesc,
+    tool_call_limit: ui.toolCallLimitDesc,
+    command_timeout_seconds: ui.commandTimeoutSecondsDesc,
     compression_threshold: ui.compressionThresholdDesc,
     compression_prompt: ui.compressionPromptDesc,
   };
@@ -185,7 +191,7 @@ function AIForm({
     { key: 'chat', title: ui.sectionChat, icon: MessageCircle, keys: ['default_persona', 'triggers', 'wake_words', 'member_sessions'] },
     { key: 'compression', title: ui.sectionCompression, icon: Sparkles, keys: ['compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt'] },
     { key: 'skills', title: ui.sectionSkills, icon: BookOpen, keys: [] },
-    { key: 'tools', title: ui.sectionTools, icon: Wrench, keys: ['tool_search'] },
+    { key: 'tools', title: ui.sectionTools, icon: Wrench, keys: TOOL_FIELD_NAMES },
   ] as const;
   const trailingStart = groups.findIndex(group => group.key === 'compression');
 
@@ -205,8 +211,9 @@ function AIForm({
 
   const renderGroup = (group: (typeof groups)[number]): JSX.Element | null => {
     const GroupIcon = group.icon;
-    const visibleFields = fields
-      .filter(field => (group.keys as readonly string[]).includes(field.key))
+    const visibleFields = (group.key === 'tools'
+      ? group.keys.flatMap(key => fields.filter(field => field.key === key))
+      : fields.filter(field => (group.keys as readonly string[]).includes(field.key)))
       .filter(field => field.key !== 'wake_words' || triggerValues.includes('wake_word'))
       .filter(field => !['compression_model', 'compression_prompt'].includes(field.key) || value('compression_mode') === 'summary');
     if (visibleFields.length === 0 && group.key !== 'tools' && !(group.key === 'skills' && hasSkills)) return null;
@@ -271,6 +278,14 @@ function AIForm({
                       aria-label={titleByKey[field.key]}
                       options={modelOptions(field.key)}
                       onValueChange={next => (field.key === 'chat_model' ? changeChatModel(next) : change(field.key, next))}
+                    />
+                  ) : field.key === 'tool_call_limit' || field.key === 'command_timeout_seconds' ? (
+                    <NumberInput
+                      className="sm:w-28"
+                      aria-label={titleByKey[field.key]}
+                      required min={0} step={1}
+                      value={String(value(field.key) ?? '')}
+                      onChange={event => change(field.key, event.currentTarget.value === '' ? '' : event.currentTarget.valueAsNumber)}
                     />
                   ) : field.key === 'compression_mode' ? (
                     <Select variant="filled" className="w-full min-w-[200px] sm:w-[240px]" aria-label={ui.compressionMode}
