@@ -40,8 +40,6 @@ export interface PluginConfig extends ConfigDiagnostics {
   active: Record<string, unknown>;
   pending: PendingConfig | null;
   schema: unknown;
-  i18n: Record<string, Record<string, unknown>>;
-  messages: Record<string, Record<string, unknown>>;
 }
 
 // ----------------------------------------------------------------------------

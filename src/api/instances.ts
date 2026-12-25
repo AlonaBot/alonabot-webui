@@ -6,11 +6,6 @@ import { encodeSecretPath, type ConfigDiagnostics } from './config';
 // Adapter 实例管理 API
 // ----------------------------------------------------------------------------
 
-/** 读取 Adapter 实例配置 Schema。 */
-export async function getInstanceSchema(adapterID: string): Promise<unknown> {
-  return request<unknown>(`/api/v1/adapters/${encodeURIComponent(adapterID)}/instance-schema`);
-}
-
 /** 读取指定 Adapter 实例的脱敏配置（凭证形如 {$secret_set:true}）。 */
 export async function getInstanceConfig(
   instanceID: string,

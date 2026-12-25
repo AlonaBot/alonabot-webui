@@ -3,6 +3,8 @@ import { listPackages, type Package } from '../api/packages';
 
 export const packagesKey = ['packages'] as const;
 
+export const packagesQuery = { queryKey: packagesKey, queryFn: listPackages };
+
 export interface PackagesQueryOptions {
   readonly statusID?: string | null;
   readonly throwOnError?: boolean;
@@ -11,8 +13,7 @@ export interface PackagesQueryOptions {
 /** 已安装组件列表；安装、更新、卸载成功后由 client.ts 统一失效。 */
 export function usePackages(options?: PackagesQueryOptions) {
   return useQuery({
-    queryKey: packagesKey,
-    queryFn: listPackages,
+    ...packagesQuery,
     refetchInterval: options?.statusID
       ? query => query.state.data?.some(pkg => pkg.ID === options.statusID && !pkg.Uninstalled) ? 5000 : false
       : false,

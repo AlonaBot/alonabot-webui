@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type JSX } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { MessageSquareReply, Plus, RotateCcw, Terminal, X } from 'lucide-react';
 import { getProfilePlatform, putProfilePlatform, type ProfilePlatform } from '../../api/profiles';
 import { useCurrentDraftScope, useDraft } from '../../components/UnsavedChanges';
@@ -13,6 +14,7 @@ import { toast } from '../../ui/toast';
 /** ProfilePlatformSection 负责展示与编辑配置文件的平台命令前缀与消息回复偏好。 */
 export function ProfilePlatformSection({ profileID }: { profileID: string }): JSX.Element {
   const ui = useUI();
+  const client = useQueryClient();
   const drafts = useCurrentDraftScope();
   const element = useRef<HTMLFormElement>(null);
 
@@ -130,6 +132,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
     setBusy(true);
     try {
       await putProfilePlatform(profileID, payload);
+      if (profileID === 'default') void client.invalidateQueries({ queryKey: ['default-platform'] });
       setCurrentPlatform(payload);
       show(payload);
       toast.success(ui.saveSuccess);

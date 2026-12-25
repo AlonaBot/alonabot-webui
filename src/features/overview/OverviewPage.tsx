@@ -9,7 +9,6 @@ import {
   computeRoleShares,
   formatMemoryBytes,
   formatUptime,
-  getCoreTelemetry,
   isComponentSleeping,
   type TelemetryRoleKey,
   type TelemetryWindow,
@@ -22,7 +21,7 @@ import { useLiveUptime } from '../../lib/useLiveUptime';
 import { hasPackageProblem } from '../plugins/packageState';
 import { groupStatistics, rangeLogs } from './statistics';
 import { installed, usePackages } from '../../queries/packages';
-import { useStatistics } from '../../queries/plugins';
+import { useCoreTelemetry, useStatistics } from '../../queries/plugins';
 import { useInspector } from '../../shell/inspector';
 import { PageHeader } from '../../shell/PageHeader';
 import { Link, navigate } from '../../shell/router';
@@ -62,13 +61,7 @@ export function OverviewPage(): JSX.Element {
   const [trendMetric, setTrendMetric] = useState<'rss' | 'cpu'>('rss');
 
   const coreQuery = useQuery({ queryKey: ['core-info'], queryFn: getCore });
-  const telemetryQuery = useQuery({
-    queryKey: ['core-telemetry', telemetryWindow],
-    queryFn: () => getCoreTelemetry(telemetryWindow),
-    refetchInterval: 5000,
-    placeholderData: previous => previous,
-    retry: false,
-  });
+  const telemetryQuery = useCoreTelemetry(telemetryWindow);
   const packagesQuery = usePackages();
   const packages = installed(packagesQuery.data);
   const statistics = useStatistics(range);

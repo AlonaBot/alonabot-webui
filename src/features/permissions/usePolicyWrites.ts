@@ -1,13 +1,11 @@
-import { useRef, useState, type RefObject } from 'react';
+import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { getPluginPolicies, type PluginPolicies } from '../../api/policies';
+import { getPluginPolicies, type CommandPoliciesSnapshot } from '../../api/policies';
 import { toolPoliciesKey } from '../../queries/toolPolicies';
 import { errorMessage, toast } from '../../ui/toast';
 
 export interface PolicyWrites {
   readonly busy: boolean;
-  /** 读取与写入共用的占用标记，防止并发请求互相覆盖。 */
-  readonly inFlight: RefObject<boolean>;
   /** 回读失败的组件；重新读取成功前不能继续编辑其命令策略。 */
   readonly stale: ReadonlySet<string>;
   readonly setStale: (stale: ReadonlySet<string>) => void;
@@ -19,12 +17,10 @@ export interface PolicyWrites {
 
 /** usePolicyWrites 串行执行命令与工具策略的写入，权限页和组件详情页共用。 */
 export function usePolicyWrites({
-  onCommandPolicies,
   onToolsWritten,
 }: {
-  onCommandPolicies: (pluginID: string, policies: PluginPolicies) => void;
   onToolsWritten?: () => void;
-}): PolicyWrites {
+} = {}): PolicyWrites {
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
@@ -40,7 +36,13 @@ export function usePolicyWrites({
       await action();
       if (pluginID) {
         try {
-          onCommandPolicies(pluginID, await getPluginPolicies(pluginID));
+          const queryKey = ['plugin-policies', pluginID];
+          await Promise.all([client.cancelQueries({ queryKey }), client.cancelQueries({ queryKey: ['command-policies'] })]);
+          const next = await getPluginPolicies(pluginID);
+          client.setQueryData(queryKey, next);
+          client.setQueryData<CommandPoliciesSnapshot>(['command-policies'], previous => previous && ({
+            plugins: { ...previous.plugins, [pluginID]: next },
+          }));
         } catch (err) {
           setStale(previous => new Set(previous).add(pluginID));
           toast.error(err);
@@ -60,5 +62,5 @@ export function usePolicyWrites({
     }
   };
 
-  return { busy, inFlight, stale, setStale, dialogError, setDialogError, mutate };
+  return { busy, stale, setStale, dialogError, setDialogError, mutate };
 }

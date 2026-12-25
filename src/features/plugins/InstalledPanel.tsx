@@ -1,13 +1,10 @@
 import { useMemo, useState, type JSX } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Filter, PackageOpen, Store } from 'lucide-react';
 import type { Package } from '../../api/packages';
-import { getCoreTelemetry } from '../../api/telemetry';
 import type { HourBucket } from '../../api/webui';
 import { useUI } from '../../i18n/UI';
 import { hasPackageProblem, updateVersion } from './packageState';
-import { repository } from './versions';
-import { useInstances, useLatestReleases, useStatistics } from '../../queries/plugins';
+import { useCoreTelemetry, useInstances, useLatestReleases, useStatistics } from '../../queries/plugins';
 import { Button } from '../../ui/Button';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
 import { Pagination } from '../../ui/Pagination';
@@ -56,13 +53,7 @@ export function InstalledPanel({
   const statistics = useStatistics('24h');
   const instances = useInstances();
   const latest = useLatestReleases(packages);
-  const telemetry = useQuery({
-    queryKey: ['core-telemetry', '5m'],
-    queryFn: () => getCoreTelemetry('5m'),
-    refetchInterval: 5000,
-    placeholderData: keepPreviousData,
-    retry: false,
-  });
+  const telemetry = useCoreTelemetry('5m');
 
   const metricsByID = useMemo(
     () => new Map((telemetry.data?.components ?? []).map(item => [item.id, item])),
@@ -100,15 +91,6 @@ export function InstalledPanel({
 
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   const current = Math.min(page, pages);
-
-  const newer = (pkg: Package): string | undefined => {
-    const release = latest.get(repository(pkg.Source)?.toLowerCase() ?? '')?.data;
-    return updateVersion(pkg, release?.version);
-  };
-  const updateFailed = (pkg: Package): boolean => {
-    const result = latest.get(repository(pkg.Source)?.toLowerCase() ?? '');
-    return !pkg.available_update && result?.isError === true;
-  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -193,8 +175,8 @@ export function InstalledPanel({
             <PluginCard
               key={pkg.ID}
               pkg={pkg}
-              latest={newer(pkg)}
-              updateFailed={updateFailed(pkg)}
+              latest={updateVersion(pkg, latest(pkg)?.version)}
+              updateFailed={!!latest(pkg)?.error}
               activity={activity(pkg, statistics.data?.buckets ?? [], instancesOf)}
               metrics={metricsByID.get(pkg.ID)}
               busy={actions.busy.has(pkg.ID)}

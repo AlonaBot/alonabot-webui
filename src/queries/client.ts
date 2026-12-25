@@ -38,5 +38,21 @@ export const queryClient = new QueryClient({
 });
 
 // 安装、更新、启停和卸载会改变组件列表及其派生数据；会话过期后丢弃全部缓存。
-onPackagesChanged(() => { void queryClient.invalidateQueries(); });
+onPackagesChanged((id, filesChanged) => {
+  const shared = [
+    'packages', 'instances', 'command-policies', 'tool-policies', 'profile-tools', 'profile-plugins', 'core-telemetry',
+    'model-usage', 'usage-statistics', 'live-tasks', 'session-access', 'chats', 'profile-assignments', 'profiles',
+  ];
+  const component = [
+    'plugin-config', 'plugin-jobs', 'plugin-policies', 'sleep-policy', 'model-capabilities',
+    'conversations', 'agent-skills', 'runtime', 'model-discovery',
+  ];
+  if (filesChanged) {
+    shared.push('plugin-resources', 'latest-releases', 'instance-config');
+    component.push('plugin-i18n');
+  }
+  void queryClient.invalidateQueries({ predicate: ({ queryKey: [name, owner] }) =>
+    typeof name === 'string' && (shared.includes(name) || (owner === id && component.includes(name))),
+  });
+});
 onSessionExpired(() => { queryClient.clear(); });

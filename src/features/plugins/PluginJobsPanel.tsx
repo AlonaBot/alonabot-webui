@@ -1,7 +1,8 @@
 import { LocalTime } from '../../components/LocalTime';
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import type { UseQueryResult } from '@tanstack/react-query';
+import { useMemo, useState, type JSX } from 'react';
 import { AlertCircle, Calendar, Pause, Play, RefreshCw, Search, X } from 'lucide-react';
-import { changePluginJob, listPluginJobs, type PluginJob } from '../../api/packages';
+import { changePluginJob, type PluginJob } from '../../api/packages';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
 import { Button } from '../../ui/Button';
@@ -9,51 +10,19 @@ import { EmptyState, LoadingRows } from '../../ui/EmptyState';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 import { toast } from '../../ui/toast';
 
-export function PluginJobsPanel(props: { id: string }): JSX.Element {
-  const { id } = props;
+export function PluginJobsPanel({ id, directory }: { id: string; directory: UseQueryResult<{ jobs: PluginJob[] }> }): JSX.Element {
   const ui = useUI();
-
-  const [jobsState, setJobsState] = useState<{ readonly id: string; readonly jobs: PluginJob[] } | null>(null);
-  const [errorState, setErrorState] = useState<{ readonly id: string; readonly message: string } | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState('');
   const [operatingId, setOperatingId] = useState<string | null>(null);
-  const requestSeq = useRef(0);
-
-  const loadedForId = jobsState?.id === id;
-  const jobs = loadedForId ? jobsState.jobs : [];
-  const error = errorState?.id === id ? errorState.message : null;
-  const loading = !loadedForId && !error;
-
-  const loadData = useCallback(async () => {
-    const seq = ++requestSeq.current;
-    setRefreshing(true);
-    try {
-      const res = await listPluginJobs(id);
-      if (seq !== requestSeq.current) return;
-      setJobsState({ id, jobs: res.jobs });
-      setErrorState(current => (current?.id === id ? null : current));
-    } catch (err: unknown) {
-      if (seq !== requestSeq.current) return;
-      setErrorState({ id, message: err instanceof Error ? err.message : String(err) });
-    } finally {
-      if (seq === requestSeq.current) {
-        setRefreshing(false);
-      }
-    }
-  }, [id]);
-
-  useEffect(() => {
-    void loadData();
-    return () => {
-      requestSeq.current += 1;
-    };
-  }, [loadData]);
+  const [dismissed, setDismissed] = useState<Error | null>(null);
+  const jobs = directory.data?.jobs ?? [];
+  const error = directory.error !== dismissed ? directory.error?.message : null;
+  const { isFetching: refreshing, refetch: loadData } = directory;
 
   const handleToggleJob = async (job: PluginJob): Promise<void> => {
     const action = job.paused ? 'resume' : 'pause';
     setOperatingId(job.job_id);
-    setErrorState(null);
+    setDismissed(directory.error);
     try {
       await changePluginJob(id, job.job_id, action);
       await loadData();
@@ -70,7 +39,7 @@ export function PluginJobsPanel(props: { id: string }): JSX.Element {
     return jobs.filter(j => j.job_id.toLowerCase().includes(q) || j.trigger.toLowerCase().includes(q));
   }, [jobs, query]);
 
-  if (loading) {
+  if (directory.isPending) {
     return (
       <SpotlightCard className="p-5">
         <LoadingRows />
@@ -78,7 +47,7 @@ export function PluginJobsPanel(props: { id: string }): JSX.Element {
     );
   }
 
-  if (error && !loadedForId) {
+  if (error && !directory.data) {
     return (
       <SpotlightCard className="p-6">
         <EmptyState
@@ -111,7 +80,7 @@ export function PluginJobsPanel(props: { id: string }): JSX.Element {
               type="button"
               aria-label={ui.close}
               className="alona-error-banner-close"
-              onClick={() => setErrorState(null)}
+              onClick={() => setDismissed(directory.error)}
             >
               <X size={14} />
             </button>

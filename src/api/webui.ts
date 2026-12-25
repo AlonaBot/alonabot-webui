@@ -51,5 +51,16 @@ export async function getLatestRelease(repo: string): Promise<LatestRelease | nu
   try { return await adminRequest<LatestRelease>(`/api/v1/core/github/release?${new URLSearchParams({ source: repo })}`); }
   catch (error) { if (error instanceof AdminAPIError && error.status === 404 && error.code === 'NOT_FOUND') return null; throw error; }
 }
+
+export interface ReleaseSummary {
+  readonly version?: string;
+  readonly release_url?: string;
+  readonly fetched_at?: string;
+  readonly error?: { code: string; safe_message: string; retry_at?: string };
+}
+
+export function getLatestReleases(): Promise<{ releases: Record<string, ReleaseSummary> }> {
+  return adminRequest('/api/v1/core/github/releases');
+}
 export function getSeenVersion(component: string): Promise<{ version: string | null }> { return adminRequest(`${root}/changelog/seen?${new URLSearchParams({ component })}`); }
 export function setSeenVersion(component: string, version: string): Promise<void> { return adminRequest(`${root}/changelog/seen`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ component, version }) }); }

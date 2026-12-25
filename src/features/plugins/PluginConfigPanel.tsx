@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
 import { AdminAPIError } from '../../api/client';
 import {
@@ -30,7 +30,7 @@ import { ConfigForm, type ConfigFormLayout, type ConfigFormProps } from '../../c
 import { useSecretReveal } from '../../components/SecretReveal';
 import { useCurrentDraftScope, useDraft, type FormDraft, type FormDraftOwner } from '../../components/UnsavedChanges';
 import { useUI } from '../../i18n/UI';
-import { pickLocale } from '../../i18n/catalog';
+import { usePluginConfig, usePluginTranslation } from '../../queries/resources';
 import { cn } from '../../lib/cn';
 import { equalConfigValue } from '../../schema/patch';
 import { navigate } from '../../shell/router';
@@ -113,6 +113,7 @@ export function PluginConfigPanel({
       <ProfileConfigEditor
         id={id}
         profileID={profileID}
+        configObserved
         layout={layout}
         toolbarLeft={profileSelector}
         renderForm={renderDefaultForm && ((form, config) => (form.profile ? <ConfigForm {...form} /> : renderDefaultForm(form, config)))}
@@ -127,6 +128,8 @@ export type ConfigEditorForm = ConfigFormProps & { readonly draft: FormDraftOwne
 interface ProfileConfigEditorProps {
   id: string;
   profileID: string;
+  configObserved?: boolean;
+  profilePlugin?: ProfilePlugin | null;
   layout?: ConfigFormLayout;
   toolbarLeft?: ReactNode;
   renderForm?: (form: ConfigEditorForm, pluginConfig: PluginConfig) => JSX.Element;
@@ -134,59 +137,49 @@ interface ProfileConfigEditorProps {
 }
 
 /** ProfileConfigEditor 编辑组件在一个 Profile 下的配置；修改留在本地草稿，由所在界面的保存栏提交。 */
-export function ProfileConfigEditor({ id, profileID, layout = 'compact', toolbarLeft, ...props }: ProfileConfigEditorProps): JSX.Element {
+export function ProfileConfigEditor({ id, profileID, layout = 'compact', toolbarLeft, configObserved, profilePlugin, ...props }: ProfileConfigEditorProps): JSX.Element {
+  const { locale } = useUISettings();
+  const config = usePluginConfig(id, !configObserved);
+  const translation = usePluginTranslation(id, locale);
+  const platform = useQuery({ queryKey: ['default-platform'], queryFn: getDefaultPlatform, throwOnError: false });
+  const readOverrides = profileID !== 'default' && profilePlugin === undefined;
+  const overrides = useQuery({
+    queryKey: ['profile-plugins', profileID],
+    queryFn: () => getProfilePlugins(profileID),
+    enabled: readOverrides,
+    staleTime: 0,
+    throwOnError: false,
+  });
   const [loaded, setLoaded] = useState<LoadedTarget | null>(null);
-  const [reloadNonce, setReloadNonce] = useState(0);
-  const [retrying, setRetrying] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    if (reloadNonce > 0) setRetrying(true);
-    Promise.all([
-      getPluginConfig(id),
-      getDefaultPlatform(),
-      profileID === 'default' ? Promise.resolve([]) : getProfilePlugins(profileID),
-    ])
-      .then(([config, platform, plugins]): LoadedTarget => ({
-        id,
-        profileID,
-        revision: reloadNonce,
-        config,
-        prefix: platform.command_prefixes[0] ?? '/',
-        profilePlugin: plugins.find(plugin => plugin.plugin_id === id) ?? null,
-        error: null,
-      }))
-      .catch((err: unknown): LoadedTarget => ({
-        id,
-        profileID,
-        revision: reloadNonce,
-        config: null,
-        prefix: '',
-        profilePlugin: null,
-        error: err instanceof Error ? err.message : String(err),
-      }))
-      .then(next => {
-        if (!active) return;
-        setLoaded(next);
-        setRetrying(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [id, profileID, reloadNonce]);
+  const queries = [config, translation, platform];
+  const reads = readOverrides ? [...queries, overrides] : queries;
+  const error = reads.flatMap(read => read.error ? [read.error.message] : []).join('\n');
+  const ready = reads.every(read => read.data);
+  const selected = readOverrides ? overrides.data?.find(plugin => plugin.plugin_id === id) ?? null : profilePlugin ?? null;
+  useLayoutEffect(() => {
+    if (!ready && !error) return;
+    setLoaded({
+      id, profileID, config: ready ? config.data ?? null : null,
+      messages: { config: translation.data?.config }, prefix: platform.data?.command_prefixes[0] ?? '/',
+      profilePlugin: selected, error: error || null,
+    });
+  }, [id, profileID, ready, error, config.data, translation.data, platform.data, selected]);
 
   return (
     <div className={cn(layout === 'page' ? 'flex h-full min-h-0 flex-1 flex-col gap-3.5' : 'space-y-4')}>
       {toolbarLeft && <div className="shrink-0 border-b border-[var(--color-line)]/80 pb-3.5">{toolbarLeft}</div>}
       {loaded ? (
         <TargetConfigEditor
-          key={`${loaded.id}:${loaded.profileID}:${loaded.revision}`}
+          key={`${loaded.id}:${loaded.profileID}`}
           {...props}
           layout={layout}
           initial={loaded}
           stale={loaded.id !== id || loaded.profileID !== profileID}
-          retrying={retrying}
-          onRetry={() => setReloadNonce(value => value + 1)}
+          retrying={reads.some(read => read.isFetching)}
+          onRetry={() => {
+            const failed = reads.filter(read => read.error);
+            for (const read of failed.length ? failed : [config]) void read.refetch();
+          }}
         />
       ) : (
         <LoadingRows />
@@ -199,8 +192,8 @@ export function ProfileConfigEditor({ id, profileID, layout = 'compact', toolbar
 interface LoadedTarget {
   readonly id: string;
   readonly profileID: string;
-  readonly revision: number;
   readonly config: PluginConfig | null;
+  readonly messages: Record<string, unknown>;
   readonly prefix: string;
   readonly profilePlugin: ProfilePlugin | null;
   readonly error: string | null;
@@ -221,7 +214,8 @@ function TargetConfigEditor({
   readonly retrying: boolean;
   readonly onRetry: () => void;
 }): JSX.Element {
-  const { id, profileID, prefix } = initial;
+  const { id, profileID, prefix, messages } = initial;
+  const client = useQueryClient();
   const ui = useUI();
   const { locale } = useUISettings();
   const [pluginConfig, setPluginConfig] = useState(initial.config);
@@ -235,9 +229,12 @@ function TargetConfigEditor({
   const { reveal, revealMany, dialog: reauthDialog } = useSecretReveal(`${id}/${profileID}`, (path, token) => revealPluginSecret(id, encodeSecretPath(path), token));
 
   const load = useCallback(async (): Promise<PluginConfig> => {
+    const queryKey = ['plugin-config', id];
+    await client.cancelQueries({ queryKey });
+    if (isDefault) void client.invalidateQueries({ queryKey: ['model-capabilities', id] });
     const [value, plugins] = await Promise.all([
-      getPluginConfig(id),
-      isDefault ? Promise.resolve([]) : getProfilePlugins(profileID),
+      client.fetchQuery({ queryKey, queryFn: () => getPluginConfig(id), staleTime: 0 }),
+      isDefault ? Promise.resolve([]) : client.fetchQuery({ queryKey: ['profile-plugins', profileID], queryFn: () => getProfilePlugins(profileID), staleTime: 0 }),
     ]);
     // 同步重绘，表单随后重置或重试时才以新配置为基线。
     flushSync(() => {
@@ -246,7 +243,7 @@ function TargetConfigEditor({
       setLatest(null);
     });
     return value;
-  }, [id, profileID, isDefault]);
+  }, [client, id, profileID, isDefault]);
 
   const mutate = async (action: () => Promise<unknown>): Promise<void> => {
     setBusy(true);
@@ -297,10 +294,21 @@ function TargetConfigEditor({
     }),
     [id, locale],
   );
-  const messages = useMemo(
-    () => ({ config: pluginConfig?.i18n[pickLocale(Object.keys(pluginConfig.i18n), [locale])] ?? {} }),
-    [pluginConfig, locale],
-  );
+  // 草稿始终保留打开编辑时的配置和版本，空闲表单才跟随后台快照。
+  const [baseline, setBaseline] = useState(initial);
+  if (baseline !== initial && (pluginConfig || !initial.error) && !formDirty && !busy && !applying && !failed && !unapplied && !unresolved) {
+    setBaseline(initial);
+    setPluginConfig(initial.config);
+    setProfilePlugin(initial.profilePlugin);
+    setError(initial.error);
+  }
+  const previousBase = useRef(baseline);
+  useLayoutEffect(() => {
+    if (previousBase.current.config !== baseline.config || previousBase.current.profilePlugin !== baseline.profilePlugin) {
+      form.current?.reset();
+    }
+    previousBase.current = baseline;
+  }, [baseline]);
   const value = useMemo(
     () =>
       pluginConfig
@@ -324,6 +332,11 @@ function TargetConfigEditor({
 
   /** 把一份补丁写入并生效；返回应用结果，Profile 覆盖没有应用操作。 */
   const submit = async (before: PluginConfig, patch: Record<string, unknown>, onWritten: () => void): Promise<ConfigOperation | undefined> => {
+    const current = await getPluginConfig(id);
+    if (current.active_generation !== before.active_generation || current.active_revision !== before.active_revision ||
+        (isDefault && !equalConfigValue(current.pending?.config, before.pending?.config))) {
+      throw new PendingConflict(current);
+    }
     if (!isDefault) {
       if (editablePaths) {
         await patchProfilePlugin(profileID, id, {
@@ -331,11 +344,6 @@ function TargetConfigEditor({
         });
       }
       return undefined;
-    }
-    // Core 的版本检查只覆盖生效配置，先核对草稿依赖的待生效内容。
-    const current = await getPluginConfig(id);
-    if (!equalConfigValue(current.pending?.config, before.pending?.config)) {
-      throw new PendingConflict(current);
     }
     // 上次写入后未能生效时，没有新修改就只重试应用。
     if (Object.keys(patch).length === 0) return applyPluginConfig(id, before);
@@ -393,6 +401,7 @@ function TargetConfigEditor({
       return true;
     } catch (err) {
       if (err instanceof PendingConflict) {
+        client.setQueryData(['plugin-config', id], err.snapshot);
         setLatest(err.snapshot);
         setSecretRevision(previous => previous + 1);
         setFailed(true);
@@ -410,7 +419,9 @@ function TargetConfigEditor({
       try {
         if (err instanceof AdminAPIError && err.status === 409 && err.code === 'FAILED_PRECONDITION') {
           setSecretRevision(previous => previous + 1);
-          setLatest(await getPluginConfig(id));
+          const snapshot = await getPluginConfig(id);
+          client.setQueryData(['plugin-config', id], snapshot);
+          setLatest(snapshot);
         } else if (written || result?.state === 'failed') {
           // 修改已留在待生效配置里：以它为新基线，改回原值时才能覆盖掉失败的内容。
           const next = await load();

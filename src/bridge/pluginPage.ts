@@ -1,7 +1,7 @@
 import { AdminAPIError } from '../api/client';
-import { getPluginConfig } from '../api/config';
+import { queryClient } from '../queries/client';
+import { translationQuery } from '../queries/resources';
 import { requestPluginPage } from '../api/packages';
-import { pickLocale } from '../i18n/catalog';
 import type { PageAppearance } from './pluginPageDocument';
 
 const channel = 'alonabot.plugin';
@@ -48,10 +48,9 @@ export function filterHeaders(headers: Record<string, string>): Record<string, s
   return Object.fromEntries(Object.entries(headers).filter(([name]) => !forbiddenHeader(name)));
 }
 
-/** translateKey 使用既有语言回退，并保留缺少参数的占位符。 */
-export function translateKey(messages: Record<string, Record<string, unknown>>, locale: string, key: string, args: Record<string, string> = {}): string {
-  const selected = pickLocale(Object.keys(messages), [locale]);
-  const value = messages[selected]?.[key] ?? messages['en-US']?.[key];
+/** translateKey 保留缺少参数的占位符。 */
+export function translateKey(messages: Record<string, string>, key: string, args: Record<string, string> = {}): string {
+  const value = messages[key];
   if (typeof value !== 'string') return key;
   return value.replace(/\{([^{}]+)\}/g, (placeholder, name: string) => Object.hasOwn(args, name) ? args[name] : placeholder);
 }
@@ -74,7 +73,7 @@ export function bindPluginPage(frame: HTMLIFrameElement, input: { id: string; lo
   let locale = input.locale;
   let ready = false;
   let disposed = false;
-  let catalog: ReturnType<typeof getPluginConfig> | undefined;
+  let requestedLocale: string | undefined;
   const post = (message: unknown) => {
     if (!disposed && frame.contentWindow === target) target?.postMessage(message, '*');
   };
@@ -95,9 +94,12 @@ export function bindPluginPage(frame: HTMLIFrameElement, input: { id: string; lo
           input.openSearch(); result = {}; break;
         case 'translate': {
           if (typeof message.key !== 'string' || (message.args !== undefined && !stringRecord(message.args))) throw new AdminAPIError(400, 'invalid translation message', 'INVALID_ARGUMENT');
-          catalog ??= getPluginConfig(input.id);
-          const snapshot = await catalog;
-          result = { text: translateKey(snapshot.messages, locale, message.key, message.args as Record<string, string> | undefined) }; break;
+          const options = translationQuery(queryClient, input.id, locale);
+          const snapshot = await queryClient.ensureQueryData({
+            ...options, revalidateIfStale: true, staleTime: requestedLocale === locale ? Infinity : options.staleTime,
+          });
+          requestedLocale = options.queryKey[2];
+          result = { text: translateKey(snapshot.messages, message.key, message.args as Record<string, string> | undefined) }; break;
         }
         case 'request': {
           if (typeof message.path !== 'string' || typeof message.method !== 'string' || !/^[A-Za-z]+$/.test(message.method) ||

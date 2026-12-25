@@ -1,10 +1,10 @@
 import { useState, type JSX } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AdminAPIError, isConfirmationError } from '../../api/client';
-import { changePackage, installPackage, listPackages, suspendPlugin, uninstallPackage, updatePackage, type InstallTarget, type Package } from '../../api/packages';
+import { changePackage, installPackage, suspendPlugin, uninstallPackage, updatePackage, type InstallTarget, type Package } from '../../api/packages';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
 import { useUI } from '../../i18n/UI';
-import { packagesKey } from '../../queries/packages';
+import { packagesKey, packagesQuery } from '../../queries/packages';
 import { useUISettings } from '../../shell/settings';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
@@ -73,6 +73,8 @@ export function usePackageActions(): {
       if (!next) {
         toast.error(error);
         options.onFailure?.();
+        void client.invalidateQueries({ queryKey: packagesKey });
+        void client.invalidateQueries({ queryKey: ['instances'] });
         return false;
       }
       return new Promise<boolean>(resolve => setConfirmation({ ...next, settle: done => {
@@ -81,9 +83,6 @@ export function usePackageActions(): {
       } }));
     } finally {
       mark(id, false);
-      // 账号列表带有所属适配器的状态，组件变化后一起刷新。
-      void client.invalidateQueries({ queryKey: packagesKey });
-      void client.invalidateQueries({ queryKey: ['instances'] });
     }
   }
 
@@ -116,6 +115,7 @@ export function usePackageActions(): {
     const run = () => withConfirm(pkg.ID, async () => {
       await suspendPlugin(pkg.ID);
       toast.success(ui.packageSuspended.replace('{name}', packageName(pkg)));
+      void client.invalidateQueries({ queryKey: packagesKey });
       void client.invalidateQueries({ queryKey: ['core-telemetry'] });
       void client.invalidateQueries({ queryKey: ['sleep-policy', pkg.ID] });
     });
@@ -151,7 +151,7 @@ export function usePackageActions(): {
       }
       if (!preview.Target) throw new Error(ui.reviewAgain);
       const hints = preview.Target.Adapters ?? [];
-      const local = hints.length ? await listPackages() : [];
+      const local = hints.length ? await client.fetchQuery(packagesQuery) : [];
       const missing = hints.some(h => !local.some(p => p.Role === 'adapter' && p.AdapterID === h.AdapterID && !p.Uninstalled));
       const entries = missing ? await adapterEntries() : [];
       const selected = await new Promise<InstallTarget[] | null>(resolve => setReview({
@@ -219,7 +219,7 @@ export function usePackageActions(): {
       } else {
         result = await updatePackage(pkg.ID, { confirm });
       }
-      const after = (await listPackages()).find(item => item.ID === pkg.ID);
+      const after = (await client.fetchQuery(packagesQuery)).find(item => item.ID === pkg.ID);
       toast.success(ui.packageUpdated.replace('{name}', packageName(pkg)).replace('{version}', after?.Version ?? ''));
       if (after) setChangelog({ id: after.ID, name: packageName(after), version: after.Version });
       if (result.warnings?.length) setWarnings(result.warnings);

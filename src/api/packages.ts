@@ -99,7 +99,7 @@ export async function installPackage(
       body: JSON.stringify(input),
     });
   }
-  if (!preview) notifyPackagesChanged();
+  if (!preview) notifyPackagesChanged(pkg.ID);
   return pkg;
 }
 
@@ -126,7 +126,7 @@ export async function updatePackage(
       }),
     });
   }
-  notifyPackagesChanged();
+  notifyPackagesChanged(id);
   return result;
 }
 
@@ -145,7 +145,7 @@ export async function changePackage(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (action === 'enable' || action === 'disable') notifyPackagesChanged();
+  notifyPackagesChanged(id, action === 'reload');
 }
 
 /** 卸载组件。purge: 0 保留数据和配置，1 清除数据，2 清除数据和配置。 */
@@ -159,7 +159,7 @@ export async function uninstallPackage(id: string, purge: 0 | 1 | 2, confirm?: b
       confirm: confirm ?? false,
     }),
   });
-  notifyPackagesChanged();
+  notifyPackagesChanged(id);
 }
 
 /** 回退组件到指定代次。 */
@@ -173,6 +173,7 @@ export async function rollbackPackage(id: string, generation: string, confirm?: 
       confirm: confirm ?? false,
     }),
   });
+  notifyPackagesChanged(id);
 }
 
 /** listGenerations 读取按提交时间降序排列的保留代次。 */

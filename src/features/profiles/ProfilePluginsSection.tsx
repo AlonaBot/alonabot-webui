@@ -1,10 +1,10 @@
 import { useEffect, useState, type JSX } from 'react';
 import { AlertTriangle, ChevronRight, Package as PackageIcon, Search } from 'lucide-react';
-import { getPluginConfig, type PluginConfig } from '../../api/config';
+import { resourceTranslation, useResources } from '../../queries/resources';
 import { packageIconURL, type Package } from '../../api/packages';
 import { patchProfilePlugin, pruneProfilePlugin, type ProfilePlugin } from '../../api/profiles';
 import { useUI } from '../../i18n/UI';
-import { fieldText, pickLocale } from '../../i18n/catalog';
+import { fieldText } from '../../i18n/catalog';
 import { cn } from '../../lib/cn';
 import { fieldsFromSchema, type Field } from '../../schema/model';
 import { navigate } from '../../shell/router';
@@ -31,32 +31,21 @@ export function ProfilePluginsSection({
   const { locale } = useUISettings();
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
-  const [pluginConfigs, setPluginConfigs] = useState<Record<string, PluginConfig> | null>(null);
 
   const summaryIDs = plugins
     .filter(plugin => Object.keys(plugin.overrides).length > 0)
     .map(plugin => plugin.plugin_id)
     .join('\n');
 
+  const resources = useResources(Boolean(summaryIDs));
   useEffect(() => {
-    let active = true;
-    void Promise.allSettled(
-      summaryIDs ? summaryIDs.split('\n').map(async id => [id, await getPluginConfig(id)] as const) : [],
-    ).then(results => {
-      if (!active) return;
-      const errors: string[] = [];
-      const entries: [string, PluginConfig][] = [];
-      for (const result of results) {
-        if (result.status === 'fulfilled') entries.push([...result.value]);
-        else errors.push(result.reason instanceof Error ? result.reason.message : String(result.reason));
-      }
-      setPluginConfigs(Object.fromEntries(entries));
-      if (errors.length) toast.error(errors.join('\n'));
+    if (resources.error) toast.error(resources.error);
+    const errors = summaryIDs.split('\n').flatMap(id => {
+      const error = resources.data?.plugins[id]?.error;
+      return error ? [`${id}: ${error}`] : [];
     });
-    return () => {
-      active = false;
-    };
-  }, [summaryIDs]);
+    if (errors.length) toast.error(errors.join('\n'));
+  }, [resources.data, resources.error, summaryIDs]);
 
   async function mutate(action: () => Promise<unknown>): Promise<void> {
     setBusy(true);
@@ -71,9 +60,9 @@ export function ProfilePluginsSection({
   }
 
   function fieldLabel(pluginID: string, path: string): string {
-    const pluginConfig = pluginConfigs?.[pluginID];
-    if (!pluginConfig) return path;
-    const messages = { config: pluginConfig.i18n[pickLocale(Object.keys(pluginConfig.i18n), [locale])] ?? {} };
+    const resource = resources.data?.plugins[pluginID];
+    if (!resource?.config_schema || resource.error) return path;
+    const messages = resourceTranslation(resource, locale);
     function find(fields: Field[]): Field | undefined {
       for (const field of fields) {
         if (fieldDottedPath(field.schemaPath) === path) return field;
@@ -82,8 +71,8 @@ export function ProfilePluginsSection({
       }
       return undefined;
     }
-    const field = find(fieldsFromSchema(pluginConfig.schema));
-    return field ? fieldText(messages, field).description : path;
+    const field = find(fieldsFromSchema(resource.config_schema));
+    return field ? fieldText({ config: messages.config }, field).description : path;
   }
 
   const shown = plugins.filter(plugin =>
@@ -102,8 +91,8 @@ export function ProfilePluginsSection({
       }
     });
 
-  // 覆盖项的名称来自插件配置，读完再显示，避免文字长短变化引起换行。
-  if (!pluginConfigs) {
+  // 覆盖项的名称来自组件资源，读完再显示，避免文字长短变化引起换行。
+  if (summaryIDs && resources.isPending) {
     return (
       <SpotlightCard className="p-5">
         <Skeleton height={160} />
