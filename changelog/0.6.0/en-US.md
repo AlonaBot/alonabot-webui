@@ -28,7 +28,7 @@
 - Account settings open in a dialog. ([#80](https://github.com/AlonaBot/alonabot-webui/pull/80))
 - Changes in System settings that need saving are submitted from one bar at the bottom, and you are asked about unsaved changes before leaving. ([#105](https://github.com/AlonaBot/alonabot-webui/pull/105))
 - Tool and skill lists on the Permissions, Profiles, and component detail pages are collapsed by default and expand when you search or filter. Select all and batch actions apply only to expanded rows. ([#102](https://github.com/AlonaBot/alonabot-webui/pull/102))
-- Page scripts load on demand, so opening a page downloads only what it needs. ([#103](https://github.com/AlonaBot/alonabot-webui/pull/103))
+- Page scripts and interface text load on demand, so opening a page downloads only what that page and the current language need. ([#103](https://github.com/AlonaBot/alonabot-webui/pull/103), [#108](https://github.com/AlonaBot/alonabot-webui/pull/108))
 - The Permissions, Components, and Accounts pages fetch their data in batches. Returning to a page shows the previous content first, then updates it in the background. Update checks no longer query GitHub once per component. ([#104](https://github.com/AlonaBot/alonabot-webui/pull/104))
 - Built with Go 1.27.5, which includes upstream security fixes in the standard library.
 
