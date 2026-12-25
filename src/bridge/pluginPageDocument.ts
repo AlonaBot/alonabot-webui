@@ -1,7 +1,5 @@
 // marked 的 exports 未开放浏览器脚本，按文件路径引用。
 import markedURL from '../../node_modules/marked/lib/marked.umd.js?url';
-import english from '../../i18n/en-US.json';
-import chinese from '../../i18n/zh-CN.json';
 
 // 扩展 HTML 在沙箱中执行；公共资源及其加载顺序由 WebUI 装配。
 export type PageResources = {
@@ -14,15 +12,13 @@ export const pageResources: PageResources = {
   scripts: ['/page/page.js', '/page/qrcode.js', markedURL, '/page/elements.js'],
 };
 
-const editorLabels = JSON.stringify(Object.fromEntries(
-  Object.entries({ 'en-US': english, 'zh-CN': chinese }).map(([locale, { messages }]) => [locale,
-    [messages.markdownEdit, messages.markdownSplit, messages.markdownPreview],
-  ]),
-));
+export interface PageLanguage {
+  readonly locale: string;
+  readonly editorLabels: readonly string[];
+}
 
 /** 页面首次绘制要用的外观与语言；写进文档本身，避免先画成默认样子再重画。 */
-export interface PageAppearance {
-  readonly locale: string;
+export interface PageAppearance extends PageLanguage {
   readonly theme: 'light' | 'dark';
   readonly tokens: Readonly<Record<string, string>>;
 }
@@ -34,6 +30,7 @@ export function assemblePluginPage(html: string, pageURL: string, resources: Pag
   root.dataset.page = pageID;
   root.dataset.theme = appearance.theme;
   root.dataset.abLocale = appearance.locale;
+  root.dataset.abEditorLabels = JSON.stringify(appearance.editorLabels);
   for (const [name, value] of Object.entries(appearance.tokens)) root.style.setProperty(name, value);
 
   const originalBase = page.querySelector('base[href]');
@@ -48,7 +45,6 @@ export function assemblePluginPage(html: string, pageURL: string, resources: Pag
   });
   const scripts = resources.scripts.map(path => {
     const script = page.createElement('script');
-    if (path === '/page/elements.js') script.dataset.labels = editorLabels;
     script.src = new URL(path, window.location.href).href;
     return script;
   });

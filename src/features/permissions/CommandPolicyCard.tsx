@@ -7,13 +7,13 @@ import {
   type CommandPolicy,
   type CommandScope,
   type PluginPolicies,
-} from '../../api/policies';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { useUISettings } from '../../shell/settings';
-import { Button } from '../../ui/Button';
-import { Dialog as SharedDialog } from '../../ui/Dialog';
-import { SpotlightCard } from '../../ui/SpotlightCard';
+} from '@/api/policies';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { useUISettings } from '@/shell/settings';
+import { Button } from '@/ui/Button';
+import { Dialog as SharedDialog } from '@/ui/Dialog';
+import { SpotlightCard } from '@/ui/SpotlightCard';
 import { CommandNamesDialog, type NamesDraft } from './CommandNamesDialog';
 import { CommandPolicyControls } from './CommandPolicyControls';
 import {
@@ -29,7 +29,7 @@ import {
 } from './permissionState';
 import { PolicyPluginIcon } from './PolicyPluginIcon';
 import type { PolicyWrites } from './usePolicyWrites';
-import { EmptyState } from '../../ui/EmptyState';
+import { EmptyState } from '@/ui/EmptyState';
 
 /** CommandPolicyCard 展示并编辑一个组件的命令开关、权限与名称，权限页和组件详情页共用。 */
 export function CommandPolicyCard({

@@ -1,22 +1,22 @@
 import { useContext, useEffect, useState, type JSX } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { MoreHorizontal, Plus, RefreshCw, Search, ShieldCheck, ShieldOff, Trash2, UserCheck, Users } from 'lucide-react';
-import { changeCoreAdmin, getCoreDenies, setCoreDenies } from '../../api/policies';
-import { deleteSeenUser } from '../../api/webui';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { SearchContext } from '../../shell/search';
-import { Button } from '../../ui/Button';
-import { ContentSwap } from '../../ui/ContentSwap';
-import { ActionDialog, ConfirmDialog } from '../../ui/Dialog';
-import { EmptyState, LoadingRows, Skeleton } from '../../ui/EmptyState';
-import { Menu, MenuItem, MenuSeparator } from '../../ui/Menu';
-import { Pagination } from '../../ui/Pagination';
-import { Select } from '../../ui/Select';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { TabBar } from '../../ui/Tabs';
-import { errorMessage, toast } from '../../ui/toast';
-import { PermissionsTabs } from '../permissions/PermissionsTabs';
+import { changeCoreAdmin, getCoreDenies, setCoreDenies } from '@/api/policies';
+import { deleteSeenUser } from '@/api/webui';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { SearchContext } from '@/shell/search';
+import { Button } from '@/ui/Button';
+import { ContentSwap } from '@/ui/ContentSwap';
+import { ActionDialog, ConfirmDialog } from '@/ui/Dialog';
+import { EmptyState, LoadingRows, Skeleton } from '@/ui/EmptyState';
+import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
+import { Pagination } from '@/ui/Pagination';
+import { Select } from '@/ui/Select';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { TabBar } from '@/ui/Tabs';
+import { errorMessage, toast } from '@/ui/toast';
+import { PermissionsTabs } from '@/features/permissions/PermissionsTabs';
 import { useUsers, usersQueryKey, type MergedUser } from './users';
 
 export function UsersPage(): JSX.Element {

@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
-import { useUI } from '../../i18n/UI';
-import { useLoadingPlaceholder } from '../../ui/ContentSwap';
+import { useUI } from '@i18n/UI';
+import { useLoadingPlaceholder } from '@/ui/ContentSwap';
 
 interface SkeletonRowSpec {
   readonly sourceWidth: number;

@@ -1,10 +1,10 @@
-import type { ModelCapability } from '../../api/agent';
+import type { ModelCapability } from '@/api/agent';
 import type { JSX } from 'react';
 import { ArrowDownWideNarrow, AudioLines, Boxes, Check, CircleDashed, MessageSquare, Mic, MoreVertical, Pencil, Split, Trash2, TriangleAlert, Zap, type LucideIcon } from 'lucide-react';
-import { useUI } from '../../i18n/UI';
-import { Button } from '../../ui/Button';
-import { Menu, MenuItem, MenuSeparator } from '../../ui/Menu';
-import { Tooltip } from '../../ui/Tooltip';
+import { useUI } from '@i18n/UI';
+import { Button } from '@/ui/Button';
+import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
+import { Tooltip } from '@/ui/Tooltip';
 import { INPUT_MODALITIES, type ConfiguredModel, type ModelType } from './modelConfig';
 import styles from './Models.module.css';
 import { TestState } from './TestState';

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { useUI } from '../i18n/UI';
-import type { Field } from '../schema/model';
-import { isSecretSet } from '../schema/patch';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Input } from '../ui/Input';
+import { useUI } from '@i18n/UI';
+import type { Field } from '@/schema/model';
+import { isSecretSet } from '@/schema/patch';
+import { Button } from '@/ui/Button';
+import { Dialog } from '@/ui/Dialog';
+import { Input } from '@/ui/Input';
 import { usePendingEdit } from './UnsavedChanges';
 
 interface SecretRow {

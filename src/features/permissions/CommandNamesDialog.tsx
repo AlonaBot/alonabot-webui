@@ -1,10 +1,10 @@
 import { useRef, type JSX } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
 import { ArrowDown, ArrowUp, GripVertical, Plus, RotateCcw, X } from 'lucide-react';
-import type { CommandPolicy } from '../../api/policies';
-import { useUI } from '../../i18n/UI';
-import { Button } from '../../ui/Button';
-import { Dialog as SharedDialog } from '../../ui/Dialog';
+import type { CommandPolicy } from '@/api/policies';
+import { useUI } from '@i18n/UI';
+import { Button } from '@/ui/Button';
+import { Dialog as SharedDialog } from '@/ui/Dialog';
 
 export type NamesDraft = { command: CommandPolicy; names: string[] };
 

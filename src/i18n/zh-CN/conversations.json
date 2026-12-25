@@ -1,0 +1,23 @@
+{
+  "clearConversation": "清除会话",
+  "conversationEntries": "消息记录",
+  "conversationUpdatedAt": "最近活跃",
+  "account": "账号",
+  "profileTitle": "配置文件",
+  "paginationSummary": "第 {from}-{to} 个，共 {total} 个",
+  "clearConversationTitle": "清除会话数据",
+  "allProfiles": "所有配置文件",
+  "allAccounts": "全部账号",
+  "conversationsLoadFailed": "会话加载失败",
+  "noConversationsYet": "还没有会话",
+  "entriesCount": "{count} 条",
+  "conversationCleared": "已清除消息记录",
+  "clearConversationDesc": "清除「{name}」的 {count} 条消息记录？机器人会忘掉这段对话的上下文，此操作不能撤销。",
+  "deleteConversation": "删除会话",
+  "deleteConversationTitle": "删除会话",
+  "deleteConversationDesc": "移除「{name}」的聊天目录条目和单独配置指派。会话准入规则保留，收到新消息后会话会重新出现。",
+  "deleteConversationHistoryOnly": "清除「{name}」的 Agent 历史。聊天目录和配置指派保留。",
+  "deleteConversationAssociatedHistory": "同时清除已关联到此目录条目的 Agent 历史。",
+  "deleteConversationClearMemory": "同时清除此聊天或话题共享的 Agent 笔记",
+  "conversationDeleted": "已删除会话"
+}

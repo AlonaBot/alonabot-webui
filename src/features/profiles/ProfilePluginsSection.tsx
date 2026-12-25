@@ -1,20 +1,20 @@
 import { useEffect, useState, type JSX } from 'react';
 import { AlertTriangle, ChevronRight, Package as PackageIcon, Search } from 'lucide-react';
-import { resourceTranslation, useResources } from '../../queries/resources';
-import { packageIconURL, type Package } from '../../api/packages';
-import { patchProfilePlugin, pruneProfilePlugin, type ProfilePlugin } from '../../api/profiles';
-import { useUI } from '../../i18n/UI';
-import { fieldText } from '../../i18n/catalog';
-import { cn } from '../../lib/cn';
-import { fieldsFromSchema, type Field } from '../../schema/model';
-import { navigate } from '../../shell/router';
-import { useUISettings } from '../../shell/settings';
-import { Button } from '../../ui/Button';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { Switch } from '../../ui/Switch';
-import { toast } from '../../ui/toast';
-import { fieldDottedPath } from '../plugins/pluginConfig';
-import { EmptyState, Skeleton } from '../../ui/EmptyState';
+import { resourceTranslation, useResources } from '@/queries/resources';
+import { packageIconURL, type Package } from '@/api/packages';
+import { patchProfilePlugin, pruneProfilePlugin, type ProfilePlugin } from '@/api/profiles';
+import { useUI } from '@i18n/UI';
+import { fieldText } from '@i18n/catalog';
+import { cn } from '@/lib/cn';
+import { fieldsFromSchema, type Field } from '@/schema/model';
+import { navigate } from '@/shell/router';
+import { useUISettings } from '@/shell/settings';
+import { Button } from '@/ui/Button';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { Switch } from '@/ui/Switch';
+import { toast } from '@/ui/toast';
+import { fieldDottedPath } from '@/features/plugins/pluginConfig';
+import { EmptyState, Skeleton } from '@/ui/EmptyState';
 
 export function ProfilePluginsSection({
   profileID,

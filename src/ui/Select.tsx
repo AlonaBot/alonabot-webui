@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from 'react';
 import * as RadixSelect from '@radix-ui/react-select';
 import { Check, ChevronDown } from 'lucide-react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 export type SelectOption = { value: string; label: ReactNode; description?: ReactNode; disabled?: boolean };
 

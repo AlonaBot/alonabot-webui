@@ -4,8 +4,8 @@ import {
   deleteChat,
   type Chat,
   type ConversationRecord,
-} from '../../api/conversations';
-import type { ProfileAssignments } from '../../api/profiles';
+} from '@/api/conversations';
+import type { ProfileAssignments } from '@/api/profiles';
 
 export interface ConversationRow {
   key: string;

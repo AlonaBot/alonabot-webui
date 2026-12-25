@@ -1,0 +1,7 @@
+{
+  "status404Desc": "你访问的页面可能已移动、卸载，或者路由地址不正确。",
+  "status403Desc": "当前管理会话没有访问该资源的权限，请检查登录状态或更换令牌后重试。",
+  "backToOverview": "返回总览",
+  "goBack": "返回上一页",
+  "openCommandPalette": "打开命令面板"
+}

@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { ThemeChoice } from '../theme/theme';
+import type { ThemeChoice } from '@/theme/theme';
 
 export type UISettings = {
   locale: string;

@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { useUI } from '../i18n/UI';
-import { cn } from '../lib/cn';
-import { addLeaveGuard } from '../shell/router';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { toast } from '../ui/toast';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { addLeaveGuard } from '@/shell/router';
+import { Button } from '@/ui/Button';
+import { Dialog } from '@/ui/Dialog';
+import { toast } from '@/ui/toast';
 
 /** 一份本地草稿。save 返回 false 表示没有保存成功，原因由草稿所在界面显示。 */
 export interface Draft {

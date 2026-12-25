@@ -1,7 +1,7 @@
-import { AdminAPIError } from '../../api/client';
-import type { PluginConfig } from '../../api/config';
-import { fieldsFromSchema, type Template } from '../../schema/model';
-import { buildPatch, isSecretMask, isSecretSet } from '../../schema/patch';
+import { AdminAPIError } from '@/api/client';
+import type { PluginConfig } from '@/api/config';
+import { fieldsFromSchema, type Template } from '@/schema/model';
+import { buildPatch, isSecretMask, isSecretSet } from '@/schema/patch';
 
 export const MODEL_TYPES = ['chat', 'speech_to_text', 'text_to_speech', 'embedding', 'rerank', 'decision'] as const;
 export type ModelType = typeof MODEL_TYPES[number];

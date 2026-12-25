@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
-import { getTraceLogs, getTraceSpans, locateTraceSpan, type ExecutionReport, type SpanSummary, type TraceDetailResponse } from '../../api/logs';
-import { useUI } from '../../i18n/UI';
-import { Button } from '../../ui/Button';
+import { getTraceLogs, getTraceSpans, locateTraceSpan, type ExecutionReport, type SpanSummary, type TraceDetailResponse } from '@/api/logs';
+import { useUI } from '@i18n/UI';
+import { Button } from '@/ui/Button';
 import { Panel } from './DetailBlocks';
 import { matchingToolSpan } from './executionFormat';
 import { SpanWaterfallTree } from './SpanWaterfallTree';

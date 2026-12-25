@@ -1,18 +1,18 @@
 import { useState, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, Shield, X } from 'lucide-react';
-import { listChats, type Chat } from '../../api/conversations';
-import { getCoreDenies, setCoreDenies } from '../../api/policies';
-import { getSessionAccess, putSessionAccess, type SessionAccess } from '../../api/profiles';
-import { useUI } from '../../i18n/UI';
-import { Button } from '../../ui/Button';
-import { Checkbox } from '../../ui/Checkbox';
-import { Dialog } from '../../ui/Dialog';
-import { EmptyState, Skeleton } from '../../ui/EmptyState';
-import { SelectionTools, toggle } from '../../ui/SelectionTools';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { TabBar } from '../../ui/Tabs';
-import { toast } from '../../ui/toast';
+import { listChats, type Chat } from '@/api/conversations';
+import { getCoreDenies, setCoreDenies } from '@/api/policies';
+import { getSessionAccess, putSessionAccess, type SessionAccess } from '@/api/profiles';
+import { useUI } from '@i18n/UI';
+import { Button } from '@/ui/Button';
+import { Checkbox } from '@/ui/Checkbox';
+import { Dialog } from '@/ui/Dialog';
+import { EmptyState, Skeleton } from '@/ui/EmptyState';
+import { SelectionTools, toggle } from '@/ui/SelectionTools';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { TabBar } from '@/ui/Tabs';
+import { toast } from '@/ui/toast';
 
 /**
  * 配置文件的会话访问：缺省全部允许；白名单只让列出的会话使用机器人，黑名单拒绝列出的会话。

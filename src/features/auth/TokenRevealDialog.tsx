@@ -1,11 +1,11 @@
 import { useState, type JSX, type ReactNode } from 'react';
 import { Check, Copy } from 'lucide-react';
-import { useUI } from '../../i18n/UI';
-import { Button } from '../../ui/Button';
-import { Checkbox } from '../../ui/Checkbox';
-import { Dialog } from '../../ui/Dialog';
-import { Tooltip } from '../../ui/Tooltip';
-import { toast } from '../../ui/toast';
+import { useUI } from '@i18n/UI';
+import { Button } from '@/ui/Button';
+import { Checkbox } from '@/ui/Checkbox';
+import { Dialog } from '@/ui/Dialog';
+import { Tooltip } from '@/ui/Tooltip';
+import { toast } from '@/ui/toast';
 
 /**
  * 只显示一次的管理令牌对话框；禁止 Esc/遮罩误关，勾选已保存后方可确认进入。

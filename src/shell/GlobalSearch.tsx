@@ -2,10 +2,13 @@ import { useEffect, useId, useMemo, useRef, useState, type JSX, type KeyboardEve
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { CornerDownLeft, Search, Sparkles, SearchX } from 'lucide-react';
-import { useUI } from '../i18n/UI';
-import { cn } from '../lib/cn';
+import { useQuery } from '@tanstack/react-query';
+import { settingsSearch } from '@/features/settings/sections';
+import { useUISettings } from './settings';
+import { loadUI, useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
 import { filterSearch, type SearchItem } from './search';
-import { EmptyState } from '../ui/EmptyState';
+import { EmptyState } from '@/ui/EmptyState';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 
@@ -28,7 +31,13 @@ export function GlobalSearch({
   const inputRef = useRef<HTMLInputElement>(null);
   const listID = useId();
 
-  const results = useMemo(() => query.trim() ? filterSearch(items, query) : items.slice(0, 36), [items, query]);
+  const { locale } = useUISettings();
+  const otherLocale = locale === 'zh-CN' ? 'en-US' : 'zh-CN';
+  const { data: other } = useQuery({
+    queryKey: ['ui-messages', otherLocale], queryFn: () => loadUI(otherLocale), enabled: open, staleTime: Infinity,
+  });
+  const all = useMemo(() => open ? [...items, ...settingsSearch(ui, other)] : [], [open, items, ui, other]);
+  const results = useMemo(() => query.trim() ? filterSearch(all, query) : all.slice(0, 36), [all, query]);
 
   const close = (): void => {
     setOpen(false);

@@ -1,11 +1,11 @@
 import { useContext, type JSX } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowLeft, Compass, Home, LogIn, Search, ShieldOff } from 'lucide-react';
-import { useUI } from '../../i18n/UI';
-import { navigate } from '../../shell/router';
-import { SearchContext } from '../../shell/search';
-import { Button } from '../../ui/Button';
-import { SpotlightCard } from '../../ui/SpotlightCard';
+import { useUI } from '@i18n/UI';
+import { navigate } from '@/shell/router';
+import { SearchContext } from '@/shell/search';
+import { Button } from '@/ui/Button';
+import { SpotlightCard } from '@/ui/SpotlightCard';
 
 export interface StatusPageProps {
   readonly code: 403 | 404;

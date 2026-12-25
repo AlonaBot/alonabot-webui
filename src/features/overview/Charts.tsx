@@ -1,5 +1,5 @@
 import { useMemo, type JSX } from 'react';
-import { EChart, readThemeColors, useThemeVersion, type EChartOption } from '../../components/charts/EChart';
+import { EChart, readThemeColors, useThemeVersion, type EChartOption } from '@/components/charts/EChart';
 
 export type Series = { label: string; values: readonly number[]; color: string };
 export type Marker = { index: number; label: string };

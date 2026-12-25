@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { MiniSparkline } from '../../components/charts/MiniSparkline';
+import { MiniSparkline } from '@/components/charts/MiniSparkline';
 
 /** 卡片上的活跃度趋势微图。 */
 export function Sparkline({ values, label }: { values: readonly number[]; label: string }): JSX.Element {

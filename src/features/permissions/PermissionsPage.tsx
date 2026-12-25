@@ -14,20 +14,20 @@ import {
   type CommandPolicy,
   type ToolPolicy,
   type ToolPolicyValue,
-} from '../../api/policies';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { useGroupExpansion } from '../../lib/useGroupExpansion';
-import { usePackages } from '../../queries/packages';
-import { useToolPolicies } from '../../queries/toolPolicies';
-import { Button } from '../../ui/Button';
-import { Checkbox } from '../../ui/Checkbox';
-import { ContentSwap } from '../../ui/ContentSwap';
-import { EmptyState, LoadingRows, Skeleton } from '../../ui/EmptyState';
-import { Select } from '../../ui/Select';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { errorMessage } from '../../ui/toast';
-import { describeToolPolicy, matchesToolPolicy } from '../profiles/profileTools';
+} from '@/api/policies';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { useGroupExpansion } from '@/lib/useGroupExpansion';
+import { usePackages } from '@/queries/packages';
+import { useToolPolicies } from '@/queries/toolPolicies';
+import { Button } from '@/ui/Button';
+import { Checkbox } from '@/ui/Checkbox';
+import { ContentSwap } from '@/ui/ContentSwap';
+import { EmptyState, LoadingRows, Skeleton } from '@/ui/EmptyState';
+import { Select } from '@/ui/Select';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { errorMessage } from '@/ui/toast';
+import { describeToolPolicy, matchesToolPolicy } from '@/features/profiles/profileTools';
 import { CommandPolicyCard } from './CommandPolicyCard';
 import { PermissionsTabs } from './PermissionsTabs';
 import {

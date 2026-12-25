@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { useUI } from '../../i18n/UI';
-import { Tooltip } from '../../ui/Tooltip';
+import { useUI } from '@i18n/UI';
+import { Tooltip } from '@/ui/Tooltip';
 import { repository } from './versions';
 
 /** SourceLink 把组件来源渲染为 GitHub 仓库外链；来源不是有效仓库时显示原文字，iconOnly 时不渲染。 */

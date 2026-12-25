@@ -1,14 +1,14 @@
-import { LocalTime } from '../../components/LocalTime';
+import { LocalTime } from '@/components/LocalTime';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useMemo, useState, type JSX } from 'react';
 import { AlertCircle, Calendar, Pause, Play, RefreshCw, Search, X } from 'lucide-react';
-import { changePluginJob, type PluginJob } from '../../api/packages';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { Button } from '../../ui/Button';
-import { EmptyState, LoadingRows } from '../../ui/EmptyState';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { toast } from '../../ui/toast';
+import { changePluginJob, type PluginJob } from '@/api/packages';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Button } from '@/ui/Button';
+import { EmptyState, LoadingRows } from '@/ui/EmptyState';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { toast } from '@/ui/toast';
 
 export function PluginJobsPanel({ id, directory }: { id: string; directory: UseQueryResult<{ jobs: PluginJob[] }> }): JSX.Element {
   const ui = useUI();

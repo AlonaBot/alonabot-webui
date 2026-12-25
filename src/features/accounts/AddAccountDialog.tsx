@@ -1,25 +1,25 @@
-import { useUISettings } from '../../shell/settings';
-import { useInstanceResource } from '../../queries/resources';
+import { useUISettings } from '@/shell/settings';
+import { useInstanceResource } from '@/queries/resources';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Download, MessageCircle, Send } from 'lucide-react';
-import { isConfirmationError } from '../../api/client';
-import { assignInstanceProfile, listProfiles } from '../../api/profiles';
-import { createInstance, listInstances } from '../../api/instances';
-import { pluginExampleURL, type Package } from '../../api/packages';
-import { ConfigFieldRow, ConfigForm, schemaDefaults } from '../../components/ConfigForm';
-import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope, type FormDraft, type FormDraftOwner } from '../../components/UnsavedChanges';
-import { useUI } from '../../i18n/UI';
-import { Button } from '../../ui/Button';
-import { ContentSwap } from '../../ui/ContentSwap';
-import { ConfirmDialog, Dialog } from '../../ui/Dialog';
-import { EmptyState, Skeleton } from '../../ui/EmptyState';
-import { Input } from '../../ui/Input';
-import { RadioGroup } from '../../ui/RadioGroup';
-import { Select } from '../../ui/Select';
-import { toast } from '../../ui/toast';
-import { profileLabel } from '../profiles/profileLabel';
-import { usePackageActions } from '../plugins/usePackageActions';
+import { isConfirmationError } from '@/api/client';
+import { assignInstanceProfile, listProfiles } from '@/api/profiles';
+import { createInstance, listInstances } from '@/api/instances';
+import { pluginExampleURL, type Package } from '@/api/packages';
+import { ConfigFieldRow, ConfigForm, schemaDefaults } from '@/components/ConfigForm';
+import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope, type FormDraft, type FormDraftOwner } from '@/components/UnsavedChanges';
+import { useUI, type UIMessages } from '@i18n/UI';
+import { Button } from '@/ui/Button';
+import { ContentSwap } from '@/ui/ContentSwap';
+import { ConfirmDialog, Dialog } from '@/ui/Dialog';
+import { EmptyState, Skeleton } from '@/ui/EmptyState';
+import { Input } from '@/ui/Input';
+import { RadioGroup } from '@/ui/RadioGroup';
+import { Select } from '@/ui/Select';
+import { toast } from '@/ui/toast';
+import { profileLabel } from '@/features/profiles/profileLabel';
+import { usePackageActions } from '@/features/plugins/usePackageActions';
 import styles from './Accounts.module.css';
 
 
@@ -31,7 +31,7 @@ export const officialAdapters = [
 ] as const;
 
 /** adapterLabel 返回官方适配器面向用户的名称，其他适配器显示自己的标识。 */
-export function adapterLabel(ui: Record<string, string>, adapterID: string): string {
+export function adapterLabel(ui: UIMessages, adapterID: string): string {
   return { telegram: ui.adapterTelegram, onebot11: ui.adapterOneBot, qq: ui.adapterQQ }[adapterID] ?? adapterID;
 }
 
@@ -53,7 +53,7 @@ export function AdapterIcon({ adapterID, size = 22 }: { adapterID: string; size?
 }
 
 /** 官方 Adapter 的配置字段用面向用户的名称；其他 Adapter 沿用自己的 Schema 文案。 */
-export function adapterFieldMessages(ui: Record<string, string>, adapterID: string, config?: Record<string, unknown>): Record<string, unknown> {
+export function adapterFieldMessages(ui: UIMessages, adapterID: string, config?: Record<string, unknown>): Record<string, unknown> {
   return { config: adapterID === 'telegram'
     ? { token: { description: ui.botToken, hint: ui.botTokenHint }, api_base_url: { description: ui.apiBaseURL }, proxy_mode: { description: ui.proxyMode, labels: [ui.proxyModeNone, ui.proxyModeCore, ui.proxyModeCustom] }, proxy: { description: ui.proxyURL },
       file_base_url: { description: ui.fileBaseURL, hint: ui.fileBaseURLHint }, auto_sync_commands: { description: ui.autoSyncCommands, hint: ui.autoSyncCommandsHint },

@@ -2,8 +2,8 @@ import { useMemo, useRef, useState, type JSX } from 'react';
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
 import { Activity, AlertTriangle, ArrowRight, BarChart3, Cpu, HardDrive, HeartPulse, MessageSquare, Moon, Puzzle, RefreshCw, Sparkles, Terminal, Timer, Wrench } from 'lucide-react';
-import { todayUsage } from '../models/usageFormat';
-import { getCore } from '../../api/core';
+import { todayUsage } from '@/features/models/usageFormat';
+import { getCore } from '@/api/core';
 import {
   bytesToMiB,
   computeRoleShares,
@@ -12,27 +12,27 @@ import {
   isComponentSleeping,
   type TelemetryRoleKey,
   type TelemetryWindow,
-} from '../../api/telemetry';
-import type { StatisticsRange } from '../../api/webui';
-import { MiniSparkline } from '../../components/charts/MiniSparkline';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { useLiveUptime } from '../../lib/useLiveUptime';
-import { hasPackageProblem } from '../plugins/packageState';
+} from '@/api/telemetry';
+import type { StatisticsRange } from '@/api/webui';
+import { MiniSparkline } from '@/components/charts/MiniSparkline';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { useLiveUptime } from '@/lib/useLiveUptime';
+import { hasPackageProblem } from '@/features/plugins/packageState';
 import { groupStatistics, rangeLogs } from './statistics';
-import { installed, usePackages } from '../../queries/packages';
-import { useCoreTelemetry, useStatistics } from '../../queries/plugins';
-import { useInspector } from '../../shell/inspector';
-import { PageHeader } from '../../shell/PageHeader';
-import { Link, navigate } from '../../shell/router';
-import { Alert } from '../../ui/Alert';
-import { AnimatedNumber } from '../../ui/AnimatedNumber';
-import { Button } from '../../ui/Button';
-import { EmptyState, Skeleton } from '../../ui/EmptyState';
-import { PulseDot } from '../../ui/PulseDot';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { TabBar } from '../../ui/Tabs';
-import { packageName } from '../plugins/usePackageActions';
+import { installed, usePackages } from '@/queries/packages';
+import { useCoreTelemetry, useStatistics } from '@/queries/plugins';
+import { useInspector } from '@/shell/inspector';
+import { PageHeader } from '@/shell/PageHeader';
+import { Link, navigate } from '@/shell/router';
+import { Alert } from '@/ui/Alert';
+import { AnimatedNumber } from '@/ui/AnimatedNumber';
+import { Button } from '@/ui/Button';
+import { EmptyState, Skeleton } from '@/ui/EmptyState';
+import { PulseDot } from '@/ui/PulseDot';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { TabBar } from '@/ui/Tabs';
+import { packageName } from '@/features/plugins/usePackageActions';
 import { AreaChart, Donut, ResourceTrendChart, StackedBars, type Series } from './Charts';
 
 const chartPalette = ['var(--color-chart-1)', 'var(--color-chart-2)', 'var(--color-chart-3)', 'var(--color-chart-4)', 'var(--color-chart-5)'];

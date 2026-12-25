@@ -1,20 +1,20 @@
 import { useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Package as PackageIcon, RotateCcw, Search, Wrench } from 'lucide-react';
-import { AdminAPIError } from '../../api/client';
-import { packageIconURL, type Package } from '../../api/packages';
-import { setToolPolicies, type EffectiveToolPolicy, type ToolPolicy, type ToolPolicyValue } from '../../api/policies';
-import { getProfileTools, putProfileTools, type ProfilePlugin } from '../../api/profiles';
-import { useUI } from '../../i18n/UI';
-import { useGroupExpansion } from '../../lib/useGroupExpansion';
-import { cn } from '../../lib/cn';
-import { toolPoliciesKey, useToolPolicies } from '../../queries/toolPolicies';
-import { Button } from '../../ui/Button';
-import { Checkbox } from '../../ui/Checkbox';
-import { EmptyState, Skeleton } from '../../ui/EmptyState';
-import { Select } from '../../ui/Select';
-import { SelectionTools, toggle } from '../../ui/SelectionTools';
-import { errorMessage, toast } from '../../ui/toast';
+import { AdminAPIError } from '@/api/client';
+import { packageIconURL, type Package } from '@/api/packages';
+import { setToolPolicies, type EffectiveToolPolicy, type ToolPolicy, type ToolPolicyValue } from '@/api/policies';
+import { getProfileTools, putProfileTools, type ProfilePlugin } from '@/api/profiles';
+import { useUI } from '@i18n/UI';
+import { useGroupExpansion } from '@/lib/useGroupExpansion';
+import { cn } from '@/lib/cn';
+import { toolPoliciesKey, useToolPolicies } from '@/queries/toolPolicies';
+import { Button } from '@/ui/Button';
+import { Checkbox } from '@/ui/Checkbox';
+import { EmptyState, Skeleton } from '@/ui/EmptyState';
+import { Select } from '@/ui/Select';
+import { SelectionTools, toggle } from '@/ui/SelectionTools';
+import { errorMessage, toast } from '@/ui/toast';
 import {
   buildProfileToolRows,
   canWriteToolPolicy,
@@ -24,7 +24,7 @@ import {
   toolPolicyState,
   type ProfileToolRow,
 } from './profileTools';
-import { ToolPolicyControl } from '../permissions/ToolPolicyControl';
+import { ToolPolicyControl } from '@/features/permissions/ToolPolicyControl';
 
 function effectBadgeClass(effect: ToolPolicy['effect']): string {
   if (effect === 'read_only') {

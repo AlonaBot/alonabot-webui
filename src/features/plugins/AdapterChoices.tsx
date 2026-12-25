@@ -1,11 +1,11 @@
 import { useState, type JSX } from 'react';
-import { installPackage, type InstallTarget, type Package } from '../../api/packages';
-import { getStore, type StoreEntry } from '../../api/webui';
-import { useUI } from '../../i18n/UI';
-import { Button } from '../../ui/Button';
-import { Checkbox } from '../../ui/Checkbox';
-import { Dialog } from '../../ui/Dialog';
-import { toast } from '../../ui/toast';
+import { installPackage, type InstallTarget, type Package } from '@/api/packages';
+import { getStore, type StoreEntry } from '@/api/webui';
+import { useUI } from '@i18n/UI';
+import { Button } from '@/ui/Button';
+import { Checkbox } from '@/ui/Checkbox';
+import { Dialog } from '@/ui/Dialog';
+import { toast } from '@/ui/toast';
 import { loadSources, mirrorKey, validRepository } from './storeSources';
 
 export interface Review {

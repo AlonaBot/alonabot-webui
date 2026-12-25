@@ -1,15 +1,15 @@
 import { useCallback, useState, type FormEvent, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getRenderSettings, revealRenderToken, setRenderSettings, testRender, type RenderSettings, type RenderTestResult } from '../../api/core';
-import { SecretInput } from '../../components/SecretInput';
-import { useSecretReveal } from '../../components/SecretReveal';
-import { useCurrentDraftScope, useDraft } from '../../components/UnsavedChanges';
-import { useUI } from '../../i18n/UI';
-import { isSecretSet } from '../../schema/patch';
-import { Button } from '../../ui/Button';
-import { Skeleton } from '../../ui/EmptyState';
-import { Switch } from '../../ui/Switch';
-import { toast } from '../../ui/toast';
+import { getRenderSettings, revealRenderToken, setRenderSettings, testRender, type RenderSettings, type RenderTestResult } from '@/api/core';
+import { SecretInput } from '@/components/SecretInput';
+import { useSecretReveal } from '@/components/SecretReveal';
+import { useCurrentDraftScope, useDraft } from '@/components/UnsavedChanges';
+import { useUI } from '@i18n/UI';
+import { isSecretSet } from '@/schema/patch';
+import { Button } from '@/ui/Button';
+import { Skeleton } from '@/ui/EmptyState';
+import { Switch } from '@/ui/Switch';
+import { toast } from '@/ui/toast';
 
 const renderSettingsKey = ['core-render'];
 

@@ -1,8 +1,8 @@
 import type { JSX } from 'react';
 import { AlertCircle, ArrowUpCircle } from 'lucide-react';
-import { useUI } from '../i18n/UI';
-import { cn } from '../lib/cn';
-import { Tooltip } from '../ui/Tooltip';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Tooltip } from '@/ui/Tooltip';
 import { navigate } from './router';
 
 export interface CoreStatusPillProps {

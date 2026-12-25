@@ -100,8 +100,9 @@
     notifyThemeListeners();
   }
 
-  function applyLocale(locale) {
-    currentLocale = locale;
+  function applyLocale(language) {
+    currentLocale = language.locale;
+    initialRoot.dataset.abEditorLabels = JSON.stringify(language.editorLabels);
     notifyLocaleListeners();
   }
 
@@ -318,7 +319,7 @@
       if (data.event === 'theme' && isThemeData(data.data)) {
         applyThemeAndTokens(data.data.theme, data.data.tokens);
       } else if (data.event === 'locale' && typeof data.data.locale === 'string') {
-        applyLocale(data.data.locale);
+        applyLocale(data.data);
       }
     }
   });
@@ -335,7 +336,7 @@
       .then(function(result) {
         applyThemeAndTokens(result.theme, result.tokens);
         // 语言没变就不再通知，避免页面重复翻译和重画。
-        if (result.locale !== currentLocale) applyLocale(result.locale);
+        if (result.locale !== currentLocale) applyLocale(result);
       })
       .catch(function(err) {
         console.error('AlonaBot hello failed:', err);

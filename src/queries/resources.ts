@@ -1,8 +1,8 @@
 import { skipToken, useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { getPluginConfig, type PluginConfig } from '../api/config';
-import { getPluginResources, getPluginTranslation, type PluginResource, type PluginResources, type PluginTranslation } from '../api/resources';
-import { pickLocale } from '../i18n/catalog';
-import { useUI } from '../i18n/UI';
+import { getPluginConfig, type PluginConfig } from '@/api/config';
+import { getPluginResources, getPluginTranslation, type PluginResource, type PluginResources, type PluginTranslation } from '@/api/resources';
+import { pickLocale } from '@i18n/catalog';
+import { useUI } from '@i18n/UI';
 
 const resources = { queryKey: ['plugin-resources'], queryFn: getPluginResources, throwOnError: false };
 

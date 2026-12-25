@@ -8,8 +8,8 @@ import {
   Loader2,
   XCircle,
 } from 'lucide-react';
-import type { SpanSummary } from '../../api/logs';
-import { useUI } from '../../i18n/UI';
+import type { SpanSummary } from '@/api/logs';
+import { useUI } from '@i18n/UI';
 import {
   ROOT_BUCKET,
   computeSpanBarGeometry,

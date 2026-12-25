@@ -1,8 +1,8 @@
 import type { JSX } from 'react';
 import { MoreHorizontal, Search } from 'lucide-react';
-import { useUI } from '../i18n/UI';
-import { cn } from '../lib/cn';
-import { Menu, MenuItem } from '../ui/Menu';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Menu, MenuItem } from '@/ui/Menu';
 import { Link, navigate } from './router';
 import type { NavEntry } from './Sidebar';
 

@@ -15,27 +15,27 @@ import {
   clearPluginConversation,
   listChats,
   listPluginConversations,
-} from '../../api/conversations';
-import { getProfileAssignments, listProfiles } from '../../api/profiles';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
+} from '@/api/conversations';
+import { getProfileAssignments, listProfiles } from '@/api/profiles';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
 import { conversationRows, removeConversation, type ConversationRow } from './conversationState';
-import { profileColorToken } from '../profiles/profileColors';
-import { profileLabel } from '../profiles/profileLabel';
-import { installed, usePackages } from '../../queries/packages';
-import { navigate } from '../../shell/router';
-import { useUISettings } from '../../shell/settings';
-import { Button } from '../../ui/Button';
-import { Checkbox } from '../../ui/Checkbox';
-import { ContentSwap } from '../../ui/ContentSwap';
-import { ConfirmDialog } from '../../ui/Dialog';
-import { EmptyState, LoadingRows, Skeleton } from '../../ui/EmptyState';
-import { Menu, MenuItem, MenuSeparator } from '../../ui/Menu';
-import { Pagination } from '../../ui/Pagination';
-import { Select } from '../../ui/Select';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { TabBar } from '../../ui/Tabs';
-import { toast } from '../../ui/toast';
+import { profileColorToken } from '@/features/profiles/profileColors';
+import { profileLabel } from '@/features/profiles/profileLabel';
+import { installed, usePackages } from '@/queries/packages';
+import { navigate } from '@/shell/router';
+import { useUISettings } from '@/shell/settings';
+import { Button } from '@/ui/Button';
+import { Checkbox } from '@/ui/Checkbox';
+import { ContentSwap } from '@/ui/ContentSwap';
+import { ConfirmDialog } from '@/ui/Dialog';
+import { EmptyState, LoadingRows, Skeleton } from '@/ui/EmptyState';
+import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
+import { Pagination } from '@/ui/Pagination';
+import { Select } from '@/ui/Select';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { TabBar } from '@/ui/Tabs';
+import { toast } from '@/ui/toast';
 
 const PAGE_SIZE = 50;
 

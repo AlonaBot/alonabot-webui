@@ -1,7 +1,7 @@
-import { AdminAPIError } from '../../api/client';
-import type { PluginConfig } from '../../api/config';
-import { fieldsFromSchema, type Field } from '../../schema/model';
-import { equalConfigValue } from '../../schema/patch';
+import { AdminAPIError } from '@/api/client';
+import type { PluginConfig } from '@/api/config';
+import { fieldsFromSchema, type Field } from '@/schema/model';
+import { equalConfigValue } from '@/schema/patch';
 
 /** 读取原始 schema 而不解析：格式有误的 schema 仍算有配置，由配置表单显示错误。 */
 function hasVisibleField(schema: unknown): boolean {

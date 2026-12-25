@@ -1,5 +1,5 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { getToolPolicies, type ToolPolicy } from '../api/policies';
+import { getToolPolicies, type ToolPolicy } from '@/api/policies';
 
 export const toolPoliciesKey = ['tool-policies'] as const;
 

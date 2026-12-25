@@ -1,14 +1,14 @@
 import { AlertCircle, Check, Copy, ShieldCheck } from 'lucide-react';
 import { useState, type JSX } from 'react';
-import type { ExecutionAttempt } from '../../api/logs';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { Button } from '../../ui/Button';
+import type { ExecutionAttempt } from '@/api/logs';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Button } from '@/ui/Button';
 import { Fields, Paged, Panel, Payload, type Field } from './DetailBlocks';
 import { executionPreviewUrl, executionStatus, promptContexts, reasonText, stepStatus, stepTitle, unconfirmedStatuses, type DetailTab, type ExecutionStep } from './executionFormat';
-import { attemptMetrics, cacheHitRate, tokenMetric } from '../models/usageFormat';
+import { attemptMetrics, cacheHitRate, tokenMetric } from '@/features/models/usageFormat';
 import { isNormalStatus, statusClass } from './traceIcons';
-import { Tokens } from '../models/UsageStatisticsView';
+import { Tokens } from '@/features/models/UsageStatisticsView';
 import { formatDurationMs } from './traceFormat';
 
 type UI = ReturnType<typeof useUI>;

@@ -1,8 +1,8 @@
 import { useId, useState, type JSX } from 'react';
-import { useUI } from '../i18n/UI';
-import { isPositiveDuration, splitDuration, type DurationParts, type DurationUnit } from '../lib/duration';
-import { NumberInput } from '../ui/NumberInput';
-import { Select } from '../ui/Select';
+import { useUI } from '@i18n/UI';
+import { isPositiveDuration, splitDuration, type DurationParts, type DurationUnit } from '@/lib/duration';
+import { NumberInput } from '@/ui/NumberInput';
+import { Select } from '@/ui/Select';
 
 /** DurationInput 以数字和单位编辑 Go duration 字符串；数字无效时就地说明，由调用方用 isPositiveDuration 禁用保存。 */
 export function DurationInput({

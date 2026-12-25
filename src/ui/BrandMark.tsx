@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 const ARC_D =
   'M 33.90 6.60 L 50.32 16.08 Q 54.95 18.75 54.95 24.10 L 54.95 43.06 L 44.56 37.06 L 44.56 26.23 Q 44.56 24.75 43.28 24.01 L 33.90 18.60 Z';

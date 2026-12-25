@@ -1,16 +1,16 @@
 import { useState, type JSX } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, ChevronDown, ChevronRight, RotateCcw, Search } from 'lucide-react';
-import { getAgentSkills, type AgentSkill } from '../../api/agent';
-import { useUI } from '../../i18n/UI';
-import { useGroupExpansion } from '../../lib/useGroupExpansion';
-import { Button } from '../../ui/Button';
-import { Checkbox } from '../../ui/Checkbox';
-import { EmptyState, Skeleton } from '../../ui/EmptyState';
-import { Select } from '../../ui/Select';
-import { SelectionTools, toggle } from '../../ui/SelectionTools';
-import { Switch } from '../../ui/Switch';
-import { errorMessage } from '../../ui/toast';
+import { getAgentSkills, type AgentSkill } from '@/api/agent';
+import { useUI } from '@i18n/UI';
+import { useGroupExpansion } from '@/lib/useGroupExpansion';
+import { Button } from '@/ui/Button';
+import { Checkbox } from '@/ui/Checkbox';
+import { EmptyState, Skeleton } from '@/ui/EmptyState';
+import { Select } from '@/ui/Select';
+import { SelectionTools, toggle } from '@/ui/SelectionTools';
+import { Switch } from '@/ui/Switch';
+import { errorMessage } from '@/ui/toast';
 
 /** 技能名到启用状态的映射；没有列出的技能跟随上一层，默认配置文件之上没有设置时启用。 */
 export type SkillStates = Readonly<Record<string, boolean>>;

@@ -1,11 +1,11 @@
 import type { JSX } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { setToolPolicy, type ToolPolicy } from '../../api/policies';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { Checkbox } from '../../ui/Checkbox';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import type { ToolPolicyRow } from '../profiles/profileTools';
+import { setToolPolicy, type ToolPolicy } from '@/api/policies';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Checkbox } from '@/ui/Checkbox';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import type { ToolPolicyRow } from '@/features/profiles/profileTools';
 import { effectivePolicyLabels, toolEffectLabels } from './policyText';
 import { PolicyPluginIcon } from './PolicyPluginIcon';
 import { ToolPolicyControl } from './ToolPolicyControl';

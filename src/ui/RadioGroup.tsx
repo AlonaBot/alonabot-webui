@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from 'react';
 import * as Radio from '@radix-ui/react-radio-group';
 import { Check } from 'lucide-react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 export type RadioOption = { value: string; label: ReactNode; description?: ReactNode; icon?: ReactNode; disabled?: boolean };
 

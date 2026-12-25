@@ -28,7 +28,7 @@
 - 账号设置改为弹窗。 ([#80](https://github.com/AlonaBot/alonabot-webui/pull/80))
 - 系统设置中需要手动保存的修改统一用底部保存栏提交，离开前会提醒未保存的修改。 ([#105](https://github.com/AlonaBot/alonabot-webui/pull/105))
 - 权限页、配置文件页和组件详情页的工具与技能列表默认收起，搜索或筛选时自动展开。「全选」和批量操作只作用于已展开的行。 ([#102](https://github.com/AlonaBot/alonabot-webui/pull/102))
-- 页面脚本按需加载，打开页面时只下载当前页面需要的部分。 ([#103](https://github.com/AlonaBot/alonabot-webui/pull/103))
+- 页面脚本和界面文案按需加载，打开页面时只下载当前页面和当前语言需要的部分。 ([#103](https://github.com/AlonaBot/alonabot-webui/pull/103), [#108](https://github.com/AlonaBot/alonabot-webui/pull/108))
 - 权限、组件和账号页一次读取所需数据，切回页面时先显示上次的内容，再在后台更新。检查组件更新时不再逐个请求 GitHub。 ([#104](https://github.com/AlonaBot/alonabot-webui/pull/104))
 - 使用 Go 1.27.5 构建，包含上游对标准库的安全修复。
 

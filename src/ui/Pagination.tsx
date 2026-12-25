@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type JSX } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useUI } from '../i18n/UI';
-import { cn } from '../lib/cn';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
 
 /** 数字分页：展示页码摘要、首页/末页与当前页邻域及直接跳页；仅有一页时不渲染。 */
 export function Pagination({

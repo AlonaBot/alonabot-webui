@@ -1,9 +1,9 @@
 import { useId, useRef, type JSX } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
 import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react';
-import { useUI } from '../../i18n/UI';
-import { Button } from '../../ui/Button';
-import { Select } from '../../ui/Select';
+import { useUI } from '@i18n/UI';
+import { Button } from '@/ui/Button';
+import { Select } from '@/ui/Select';
 import { checkFallbackModels } from './modelConfig';
 
 export interface FallbackModelsEditorProps {

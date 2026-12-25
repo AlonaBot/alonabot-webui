@@ -1,5 +1,5 @@
 import type { InputHTMLAttributes, JSX, Ref } from 'react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 const sizeClasses: Record<'sm' | 'md' | 'lg', string> = {
   sm: 'h-8 px-2.5 text-xs',

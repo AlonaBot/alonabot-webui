@@ -1,0 +1,7 @@
+{
+  "status404Desc": "The page you are looking for may have moved, been uninstalled, or does not exist.",
+  "status403Desc": "Your current admin session does not have permission to access this resource.",
+  "backToOverview": "Back to overview",
+  "goBack": "Go back",
+  "openCommandPalette": "Command palette"
+}

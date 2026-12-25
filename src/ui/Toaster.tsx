@@ -1,8 +1,8 @@
 import { useEffect, useState, type JSX } from 'react';
 import * as Toast from '@radix-ui/react-toast';
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react';
-import { useUI } from '../i18n/UI';
-import { cn } from '../lib/cn';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
 import { dismissToast, subscribeToasts, type ToastItem } from './toast';
 
 const icons = { success: CircleCheck, error: CircleAlert, info: Info };

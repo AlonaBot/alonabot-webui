@@ -9,7 +9,7 @@ description: 实现、诊断、重构或设计 WebUI 官方组件的代码时使
 
 ## 确定责任和完成条件
 
-读取需求、受影响实现、调用者、已有测试与当前 diff，确认分支和基线；Git 写操作使用独立 worktree。公开入口是 `admin.go`，实现位于 `internal/admin/`；`src/` 是 React 前端（路由在 `src/routes.tsx`，外壳与主题在 `src/shell/`、`src/theme/`）；`i18n/` 是界面文案；`internal/admin/schema.sql` 是后台受管 SQLite 的表结构。
+读取需求、受影响实现、调用者、已有测试与当前 diff，确认分支和基线；Git 写操作使用独立 worktree。公开入口是 `admin.go`，实现位于 `internal/admin/`；`src/` 是 React 前端（路由在 `src/routes.tsx`，外壳与主题在 `src/shell/`、`src/theme/`）；界面文案在 `src/i18n/`，`i18n/` 只放组件元数据翻译；`internal/admin/schema.sql` 是后台受管 SQLite 的表结构。
 
 对 Bug 先追踪输入、责任层和可复现失败；对新行为明确使用者、可观察结果和兼容性影响。需要 Core 或 SDK 配合的改动先在 Core 仓库确认方向，不在本仓绕过 SDK 或复制 Core 的逻辑。
 
@@ -17,7 +17,7 @@ description: 实现、诊断、重构或设计 WebUI 官方组件的代码时使
 
 代码风格遵循 Google Go Style Guide（可用时加载 `go-google-style-guide`、`go-google-style-decisions`、`go-google-best-practices`），命名使用[编码规范](../../../docs/coding-standards.zh-CN.md#命名)中的术语；只在信任边界做校验，不写防御性的重复检查。优先 SDK 已有能力、具体类型和标准库，类型、方法与常量按职责就近放置。本仓当前没有 `go:generate` 入口，直接维护对应资源。首次发布前改签名或语义时同步改全部调用方，不写兼容层（[编码规范](../../../docs/coding-standards.zh-CN.md#首次发布前不写兼容层)）。
 
-前端沿用现有的路由、外壳、主题与组件结构，界面文案只经 `i18n/` 提供，中英两份同步；浏览器经同源 Cookie 与 CSRF 调用 Core 管理 API，后台经 SDK 与 Core 通信。改动前端后按开发指南运行 `npm run typecheck` 与 `npm run build`，并确认生成了真实的 `dist/index.html`。
+前端沿用现有的路由、外壳、主题与组件结构，界面文案只经 `src/i18n/<语言>/<业务域>.json` 提供，中英两份同步；浏览器经同源 Cookie 与 CSRF 调用 Core 管理 API，后台经 SDK 与 Core 通信。改动前端后按开发指南运行 `npm run typecheck` 与 `npm run build`，并确认生成了真实的 `dist/index.html`。
 
 本次触及的包文档、类型字段和函数阶段按[注释技能](../alonabot-code-commenting/SKILL.md)补齐。新依赖须先说明必要性与替代方案并取得维护者批准；新增限额、重试或降级须有现行行为或可复现故障依据。
 

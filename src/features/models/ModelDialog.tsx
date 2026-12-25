@@ -1,8 +1,8 @@
-import type { ModelCapability } from '../../api/agent';
+import type { ModelCapability } from '@/api/agent';
 import { useState, type FormEvent, type JSX } from 'react';
-import type { PluginConfig } from '../../api/config';
-import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope } from '../../components/UnsavedChanges';
-import { useUI } from '../../i18n/UI';
+import type { PluginConfig } from '@/api/config';
+import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope } from '@/components/UnsavedChanges';
+import { useUI } from '@i18n/UI';
 import {
   buildUpdateModelPatch,
   editingConfig,
@@ -14,12 +14,12 @@ import {
   supportsModelType,
   type ConfiguredModel,
 } from './modelConfig';
-import { Alert } from '../../ui/Alert';
-import { Button } from '../../ui/Button';
-import { Checkbox } from '../../ui/Checkbox';
-import { Dialog } from '../../ui/Dialog';
-import { NumberInput } from '../../ui/NumberInput';
-import { Select } from '../../ui/Select';
+import { Alert } from '@/ui/Alert';
+import { Button } from '@/ui/Button';
+import { Checkbox } from '@/ui/Checkbox';
+import { Dialog } from '@/ui/Dialog';
+import { NumberInput } from '@/ui/NumberInput';
+import { Select } from '@/ui/Select';
 
 export interface ModelDialogProps {
   readonly model: ConfiguredModel;

@@ -1,12 +1,12 @@
 import type { JSX } from 'react';
 import { Moon } from 'lucide-react';
-import type { Package } from '../../api/packages';
-import { useUI } from '../../i18n/UI';
-import { useSleepPolicy } from '../../queries/plugins';
-import { Button } from '../../ui/Button';
-import { MenuItem } from '../../ui/Menu';
-import { toast } from '../../ui/toast';
-import { Tooltip } from '../../ui/Tooltip';
+import type { Package } from '@/api/packages';
+import { useUI } from '@i18n/UI';
+import { useSleepPolicy } from '@/queries/plugins';
+import { Button } from '@/ui/Button';
+import { MenuItem } from '@/ui/Menu';
+import { toast } from '@/ui/toast';
+import { Tooltip } from '@/ui/Tooltip';
 import { reasonText } from './sleepText';
 
 interface SuspendActionProps {

@@ -20,17 +20,17 @@ import {
 } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import * as Tooltip from '@radix-ui/react-tooltip';
-import { useUI } from '../../i18n/UI';
-import { SearchContext, type SearchItem } from '../../shell/search';
-import { listInstances } from '../../api/instances';
+import { useUI } from '@i18n/UI';
+import { SearchContext, type SearchItem } from '@/shell/search';
+import { listInstances } from '@/api/instances';
 import {
   getRecentLogs,
   getLogHistory,
   subscribeLogs,
   type LogRecord,
   type TraceQueryCounts,
-} from '../../api/logs';
-import { usePackages } from '../../queries/packages';
+} from '@/api/logs';
+import { usePackages } from '@/queries/packages';
 import { useQuery } from '@tanstack/react-query';
 import {
   type LogFilterState,
@@ -51,11 +51,11 @@ import { normalizeTraceId, loadLogsViewMode, saveLogsViewMode, type LogsViewMode
 import { LogFilterPopover } from './LogFilterPopover';
 import { DiagnosticsDialog } from './DiagnosticsDialog';
 import { LogsSkeleton } from './LogsSkeleton';
-import { cn } from '../../lib/cn';
+import { cn } from '@/lib/cn';
 import { TraceWorkbench } from './TraceWorkbench';
-import { Tooltip as Hint } from '../../ui/Tooltip';
-import { Button } from '../../ui/Button';
-import { EmptyState } from '../../ui/EmptyState';
+import { Tooltip as Hint } from '@/ui/Tooltip';
+import { Button } from '@/ui/Button';
+import { EmptyState } from '@/ui/EmptyState';
 
 const storageFilterKey = 'alonabot.webui.logs.filters';
 

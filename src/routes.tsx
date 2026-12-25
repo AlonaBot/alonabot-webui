@@ -1,6 +1,7 @@
 import { useEffect, type JSX } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { ShieldCheck, Bot, Box, LayoutDashboard, MessageSquare, Puzzle, ScrollText, Settings, Shield, SlidersHorizontal } from 'lucide-react';
+import type { UIMessages } from './i18n/UI';
 import { loadComponent } from './ui/loadComponent';
 
 const OverviewPage = loadComponent(() => import('./features/overview/OverviewPage').then(module => module.OverviewPage));
@@ -42,7 +43,7 @@ export function PagePrefetch(): null {
 export interface RouteEntry {
   id: string;
   path: string;
-  label: string; /* 文案键 */
+  label: keyof UIMessages;
   icon: LucideIcon;
   group: 'main' | 'bottom';
   navigation?: boolean;

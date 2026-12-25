@@ -1,8 +1,8 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, type JSX, type ReactNode } from 'react';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { Button } from '../../ui/Button';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Button } from '@/ui/Button';
 import { payloadPreview, parsePayload } from './executionFormat';
 
 export type Field = [label: string, value: ReactNode, className?: string];

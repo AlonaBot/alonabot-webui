@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 export type PulseTone = 'running' | 'waking' | 'idle' | 'danger' | 'off';
 

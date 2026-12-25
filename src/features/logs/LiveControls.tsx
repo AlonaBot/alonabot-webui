@@ -1,9 +1,9 @@
 import { ShieldCheck } from 'lucide-react';
 import type { JSX } from 'react';
-import type { LiveTask, PendingConfirmation } from '../../api/logs';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { Button } from '../../ui/Button';
+import type { LiveTask, PendingConfirmation } from '@/api/logs';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Button } from '@/ui/Button';
 import { liveDuration, liveStage, type LiveCall } from './liveTasksFormat';
 import { Payload } from './DetailBlocks';
 import type { LiveTasks } from './useLiveTasks';

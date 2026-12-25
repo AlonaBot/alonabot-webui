@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { Eye, ImageOff, Maximize2, MessageSquare } from 'lucide-react';
-import { useUI } from '../i18n/UI';
-import type { ExampleSegment, ReplyExample } from '../schema/model';
-import { Dialog } from '../ui/Dialog';
+import { useUI } from '@i18n/UI';
+import type { ExampleSegment, ReplyExample } from '@/schema/model';
+import { Dialog } from '@/ui/Dialog';
 
 /** ConfigFieldExamplesProps 定义字段示例预览组件的输入。 */
 export interface ConfigFieldExamplesProps {

@@ -1,11 +1,11 @@
 import { useEffect, useRef, type JSX } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Plus } from 'lucide-react';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { Button } from '../../ui/Button';
-import { Select } from '../../ui/Select';
-import { SpotlightCard } from '../../ui/SpotlightCard';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Button } from '@/ui/Button';
+import { Select } from '@/ui/Select';
+import { SpotlightCard } from '@/ui/SpotlightCard';
 import { hasProviderKey, type ConfiguredProvider } from './modelConfig';
 import styles from './Models.module.css';
 import { ProviderLabel, ProviderLogo } from './ProviderLogo';

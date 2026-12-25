@@ -1,0 +1,20 @@
+{
+  "administrator": "Administrator",
+  "denied": "Denied",
+  "normal": "Normal",
+  "identity": "Identity",
+  "platform": "Platform",
+  "allPlatforms": "All platforms",
+  "addUser": "Add user",
+  "userID": "User ID",
+  "searchUsers": "Filter by name or user ID",
+  "grantAdmin": "Grant administrator",
+  "removeAdmin": "Remove administrator",
+  "denyUser": "Deny user",
+  "allowUser": "Allow user",
+  "noUsers": "No users",
+  "deleteUser": "Delete user",
+  "deleteUserTitle": "Delete user",
+  "deleteUserDesc": "Remove \"{name}\" from the user directory, and revoke any admin role or deny block currently assigned to them. The user will reappear if they send new messages.",
+  "userDeleted": "User deleted"
+}

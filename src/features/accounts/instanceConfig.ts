@@ -1,4 +1,4 @@
-import { isSecretMask } from '../../schema/patch';
+import { isSecretMask } from '@/schema/patch';
 
 /** 更新实例时省略原凭证的占位，Core 会保留省略的凭证。 */
 export function withoutSecretMarkers(value: unknown): unknown {

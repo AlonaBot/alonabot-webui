@@ -1,6 +1,6 @@
 import { useRef, type JSX } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 import { Input, type InputProps } from './Input';
 
 export interface NumberInputProps extends Omit<InputProps, 'type' | 'ref'> {

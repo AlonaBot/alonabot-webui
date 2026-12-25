@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type JSX, type ReactNode } from 're
 import * as RadixTabs from '@radix-ui/react-tabs';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 export type TabItem = { value: string; label: ReactNode; count?: number; disabled?: boolean };
 

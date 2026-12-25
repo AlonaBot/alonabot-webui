@@ -1,9 +1,9 @@
 import type { JSX } from 'react';
 import { Terminal, Users, Wrench } from 'lucide-react';
-import { useUI } from '../../i18n/UI';
-import { navigate } from '../../shell/router';
-import { TabBar } from '../../ui/Tabs';
-import { useUsers } from '../users/users';
+import { useUI } from '@i18n/UI';
+import { navigate } from '@/shell/router';
+import { TabBar } from '@/ui/Tabs';
+import { useUsers } from '@/features/users/users';
 
 export function PermissionsTabs({
   active,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ToolPolicy } from '../../api/policies';
+import type { ToolPolicy } from '@/api/policies';
 import { buildProfileToolRows, canWriteToolPolicy, profileToolUpdate, toolPolicyState } from './profileTools';
 
 describe('adapter action tool policies', () => {

@@ -1,6 +1,6 @@
 import { useId, type JSX } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { cn } from '../../lib/cn';
+import { cn } from '@/lib/cn';
 
 export interface MiniSparklineProps {
   readonly values: readonly number[];

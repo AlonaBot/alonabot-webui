@@ -1,4 +1,4 @@
-import type { Field, ReplyExample, Template } from '../schema/model';
+import type { Field, ReplyExample, Template } from '@/schema/model';
 
 const sourceLocale = 'en-US';
 
