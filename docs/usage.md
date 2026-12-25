@@ -6,7 +6,7 @@ For WebUI built from this source tree, use Core with installation previews, comp
 
 ### WebUI two-factor authentication
 
-Under Settings → Security, enable two-factor authentication, scan the QR code and enter a six-digit code within five minutes. Codes refresh every 30 seconds. Wait for a new code after each use. Only this session stays verified. Other open pages prompt on focus or at the next check. Enter the token and code together when signing in again. Restarting WebUI also requires verification. Disabling requires a fresh code.
+Under Settings → Security, enable two-factor authentication, scan the QR code and enter a six-digit code within five minutes. Codes refresh every 30 seconds. Wait for a new code after each use. Only this session stays verified. Other open pages prompt on focus or at the next check. The sign-in page shows the verification code input only when two-factor authentication is enabled (checked via the read-only `/totp/status` endpoint); once enabled, enter the token and code together when signing in again. Restarting WebUI also requires verification. Disabling requires a fresh code.
 
 Copy or download the eight recovery codes. If you lose your authenticator, submit just the management token, select “Lost your authenticator?”, use a recovery code to link a new device, then sign in with its next code. Rebinding invalidates the old key and all old recovery codes. A failed save preserves the previous state.
 
@@ -30,7 +30,7 @@ In **Conversations**, clear a topic from its own history row. Clearing the paren
 
 To clean up a Profile’s access list, select the entries and choose **Remove selected**. The WebUI saves the remaining entries together, so you can remove obsolete instances or bring a migrated list within Core’s limit in one operation.
 
-In **System settings → System → Render service**, enable the service, enter an HTTP(S) address reachable from Core and plugin processes, and save. Switching the service off retains the address and token. The token field shows whether a token is set. Leave it blank to keep the saved token, enter a replacement, or select **Clear token** and **Save** to remove it. The changes apply to the next render. The health check only reports service capabilities. After saving, select **Test render** to verify restricted rendering with the saved credentials and preview the image.
+In **System settings → System → Render service**, turn on the switch to reveal the configuration fields, enter an HTTP(S) address reachable from Core and plugin processes, and save. Switching the service off collapses the fields while retaining the saved address and token (an unsaved-changes bar appears so you can save or discard). The token field shows whether a token is set. Leave it blank to keep the saved token, enter a replacement, or select **Clear token** and save to remove it. The changes apply to the next render. After saving, select **Test** next to the service address to verify restricted rendering with the saved credentials and preview the image.
 
 Check the source, version and platform in the preview before installing from a store, repository, source build or upload. Choose at most one adapter per platform, or select **Install plugin only**. Existing adapters show their version and status. Verify the actual version before confirming a repository outside your stores. Once the plugin is installed, you can retry individual adapters that failed.
 
@@ -66,7 +66,7 @@ Open an extension page from the sidebar or global search and bookmark its addres
 
 Command cards show declared and effective permissions with parentheses around AND and OR groups. Changes apply to the selected plugin, group or command. Choose **Inherit** to clear its permission override.
 
-Set how long a plugin stays idle before it sleeps in **System Settings → System**, or override it under **Advanced** in the plugin details. Enter a number and choose seconds, minutes, or hours.
+Set how long a plugin stays idle before it sleeps in **System Settings → System** by selecting **Sleep idle plugins** and setting **Default idle timeout**, or override it under **Advanced** in the plugin details. Enter a number and choose seconds, minutes, or hours. Settings that require explicit confirmation share the unsaved-changes bar at the bottom of the page.
 
 On **Plugins**, click a component card to open its dialog, or open the card's **…** menu, then select **Put to sleep** to release the process of a running plugin or Agent immediately. It starts again when a command, message, or job arrives. Hooks and Bus subscriptions do not run while it sleeps, and missed events are not redelivered. This also works when the global mode is **Always on**, but restarting Core or changing sleep settings starts the component again. A busy component stays running, and the page shows the reason returned by Core.
 

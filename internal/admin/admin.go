@@ -1,7 +1,7 @@
 // Package admin 提供官方 WebUI 的双重验证、统计、用户目录、插件源与更新后台。
 //
 // 双重验证保存在组件数据目录，统计与用户记录写入受管 SQLite；Core 管理数据由浏览器经 Admin API 读取。
-// 后台路由要求有效的管理会话，连接由 SDK 随 Session 关闭。
+// 除只读的 /totp/status 外，其余后台路由均要求有效的管理会话，连接由 SDK 随 Session 关闭。
 package admin
 
 import (
@@ -71,8 +71,15 @@ func Register(p *sdk.Plugin) {
 	p.HTTP(http.MethodPut, "/changelog/seen").Permission(request.WebUI).Handle(http.HandlerFunc(seenHTTP))
 	factor := &secondFactor{sessions: make(map[string]int64), pending: make(map[string]pendingBinding)}
 	var initialize sync.Once
-	p.HTTP(http.MethodPost, "/totp").Permission(request.WebUI).Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	initFactor := func(r *http.Request) {
 		initialize.Do(func() { factor.dir = filepath.Join(component.DataDir(r.Context()), "auth") })
+	}
+	p.HTTP(http.MethodGet, "/totp/status").Permission(request.Anyone).Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		initFactor(r)
+		factor.serveStatus(w)
+	}))
+	p.HTTP(http.MethodPost, "/totp").Permission(request.WebUI).Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		initFactor(r)
 		factor.serve(w, r)
 	}))
 	client := &http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone()}

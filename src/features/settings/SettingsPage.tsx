@@ -30,6 +30,7 @@ import { getLatestRelease } from '../../api/webui';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
 import { DurationInput } from '../../components/DurationInput';
 import { ReauthDialog } from '../../components/SecretReveal';
+import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraft, useDraftScope } from '../../components/UnsavedChanges';
 import { useUI } from '../../i18n/UI';
 import { isPositiveDuration } from '../../lib/duration';
 import { Link } from '../../shell/router';
@@ -69,10 +70,11 @@ function PresetField({
   value: string;
   presets: { value: string; label: string }[];
   placeholder: string;
-  onCommit: (value: string) => Promise<void>;
+  onCommit: (value: string, explicit?: boolean) => Promise<void>;
   ariaLabel: string;
 }): JSX.Element {
   const ui = useUI();
+  const drafts = useCurrentDraftScope();
   const known = presets.some(item => item.value === value);
   const [mode, setMode] = useState(known ? value : custom);
   const [draft, setDraft] = useState(known ? '' : value);
@@ -83,21 +85,33 @@ function PresetField({
     setDraft(known ? '' : value);
   }, [value, known]);
 
-  const commit = async (next: string): Promise<void> => {
+  const commit = async (next: string, explicit = false): Promise<boolean> => {
     setPending(true);
     try {
-      await onCommit(next);
+      await onCommit(next, explicit);
+      return true;
+    } catch {
+      return false;
     } finally {
       setPending(false);
     }
   };
+
+  const dirty = mode === custom && draft.trim() !== value;
+  useDraft(dirty, {
+    save: () => commit(draft.trim(), true),
+    discard: () => {
+      setMode(known ? value : custom);
+      setDraft(known ? '' : value);
+    },
+  });
 
   return (
     <div className="flex flex-col items-end gap-2">
       <Select
         aria-label={ariaLabel}
         value={mode}
-        disabled={pending}
+        disabled={pending || drafts.busy}
         options={[...presets, { value: custom, label: ui.customValue }]}
         onValueChange={next => {
           setMode(next);
@@ -109,7 +123,7 @@ function PresetField({
           className="flex items-center gap-2"
           onSubmit={(event: FormEvent) => {
             event.preventDefault();
-            void commit(draft.trim());
+            drafts.save();
           }}
         >
           <input
@@ -117,16 +131,27 @@ function PresetField({
             value={draft}
             placeholder={placeholder}
             aria-label={ariaLabel}
+            disabled={pending || drafts.busy}
             spellCheck={false}
             onChange={event => setDraft(event.target.value)}
           />
-          <Button type="submit" size="sm" variant="primary" loading={pending} disabled={draft.trim() === value}>
-            {ui.save}
-          </Button>
         </form>
       )}
     </div>
   );
+}
+
+function SettingsDraftBinding({
+  dirty,
+  onSave,
+  onDiscard,
+}: {
+  readonly dirty: boolean;
+  readonly onSave: () => Promise<boolean>;
+  readonly onDiscard: () => void;
+}): null {
+  useDraft(dirty, { save: onSave, discard: onDiscard });
+  return null;
 }
 
 function formatBytes(bytes: number): string {
@@ -139,6 +164,7 @@ function formatBytes(bytes: number): string {
 export function SettingsPage(): JSX.Element {
   const ui = useUI();
   const client = useQueryClient();
+  const drafts = useDraftScope();
   const { locale, setLocale, theme, setTheme, logout, tokenRotated } = useUISettings();
 
   const core = useQuery({ queryKey: ['core-info'], queryFn: getCore });
@@ -175,13 +201,36 @@ export function SettingsPage(): JSX.Element {
       for (const key of keys) void client.invalidateQueries({ queryKey: key });
     }
   };
-  const saveDownload = (patch: Partial<DownloadSettings>, note?: string): Promise<void> =>
-    write(() => setDownloadSettings(patch), [['core-downloads']], note);
-  const saveGitHub = (patch: Partial<GitHubSettings>): Promise<void> => {
-    if (!github.data) return Promise.resolve();
-    return write(() => setGitHubSettings({ ...github.data, ...patch }), [['core-github']]);
+  const saveDownload = async (patch: Partial<DownloadSettings>, note?: string): Promise<void> => {
+    await write(() => setDownloadSettings(patch), [['core-downloads']], note);
+    client.setQueryData<DownloadSettings>(['core-downloads'], current => (current ? { ...current, ...patch } : current));
+  };
+  const saveGitHub = async (patch: Partial<GitHubSettings>, note?: string): Promise<void> => {
+    const current = client.getQueryData<GitHubSettings>(['core-github']) ?? github.data;
+    if (!current) return;
+    const next = { ...current, ...patch };
+    await write(() => setGitHubSettings(next), [['core-github']], note);
+    client.setQueryData<GitHubSettings>(['core-github'], next);
   };
   const sleepValue = sleepDraft ?? sleep.data;
+  const sleepDirty = Boolean(
+    sleepDraft && sleep.data && (sleepDraft.mode !== sleep.data.mode || sleepDraft.idle_timeout !== sleep.data.idle_timeout),
+  );
+  const sleepInvalid = Boolean(
+    sleepDraft && sleepDraft.mode === 'component_idle' && !isPositiveDuration(sleepDraft.idle_timeout),
+  );
+  const saveSleep = async (): Promise<boolean> => {
+    if (!sleepDraft || (sleepDraft.mode === 'component_idle' && !isPositiveDuration(sleepDraft.idle_timeout))) {
+      return false;
+    }
+    try {
+      await write(() => setCoreSleep(sleepDraft), [['core-sleep']], ui.saveSuccess);
+      setSleepDraft(null);
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   const [buildOpen, setBuildOpen] = useState(window.location.hash === '#sourceBuildSettings');
   const [settled, setSettled] = useState(false);
@@ -222,7 +271,9 @@ export function SettingsPage(): JSX.Element {
     diagnostics.isPending;
 
   return (
-    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+    <DraftScopeProvider scope={drafts}>
+      <SettingsDraftBinding dirty={sleepDirty} onSave={saveSleep} onDiscard={() => setSleepDraft(null)} />
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
       {/* 桌面端左侧锚点导航 */}
       <aside className="hidden w-52 shrink-0 lg:sticky lg:top-20 lg:block">
         <nav aria-label={ui.settings} className="alona-glass flex flex-col gap-1 rounded-[18px] p-2">
@@ -239,7 +290,7 @@ export function SettingsPage(): JSX.Element {
         </nav>
       </aside>
 
-      <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-5">
         <ContentSwap
           id="settings"
           className="flex flex-col gap-5"
@@ -378,7 +429,7 @@ export function SettingsPage(): JSX.Element {
                         { value: '', label: ui.directConnection },
                         { value: 'https://ghfast.top/', label: 'ghfast.top' },
                       ]}
-                      onCommit={value => saveGitHub({ github_download_prefix: value })}
+                      onCommit={(value, explicit) => saveGitHub({ github_download_prefix: value }, explicit ? ui.saveSuccess : undefined)}
                     />
                   </Row>
                   <Row setting="githubAPIBase" description={ui.githubAPIBaseTrust}>
@@ -387,7 +438,7 @@ export function SettingsPage(): JSX.Element {
                       value={github.data.github_api_base}
                       placeholder="https://api.github.com"
                       presets={[{ value: '', label: ui.officialAPI }]}
-                      onCommit={value => saveGitHub({ github_api_base: value })}
+                      onCommit={(value, explicit) => saveGitHub({ github_api_base: value }, explicit ? ui.saveSuccess : undefined)}
                     />
                   </Row>
                 </>
@@ -418,7 +469,7 @@ export function SettingsPage(): JSX.Element {
                         { value: 'https://go.dev/dl/', label: 'go.dev' },
                         { value: 'https://golang.google.cn/dl/', label: 'golang.google.cn' },
                       ]}
-                      onCommit={value => saveDownload({ go_download_base: value })}
+                      onCommit={(value, explicit) => saveDownload({ go_download_base: value }, explicit ? ui.saveSuccess : undefined)}
                     />
                   </Row>
                   <Row setting="goProxy" description={ui.goProxyDesc}>
@@ -430,7 +481,7 @@ export function SettingsPage(): JSX.Element {
                         { value: 'https://proxy.golang.org,direct', label: 'proxy.golang.org' },
                         { value: 'https://goproxy.cn,direct', label: 'goproxy.cn' },
                       ]}
-                      onCommit={value => saveDownload({ goproxy: value })}
+                      onCommit={(value, explicit) => saveDownload({ goproxy: value }, explicit ? ui.saveSuccess : undefined)}
                     />
                   </Row>
                   <Row
@@ -538,31 +589,21 @@ export function SettingsPage(): JSX.Element {
                   ]}
                 />
               </Row>
-              <Row setting="sleepGlobalTimeout" description={ui.sleepGlobalTimeoutDesc}>
-                <DurationInput
-                  aria-label={ui.sleepGlobalTimeout}
-                  value={sleepValue.idle_timeout}
-                  onChange={value => setSleepDraft({ ...sleepValue, idle_timeout: value })}
-                />
-              </Row>
-              {sleepDraft && (
-                <div className="mt-3 flex justify-end gap-2">
-                  <Button size="sm" onClick={() => setSleepDraft(null)}>
-                    {ui.discard}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    disabled={!isPositiveDuration(sleepDraft.idle_timeout)}
-                    onClick={() =>
-                      void write(() => setCoreSleep(sleepDraft), [['core-sleep']], ui.saveSuccess)
-                        .then(() => setSleepDraft(null))
-                        .catch(() => undefined)
-                    }
-                  >
-                    {ui.save}
-                  </Button>
-                </div>
+              {sleepValue.mode === 'component_idle' && (
+                <>
+                  <Row setting="sleepGlobalTimeout" description={ui.sleepGlobalTimeoutDesc}>
+                    <DurationInput
+                      aria-label={ui.sleepGlobalTimeout}
+                      value={sleepValue.idle_timeout}
+                      onChange={value => setSleepDraft({ ...sleepValue, idle_timeout: value })}
+                    />
+                  </Row>
+                  {sleepInvalid && (
+                    <p role="alert" className="mt-2 text-right text-xs text-[var(--color-danger)]">
+                      {ui.patchError}
+                    </p>
+                  )}
+                </>
               )}
             </>
           )}
@@ -577,6 +618,7 @@ export function SettingsPage(): JSX.Element {
 
         <ExecutionSettingsSection />
         </ContentSwap>
+        <SaveBar scope={drafts} floating />
       </div>
 
       {core.data && (
@@ -629,7 +671,8 @@ export function SettingsPage(): JSX.Element {
           }}
         />
       )}
-    </div>
+      </div>
+    </DraftScopeProvider>
   );
 }
 

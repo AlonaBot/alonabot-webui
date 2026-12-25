@@ -4,14 +4,16 @@ import (
 	"bytes"
 	"encoding/base32"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
 )
 
-// TestWebUILogin 提交绑定后模拟组件重启，检查持久化的绑定和验证码使用记录。
+// TestWebUILogin 提交绑定后模拟组件重启，检查公开状态查询、持久化绑定和验证码使用记录。
 func TestWebUILogin(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "auth")
 	start := func() *secondFactor {
@@ -19,6 +21,22 @@ func TestWebUILogin(t *testing.T) {
 	}
 	server := start()
 	expires := time.Now().Add(time.Hour).UnixMilli()
+	publicEnabled := func() bool {
+		t.Helper()
+		response := httptest.NewRecorder()
+		server.serveStatus(response)
+		if response.Code != http.StatusOK {
+			t.Fatalf("status returned %d, want %d", response.Code, http.StatusOK)
+		}
+		if got := response.Header().Get("Cache-Control"); got != "no-store" {
+			t.Fatalf("status Cache-Control = %q, want no-store", got)
+		}
+		var reply factorStatusReply
+		if err := json.Unmarshal(response.Body.Bytes(), &reply); err != nil {
+			t.Fatal(err)
+		}
+		return reply.Enabled
+	}
 	call := func(in factorRequest, want int) factorReply {
 		t.Helper()
 		in.Expires = expires
@@ -39,25 +57,41 @@ func TestWebUILogin(t *testing.T) {
 		}
 		return reply
 	}
+	if publicEnabled() {
+		t.Fatal("public status must report disabled before setup")
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("public status must not create auth dir, stat err = %v", err)
+	}
 	setup := call(factorRequest{Action: "setup"}, http.StatusOK)
 	key, err := base32.StdEncoding.DecodeString(setup.Secret)
 	if err != nil {
 		t.Fatal(err)
 	}
 	step := time.Now().Unix() / totpPeriod
-	code := dynamicCode(key, step)
+	code := dynamicCode(key, step-1)
 	enabled := call(factorRequest{Action: "confirm", Ticket: setup.Ticket, Code: code}, http.StatusOK)
 	status := factorRequest{Action: "status", Proof: enabled.Proof}
 	if len(enabled.Codes) != recoveryCount || !call(status, http.StatusOK).Verified {
 		t.Fatal("setup did not retain the current session")
 	}
+	if !publicEnabled() {
+		t.Fatal("public status must report enabled after setup")
+	}
 	server = start()
+	if !publicEnabled() {
+		t.Fatal("public status must remain enabled after restart")
+	}
 	if state := call(status, http.StatusOK); !state.Enabled || state.Verified {
 		t.Fatal("restart must retain binding and require verification")
 	}
 	call(factorRequest{Action: "verify", Code: code}, http.StatusForbidden)
-	login := call(factorRequest{Action: "verify", Code: dynamicCode(key, step+1)}, http.StatusOK)
+	login := call(factorRequest{Action: "verify", Code: dynamicCode(key, step)}, http.StatusOK)
 	if !login.Verified || login.Proof == "" {
 		t.Fatal("fresh code did not verify the login")
+	}
+	disabled := call(factorRequest{Action: "disable", Proof: login.Proof, Code: dynamicCode(key, step+1)}, http.StatusOK)
+	if disabled.Enabled || publicEnabled() {
+		t.Fatal("public status must report disabled after disable")
 	}
 }

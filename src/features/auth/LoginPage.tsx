@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent, type JSX } from 'react';
 import * as Popover from '@radix-ui/react-popover';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, Check, Copy, Eye, EyeOff, HelpCircle, KeyRound, ShieldCheck, Moon, Sun } from 'lucide-react';
 import { bootstrap, confirmBootstrap, login } from '../../api/auth';
-import { factor } from '../../api/totp';
+import { factor, getFactorEnabled } from '../../api/totp';
 import { AdminAPIError } from '../../api/client';
 import { LanguageSwitch } from '../../components/LanguageSwitch';
 import { useUI } from '../../i18n/UI';
@@ -47,6 +47,7 @@ export function LoginPage({
   const reduced = useReducedMotion();
   const [claimed, setClaimed] = useState<string | null>(null);
   const [checking, setChecking] = useState(true);
+  const [factorEnabled, setFactorEnabled] = useState<boolean | null>(null);
   const [token, setToken] = useState('');
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState('');
@@ -93,10 +94,20 @@ export function LoginPage({
       .finally(() => {
         if (active) setChecking(false);
       });
+    // 与首领令牌检查并行探测是否开启双重验证；接口不可用时静默回退至认证后的两步验证。
+    getFactorEnabled()
+      .then(enabled => {
+        if (active) setFactorEnabled(enabled);
+      })
+      .catch(() => {
+        if (active) setFactorEnabled(false);
+      });
     return () => {
       active = false;
     };
   }, [needsFactor]);
+
+  const showCode = needsFactor || factorEnabled === true;
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
@@ -115,6 +126,11 @@ export function LoginPage({
         setVisible(false);
         const required = await onTokenAccepted(triggerLaunch);
         if (!required) return;
+        // 未提前展示验证码框（例如探测失败降级）时，进入两步验证等待用户输入，不直接报空码错误。
+        if (!showCode) {
+          setCode('');
+          return;
+        }
       }
       if (!/^[0-9]{6}$/.test(code)) {
         setCodeError(ui.totpPrompt);
@@ -281,16 +297,27 @@ export function LoginPage({
               )}
             </div>
 
-            <div>
-              <label className={cn('flex h-11 items-center gap-2.5 rounded-xl border bg-[var(--color-surface-2)]/85 px-3.5 transition-all focus-within:bg-[var(--color-surface)] focus-within:ring-2 focus-within:ring-[var(--color-accent-soft)]', codeError ? 'border-[var(--color-danger)]' : 'border-[var(--color-line)] focus-within:border-[var(--color-accent)]')}>
-                <ShieldCheck size={15} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
-                <input key={String(needsFactor)} aria-label={ui.totpCode} placeholder={needsFactor ? ui.totpRequired : ui.totpOptional}
-                  autoFocus={needsFactor} autoComplete="one-time-code" inputMode="numeric" maxLength={6} readOnly={pending}
-                  aria-invalid={!!codeError} value={code} onChange={event => { setCode(event.target.value); setCodeError(''); }}
-                  className="min-w-0 flex-1 bg-transparent font-mono text-sm tracking-[0.3em] text-[var(--color-ink)] outline-none placeholder:font-sans placeholder:tracking-normal placeholder:text-[var(--color-ink-muted)]" />
-              </label>
-              {codeError && <p role="alert" className="mt-1.5 text-xs text-[var(--color-danger)]">{codeError}</p>}
-            </div>
+            <AnimatePresence initial={false}>
+              {showCode && (
+                <motion.div
+                  key="totp-code"
+                  initial={reduced ? false : { opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                  transition={{ duration: reduced ? 0.01 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  className="overflow-hidden"
+                >
+                  <label className={cn('flex h-11 items-center gap-2.5 rounded-xl border bg-[var(--color-surface-2)]/85 px-3.5 transition-all focus-within:bg-[var(--color-surface)] focus-within:ring-2 focus-within:ring-[var(--color-accent-soft)]', codeError ? 'border-[var(--color-danger)]' : 'border-[var(--color-line)] focus-within:border-[var(--color-accent)]')}>
+                    <ShieldCheck size={15} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
+                    <input key={String(needsFactor)} aria-label={ui.totpCode} placeholder={ui.totpRequired}
+                      autoFocus={needsFactor} autoComplete="one-time-code" inputMode="numeric" maxLength={6} readOnly={pending}
+                      aria-invalid={!!codeError} value={code} onChange={event => { setCode(event.target.value); setCodeError(''); }}
+                      className="min-w-0 flex-1 bg-transparent font-mono text-sm tracking-[0.3em] text-[var(--color-ink)] outline-none placeholder:font-sans placeholder:tracking-normal placeholder:text-[var(--color-ink-muted)]" />
+                  </label>
+                  {codeError && <p role="alert" className="mt-1.5 text-xs text-[var(--color-danger)]">{codeError}</p>}
+                </motion.div>
+              )}
+            </AnimatePresence>
             <div className="flex items-center justify-between gap-2">
               {needsFactor ? <>
                 <button type="button" disabled={pending} className="text-xs text-[var(--color-ink-muted)]" onClick={onBack}>{ui.totpBack}</button>
