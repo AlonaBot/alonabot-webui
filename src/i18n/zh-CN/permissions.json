@@ -57,5 +57,16 @@
   "commandReadbackFailed": "请刷新命令策略后再编辑此组件。",
   "toolStatusDefault": "默认",
   "toolStatusInherited": "继承全局",
-  "toolStatusUndeclared": "未声明"
+  "toolStatusUndeclared": "未声明",
+  "toolPermissionDefault": "默认（不限制）",
+  "toolPermissionDefaultValue": "默认（{value}）",
+  "toolPermissionLabel": "用户权限",
+  "toolPermissionsInputHint": "用逗号分隔权限标识，满足任一项即可（仅在组件原声明基础上收紧）。留空恢复默认。",
+  "customPermissionsExamplesTitle": "填写示例（英文逗号分隔，满足任一项即放行）",
+  "customPermissionsExampleBuiltin": "内置：admin（Core 管理员）、chat_admin（群管理员）、user（普通用户）",
+  "customPermissionsExampleOneBot": "OneBot 11：onebot11.group_owner（群主）、onebot11.group_admin（群管）、onebot11.private_friend（好友私聊）",
+  "customPermissionsExampleTelegram": "Telegram：telegram.chat_owner（群主）、telegram.chat_admin（群管）",
+  "batchSetPermission": "批量设权限",
+  "commandDisabled": "已停用",
+  "batchEnableAction": "批量启用状态"
 }

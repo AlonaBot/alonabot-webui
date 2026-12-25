@@ -12,17 +12,18 @@ import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
 import { useUISettings } from '@/shell/settings';
 import { Button } from '@/ui/Button';
-import { Dialog as SharedDialog } from '@/ui/Dialog';
+import { Checkbox } from '@/ui/Checkbox';
 import { SpotlightCard } from '@/ui/SpotlightCard';
 import { CommandNamesDialog, type NamesDraft } from './CommandNamesDialog';
 import { CommandPolicyControls } from './CommandPolicyControls';
+import { PermissionBadge } from './PermissionBadges';
+import { CustomPermissionsDialog } from './PermissionSelect';
 import {
   commandDescription,
   commandOverride,
   commandTree,
   commandTriggers,
   matchesCommand,
-  permissionText,
   scopeEnabled,
   scopeKey,
   type CommandTree,
@@ -38,8 +39,11 @@ export function CommandPolicyCard({
   policy,
   writes,
   disabled = false,
+  open: openProp,
+  onTogglePlugin,
   collapsed,
   onToggle,
+  selection,
   query = '',
   permission = '',
 }: {
@@ -48,9 +52,14 @@ export function CommandPolicyCard({
   policy: PluginPolicies;
   writes: PolicyWrites;
   disabled?: boolean;
+  /** 显式控制组件卡片展开态（未提供时退回到 !collapsed.has(pluginID)）。 */
+  open?: boolean;
+  onTogglePlugin?: () => void;
   /** 已折叠的组件 ID 与命令组键。 */
   collapsed: ReadonlySet<string>;
   onToggle: (key: string) => void;
+  /** 给出时为每条命令提供批量勾选框。 */
+  selection?: { has: (routeID: string) => boolean; onChange: (routeID: string, checked: boolean) => void };
   query?: string;
   permission?: string;
 }): JSX.Element {
@@ -116,12 +125,77 @@ export function CommandPolicyCard({
     const kindBadge = matchLabel(command.match);
     const showRouteID = kindBadge !== null && display !== command.route_id;
     const description = commandDescription(command, locale, policy.default_locale);
-    const declared = permissionText(command.declared_permission, ui);
-    const effective = permissionText(command.effective_permission, ui);
     const shadows = policy.shadows.filter(
       shadow =>
         (shadow.winner.plugin_id === pluginID && shadow.winner.route_id === command.route_id) ||
         shadow.shadowed.some(entry => entry.plugin_id === pluginID && entry.route_id === command.route_id),
+    );
+
+    const summary = (
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {kindBadge && (
+            <span className="rounded-md border border-[color-mix(in_srgb,var(--color-chart-2)_30%,transparent)] bg-[color-mix(in_srgb,var(--color-chart-2)_10%,transparent)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-chart-2)]">
+              {kindBadge}
+            </span>
+          )}
+          <code className="break-all whitespace-pre-wrap font-mono text-sm font-semibold text-[var(--color-ink)]">
+            {display}
+          </code>
+          <PermissionBadge
+            permission={command.effective_permission}
+            declared={command.declared_permission}
+          />
+          {command.dynamic_availability && (
+            <span
+              title={ui.dynamicAvailabilityHint}
+              className="rounded-full border border-[color-mix(in_srgb,var(--color-accent)_26%,transparent)] bg-[var(--color-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-accent-strong)]"
+            >
+              {ui.dynamicAvailabilityBadge}
+            </span>
+          )}
+          {command.has_names_override && (
+            <span className="rounded-full border border-[color-mix(in_srgb,var(--color-critical)_28%,transparent)] bg-[var(--color-critical-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-critical)]">
+              {ui.renamedBadge}
+            </span>
+          )}
+          {command.ignore_case && (
+            <span className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 text-[11px] text-[var(--color-ink-muted)]">
+              {ui.commandIgnoreCase}
+            </span>
+          )}
+          {triggers.slice(1).map((trigger, index) => (
+            <span
+              key={index}
+              className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[11px] break-all whitespace-pre-wrap text-[var(--color-ink-muted)]"
+            >
+              {trigger}
+            </span>
+          ))}
+          {showRouteID && (
+            <span className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--color-ink-muted)]">
+              {command.route_id}
+            </span>
+          )}
+          {shadows.map((shadow, index) => (
+            <span
+              key={index}
+              title={`${shadow.path.join(' ')}: ${ui.shadowWinner} ${shadow.winner.plugin_id}/${shadow.winner.route_id}; ${ui.commandShadowed} ${shadow.shadowed.map(entry => `${entry.plugin_id}/${entry.route_id}`).join(', ')}`}
+              className="rounded-full border border-[color-mix(in_srgb,var(--color-warning)_32%,transparent)] bg-[var(--color-warning-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-warning-ink)]"
+            >
+              {shadow.winner.plugin_id === pluginID && shadow.winner.route_id === command.route_id
+                ? ui.shadowWinner
+                : ui.commandShadowed}
+            </span>
+          ))}
+          {command.invalid_names.length > 0 && (
+            <span className="rounded-full border border-[color-mix(in_srgb,var(--color-danger)_28%,transparent)] bg-[var(--color-danger-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-danger)]">
+              {ui.invalidNamesBadge}
+            </span>
+          )}
+        </div>
+        {description && <p className="text-xs leading-relaxed text-[var(--color-ink-muted)]">{description}</p>}
+      </div>
     );
 
     return (
@@ -129,70 +203,19 @@ export function CommandPolicyCard({
         key={command.route_id}
         className="flex flex-col gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-[var(--color-surface-2)]/55 sm:flex-row sm:items-center sm:justify-between"
       >
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {kindBadge && (
-              <span className="rounded-md bg-[var(--color-accent-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-accent-strong)]">
-                {kindBadge}
-              </span>
-            )}
-            <code className="break-all whitespace-pre-wrap font-mono text-sm font-semibold text-[var(--color-ink)]">
-              {display}
-            </code>
-            {command.ignore_case && (
-              <span className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 text-[11px] text-[var(--color-ink-muted)]">
-                {ui.commandIgnoreCase}
-              </span>
-            )}
-            {triggers.slice(1).map((trigger, index) => (
-              <span
-                key={index}
-                className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[11px] break-all whitespace-pre-wrap text-[var(--color-ink-muted)]"
-              >
-                {trigger}
-              </span>
-            ))}
-            {showRouteID && (
-              <span className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--color-ink-muted)]">
-                {command.route_id}
-              </span>
-            )}
-            {command.has_names_override && (
-              <span className="rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-accent-strong)]">
-                {ui.renamedBadge}
-              </span>
-            )}
-            {command.dynamic_availability && (
-              <span
-                title={ui.dynamicAvailabilityHint}
-                className="rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-accent-strong)]"
-              >
-                {ui.dynamicAvailabilityBadge}
-              </span>
-            )}
-            {shadows.map((shadow, index) => (
-              <span
-                key={index}
-                title={`${shadow.path.join(' ')}: ${ui.shadowWinner} ${shadow.winner.plugin_id}/${shadow.winner.route_id}; ${ui.commandShadowed} ${shadow.shadowed.map(entry => `${entry.plugin_id}/${entry.route_id}`).join(', ')}`}
-                className="rounded-full bg-[color-mix(in_srgb,var(--color-warning)_16%,transparent)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-warning-ink)]"
-              >
-                {shadow.winner.plugin_id === pluginID && shadow.winner.route_id === command.route_id
-                  ? ui.shadowWinner
-                  : ui.commandShadowed}
-              </span>
-            ))}
-            {command.invalid_names.length > 0 && (
-              <span className="rounded-full bg-[color-mix(in_srgb,var(--color-danger)_14%,transparent)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-danger)]">
-                {ui.invalidNamesBadge}
-              </span>
-            )}
-          </div>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-2 text-xs leading-relaxed text-[var(--color-ink-muted)]">
-            {declared !== effective && <><dt>{ui.declaredPermission}</dt><dd className="break-words">{declared}</dd></>}
-            <dt>{ui.effectivePermission}</dt><dd className="break-words">{effective}</dd>
-          </dl>
-          {description && <p className="text-xs leading-relaxed text-[var(--color-ink-muted)]">{description}</p>}
-        </div>
+        {selection ? (
+          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+            <Checkbox
+              aria-label={`${display} · ${pluginID}`}
+              disabled={locked}
+              checked={selection.has(command.route_id)}
+              onCheckedChange={checked => selection.onChange(command.route_id, checked === true)}
+            />
+            {summary}
+          </label>
+        ) : (
+          summary
+        )}
 
         <div className="flex flex-wrap items-center justify-end gap-2">
           {command.declared_names.length > 0 && (
@@ -252,7 +275,7 @@ export function CommandPolicyCard({
 
   const rawCommands = policy.commands.filter(command => command.match === 'raw' && matches(command));
   const commands = policy.commands.filter(command => command.match !== 'raw');
-  const open = !collapsed.has(pluginID);
+  const open = openProp ?? !collapsed.has(pluginID);
   const conflicts = policy.shadows.length + policy.invalid_names.length;
 
   return (
@@ -262,7 +285,7 @@ export function CommandPolicyCard({
           <button
             type="button"
             aria-expanded={open}
-            onClick={() => onToggle(pluginID)}
+            onClick={() => (onTogglePlugin ? onTogglePlugin() : onToggle(pluginID))}
             className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
           >
             <span className="text-[var(--color-ink-muted)]">
@@ -402,69 +425,31 @@ export function CommandPolicyCard({
         }}
       />
 
-      <SharedDialog
+      <CustomPermissionsDialog
         open={custom !== null}
-        onOpenChange={open => {
-          if (!open && !writes.busy) setCustom(null);
+        mode="command"
+        value={custom?.permissions ?? ''}
+        busy={writes.busy}
+        disabled={!custom || locked}
+        error={writes.dialogError}
+        onChange={permissions => custom && setCustom({ ...custom, permissions })}
+        onClose={() => setCustom(null)}
+        onSubmit={async permissions => {
+          if (!custom) return;
+          if (
+            await writes.mutate(
+              () =>
+                setPluginPolicy(
+                  pluginID,
+                  commandOverride(policy.overrides, custom.scope, { permissions }),
+                ),
+              pluginID,
+            )
+          ) {
+            setCustom(null);
+          }
         }}
-        size="sm"
-        title={ui.customPermissions}
-        description={ui.permissionsInputHint}
-        footer={
-          <>
-            <Button disabled={writes.busy} onClick={() => setCustom(null)}>
-              {ui.cancel}
-            </Button>
-            <Button
-              type="submit"
-              form="custom-permissions-form"
-              variant="primary"
-              loading={writes.busy}
-              disabled={!custom || locked}
-            >
-              {ui.save}
-            </Button>
-          </>
-        }
-      >
-        <form
-          id="custom-permissions-form"
-          className="space-y-3"
-          onSubmit={async event => {
-            event.preventDefault();
-            if (!custom) return;
-            const permissions = custom.permissions
-              .split(',')
-              .map(value => value.trim())
-              .filter(Boolean);
-            if (
-              await writes.mutate(
-                () =>
-                  setPluginPolicy(
-                    pluginID,
-                    commandOverride(policy.overrides, custom.scope, { permissions }),
-                  ),
-                pluginID,
-              )
-            ) {
-              setCustom(null);
-            }
-          }}
-        >
-          {writes.dialogError && (
-            <p className="alona-form-error mb-0" role="alert">
-              {writes.dialogError}
-            </p>
-          )}
-          <input
-            aria-label={ui.permissions}
-            placeholder="admin, chat_admin"
-            value={custom?.permissions ?? ''}
-            onChange={event => custom && setCustom({ ...custom, permissions: event.target.value })}
-            className="h-10 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] px-3.5 font-mono text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent-strong)] focus:bg-[var(--color-surface)]"
-          />
-        </form>
-      </SharedDialog>
+      />
     </>
   );
 }

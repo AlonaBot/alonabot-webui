@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {
   getCommandPolicies,
+  setCommandPolicies,
   setToolPolicies,
   type CommandPolicy,
   type ToolPolicy,
@@ -27,10 +28,13 @@ import { EmptyState, LoadingRows, Skeleton } from '@/ui/EmptyState';
 import { Select } from '@/ui/Select';
 import { SpotlightCard } from '@/ui/SpotlightCard';
 import { errorMessage } from '@/ui/toast';
-import { describeToolPolicy, matchesToolPolicy } from '@/features/profiles/profileTools';
+import { describeToolPolicy, matchesToolPolicy, resolveToolEffectivePermission } from '@/features/profiles/profileTools';
 import { CommandPolicyCard } from './CommandPolicyCard';
+import { permissionRuleKind } from './PermissionBadges';
+import { CustomPermissionsDialog } from './PermissionSelect';
 import { PermissionsTabs } from './PermissionsTabs';
 import {
+  commandOverride,
   commandTree,
   hasCommandPolicyDiagnostics,
   matchesCommand,
@@ -43,6 +47,7 @@ import { usePolicyWrites } from './usePolicyWrites';
 
 const BATCH_POLICY_VALUES: readonly ToolPolicyValue[] = ['allow', 'confirm', 'deny', 'inherit'];
 const toolKey = (tool: ToolPolicy): string => JSON.stringify([tool.plugin_id, tool.service]);
+const commandKey = (pluginID: string, routeID: string): string => JSON.stringify([pluginID, routeID]);
 
 function PermissionsSkeleton(): JSX.Element {
   return (
@@ -76,7 +81,18 @@ function CommandsTabPanel(): JSX.Element {
     () => (packagesQuery.data ?? []).filter(value => !value.Uninstalled && value.Role !== 'webui'),
     [packagesQuery.data],
   );
-  const writes = usePolicyWrites();
+  const [plugin, setPlugin] = useState('');
+  const [query, setQuery] = useState('');
+  const [permission, setPermission] = useState('');
+  const commandGroups = useGroupExpansion(Boolean(query.trim() || plugin || permission));
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [batchPermission, setBatchPermission] = useState<'inherit' | 'everyone' | 'user' | 'chat_admin' | 'admin' | 'custom'>('admin');
+  const [batchEnabled, setBatchEnabled] = useState<'enabled' | 'disabled' | 'inherit'>('enabled');
+  const [batchCustom, setBatchCustom] = useState<string | null>(null);
+  const writes = usePolicyWrites({
+    onCommandsWritten: () => setSelected(new Set()),
+  });
   const { busy, setStale } = writes;
   const commandsQuery = useQuery({
     queryKey: ['command-policies'],
@@ -88,11 +104,6 @@ function CommandsTabPanel(): JSX.Element {
     staleTime: 0,
     throwOnError: false,
   });
-
-  const [plugin, setPlugin] = useState('');
-  const [query, setQuery] = useState('');
-  const [permission, setPermission] = useState('');
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (commandsQuery.error) setStale(new Set(Object.keys(commandsQuery.data?.plugins ?? {})));
@@ -168,8 +179,9 @@ function CommandsTabPanel(): JSX.Element {
       ((!query.trim() && !permission) || policies[value.ID].commands.some(matches)),
   );
 
-  const visibleKeys = commandPackages.flatMap(value => {
-    const keys = [value.ID];
+  const commandPluginIDs = commandPackages.map(value => value.ID);
+  const groupKeys = commandPackages.flatMap(value => {
+    const keys: string[] = [];
     const collect = (node: CommandTree): void => {
       for (const child of node.children) {
         keys.push(JSON.stringify([value.ID, scopeKey({ kind: 'group', group: child.path })]));
@@ -181,7 +193,42 @@ function CommandsTabPanel(): JSX.Element {
     }
     return keys;
   });
-  const allCollapsed = visibleKeys.length > 0 && visibleKeys.every(key => collapsed.has(key));
+  // 仅将当前展开的插件卡片与展开的命令组中匹配筛选的命令纳入批量勾选范围。
+  const selectableCommands: Array<{ pluginID: string; command: CommandPolicy }> = [];
+  for (const value of commandPackages) {
+    if (!commandGroups.isOpen(value.ID) || writes.stale.has(value.ID)) continue;
+    const policy = policies[value.ID];
+    if (!policy) continue;
+    const nonRaw = policy.commands.filter(cmd => cmd.match !== 'raw');
+    const visit = (node: CommandTree): void => {
+      for (const cmd of node.commands) {
+        if (matches(cmd)) selectableCommands.push({ pluginID: value.ID, command: cmd });
+      }
+      for (const child of node.children) {
+        const key = JSON.stringify([value.ID, scopeKey({ kind: 'group', group: child.path })]);
+        if (!collapsed.has(key)) visit(child);
+      }
+    };
+    visit(commandTree(nonRaw, policy.overrides));
+    for (const cmd of policy.commands) {
+      if (cmd.match === 'raw' && matches(cmd)) {
+        selectableCommands.push({ pluginID: value.ID, command: cmd });
+      }
+    }
+  }
+  const pickedCommands = selectableCommands.filter(({ pluginID, command }) =>
+    selected.has(commandKey(pluginID, command.route_id)),
+  );
+  const allCollapsed = commandPluginIDs.length > 0 && commandPluginIDs.every(id => !commandGroups.isOpen(id));
+
+  const applyBatchCommands = (change: { permissions?: string[] | null; enabled?: boolean | null }): Promise<boolean> => {
+    const pluginIDs = [...new Set(pickedCommands.map(entry => entry.pluginID))];
+    const items = pickedCommands.map(({ pluginID, command }) => ({
+      plugin_id: pluginID,
+      ...commandOverride(policies[pluginID].overrides, { kind: 'route', route_id: command.route_id }, change),
+    }));
+    return writes.mutateCommandBatch(() => setCommandPolicies(items), pluginIDs);
+  };
 
   return (
     <div className="space-y-4">
@@ -192,7 +239,11 @@ function CommandsTabPanel(): JSX.Element {
             variant="filled"
             aria-label={ui.filterPlugin}
             value={plugin}
-            onValueChange={setPlugin}
+            onValueChange={next => {
+              setPlugin(next);
+              commandGroups.resetFilter();
+              setSelected(new Set());
+            }}
             options={[
               { value: '', label: ui.allPlugins },
               ...visibleCommandPackages.map(value => ({ value: value.ID, label: value.Name || value.ID })),
@@ -204,7 +255,11 @@ function CommandsTabPanel(): JSX.Element {
             variant="filled"
             aria-label={ui.filterPermission}
             value={permission}
-            onValueChange={setPermission}
+            onValueChange={next => {
+              setPermission(next);
+              commandGroups.resetFilter();
+              setSelected(new Set());
+            }}
             options={[
               { value: '', label: ui.allPermissions },
               { value: 'everyone', label: ui.permEveryone },
@@ -226,7 +281,11 @@ function CommandsTabPanel(): JSX.Element {
               aria-label={ui.searchCommandPlaceholder}
               placeholder={ui.searchCommandPlaceholder}
               value={query}
-              onChange={event => setQuery(event.target.value)}
+              onChange={event => {
+                setQuery(event.target.value);
+                commandGroups.resetFilter();
+                setSelected(new Set());
+              }}
               className="h-8 w-full rounded-xl border border-[var(--color-control-line)] bg-[var(--color-surface-2)] pr-3 pl-8.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)]"
             />
           </div>
@@ -247,16 +306,18 @@ function CommandsTabPanel(): JSX.Element {
             size="sm"
             variant="secondary"
             icon={allCollapsed ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-            onClick={() =>
+            disabled={commandPluginIDs.length === 0}
+            onClick={() => {
+              commandGroups.setOpen(commandPluginIDs, allCollapsed);
               setCollapsed(previous => {
                 const next = new Set(previous);
-                for (const key of visibleKeys) {
+                for (const key of groupKeys) {
                   if (allCollapsed) next.delete(key);
                   else next.add(key);
                 }
                 return next;
-              })
-            }
+              });
+            }}
           >
             {allCollapsed ? ui.expandAll : ui.collapseAll}
           </Button>
@@ -270,6 +331,101 @@ function CommandsTabPanel(): JSX.Element {
       )}
 
       <div className="space-y-3.5">
+        <SpotlightCard className="p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--color-ink)]">
+              <Checkbox
+                aria-label={ui.selectAll}
+                disabled={busy || selectableCommands.length === 0}
+                checked={
+                  pickedCommands.length > 0 &&
+                  (pickedCommands.length === selectableCommands.length || 'indeterminate')
+                }
+                onCheckedChange={checked =>
+                  setSelected(previous => {
+                    const next = new Set(previous);
+                    for (const { pluginID, command } of selectableCommands) {
+                      const key = commandKey(pluginID, command.route_id);
+                      if (checked) next.add(key);
+                      else next.delete(key);
+                    }
+                    return next;
+                  })
+                }
+              />
+              <span>{ui.selectAll}</span>
+            </label>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                size="sm"
+                variant="filled"
+                aria-label={ui.permissions}
+                value={batchPermission}
+                onValueChange={next =>
+                  setBatchPermission(
+                    next as 'inherit' | 'everyone' | 'user' | 'chat_admin' | 'admin' | 'custom',
+                  )
+                }
+                options={[
+                  { value: 'inherit', label: ui.commandInherit },
+                  { value: 'everyone', label: ui.permEveryone },
+                  { value: 'user', label: ui.permUser },
+                  { value: 'chat_admin', label: ui.permGroupAdmin },
+                  { value: 'admin', label: ui.permAdminOnly },
+                  { value: 'custom', label: ui.customPermissions },
+                ]}
+              />
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy || pickedCommands.length === 0}
+                onClick={() => {
+                  if (batchPermission === 'custom') {
+                    writes.setDialogError(null);
+                    setBatchCustom('');
+                    return;
+                  }
+                  const permissions =
+                    batchPermission === 'inherit'
+                      ? null
+                      : batchPermission === 'everyone'
+                        ? []
+                        : [batchPermission];
+                  void applyBatchCommands({ permissions });
+                }}
+              >
+                {ui.batchSetPermission} ({pickedCommands.length})
+              </Button>
+
+              <Select
+                size="sm"
+                variant="filled"
+                aria-label={ui.batchEnableAction}
+                value={batchEnabled}
+                onValueChange={next => setBatchEnabled(next as 'enabled' | 'disabled' | 'inherit')}
+                options={[
+                  { value: 'enabled', label: ui.commandEnabled },
+                  { value: 'disabled', label: ui.commandDisabled },
+                  { value: 'inherit', label: ui.resetEnabled },
+                ]}
+              />
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={busy || pickedCommands.length === 0}
+                onClick={() =>
+                  void applyBatchCommands({
+                    enabled: batchEnabled === 'inherit' ? null : batchEnabled === 'enabled',
+                  })
+                }
+              >
+                {ui.batchSet} ({pickedCommands.length})
+              </Button>
+            </div>
+          </div>
+        </SpotlightCard>
+
         {commandPackages.length === 0 ? (
           <SpotlightCard className="p-6">
             <EmptyState icon={<Shield size={22} />} title={ui.noRegisteredCommands} />
@@ -282,14 +438,44 @@ function CommandsTabPanel(): JSX.Element {
               name={value.Name || value.ID}
               policy={policies[value.ID]}
               writes={writes}
+              open={commandGroups.isOpen(value.ID)}
+              onTogglePlugin={() => commandGroups.setOpen([value.ID], !commandGroups.isOpen(value.ID))}
               collapsed={collapsed}
               onToggle={toggle}
+              selection={{
+                has: routeID => selected.has(commandKey(value.ID, routeID)),
+                onChange: (routeID, checked) =>
+                  setSelected(previous => {
+                    const next = new Set(previous);
+                    const key = commandKey(value.ID, routeID);
+                    if (checked) next.add(key);
+                    else next.delete(key);
+                    return next;
+                  }),
+              }}
               query={query}
               permission={permission}
             />
           ))
         )}
       </div>
+
+      <CustomPermissionsDialog
+        open={batchCustom !== null}
+        mode="command"
+        formId="batch-command-custom-permissions"
+        value={batchCustom ?? ''}
+        busy={busy}
+        disabled={pickedCommands.length === 0}
+        error={writes.dialogError}
+        onChange={setBatchCustom}
+        onClose={() => setBatchCustom(null)}
+        onSubmit={async permissions => {
+          if (await applyBatchCommands({ permissions })) {
+            setBatchCustom(null);
+          }
+        }}
+      />
     </div>
   );
 }
@@ -302,9 +488,12 @@ function ToolsTabPanel(): JSX.Element {
   const [plugin, setPlugin] = useState('');
   const [query, setQuery] = useState('');
   const [toolPolicy, setToolPolicyFilter] = useState('');
+  const [toolPermission, setToolPermissionFilter] = useState('');
   const [category, setCategory] = useState('');
-  const tools = useGroupExpansion(Boolean(query.trim() || plugin || toolPolicy || category));
+  const tools = useGroupExpansion(Boolean(query.trim() || plugin || toolPolicy || toolPermission || category));
   const [batchPolicy, setBatchPolicy] = useState<ToolPolicyValue>('allow');
+  const [batchPermission, setBatchPermission] = useState<'inherit' | 'user' | 'chat_admin' | 'admin' | 'custom'>('admin');
+  const [batchCustom, setBatchCustom] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const writes = usePolicyWrites({
@@ -351,8 +540,9 @@ function ToolsTabPanel(): JSX.Element {
       ({ tool, declaredDefault, state }) =>
         (!plugin || tool.plugin_id === plugin) &&
         (!category || tool.effect === category) &&
+        (!toolPermission || permissionRuleKind(resolveToolEffectivePermission(tool)) === toolPermission) &&
         (toolPolicy === 'overridden'
-          ? tool.override !== 'inherit'
+          ? tool.override !== 'inherit' || Boolean(tool.permissions && tool.permissions.length > 0)
           : toolPolicy === 'undeclared'
             ? declaredDefault === null || state === null || state === 'unavailable'
             : matchesToolPolicy(state, toolPolicy)) &&
@@ -401,6 +591,26 @@ function ToolsTabPanel(): JSX.Element {
               { value: 'deny', label: ui.policyDeny },
               { value: 'overridden', label: ui.toolStatusOverridden },
               { value: 'undeclared', label: ui.toolFilterUndeclared },
+            ]}
+          />
+
+          <Select
+            size="sm"
+            variant="filled"
+            aria-label={ui.filterPermission}
+            value={toolPermission}
+            onValueChange={next => {
+              setToolPermissionFilter(next);
+              tools.resetFilter();
+              setSelected(new Set());
+            }}
+            options={[
+              { value: '', label: ui.allPermissions },
+              { value: 'everyone', label: ui.permEveryone },
+              { value: 'user', label: ui.permUser },
+              { value: 'chat_admin', label: ui.permGroupAdmin },
+              { value: 'admin', label: ui.permAdminOnly },
+              { value: 'custom', label: ui.customPermissions },
             ]}
           />
 
@@ -497,6 +707,46 @@ function ToolsTabPanel(): JSX.Element {
               <Select
                 size="sm"
                 variant="filled"
+                aria-label={ui.toolPermissionLabel}
+                value={batchPermission}
+                onValueChange={next =>
+                  setBatchPermission(next as 'inherit' | 'user' | 'chat_admin' | 'admin' | 'custom')
+                }
+                options={[
+                  { value: 'inherit', label: ui.toolPermissionDefault },
+                  { value: 'user', label: ui.permUser },
+                  { value: 'chat_admin', label: ui.permGroupAdmin },
+                  { value: 'admin', label: ui.permAdminOnly },
+                  { value: 'custom', label: ui.customPermissions },
+                ]}
+              />
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy || pickedTools.length === 0}
+                onClick={() => {
+                  if (batchPermission === 'custom') {
+                    writes.setDialogError(null);
+                    setBatchCustom('');
+                    return;
+                  }
+                  const permissions = batchPermission === 'inherit' ? null : [batchPermission];
+                  void mutate(() =>
+                    setToolPolicies(
+                      pickedTools.map(({ tool }) => ({
+                        plugin_id: tool.plugin_id,
+                        service: tool.service,
+                        permissions,
+                      })),
+                    ),
+                  );
+                }}
+              >
+                {ui.batchSetPermission} ({pickedTools.length})
+              </Button>
+              <Select
+                size="sm"
+                variant="filled"
                 aria-label={ui.toolOverride}
                 value={batchPolicy}
                 onValueChange={next => setBatchPolicy(next as ToolPolicyValue)}
@@ -551,6 +801,33 @@ function ToolsTabPanel(): JSX.Element {
           ))
         )}
       </div>
+
+      <CustomPermissionsDialog
+        open={batchCustom !== null}
+        mode="tool"
+        formId="batch-tool-custom-permissions"
+        value={batchCustom ?? ''}
+        busy={busy}
+        disabled={pickedTools.length === 0}
+        error={writes.dialogError}
+        onChange={setBatchCustom}
+        onClose={() => setBatchCustom(null)}
+        onSubmit={async permissions => {
+          if (
+            await mutate(() =>
+              setToolPolicies(
+                pickedTools.map(({ tool }) => ({
+                  plugin_id: tool.plugin_id,
+                  service: tool.service,
+                  permissions,
+                })),
+              ),
+            )
+          ) {
+            setBatchCustom(null);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type {
+  CommandPermission,
   EffectiveToolPolicy,
   ToolDefaultPolicyValue,
   ToolIdentity,
@@ -96,6 +97,22 @@ export interface ProfileToolRow {
   operationDefaultMayDiffer: boolean;
   override: ToolPolicyValue;
   effect: ToolPolicy['effect'];
+  permissions: string[] | null;
+  declaredPermission?: CommandPermission;
+  effectivePermission: CommandPermission;
+}
+
+const ANYONE_PERMISSION: CommandPermission = { anyone: true };
+
+/** resolveToolEffectivePermission 返回工具生效的用户权限树（缺省为所有人）。 */
+export function resolveToolEffectivePermission(tool?: Pick<ToolPolicy, 'effective_permission' | 'declared_permission' | 'permissions'>): CommandPermission {
+  if (tool?.effective_permission) return tool.effective_permission;
+  if (tool?.permissions && tool.permissions.length > 0) {
+    return tool.permissions.length === 1
+      ? { user: tool.permissions[0] }
+      : { any: { children: tool.permissions.map(user => ({ user })) } };
+  }
+  return tool?.declared_permission ?? ANYONE_PERMISSION;
 }
 
 function profileToolKey(item: ProfileToolPolicy): string {
@@ -130,6 +147,9 @@ export function buildProfileToolRows(
       operationDefaultMayDiffer: entry.identities.length > 1,
       override: entry.override,
       effect: entry.effect,
+      permissions: entry.permissions ?? null,
+      declaredPermission: entry.declared_permission,
+      effectivePermission: resolveToolEffectivePermission(entry),
     }));
   }
 
@@ -165,6 +185,9 @@ export function buildProfileToolRows(
       operationDefaultMayDiffer: identity === 'operation' && !!shared && globalPolicy === null,
       override: target.policy,
       effect: declared && !(identity === 'tool' && shared) ? declared.effect : 'unspecified',
+      permissions: entry?.permissions ?? null,
+      declaredPermission: entry?.declared_permission,
+      effectivePermission: resolveToolEffectivePermission(entry),
     };
   });
 }

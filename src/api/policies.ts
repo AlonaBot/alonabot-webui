@@ -57,9 +57,17 @@ export interface ToolPolicy {
   default: ToolDefaultPolicyValue;
   override: ToolPolicyValue;
   effect: 'read_only' | 'write' | 'destructive' | 'unspecified';
+  permissions?: string[] | null;
+  declared_permission?: CommandPermission;
+  effective_permission?: CommandPermission;
 }
 
-export type ToolPolicyUpdate = { plugin_id: string; service: string; policy: ToolPolicyValue };
+export type ToolPolicyUpdate = {
+  plugin_id: string;
+  service: string;
+  policy?: ToolPolicyValue;
+  permissions?: string[] | null;
+};
 
 export type AllowedInstances = { all: boolean; instances: string[] };
 
@@ -77,6 +85,16 @@ export interface CommandPoliciesSnapshot {
 
 export function getCommandPolicies(): Promise<CommandPoliciesSnapshot> {
   return request<CommandPoliciesSnapshot>('/api/v1/commands/policies');
+}
+
+export type CommandPolicyBatchItem = CommandOverride & { plugin_id: string };
+
+export async function setCommandPolicies(items: CommandPolicyBatchItem[]): Promise<void> {
+  await request<void>('/api/v1/commands/policies', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  });
 }
 
 export async function setPluginPolicy(id: string, override: CommandOverride): Promise<void> {
