@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, JSX, ReactNode } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { Eye, EyeOff, RotateCcw, Search, X } from 'lucide-react';
@@ -8,6 +8,7 @@ import { getValueByDottedPath } from '@/features/plugins/pluginConfig';
 import { fieldExamples, fieldText, templateText } from '@i18n/catalog';
 import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
+import { useScrollSpy } from '@/lib/useScrollSpy';
 import { fieldsFromSchema } from '@/schema/model';
 import type { Field } from '@/schema/model';
 import { buildPatch, equalConfigValue, isSecretSet, MissingSecretsError } from '@/schema/patch';
@@ -1261,7 +1262,6 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
   useLayoutEffect(() => { latestEdited.current = edited; }, [edited]);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<ConfigFilterMode>('all');
-  const [activeKey, setActiveKey] = useState<string | null>(null);
   const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
   const highlightTimer = useRef<number | undefined>(undefined);
   const secretRevision = useRef(props.secretRevision);
@@ -1347,33 +1347,20 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
     (layout === 'page' || visibleTopFields.length >= COMPACT_SEARCH_THRESHOLD);
 
   const element = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (!showOutlineRail || typeof IntersectionObserver === 'undefined') return;
-    const container = element.current;
-    if (!container) return;
-    const nodes = Array.from(container.querySelectorAll<HTMLElement>('[data-config-field]'));
-    if (nodes.length === 0) return;
-
-    const isInnerScroll = typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches;
-    const visibleSet = new Set<string>();
-    const observer = new IntersectionObserver(
-      entries => {
-        for (const entry of entries) {
-          const key = (entry.target as HTMLElement).dataset.configField;
-          if (!key) continue;
-          if (entry.isIntersecting) visibleSet.add(key);
-          else visibleSet.delete(key);
-        }
-        const firstVisible = outlineEntries.find(item => visibleSet.has(item.key));
-        if (firstVisible) setActiveKey(firstVisible.key);
-      },
-      { root: isInnerScroll ? container : null, rootMargin: '-4% 0px -65% 0px', threshold: 0 },
-    );
-
-    for (const node of nodes) observer.observe(node);
-    return () => observer.disconnect();
-  }, [showOutlineRail, outlineEntries]);
+  const outlineKeys = useMemo(() => filteredTopFields.map(field => field.key), [filteredTopFields]);
+  const resolveFieldElement = useCallback(
+    (key: string, container: HTMLElement | null) =>
+      container?.querySelector<HTMLElement>(`[data-config-field="${CSS.escape(key)}"]`) ?? null,
+    [],
+  );
+  const { activeId: activeKey, jumpTo: scrollToField } = useScrollSpy({
+    ids: outlineKeys,
+    containerRef: element,
+    resolveElement: resolveFieldElement,
+    offsetTop: 32,
+    scrollOffset: 8,
+    enabled: showOutlineRail,
+  });
 
   useEffect(() => {
     return () => {
@@ -1382,16 +1369,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
   }, []);
 
   const jumpToField = (key: string): void => {
-    const container = element.current;
-    const target = container?.querySelector<HTMLElement>(`[data-config-field="${CSS.escape(key)}"]`);
-    if (!container || !target) return;
-    if (layout === 'page' && container.scrollHeight > container.clientHeight + 2) {
-      const offset = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - 8;
-      container.scrollTo({ top: Math.max(0, offset), behavior: 'smooth' });
-    } else {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-    setActiveKey(key);
+    scrollToField(key);
     setHighlightedKey(key);
     if (highlightTimer.current !== undefined) window.clearTimeout(highlightTimer.current);
     highlightTimer.current = window.setTimeout(() => setHighlightedKey(null), HIGHLIGHT_DURATION_MS);

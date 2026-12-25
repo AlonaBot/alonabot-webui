@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import { useEffect, useRef, type JSX } from 'react';
 import { Search, X } from 'lucide-react';
 import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
@@ -128,10 +128,26 @@ export function ConfigOutlineRail({
   onJump,
 }: ConfigOutlineRailProps): JSX.Element {
   const ui = useUI();
+  const navRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || !activeKey) return;
+    const activeButton = nav.querySelector<HTMLElement>(`[data-outline-key="${CSS.escape(activeKey)}"]`);
+    if (!activeButton) return;
+    const navRect = nav.getBoundingClientRect();
+    const btnRect = activeButton.getBoundingClientRect();
+    if (btnRect.top < navRect.top + 8) {
+      nav.scrollTo({ top: Math.max(0, nav.scrollTop - (navRect.top + 8 - btnRect.top)), behavior: 'smooth' });
+    } else if (btnRect.bottom > navRect.bottom - 8) {
+      nav.scrollTo({ top: nav.scrollTop + (btnRect.bottom - navRect.bottom + 8), behavior: 'smooth' });
+    }
+  }, [activeKey]);
 
   return (
     <aside
       aria-label={ui.configOutlineTitle}
+      data-scrollspy-nav
       className="flex h-full min-h-0 flex-col gap-3 border-l border-[var(--color-line)]/80 pl-5"
     >
       <div className="relative shrink-0">
@@ -199,13 +215,14 @@ export function ConfigOutlineRail({
         <div className="shrink-0 px-2 text-[11.5px] font-semibold text-[var(--color-ink-muted)]">
           {ui.configOutlineTitle}
         </div>
-        <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1">
+        <nav ref={navRef} className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1">
           {entries.map(entry => {
             const active = activeKey === entry.key;
             return (
               <button
                 key={entry.key}
                 type="button"
+                data-outline-key={entry.key}
                 aria-current={active ? 'location' : undefined}
                 onClick={() => onJump(entry.key)}
                 className={cn(
