@@ -1,5 +1,5 @@
-import { useMemo, useState, type JSX } from 'react';
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { useMemo, useRef, useState, type JSX } from 'react';
+import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
 import { Activity, AlertTriangle, ArrowRight, BarChart3, Cpu, HardDrive, HeartPulse, MessageSquare, Moon, Puzzle, RefreshCw, Sparkles, Terminal, Timer, Wrench } from 'lucide-react';
 import { todayUsage } from '../models/usageFormat';
@@ -17,6 +17,7 @@ import {
 import type { StatisticsRange } from '../../api/webui';
 import { MiniSparkline } from '../../components/charts/MiniSparkline';
 import { useUI } from '../../i18n/UI';
+import { cn } from '../../lib/cn';
 import { useLiveUptime } from '../../lib/useLiveUptime';
 import { hasPackageProblem } from '../plugins/packageState';
 import { groupStatistics, rangeLogs } from './statistics';
@@ -71,11 +72,18 @@ export function OverviewPage(): JSX.Element {
   const packagesQuery = usePackages();
   const packages = installed(packagesQuery.data);
   const statistics = useStatistics(range);
+  // keepPreviousData 期间 statistics.data 仍属于上一次已落定的范围，避免用新 range 错误格式化旧时间桶。
+  const settledRangeRef = useRef<StatisticsRange>(range);
+  if (!statistics.isPlaceholderData && statistics.data) {
+    settledRangeRef.current = range;
+  }
+  const dataRange = statistics.isPlaceholderData ? settledRangeRef.current : range;
   const buckets = statistics.data?.buckets ?? [];
   const logs = useQuery({
-    queryKey: ['overview-logs', range, buckets.length && buckets[0].hour],
+    queryKey: ['overview-logs', dataRange, buckets.length && buckets[0].hour],
     queryFn: () => rangeLogs(buckets),
-    enabled: buckets.length > 0,
+    enabled: buckets.length > 0 && !statistics.isPlaceholderData,
+    placeholderData: keepPreviousData,
   });
   const agent = packages.find(item => item.Role === 'agent' && item.Enabled);
   const usage = useQuery({
@@ -85,38 +93,74 @@ export function OverviewPage(): JSX.Element {
     retry: false,
   });
 
+  // 首屏多查询并行加载时统一展示单次骨架，避免遥测区与业务图表区依次卸载撑高页面。
+  const initialLoading =
+    (coreQuery.isPending && !coreQuery.data) ||
+    (telemetryQuery.isPending && !telemetryQuery.data) ||
+    (packagesQuery.isPending && !packagesQuery.data) ||
+    (statistics.isPending && !statistics.data);
+
   const problems = packages.filter(hasPackageProblem);
   const runningCount = packages.filter(item => item.Enabled && (item.RuntimeState === 'ACTIVE' || item.State === 'Activated')).length;
   const sleepingCount = packages.filter(item => item.Enabled && item.RuntimeState === 'SUSPENDED').length;
 
   const { accounts, commands } = useMemo(() => groupStatistics(buckets, packages), [buckets, packages]);
-  const labels = buckets.map(bucket =>
-    new Date(bucket.hour).toLocaleString(
-      undefined,
-      range === '24h' ? { hour: '2-digit', minute: '2-digit' } : { month: 'numeric', day: 'numeric' },
-    ),
+  const labels = useMemo(
+    () =>
+      buckets.map(bucket =>
+        new Date(bucket.hour).toLocaleString(
+          undefined,
+          dataRange === '24h' ? { hour: '2-digit', minute: '2-digit' } : { month: 'numeric', day: 'numeric' },
+        ),
+      ),
+    [buckets, dataRange],
   );
-  const inHour = (time: string, hour: string): boolean => {
-    const t = new Date(time).getTime();
-    const h = new Date(hour).getTime();
-    return t >= h && t < h + 3_600_000;
-  };
-  const countLevels = (levels: readonly string[]): number[] =>
-    buckets.map(bucket => (logs.data ?? []).filter(log => levels.includes(log.level) && inHour(log.time, bucket.hour)).length);
-  const markers = (logs.data ?? [])
-    .filter(log => log.level === 'ERROR' || log.level === 'CRITICAL')
-    .flatMap(log => {
-      const index = buckets.findIndex(bucket => inHour(log.time, bucket.hour));
-      return index < 0 ? [] : [{ index, label: `${new Date(log.time).toLocaleTimeString()} ${log.source}: ${log.message}` }];
-    });
+  const { errors, warnings, markers } = useMemo(() => {
+    const inHour = (time: string, hour: string): boolean => {
+      const t = new Date(time).getTime();
+      const h = new Date(hour).getTime();
+      return t >= h && t < h + 3_600_000;
+    };
+    const rows = logs.data ?? [];
+    const countLevels = (levels: readonly string[]): number[] =>
+      buckets.map(bucket => rows.filter(log => levels.includes(log.level) && inHour(log.time, bucket.hour)).length);
+    const nextMarkers = rows
+      .filter(log => log.level === 'ERROR' || log.level === 'CRITICAL')
+      .flatMap(log => {
+        const index = buckets.findIndex(bucket => inHour(log.time, bucket.hour));
+        return index < 0 ? [] : [{ index, label: `${new Date(log.time).toLocaleTimeString()} ${log.source}: ${log.message}` }];
+      });
+    return {
+      errors: countLevels(['ERROR', 'CRITICAL']),
+      warnings: countLevels(['WARN']),
+      markers: nextMarkers,
+    };
+  }, [buckets, logs.data]);
+
+  const messageSeries = useMemo<readonly Series[]>(
+    () => [
+      { label: ui.incoming, values: buckets.map(b => b.incoming), color: chartPalette[0] },
+      { label: ui.outgoing, values: buckets.map(b => b.outgoing), color: chartPalette[1] },
+    ],
+    [buckets, ui.incoming, ui.outgoing],
+  );
+  const donutParts = useMemo(
+    () => accounts.slice(0, 5).map(([name, value], i) => ({ label: name, value, color: chartPalette[i % chartPalette.length] })),
+    [accounts],
+  );
+  const alertSeries = useMemo<readonly Series[]>(
+    () => [
+      { label: ui.warnings, values: warnings, color: 'var(--color-warning)' },
+      { label: ui.errors, values: errors, color: 'var(--color-danger)' },
+    ],
+    [warnings, errors, ui.warnings, ui.errors],
+  );
 
   const totalMessages = accounts.reduce((sum, [, n]) => sum + n, 0);
   const incoming = buckets.reduce((sum, b) => sum + b.incoming, 0);
   const outgoing = buckets.reduce((sum, b) => sum + b.outgoing, 0);
   const totalCommands = commands.reduce((sum, [, n]) => sum + n, 0);
   const compact = useMemo(() => new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }), []);
-  const errors = countLevels(['ERROR', 'CRITICAL']);
-  const warnings = countLevels(['WARN']);
   const errorTotal = errors.reduce((a, b) => a + b, 0);
   const warningTotal = warnings.reduce((a, b) => a + b, 0);
   const tokens = Array.from(usage.data ?? [], ([name, total]) => ({ name, total }))
@@ -198,6 +242,41 @@ export function OverviewPage(): JSX.Element {
     initial: reduced ? false : { opacity: 0 },
     animate: { opacity: 1 },
   };
+
+  const businessStatsPlaceholder = (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <SpotlightCard className="p-5 lg:col-span-2">
+        <Skeleton height={276} radius={14} />
+      </SpotlightCard>
+      <SpotlightCard className="p-5">
+        <Skeleton height={212} radius={14} />
+      </SpotlightCard>
+      <SpotlightCard className="p-5">
+        <Skeleton height={212} radius={14} />
+      </SpotlightCard>
+    </div>
+  );
+
+  if (initialLoading) {
+    return (
+      <div className="flex flex-col gap-5" role="status" aria-label={ui.loading}>
+        <PageHeader />
+        <SpotlightCard className="px-5 py-4">
+          <Skeleton height={40} radius={12} />
+        </SpotlightCard>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <SpotlightCard className="p-5"><Skeleton height={132} radius={12} /></SpotlightCard>
+          <SpotlightCard className="p-5"><Skeleton height={132} radius={12} /></SpotlightCard>
+          <SpotlightCard className="p-5"><Skeleton height={132} radius={12} /></SpotlightCard>
+          <SpotlightCard className="p-5"><Skeleton height={132} radius={12} /></SpotlightCard>
+        </div>
+        <SpotlightCard className="p-5">
+          <Skeleton height={268} radius={14} />
+        </SpotlightCard>
+        {businessStatsPlaceholder}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -505,7 +584,9 @@ export function OverviewPage(): JSX.Element {
               </div>
             </header>
             {telemetryHistoryLabels.length === 0 ? (
-              <EmptyState title={ui.telemetryCollecting} />
+              <div className="flex min-h-[230px] items-center justify-center">
+                <EmptyState size="sm" title={ui.telemetryCollecting} />
+              </div>
             ) : (
               <ResourceTrendChart
                 labels={telemetryHistoryLabels}
@@ -572,7 +653,9 @@ export function OverviewPage(): JSX.Element {
               <Sparkles size={15} className={errorTotal > 0 ? 'text-[var(--color-danger)]' : 'text-[var(--color-accent)]'} />
             </div>
             <div className="mt-2.5 flex items-baseline gap-2">
-              {agent && usage.isError ? <span role="alert" title={usage.error.message}>{ui.usageUnavailable}</span> : agent ? (
+              {agent && usage.isError ? <span role="alert" title={usage.error.message}>{ui.usageUnavailable}</span> : agent && usage.isPending && !usage.data ? (
+                <Skeleton width={96} height={32} />
+              ) : agent ? (
                 <>
                   <AnimatedNumber value={tokenTotal} format={v => compact.format(v)} className="font-mono text-3xl font-bold tracking-tight text-[var(--color-ink)]" />
                   <span className="text-xs text-[var(--color-ink-muted)]">tokens</span>
@@ -613,180 +696,192 @@ export function OverviewPage(): JSX.Element {
           />
         </div>
         {statistics.isError ? (
-        <SpotlightCard>
-          <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.statisticsUnavailable} description={statistics.error.message} />
-        </SpotlightCard>
-      ) : !statistics.data ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Skeleton height={300} radius={18} />
-          <Skeleton height={300} radius={18} />
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" data-refreshing={statistics.isFetching || undefined}>
-          <SpotlightCard className="p-5 lg:col-span-2">
-            <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.chartMessageVolume}</h3>
-              <div className="flex items-center gap-4 text-xs text-[var(--color-ink-muted)]">
-                <span className="inline-flex items-center gap-1.5">
-                  <i className="h-2.5 w-2.5 rounded-full bg-[var(--color-chart-1)]" />
-                  {ui.incoming}
-                  <strong className="tabular-nums font-mono text-[var(--color-ink)]">{incoming.toLocaleString()}</strong>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <i className="h-2.5 w-2.5 rounded-full bg-[var(--color-chart-2)]" />
-                  {ui.outgoing}
-                  <strong className="tabular-nums font-mono text-[var(--color-ink)]">{outgoing.toLocaleString()}</strong>
-                </span>
-              </div>
-            </header>
-            <AreaChart
-              labels={labels}
-              markers={markers}
-              series={[
-                { label: ui.incoming, values: buckets.map(b => b.incoming), color: chartPalette[0] },
-                { label: ui.outgoing, values: buckets.map(b => b.outgoing), color: chartPalette[1] },
-              ]}
+          <SpotlightCard>
+            <EmptyState
+              tone="error"
+              icon={<AlertTriangle size={22} />}
+              title={ui.statisticsUnavailable}
+              description={statistics.error.message}
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={statistics.isFetching}
+                  icon={<RefreshCw size={13} />}
+                  onClick={() => void statistics.refetch()}
+                >
+                  {ui.retry}
+                </Button>
+              }
             />
           </SpotlightCard>
-
-          <SpotlightCard className="p-5">
-            <header className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.chartAccounts}</h3>
-            </header>
-            {totalMessages === 0 ? (
-              <EmptyState
-                title={ui.noMessages}
-                description={
-                  <Link to="/accounts" className="alona-link inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline">
-                    {ui.addAccount} <ArrowRight size={12} />
-                  </Link>
-                }
-              />
-            ) : (
-              <div className="flex flex-col items-center gap-5 sm:flex-row">
-                <Donut
-                  total={compact.format(totalMessages)}
-                  totalLabel={ui.messagesUnit}
-                  parts={accounts.slice(0, 5).map(([name, value], i) => ({ label: name, value, color: chartPalette[i % chartPalette.length] }))}
-                />
-                <ul className="flex w-full min-w-0 flex-1 flex-col gap-2.5 text-xs">
-                  {accounts.slice(0, 5).map(([name, value], i) => (
-                    <li key={name} className="flex items-center justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: chartPalette[i % chartPalette.length] }} />
-                        <span className="truncate font-medium text-[var(--color-ink)]">{name}</span>
-                      </span>
-                      <strong className="tabular-nums font-mono text-[var(--color-ink-muted)]">
-                        {Math.round((value / totalMessages) * 100)}%
-                      </strong>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+        ) : !statistics.data ? (
+          businessStatsPlaceholder
+        ) : (
+          <div
+            className={cn(
+              'grid grid-cols-1 gap-4 lg:grid-cols-2 transition-opacity duration-200',
+              statistics.isPlaceholderData && 'opacity-65',
             )}
-          </SpotlightCard>
+            data-refreshing={statistics.isFetching || undefined}
+          >
+              <SpotlightCard className="p-5 lg:col-span-2">
+                <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.chartMessageVolume}</h3>
+                  <div className="flex items-center gap-4 text-xs text-[var(--color-ink-muted)]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <i className="h-2.5 w-2.5 rounded-full bg-[var(--color-chart-1)]" />
+                      {ui.incoming}
+                      <strong className="tabular-nums font-mono text-[var(--color-ink)]">{incoming.toLocaleString()}</strong>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <i className="h-2.5 w-2.5 rounded-full bg-[var(--color-chart-2)]" />
+                      {ui.outgoing}
+                      <strong className="tabular-nums font-mono text-[var(--color-ink)]">{outgoing.toLocaleString()}</strong>
+                    </span>
+                  </div>
+                </header>
+                <AreaChart labels={labels} markers={markers} series={messageSeries} />
+              </SpotlightCard>
 
-          <SpotlightCard className="p-5">
-            <header className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.chartTopPlugins}</h3>
-              <span className="text-xs text-[var(--color-ink-muted)]">{ui.commandTriggers}</span>
-            </header>
-            {commands.length === 0 ? (
-              <EmptyState title={ui.noCommands} />
-            ) : (
-              <ul className="flex flex-col gap-2.5">
-                {commands.slice(0, 6).map(([id, value]) => {
-                  const pkg = packages.find(item => item.ID === id);
-                  const pct = Math.max(4, (value / maxCommand) * 100);
-                  return (
-                    <li key={id}>
-                      <button
-                        type="button"
-                        onClick={() => openComponent(id, 'overview')}
-                        className="group flex w-full items-center gap-3 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-[var(--color-surface-2)]/70 cursor-pointer"
-                      >
-                        <span className="w-28 shrink-0 truncate text-xs font-medium text-[var(--color-ink)] group-hover:text-[var(--color-accent)]">
-                          {pkg ? packageName(pkg) : packagesQuery.isPending ? <Skeleton width={72} height={12} /> : id}
-                        </span>
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--color-surface-2)]">
-                          <div
-                            className="h-full rounded-full bg-[var(--color-chart-1)] transition-all duration-500"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        <strong className="tabular-nums w-12 shrink-0 text-right font-mono text-xs text-[var(--color-ink-muted)]">
-                          {value.toLocaleString()}
-                        </strong>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </SpotlightCard>
+              <SpotlightCard className="p-5">
+                <header className="mb-3 flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.chartAccounts}</h3>
+                </header>
+                {totalMessages === 0 ? (
+                  <div className="flex min-h-[168px] items-center justify-center">
+                    <EmptyState
+                      size="sm"
+                      title={ui.noMessages}
+                      description={
+                        <Link to="/accounts" className="alona-link inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline">
+                          {ui.addAccount} <ArrowRight size={12} />
+                        </Link>
+                      }
+                    />
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center gap-5 sm:flex-row">
+                    <Donut total={compact.format(totalMessages)} totalLabel={ui.messagesUnit} parts={donutParts} />
+                    <ul className="flex w-full min-w-0 flex-1 flex-col gap-2.5 text-xs">
+                      {accounts.slice(0, 5).map(([name, value], i) => (
+                        <li key={name} className="flex items-center justify-between gap-2">
+                          <span className="flex min-w-0 items-center gap-2">
+                            <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: chartPalette[i % chartPalette.length] }} />
+                            <span className="truncate font-medium text-[var(--color-ink)]">{name}</span>
+                          </span>
+                          <strong className="tabular-nums font-mono text-[var(--color-ink-muted)]">
+                            {Math.round((value / totalMessages) * 100)}%
+                          </strong>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </SpotlightCard>
 
-          <SpotlightCard className="p-5" glowTone={errorTotal > 0 ? 'danger' : 'warning'}>
-            <header className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.chartErrorsWarnings}</h3>
-              <div className="flex items-center gap-3 text-xs text-[var(--color-ink-muted)]">
-                <span className="inline-flex items-center gap-1">
-                  <i className="h-2 w-2 rounded-full bg-[var(--color-danger)]" />
-                  {ui.errors} <strong className="tabular-nums font-mono text-[var(--color-ink)]">{errorTotal}</strong>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <i className="h-2 w-2 rounded-full bg-[var(--color-warning)]" />
-                  {ui.warnings} <strong className="tabular-nums font-mono text-[var(--color-ink)]">{warningTotal}</strong>
-                </span>
-              </div>
-            </header>
-            <StackedBars
-              labels={labels}
-              series={[
-                { label: ui.warnings, values: warnings, color: 'var(--color-warning)' },
-                { label: ui.errors, values: errors, color: 'var(--color-danger)' },
-              ]}
-            />
-          </SpotlightCard>
+              <SpotlightCard className="p-5">
+                <header className="mb-3 flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.chartTopPlugins}</h3>
+                  <span className="text-xs text-[var(--color-ink-muted)]">{ui.commandTriggers}</span>
+                </header>
+                {commands.length === 0 ? (
+                  <div className="flex min-h-[168px] items-center justify-center">
+                    <EmptyState size="sm" title={ui.noCommands} />
+                  </div>
+                ) : (
+                  <ul className="flex flex-col gap-2.5">
+                    {commands.slice(0, 6).map(([id, value]) => {
+                      const pkg = packages.find(item => item.ID === id);
+                      const pct = Math.max(4, (value / maxCommand) * 100);
+                      return (
+                        <li key={id}>
+                          <button
+                            type="button"
+                            onClick={() => openComponent(id, 'overview')}
+                            className="group flex w-full items-center gap-3 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-[var(--color-surface-2)]/70 cursor-pointer"
+                          >
+                            <span className="w-28 shrink-0 truncate text-xs font-medium text-[var(--color-ink)] group-hover:text-[var(--color-accent)]">
+                              {pkg ? packageName(pkg) : id}
+                            </span>
+                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--color-surface-2)]">
+                              <div
+                                className="h-full rounded-full bg-[var(--color-chart-1)] transition-all duration-500"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <strong className="tabular-nums w-12 shrink-0 text-right font-mono text-xs text-[var(--color-ink-muted)]">
+                              {value.toLocaleString()}
+                            </strong>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </SpotlightCard>
 
-          {agent && !usage.isError && (
-            <SpotlightCard className="p-5" glowTone="indigo">
-              <header className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.chartAgentUsage}</h3>
-                <strong className="tabular-nums font-mono text-xs font-semibold text-[var(--color-ink)]">
-                  {compact.format(tokenTotal)} tokens
-                </strong>
-              </header>
-              {tokens.length === 0 ? (
-                <EmptyState
-                  title={ui.noUsageToday}
-                  description={
-                    <Link to="/models" className="alona-link inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline">
-                      {ui.models} <ArrowRight size={12} />
-                    </Link>
-                  }
-                />
-              ) : (
-                <ul className="flex flex-col gap-2.5">
-                  {tokens.slice(0, 6).map(item => (
-                    <li key={item.name} className="flex items-center gap-3">
-                      <span className="w-32 shrink-0 truncate font-mono text-xs text-[var(--color-ink)]">{item.name}</span>
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--color-surface-2)]">
-                        <div
-                          className="h-full rounded-full bg-[var(--color-chart-2)]"
-                          style={{ width: `${Math.max(4, (item.total / maxTokens) * 100)}%` }}
-                        />
-                      </div>
-                      <strong className="tabular-nums w-12 shrink-0 text-right font-mono text-xs text-[var(--color-ink-muted)]">
-                        {compact.format(item.total)}
-                      </strong>
-                    </li>
-                  ))}
-                </ul>
+              <SpotlightCard className="p-5" glowTone={errorTotal > 0 ? 'danger' : 'warning'}>
+                <header className="mb-3 flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.chartErrorsWarnings}</h3>
+                  <div className="flex items-center gap-3 text-xs text-[var(--color-ink-muted)]">
+                    <span className="inline-flex items-center gap-1">
+                      <i className="h-2 w-2 rounded-full bg-[var(--color-danger)]" />
+                      {ui.errors} <strong className="tabular-nums font-mono text-[var(--color-ink)]">{errorTotal}</strong>
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <i className="h-2 w-2 rounded-full bg-[var(--color-warning)]" />
+                      {ui.warnings} <strong className="tabular-nums font-mono text-[var(--color-ink)]">{warningTotal}</strong>
+                    </span>
+                  </div>
+                </header>
+                <StackedBars labels={labels} series={alertSeries} />
+              </SpotlightCard>
+
+              {agent && !usage.isError && (
+                <SpotlightCard className="p-5" glowTone="indigo">
+                  <header className="mb-3 flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.chartAgentUsage}</h3>
+                    <strong className="tabular-nums font-mono text-xs font-semibold text-[var(--color-ink)]">
+                      {usage.isPending && !usage.data ? '—' : `${compact.format(tokenTotal)} tokens`}
+                    </strong>
+                  </header>
+                  {usage.isPending && !usage.data ? (
+                    <Skeleton height={168} radius={12} />
+                  ) : tokens.length === 0 ? (
+                    <div className="flex min-h-[168px] items-center justify-center">
+                      <EmptyState
+                        size="sm"
+                        title={ui.noUsageToday}
+                        description={
+                          <Link to="/models" className="alona-link inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline">
+                            {ui.models} <ArrowRight size={12} />
+                          </Link>
+                        }
+                      />
+                    </div>
+                  ) : (
+                    <ul className="flex flex-col gap-2.5">
+                      {tokens.slice(0, 6).map(item => (
+                        <li key={item.name} className="flex items-center gap-3">
+                          <span className="w-32 shrink-0 truncate font-mono text-xs text-[var(--color-ink)]">{item.name}</span>
+                          <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--color-surface-2)]">
+                            <div
+                              className="h-full rounded-full bg-[var(--color-chart-2)]"
+                              style={{ width: `${Math.max(4, (item.total / maxTokens) * 100)}%` }}
+                            />
+                          </div>
+                          <strong className="tabular-nums w-12 shrink-0 text-right font-mono text-xs text-[var(--color-ink-muted)]">
+                            {compact.format(item.total)}
+                          </strong>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </SpotlightCard>
               )}
-            </SpotlightCard>
-          )}
-        </div>
-      )}
+            </div>
+        )}
       </div>
     </div>
   );
