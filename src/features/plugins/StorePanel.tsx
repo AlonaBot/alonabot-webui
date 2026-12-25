@@ -4,6 +4,7 @@ import { AdminAPIError } from '../../api/client';
 import type { Package } from '../../api/packages';
 import { checkStoreRepo, type StoreCheck, type StoreEntry, type StoreMirror, type StoreSort } from '../../api/webui';
 import { useUI } from '../../i18n/UI';
+import { cn } from '../../lib/cn';
 import { storeCardState } from './storeCards';
 import { useStore } from '../../queries/plugins';
 import { PageHeader } from '../../shell/PageHeader';
@@ -319,10 +320,13 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
       ) : store.isPending ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="alona-glass flex flex-col gap-3 rounded-[18px] p-4">
-              <Skeleton height={42} width="65%" />
-              <Skeleton height={16} />
+            <div key={i} className="alona-glass flex min-h-[204px] flex-col gap-3 rounded-[18px] p-4">
+              <Skeleton height={44} width="65%" />
+              <Skeleton height={36} />
               <Skeleton height={24} width="45%" />
+              <div className="mt-auto pt-3">
+                <Skeleton height={32} />
+              </div>
             </div>
           ))}
         </div>
@@ -341,7 +345,13 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" data-refreshing={store.isPlaceholderData || undefined}>
+        <div
+          className={cn(
+            'grid grid-cols-1 gap-4 transition-opacity duration-150 md:grid-cols-2 xl:grid-cols-3',
+            store.isPlaceholderData && 'opacity-60',
+          )}
+          data-refreshing={store.isPlaceholderData || undefined}
+        >
           {data?.items.map(entry => (
             <StoreCard
               key={entry.repo}
@@ -494,7 +504,7 @@ function StoreCard({
           </div>
         )}
 
-        <footer className="mt-auto flex items-center gap-2 border-t border-[var(--color-line)]/65 pt-3 text-xs text-[var(--color-ink-muted)]">
+        <footer className="mt-auto flex min-h-[45px] items-center gap-2 border-t border-[var(--color-line)]/65 pt-3 text-xs text-[var(--color-ink-muted)]">
           <span className="tabular-nums inline-flex items-center gap-1 font-mono">
             <Star size={13} className="text-[var(--color-warning)]" aria-hidden="true" />
             {entry.stars !== undefined ? compact(entry.stars) : '—'}

@@ -22,6 +22,7 @@ export function PluginSleepPanel({
   loading,
   busy,
   onSubmit,
+  onRetry,
 }: {
   policy: SleepPolicy | null;
   runtime: PluginRuntime | null;
@@ -31,6 +32,7 @@ export function PluginSleepPanel({
   loading: boolean;
   busy: boolean;
   onSubmit: (policy: string | null) => Promise<boolean>;
+  onRetry?: () => void;
 }): JSX.Element {
   const ui = useUI();
   const { locale } = useUISettings();
@@ -52,12 +54,19 @@ export function PluginSleepPanel({
         </pre>
       )}
       {policyError && (
-        <div className="alona-form-error mb-0 flex-col gap-1" role="alert">
-          <strong>{ui.sleepPolicy}</strong>
-          <pre className="m-0 whitespace-pre-wrap break-words font-mono text-xs">{policyError}</pre>
+        <div className="alona-form-error mb-0 flex items-start justify-between gap-3" role="alert">
+          <div className="min-w-0 space-y-1">
+            <strong>{ui.sleepPolicy}</strong>
+            <pre className="m-0 whitespace-pre-wrap break-words font-mono text-xs">{policyError}</pre>
+          </div>
+          {onRetry && (
+            <Button size="sm" variant="secondary" loading={loading} onClick={onRetry}>
+              {ui.retry}
+            </Button>
+          )}
         </div>
       )}
-      {loading && <Skeleton height={110} />}
+      {loading && !policy && !policyError && !runtime && !runtimeError && <Skeleton height={110} />}
 
       {policy && (
         <form
@@ -187,9 +196,16 @@ export function PluginSleepPanel({
       )}
 
       {runtimeError && (
-        <div className="alona-form-error mb-0 flex-col gap-1" role="alert">
-          <strong>{ui.runtimeStatus}</strong>
-          <pre className="m-0 whitespace-pre-wrap break-words font-mono text-xs">{runtimeError}</pre>
+        <div className="alona-form-error mb-0 flex items-start justify-between gap-3" role="alert">
+          <div className="min-w-0 space-y-1">
+            <strong>{ui.runtimeStatus}</strong>
+            <pre className="m-0 whitespace-pre-wrap break-words font-mono text-xs">{runtimeError}</pre>
+          </div>
+          {onRetry && !policyError && (
+            <Button size="sm" variant="secondary" loading={loading} onClick={onRetry}>
+              {ui.retry}
+            </Button>
+          )}
         </div>
       )}
 

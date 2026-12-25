@@ -52,7 +52,7 @@ export function PluginPageFrame({ page: { component_id: id, id: pageID, entry, t
   return <>
     {current?.error && <pre role="alert" className="alona-form-error">{current.error}</pre>}
     <div className="alona-plugin-page" hidden={Boolean(current?.error)}>
-      {!ready && <LoadingRows rows={4} />}
+      {!ready && !current?.error && <LoadingRows rows={4} />}
       <iframe key={key} ref={frameRef} className="alona-plugin-page-frame" title={title} aria-busy={!ready}
         onLoad={() => {
           // 写入文档前的空白页也会触发 load。

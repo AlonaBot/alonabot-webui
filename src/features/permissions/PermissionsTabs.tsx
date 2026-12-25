@@ -1,10 +1,9 @@
-import { useEffect, useState, type JSX } from 'react';
+import type { JSX } from 'react';
 import { Terminal, Users, Wrench } from 'lucide-react';
 import { useUI } from '../../i18n/UI';
 import { navigate } from '../../shell/router';
 import { TabBar } from '../../ui/Tabs';
-import { toast } from '../../ui/toast';
-import { loadUsers } from '../users/users';
+import { useUsers } from '../users/users';
 
 export function PermissionsTabs({
   active,
@@ -14,16 +13,8 @@ export function PermissionsTabs({
   userCount?: number | null;
 }): JSX.Element {
   const ui = useUI();
-  const [count, setCount] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (userCount !== undefined) return;
-    void loadUsers()
-      .then(users => setCount(users.length))
-      .catch(error => toast.error(error));
-  }, [userCount]);
-
-  const total = userCount === undefined ? count : userCount;
+  const usersQuery = useUsers({ enabled: userCount === undefined, throwOnError: false });
+  const total = userCount === undefined ? (usersQuery.data?.length ?? null) : userCount;
 
   const handleTabChange = (next: string): void => {
     if (next === 'commands') navigate('/permissions');

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useContext, type JSX } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useContext, type JSX } from 'react';
 import {
   Radio,
   Trash2,
@@ -68,10 +68,14 @@ export function LogsPage(): JSX.Element {
     return normalizeTraceId(param);
   });
   const [viewMode, setViewMode] = useState<LogsViewMode>(() => initialTraceParam ? 'trace' : loadLogsViewMode());
+  const [visitedTrace, setVisitedTrace] = useState(() => viewMode === 'trace');
+  const [visitedConsole, setVisitedConsole] = useState(() => viewMode === 'console');
   const [traceCounts, setTraceCounts] = useState<TraceQueryCounts | null>(null);
   const [traceStreamState, setTraceStreamState] = useState<'waiting' | 'live' | 'paused' | 'disconnected'>('waiting');
 
   const handleSelectViewMode = (nextMode: LogsViewMode): void => {
+    if (nextMode === 'trace') setVisitedTrace(true);
+    else setVisitedConsole(true);
     setViewMode(nextMode);
     saveLogsViewMode(nextMode);
   };
@@ -138,6 +142,7 @@ export function LogsPage(): JSX.Element {
   const loadedReloadRef = useRef(0);
   const viewportRef = useRef<HTMLDivElement>(null);
   const followRef = useRef(true);
+  const consoleScrollTopRef = useRef(0);
 
   // 4. 统计与过滤结果
   const consoleCounts = useMemo(() => countLogLevels(logs), [logs]);
@@ -220,13 +225,6 @@ export function LogsPage(): JSX.Element {
     let cancelStream: (() => void) | undefined;
     const dateChanged = loadedDateRef.current !== filter.date;
     setStreamState(filter.date === 'today' && isLive ? 'waiting' : 'paused');
-    if (dateChanged) {
-      logsRef.current = [];
-      setLogs([]);
-      setLastDelivered(null);
-      setGap(false);
-      setOverflowTime(null);
-    }
     // 暂停只关闭订阅，保留已显示的记录；重连重新读取 recent 并合并。
     if (!dateChanged && !isLive && loadedReloadRef.current === reload) {
       setLoading(false);
@@ -238,6 +236,11 @@ export function LogsPage(): JSX.Element {
       try {
         const records = filter.date === 'today' ? await getRecentLogs() : await getLogHistory(filter.date);
         if (!active) return;
+        if (dateChanged) {
+          setLastDelivered(null);
+          setGap(false);
+          setOverflowTime(null);
+        }
         if (filter.date === 'today' && !dateChanged) {
           const existing = new LogStreamMerger(logsRef.current);
           logsRef.current = [...logsRef.current, ...records.filter(record => !existing.shouldDeduplicate(record))];
@@ -278,6 +281,13 @@ export function LogsPage(): JSX.Element {
         });
       } catch (error) {
         if (active) {
+          if (dateChanged) {
+            logsRef.current = [];
+            setLogs([]);
+            setLastDelivered(null);
+            setGap(false);
+            setOverflowTime(null);
+          }
           setLoading(false);
           setStreamError(error instanceof Error ? error.message : String(error));
         }
@@ -292,8 +302,21 @@ export function LogsPage(): JSX.Element {
 
   useEffect(() => {
     const viewport = viewportRef.current;
-    if (viewport && streamState === 'live' && followRef.current) viewport.scrollTop = viewport.scrollHeight;
-  }, [filteredLogs, streamState]);
+    if (viewMode === 'console' && viewport && streamState === 'live' && followRef.current) {
+      viewport.scrollTop = viewport.scrollHeight;
+      consoleScrollTopRef.current = viewport.scrollTop;
+    }
+  }, [viewMode, filteredLogs, streamState]);
+
+  // 切回原始日志标签时恢复上次滚动位置，避免隐藏后浏览器复位到顶部。
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    if (viewMode === 'console' && viewport) {
+      viewport.scrollTop = followRef.current && streamState === 'live'
+        ? viewport.scrollHeight
+        : consoleScrollTopRef.current;
+    }
+  }, [viewMode, streamState]);
 
   // 7. 注册全局搜索操作
   useEffect(() => {
@@ -606,9 +629,10 @@ export function LogsPage(): JSX.Element {
           <div key={message as string} className="alona-diagnostics-error-banner" role="alert">{message}</div>
         ))}
 
-      {/* 主视图区域：调用视图 / 终端日志 */}
-      {viewMode === 'trace' ? (
+      {/* 主视图区域：调用视图 / 终端日志（首次访问后保持挂载，避免切换标签时坍塌或丢失滚动位置） */}
+      {visitedTrace && (
         <TraceWorkbench
+          active={viewMode === 'trace'}
           filter={filter}
           packages={packages}
           instances={instances}
@@ -619,11 +643,17 @@ export function LogsPage(): JSX.Element {
           onStreamStateChange={setTraceStreamState}
           onCopyError={setCopyError}
         />
-      ) : (
+      )}
+      {visitedConsole && (
       <Tooltip.Provider delayDuration={150}>
-        <div className="alona-logs-terminal-viewport" ref={viewportRef} tabIndex={0}
+        <div
+          className={cn('alona-logs-terminal-viewport', viewMode !== 'console' && 'hidden')}
+          ref={viewportRef}
+          tabIndex={0}
+          aria-busy={loading}
           onScroll={event => {
             const viewport = event.currentTarget;
+            consoleScrollTopRef.current = viewport.scrollTop;
             followRef.current = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1;
           }}>
           {/* 异常断流或 overflow 状态横幅 */}
@@ -661,7 +691,7 @@ export function LogsPage(): JSX.Element {
               />
             </div>
           ) : (
-            <div className="alona-logs-record-list" role="log">
+            <div className={cn('alona-logs-record-list transition-opacity delay-300 duration-200', loading && 'opacity-55')} role="log">
               {filteredLogs.map((record, index) => {
                 const { display: levelDisplay, colorClass } = formatLogLevel(record.level);
                 const sourceTag = getRecordSourceTag(record);

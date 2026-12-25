@@ -19,8 +19,9 @@ import { navigate, useQueryParam } from '../../shell/router';
 import { SearchContext, type SearchItem } from '../../shell/search';
 import { Alert } from '../../ui/Alert';
 import { Button } from '../../ui/Button';
+import { ContentSwap } from '../../ui/ContentSwap';
 import { ConfirmDialog } from '../../ui/Dialog';
-import { EmptyState, Skeleton } from '../../ui/EmptyState';
+import { EmptyState, LoadingRows, Skeleton } from '../../ui/EmptyState';
 import { Menu, MenuItem } from '../../ui/Menu';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 import { TabBar } from '../../ui/Tabs';
@@ -256,28 +257,71 @@ export function ModelsPage(): JSX.Element {
   const header = <PageHeader left={<TabBar variant="pill" value={tab} onValueChange={next => setTab(next as typeof tab)} aria-label={ui.modelType}
     items={[...(hasRoutes && ready ? (['all', ...MODEL_TYPES] as const).map(key => ({ value: key, label: labels[key], count: counts[key] }))
       : [{ value: 'all', label: ui.models }]), { value: 'usage', label: ui.usageTitle }]} />} />;
-  if (tab === 'usage') return <>{header}<UsageStatisticsView /></>;
-  if (packages.isPending) return <div className={styles.list}><Skeleton height={64} /><Skeleton height={64} /></div>;
-  if (!agent) return <>{header}<EmptyState icon={<Bot size={22} />} title={ui.noAgentInstalled} description={ui.noAgentDesc}
-    action={<Button variant="primary" icon={<Download size={16} />} loading={actions.busy.has(officialAgent)} onClick={() => void actions.install({ Source: officialAgent })}>{ui.installAgent}</Button>} /></>;
-  if (!agent.Enabled) return <>{header}
-    <EmptyState icon={<Power size={22} />} title={ui.agentDisabledTitle} description={ui.agentDisabledDesc}
-      action={<Button variant="primary" icon={<Power size={16} />} loading={actions.busy.has(agent.ID)} onClick={() => void actions.toggle(agent)}>{ui.enableAgent}</Button>} />
-    {actions.dialogs}
-  </>;
-  if (config.isError) return <>{header}<EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.modelsLoadFailed} description={config.error.message}
-    action={<Button variant="primary" onClick={() => void config.refetch()}>{ui.retry}</Button>} /></>;
-  if (!pluginConfig) return <div className={styles.list}><Skeleton height={64} /><Skeleton height={64} /></div>;
+
+  const modelsPlaceholder = (
+    <div className={styles.page}>
+      <div className={styles.columns}>
+        <aside className={styles.providerAside} aria-hidden="true">
+          <SpotlightCard contentClassName="space-y-2.5 p-3">
+            <Skeleton height={28} />
+            <Skeleton height={48} />
+            <Skeleton height={48} />
+            <Skeleton height={48} />
+          </SpotlightCard>
+        </aside>
+        <SpotlightCard className={cn(styles.providerCard, 'p-5')}>
+          <div className="space-y-3">
+            <Skeleton height={36} />
+            <Skeleton height={60} />
+            <Skeleton height={60} />
+            <Skeleton height={60} />
+          </div>
+        </SpotlightCard>
+      </div>
+    </div>
+  );
 
   const configEditor = <fieldset disabled={busy} className={styles.fieldset}>
     <ConfigForm schema={schema} value={formValue} messages={messages} onSubmit={patch => void save(patch)} />
   </fieldset>;
 
-  return <>
-    {header}
-
-    {pluginConfig.pending && !applyingSave && (
-      <div className="mb-4">
+  const modelsBody = packages.isError ? (
+    <EmptyState
+      tone="error"
+      icon={<AlertTriangle size={22} />}
+      title={ui.modelsLoadFailed}
+      description={packages.error.message}
+      action={<Button variant="primary" onClick={() => void packages.refetch()}>{ui.retry}</Button>}
+    />
+  ) : packages.isPending ? (
+    <Skeleton height={240} />
+  ) : !agent ? (
+    <EmptyState
+      icon={<Bot size={22} />}
+      title={ui.noAgentInstalled}
+      description={ui.noAgentDesc}
+      action={<Button variant="primary" icon={<Download size={16} />} loading={actions.busy.has(officialAgent)} onClick={() => void actions.install({ Source: officialAgent })}>{ui.installAgent}</Button>}
+    />
+  ) : !agent.Enabled ? (
+    <EmptyState
+      icon={<Power size={22} />}
+      title={ui.agentDisabledTitle}
+      description={ui.agentDisabledDesc}
+      action={<Button variant="primary" icon={<Power size={16} />} loading={actions.busy.has(agent.ID)} onClick={() => void actions.toggle(agent)}>{ui.enableAgent}</Button>}
+    />
+  ) : config.isError ? (
+    <EmptyState
+      tone="error"
+      icon={<AlertTriangle size={22} />}
+      title={ui.modelsLoadFailed}
+      description={config.error.message}
+      action={<Button variant="primary" onClick={() => void config.refetch()}>{ui.retry}</Button>}
+    />
+  ) : !pluginConfig ? (
+    <Skeleton height={240} />
+  ) : (
+    <>
+      {pluginConfig.pending && !applyingSave && (
         <Alert
           compact
           tone="warning"
@@ -293,57 +337,65 @@ export function ModelsPage(): JSX.Element {
             </div>
           }
         />
-      </div>
-    )}
+      )}
 
-    {!hasRoutes ? <><p className={styles.hint}>{ui.noModelManagementRoute}</p>{configEditor}</>
-      : !current ? <EmptyState icon={<Bot size={22} />} title={type === 'all' ? ui.noModelsConfigured : ui.typeTabEmpty.replace('{type}', labels[type])}
-        description={ui.noModelsHint}
-        action={<Button variant="primary" icon={<Plus size={16} />} disabled={busy || !schema.providers} onClick={addProvider}>{ui.addProvider}</Button>} />
-      : <div className={styles.page}><div className={styles.columns}>
-        <ProviderList providers={providers} current={current.name} countOf={name => grouped.get(name)?.length ?? 0}
-          canAdd={!busy && !!schema.providers} onSelect={selectProvider} onAdd={addProvider} />
-        <SpotlightCard className={cn(styles.providerCard, 'overflow-clip')}>
-          <header className={styles.providerHead}>
-            <div className={styles.providerMeta}>
-              <ProviderLogo provider={current} />
-              <h2 id={PROVIDER_HEADING_ID} tabIndex={-1} className={styles.providerName}>{current.name}</h2>
-              <span className={styles.url}>{current.base_url}</span>
-              <span className={styles.badge}>{current.protocol}</span>
-              {!hasProviderKey(current) && <span className={styles.badge}>{ui.providerNoKey}</span>}
-            </div>
-            <div className={styles.providerActions}>
-              <Button size="sm" icon={<Pencil size={14} />} disabled={busy} onClick={() => { rememberFocus(); setProviderDialog({ config: pluginConfig, provider: current }); }}>{ui.editConnection}</Button>
-              <Menu align="end" trigger={<Button id={PROVIDER_ACTIONS_ID} size="sm" variant="ghost" iconOnly aria-label={`${ui.actions} ${current.name}`} disabled={busy}><MoreVertical size={16} /></Button>}>
-                <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => { rememberFocus(PROVIDER_ACTIONS_ID); setProviderDialog({ config: pluginConfig, provider: current, deleting: true }); }}>{ui.deleteProvider}</MenuItem>
-              </Menu>
-            </div>
-          </header>
-          {rows.length > 0 ? <ul className={styles.models} aria-label={ui.models}>{rows.map(model => <ModelRow key={model.name}
-            model={model}
-            typeLabel={labels[model.type]}
-            isDefault={model.type === 'chat' && value.chat_model === model.name}
-            capability={capabilityFor(model)}
-            canWarn={supportsContextWindow && capabilities.isSuccess && capabilities.fetchStatus === 'idle'}
-            usageText={usage.isError ? ui.usageUnavailable : usage.isPending ? ui.loading : ui.todayUsage.replace('{tokens}', new Intl.NumberFormat(locale, { notation: 'compact' }).format(usage.data?.get(model.name) ?? 0))}
-            result={tests[model.name]}
-            busy={busy}
-            onTest={() => void test(model)}
-            onEdit={() => { rememberFocus(modelActionsID(model.name)); setEditing({ model, config: pluginConfig }); }}
-            onSetDefault={() => { rememberFocus(modelActionsID(model.name)); void save(buildDefaultModelPatch(pluginConfig, model.name)); }}
-            onDelete={() => { rememberFocus(modelActionsID(model.name)); setDeleting({ model, config: pluginConfig }); }}
-          />)}</ul> : <EmptyState icon={<EmptyIcon size={22} />}
-            title={!canAddModel ? unsupportedType : type === 'all' ? ui.providerNoModels : ui.typeTabEmpty.replace('{type}', labels[type])}
-            description={canAddModel ? undefined : ui.protocolTypeUnsupportedHint} />}
-          {canAddModel ? <QuickAddModel key={current.name} provider={current} models={models.filter(model => model.provider === current.name)} tab={type} labels={labels}
-            busy={busy} canPick={!pluginConfig.pending} onPick={picked => { rememberFocus(); setPicking({ type: picked, provider: current, config: pluginConfig }); }}
-            onAdd={choice => save(buildAddModelPatch(pluginConfig, current.name, choice), { focus: QUICK_ADD_INPUT_ID })} />
-            : rows.length > 0 && <p className={styles.modelsNote}>{unsupportedType}</p>}
-        </SpotlightCard>
-      </div></div>}
+      {!hasRoutes ? <><p className={styles.hint}>{ui.noModelManagementRoute}</p>{configEditor}</>
+        : !current ? <EmptyState icon={<Bot size={22} />} title={type === 'all' ? ui.noModelsConfigured : ui.typeTabEmpty.replace('{type}', labels[type])}
+          description={ui.noModelsHint}
+          action={<Button variant="primary" icon={<Plus size={16} />} disabled={busy || !schema.providers} onClick={addProvider}>{ui.addProvider}</Button>} />
+        : <div className={styles.page}><div className={styles.columns}>
+          <ProviderList providers={providers} current={current.name} countOf={name => grouped.get(name)?.length ?? 0}
+            canAdd={!busy && !!schema.providers} onSelect={selectProvider} onAdd={addProvider} />
+          <SpotlightCard className={cn(styles.providerCard, 'overflow-clip')}>
+            <header className={styles.providerHead}>
+              <div className={styles.providerMeta}>
+                <ProviderLogo provider={current} />
+                <h2 id={PROVIDER_HEADING_ID} tabIndex={-1} className={styles.providerName}>{current.name}</h2>
+                <span className={styles.url}>{current.base_url}</span>
+                <span className={styles.badge}>{current.protocol}</span>
+                {!hasProviderKey(current) && <span className={styles.badge}>{ui.providerNoKey}</span>}
+              </div>
+              <div className={styles.providerActions}>
+                <Button size="sm" icon={<Pencil size={14} />} disabled={busy} onClick={() => { rememberFocus(); setProviderDialog({ config: pluginConfig, provider: current }); }}>{ui.editConnection}</Button>
+                <Menu align="end" trigger={<Button id={PROVIDER_ACTIONS_ID} size="sm" variant="ghost" iconOnly aria-label={`${ui.actions} ${current.name}`} disabled={busy}><MoreVertical size={16} /></Button>}>
+                  <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => { rememberFocus(PROVIDER_ACTIONS_ID); setProviderDialog({ config: pluginConfig, provider: current, deleting: true }); }}>{ui.deleteProvider}</MenuItem>
+                </Menu>
+              </div>
+            </header>
+            {rows.length > 0 ? <ul className={styles.models} aria-label={ui.models}>{rows.map(model => <ModelRow key={model.name}
+              model={model}
+              typeLabel={labels[model.type]}
+              isDefault={model.type === 'chat' && value.chat_model === model.name}
+              capability={capabilityFor(model)}
+              canWarn={supportsContextWindow && capabilities.isSuccess && capabilities.fetchStatus === 'idle'}
+              usageText={usage.isError ? ui.usageUnavailable : usage.isPending ? ui.loading : ui.todayUsage.replace('{tokens}', new Intl.NumberFormat(locale, { notation: 'compact' }).format(usage.data?.get(model.name) ?? 0))}
+              result={tests[model.name]}
+              busy={busy}
+              onTest={() => void test(model)}
+              onEdit={() => { rememberFocus(modelActionsID(model.name)); setEditing({ model, config: pluginConfig }); }}
+              onSetDefault={() => { rememberFocus(modelActionsID(model.name)); void save(buildDefaultModelPatch(pluginConfig, model.name)); }}
+              onDelete={() => { rememberFocus(modelActionsID(model.name)); setDeleting({ model, config: pluginConfig }); }}
+            />)}</ul> : <EmptyState icon={<EmptyIcon size={22} />}
+              title={!canAddModel ? unsupportedType : type === 'all' ? ui.providerNoModels : ui.typeTabEmpty.replace('{type}', labels[type])}
+              description={canAddModel ? undefined : ui.protocolTypeUnsupportedHint} />}
+            {canAddModel ? <QuickAddModel key={current.name} provider={current} models={models.filter(model => model.provider === current.name)} tab={type} labels={labels}
+              busy={busy} canPick={!pluginConfig.pending} onPick={picked => { rememberFocus(); setPicking({ type: picked, provider: current, config: pluginConfig }); }}
+              onAdd={choice => save(buildAddModelPatch(pluginConfig, current.name, choice), { focus: QUICK_ADD_INPUT_ID })} />
+              : rows.length > 0 && <p className={styles.modelsNote}>{unsupportedType}</p>}
+          </SpotlightCard>
+        </div></div>}
+    </>
+  );
 
-    {providerDialog && <ProviderDialog agentId={agent.ID} pluginConfig={providerDialog.config} messages={messages} modelType={type} provider={providerDialog.provider} deleting={providerDialog.deleting} busy={busy} onClose={() => setProviderDialog(null)} onSave={saveProvider} />}
-    {picking && <ModelPickerDialog agentId={agent.ID} pluginConfig={picking.config} provider={picking.provider} type={picking.type} labels={labels} busy={busy} onClose={() => setPicking(null)} onSave={patch => save(patch, { base: picking.config })} />}
+  return <>
+    {header}
+
+    <ContentSwap id={tab === 'usage' ? 'usage' : 'models'} placeholder={tab === 'usage' ? <LoadingRows height={110} /> : modelsPlaceholder}>
+      {tab === 'usage' ? <UsageStatisticsView /> : modelsBody}
+    </ContentSwap>
+
+    {agent && providerDialog && <ProviderDialog agentId={agent.ID} pluginConfig={providerDialog.config} messages={messages} modelType={type} provider={providerDialog.provider} deleting={providerDialog.deleting} busy={busy} onClose={() => setProviderDialog(null)} onSave={saveProvider} />}
+    {agent && picking && <ModelPickerDialog agentId={agent.ID} pluginConfig={picking.config} provider={picking.provider} type={picking.type} labels={labels} busy={busy} onClose={() => setPicking(null)} onSave={patch => save(patch, { base: picking.config })} />}
     {editing && <ModelDialog key={editing.model.name} model={editing.model} capability={capabilityFor(editing.model)} typeLabel={labels[editing.model.type]} pluginConfig={editing.config} busy={busy} error={null} onClose={() => setEditing(null)} onSave={(patch, name, provider) => save(patch, { base: editing.config, provider, focus: modelActionsID(name) })} />}
     {deleting && <ConfirmDialog open tone="danger" pending={busy} onOpenChange={open => { if (!open) setDeleting(null); }} title={ui.deleteModelConfirmTitle} confirmLabel={ui.deleteModelConfirm}
       onConfirm={() => void save(buildDeleteModelPatch(deleting.config, deleting.model.name), { base: deleting.config, focus: PROVIDER_HEADING_ID })}>

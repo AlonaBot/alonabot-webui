@@ -35,6 +35,7 @@ import { useInstances } from '../../queries/plugins';
 import { PageHeader } from '../../shell/PageHeader';
 import { SearchContext } from '../../shell/search';
 import { Button } from '../../ui/Button';
+import { ContentSwap, useLoadingPlaceholder } from '../../ui/ContentSwap';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
 import { Input } from '../../ui/Input';
@@ -59,13 +60,20 @@ const instanceStates = {
 
 const pageSize = 12;
 
+/** PendingPlaceholder 在异步查询尚未返回时向 ContentSwap 登记占位，避免首屏分阶段撑开。 */
+function PendingPlaceholder(): null {
+  useLoadingPlaceholder();
+  return null;
+}
+
 /** 机器人账号：每个适配器实例一张卡片，显示最近会话及其配置文件、运行状态与所属适配器的问题。 */
 export function AccountsPage(): JSX.Element {
   const ui = useUI();
   const client = useQueryClient();
   const { register } = useContext(SearchContext);
   const actions = usePackageActions();
-  const packages = installed(usePackages().data);
+  const packagesQuery = usePackages();
+  const packages = installed(packagesQuery.data);
   const instances = useInstances();
   // 提前取好各平台的表单定义，打开弹窗和切换平台时无需等待。
   useQueries({ queries: packages.filter(item => item.Role === 'adapter').map(item => ({ queryKey: ['instance-schema', item.AdapterID], queryFn: () => getInstanceSchema(item.AdapterID) })) });
@@ -127,104 +135,127 @@ export function AccountsPage(): JSX.Element {
 
   return <>
     <PageHeader right={<Button variant="primary" icon={<Plus size={16} />} onClick={() => setAdding(true)}>{ui.addAccount}</Button>} />
-    {instances.isError && !instances.data
-      ? <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.accountsLoadFailed} description={instances.error.message}
-        action={<Button variant="primary" onClick={() => void instances.refetch()}>{ui.retry}</Button>} />
-      : <div className={styles.grid}>
-        {instances.isPending && Array.from({ length: 2 }, (_, i) => <div key={i} className={styles.card}><Skeleton height={44} width="55%" /><Skeleton height={96} /></div>)}
-        {list.slice((current - 1) * pageSize, current * pageSize).map(instance => {
-          const issue = adapterIssue(instance);
-          const recent = chats.data ? accountChats(chats.data, instance.instance_id) : undefined;
-          const status = instanceStates[instance.state];
-          const tone = issue ? 'warning' : status.tone;
-          const pulseTone: PulseTone = tone === 'warning' ? 'waking' : tone;
-          const brand = adapterBrandTone(instance.adapter_id);
-          const platform = adapterLabel(ui, instance.adapter_id);
-          return <article key={instance.instance_id} className={styles.card} data-tone={tone} data-platform={brand}
-            onClick={event => {
-              const target = event.target as Element;
-              // 菜单等 Portal 内容的点击也会沿 React 树冒泡到这里，须排除卡片 DOM 之外的目标。
-              if (!event.currentTarget.contains(target) || target.closest('a, button')) return;
-              setInspecting(instance);
-            }}>
-            <div className={styles.cardBackdrop} aria-hidden="true">
-              <div className={styles.cardTexture} />
-              <svg className={styles.signalArcs} viewBox="0 0 196 148" fill="none">
-                <circle cx="196" cy="0" r="48" stroke="currentColor" strokeWidth="1" strokeOpacity="0.18" vectorEffect="non-scaling-stroke" />
-                <circle cx="196" cy="0" r="88" stroke="currentColor" strokeWidth="1" strokeDasharray="3 5" strokeOpacity="0.2" vectorEffect="non-scaling-stroke" />
-                <circle cx="196" cy="0" r="132" stroke="currentColor" strokeWidth="1" strokeOpacity="0.11" vectorEffect="non-scaling-stroke" />
-                <circle cx="116" cy="37" r="2" fill="currentColor" fillOpacity="0.28" />
-                <circle cx="163" cy="82" r="1.75" fill="currentColor" fillOpacity="0.24" />
-              </svg>
+    <ContentSwap
+      id="accounts"
+      placeholder={
+        <div className={styles.grid}>
+          {Array.from({ length: 2 }, (_, i) => (
+            <div key={i} className={styles.card}>
+              <Skeleton height={48} width="60%" />
+              <Skeleton height={88} />
+              <Skeleton height={28} width="45%" />
             </div>
-            <header className={styles.head}>
-              <div className={styles.avatar}><AdapterIcon adapterID={instance.adapter_id} /></div>
-              <div className={styles.title}>
-                <strong className={styles.accountName}>{instance.instance_id}</strong>
-                <div className={styles.meta}>
-                  <span className={styles.platformLabel}>{platform}</span>
-                  {instance.default && (
-                    <span className={styles.defaultBadge}>
-                      <Star size={10} aria-hidden />
-                      {ui.defaultAccount}
-                    </span>
-                  )}
+          ))}
+        </div>
+      }
+    >
+      {packagesQuery.isPending && <PendingPlaceholder />}
+      {instances.isError && !instances.data
+        ? <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.accountsLoadFailed} description={instances.error.message}
+          action={<Button variant="primary" onClick={() => void instances.refetch()}>{ui.retry}</Button>} />
+        : <div className={styles.grid}>
+          {instances.isPending && <PendingPlaceholder />}
+          {list.slice((current - 1) * pageSize, current * pageSize).map(instance => {
+            const issue = adapterIssue(instance);
+            const recent = chats.data ? accountChats(chats.data, instance.instance_id) : undefined;
+            const chatsReady = recent !== undefined && (recent.length === 0 || (!assignments.isPending && !profiles.isPending));
+            const status = instanceStates[instance.state];
+            const tone = issue ? 'warning' : status.tone;
+            const pulseTone: PulseTone = tone === 'warning' ? 'waking' : tone;
+            const brand = adapterBrandTone(instance.adapter_id);
+            const platform = adapterLabel(ui, instance.adapter_id);
+            return <article key={instance.instance_id} className={styles.card} data-tone={tone} data-platform={brand}
+              onClick={event => {
+                const target = event.target as Element;
+                // 菜单等 Portal 内容的点击也会沿 React 树冒泡到这里，须排除卡片 DOM 之外的目标。
+                if (!event.currentTarget.contains(target) || target.closest('a, button')) return;
+                setInspecting(instance);
+              }}>
+              <div className={styles.cardBackdrop} aria-hidden="true">
+                <div className={styles.cardTexture} />
+                <svg className={styles.signalArcs} viewBox="0 0 196 148" fill="none">
+                  <circle cx="196" cy="0" r="48" stroke="currentColor" strokeWidth="1" strokeOpacity="0.18" vectorEffect="non-scaling-stroke" />
+                  <circle cx="196" cy="0" r="88" stroke="currentColor" strokeWidth="1" strokeDasharray="3 5" strokeOpacity="0.2" vectorEffect="non-scaling-stroke" />
+                  <circle cx="196" cy="0" r="132" stroke="currentColor" strokeWidth="1" strokeOpacity="0.11" vectorEffect="non-scaling-stroke" />
+                  <circle cx="116" cy="37" r="2" fill="currentColor" fillOpacity="0.28" />
+                  <circle cx="163" cy="82" r="1.75" fill="currentColor" fillOpacity="0.24" />
+                </svg>
+              </div>
+              <header className={styles.head}>
+                <div className={styles.avatar}><AdapterIcon adapterID={instance.adapter_id} /></div>
+                <div className={styles.title}>
+                  <strong className={styles.accountName}>{instance.instance_id}</strong>
+                  <div className={styles.meta}>
+                    <span className={styles.platformLabel}>{platform}</span>
+                    {instance.default && (
+                      <span className={styles.defaultBadge}>
+                        <Star size={10} aria-hidden />
+                        {ui.defaultAccount}
+                      </span>
+                    )}
+                  </div>
                 </div>
+                <Switch checked={instance.state !== 'stopped'} pending={pending.has(instance.instance_id)} disabled={issue !== null}
+                  onCheckedChange={on => void change(on ? 'start' : 'stop', instance)} aria-label={`${instance.instance_id} ${ui.actionStart}`} />
+              </header>
+              <div className={styles.chats}>
+                {issue ? <div className={styles.issue}><AlertTriangle size={16} className={styles.issueIcon} aria-hidden /><span className={styles.issueText}>{issue.text}</span>{issue.action}</div>
+                  : instance.state === 'stopped' ? (
+                    <div className={styles.quietRow}>
+                      <span className={styles.quietIcon} aria-hidden><PauseCircle size={15} /></span>
+                      <p className={styles.quiet}>{ui.accountStoppedNote}</p>
+                    </div>
+                  )
+                  : chats.isError && !chats.data ? (
+                    <div role="alert" className={styles.chatsError}>
+                      <span className={styles.chatsErrorText}>{chats.error.message}</span>
+                      <Button size="sm" variant="ghost" onClick={() => void chats.refetch()}>{ui.retry}</Button>
+                    </div>
+                  )
+                  : !chatsReady ? <><Skeleton height={14} /><Skeleton height={14} width="70%" /></>
+                  : recent.length === 0 ? (
+                    <div className={styles.quietRow}>
+                      <span className={styles.quietIcon} aria-hidden><MessageSquareDashed size={15} /></span>
+                      <p className={styles.quiet}>{ui.noAccountChatsHint}</p>
+                    </div>
+                  )
+                  : <>
+                    <ul className={styles.chatRows}>{recent.slice(0, 3).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments.data ? chatProfile(assignments.data, chat) : undefined} profileName={profileName} />)}</ul>
+                    <button type="button" className={styles.allChats} onClick={() => setChatList(instance)}>
+                      <span>{ui.allAccountChats.replace('{count}', String(recent.length))}</span>
+                      <ChevronRight size={14} aria-hidden />
+                    </button>
+                  </>}
               </div>
-              <Switch checked={instance.state !== 'stopped'} pending={pending.has(instance.instance_id)} disabled={issue !== null}
-                onCheckedChange={on => void change(on ? 'start' : 'stop', instance)} aria-label={`${instance.instance_id} ${ui.actionStart}`} />
-            </header>
-            <div className={styles.chats}>
-              {issue ? <div className={styles.issue}><AlertTriangle size={16} className={styles.issueIcon} aria-hidden /><span className={styles.issueText}>{issue.text}</span>{issue.action}</div>
-                : instance.state === 'stopped' ? (
-                  <div className={styles.quietRow}>
-                    <span className={styles.quietIcon} aria-hidden><PauseCircle size={15} /></span>
-                    <p className={styles.quiet}>{ui.accountStoppedNote}</p>
-                  </div>
-                )
-                : !recent ? <><Skeleton height={14} /><Skeleton height={14} width="70%" /></>
-                : recent.length === 0 ? (
-                  <div className={styles.quietRow}>
-                    <span className={styles.quietIcon} aria-hidden><MessageSquareDashed size={15} /></span>
-                    <p className={styles.quiet}>{ui.noAccountChatsHint}</p>
-                  </div>
-                )
-                : <>
-                  <ul className={styles.chatRows}>{recent.slice(0, 3).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments.data ? chatProfile(assignments.data, chat) : undefined} profileName={profileName} />)}</ul>
-                  <button type="button" className={styles.allChats} onClick={() => setChatList(instance)}>
-                    <span>{ui.allAccountChats.replace('{count}', String(recent.length))}</span>
-                    <ChevronRight size={14} aria-hidden />
-                  </button>
-                </>}
-            </div>
-            {instance.safe_error && <p className={styles.error} data-tone={tone}>{instance.safe_error}</p>}
-            <footer className={styles.foot}>
-              <div className={styles.footActions}>
-                <Button size="sm" variant="ghost" icon={<Settings2 size={14} />} onClick={() => setInspecting(instance)}>
-                  {ui.accountSettings}
-                </Button>
-                <Menu trigger={<Button size="sm" variant="ghost" iconOnly aria-label={ui.actions}><MoreHorizontal size={16} /></Button>}>
-                  <MenuItem icon={<Settings2 size={16} />} onSelect={() => setInspecting(instance)}>{ui.accountSettings}</MenuItem>
-                  <MenuSeparator />
-                  <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => setDeleting(instance)}>{ui.actionDelete}</MenuItem>
-                </Menu>
-              </div>
-              <span className={styles.statusPill} data-tone={tone}>
-                <PulseDot tone={pulseTone} size="sm" />
-                <span>{issue ? ui.statusUnavailable : ui[status.label]}</span>
-              </span>
-            </footer>
-          </article>;
-        })}
-        {!instances.isPending && (
-          <AddAccountCard
-            label={ui.addAccount}
-            hint={list.length === 0 ? ui.addAccountHint : undefined}
-            onClick={() => setAdding(true)}
-          />
-        )}
-      </div>}
-    <Pagination page={current} total={list.length + 1} size={pageSize} onChange={setPage} />
+              {instance.safe_error && <p className={styles.error} data-tone={tone}>{instance.safe_error}</p>}
+              <footer className={styles.foot}>
+                <div className={styles.footActions}>
+                  <Button size="sm" variant="ghost" icon={<Settings2 size={14} />} onClick={() => setInspecting(instance)}>
+                    {ui.accountSettings}
+                  </Button>
+                  <Menu trigger={<Button size="sm" variant="ghost" iconOnly aria-label={ui.actions}><MoreHorizontal size={16} /></Button>}>
+                    <MenuItem icon={<Settings2 size={16} />} onSelect={() => setInspecting(instance)}>{ui.accountSettings}</MenuItem>
+                    <MenuSeparator />
+                    <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => setDeleting(instance)}>{ui.actionDelete}</MenuItem>
+                  </Menu>
+                </div>
+                <span className={styles.statusPill} data-tone={tone}>
+                  <PulseDot tone={pulseTone} size="sm" />
+                  <span>{issue ? ui.statusUnavailable : ui[status.label]}</span>
+                </span>
+              </footer>
+            </article>;
+          })}
+          {!instances.isPending && (
+            <AddAccountCard
+              label={ui.addAccount}
+              hint={list.length === 0 ? ui.addAccountHint : undefined}
+              onClick={() => setAdding(true)}
+            />
+          )}
+        </div>}
+      <Pagination page={current} total={list.length + 1} size={pageSize} onChange={setPage} />
+    </ContentSwap>
 
     {adding && <AddAccountDialog packages={packages} onClose={() => setAdding(false)} />}
     {deleting && <ConfirmDialog open tone="danger" onOpenChange={open => { if (!open) setDeleting(null); }} title={ui.deleteAccountTitle.replace('{name}', deleting.instance_id)}
@@ -396,7 +427,17 @@ function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
       }
     >
       {error ? (
-        <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.configLoadFailed} description={error.message} />
+        <EmptyState
+          tone="error"
+          icon={<AlertTriangle size={22} />}
+          title={ui.configLoadFailed}
+          description={error.message}
+          action={
+            <Button size="sm" onClick={() => { void config.refetch(); void schema.refetch(); }}>
+              {ui.retry}
+            </Button>
+          }
+        />
       ) : !data || !schema.data ? (
         <div className="space-y-3">
           <Skeleton height={44} />

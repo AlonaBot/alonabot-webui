@@ -35,9 +35,10 @@ import { isPositiveDuration } from '../../lib/duration';
 import { Link } from '../../shell/router';
 import { useUISettings } from '../../shell/settings';
 import { Button } from '../../ui/Button';
+import { ContentSwap, useLoadingPlaceholder } from '../../ui/ContentSwap';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { Disclosure } from '../../ui/Disclosure';
-import { Skeleton } from '../../ui/EmptyState';
+import { EmptyState, Skeleton } from '../../ui/EmptyState';
 import { Select } from '../../ui/Select';
 import { SpotlightCard } from '../../ui/SpotlightCard';
 import { Switch } from '../../ui/Switch';
@@ -51,6 +52,12 @@ import { Row, scrollToSetting } from './Row';
 
 const storeMirrorKey = 'alonabot.webui.storeMirror';
 const custom = '\u0000custom';
+
+/** PendingPlaceholder 在本地设置查询尚未返回时向 ContentSwap 登记占位，避免首屏分批撑开。 */
+function PendingPlaceholder(): null {
+  useLoadingPlaceholder();
+  return null;
+}
 
 function PresetField({
   value,
@@ -177,17 +184,42 @@ export function SettingsPage(): JSX.Element {
   const sleepValue = sleepDraft ?? sleep.data;
 
   const [buildOpen, setBuildOpen] = useState(window.location.hash === '#sourceBuildSettings');
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
-    function locate(): void {
+    if (!settled) return;
+    let frameId: number | null = null;
+    // 等 ContentSwap 真正展示后再执行 hash 定位，避免隐藏占位期间滚动落空。
+    const locate = (): void => {
       if (window.location.pathname !== '/settings') return;
       const anchor = window.location.hash.slice(1);
-      if (anchor === 'sourceBuildSettings') setBuildOpen(true);
+      if (!anchor) return;
+      if (anchor === 'sourceBuildSettings') {
+        setBuildOpen(true);
+        if (frameId !== null) window.cancelAnimationFrame(frameId);
+        frameId = window.requestAnimationFrame(() => {
+          frameId = null;
+          document.getElementById(anchor)?.scrollIntoView({ block: 'start' });
+        });
+        return;
+      }
       document.getElementById(anchor)?.scrollIntoView({ block: 'start' });
-    }
+    };
     locate();
     window.addEventListener('popstate', locate);
-    return () => window.removeEventListener('popstate', locate);
-  }, []);
+    return () => {
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+      window.removeEventListener('popstate', locate);
+    };
+  }, [settled]);
+
+  const initialPending =
+    core.isPending ||
+    secretReveal.isPending ||
+    github.isPending ||
+    logs.isPending ||
+    coreLocale.isPending ||
+    sleep.isPending ||
+    diagnostics.isPending;
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -207,8 +239,32 @@ export function SettingsPage(): JSX.Element {
         </nav>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-5">
-        <SpotlightCard id="general" className="scroll-mt-20 p-5 sm:p-6">
+      <div className="min-w-0 flex-1">
+        <ContentSwap
+          id="settings"
+          className="flex flex-col gap-5"
+          onSettled={() => setSettled(true)}
+          placeholder={
+            <div className="flex flex-col gap-5">
+              <SpotlightCard className="space-y-4 p-5 sm:p-6">
+                <Skeleton height={22} width="24%" />
+                <Skeleton height={44} />
+                <Skeleton height={44} />
+              </SpotlightCard>
+              <SpotlightCard className="space-y-4 p-5 sm:p-6">
+                <Skeleton height={22} width="32%" />
+                <Skeleton height={64} />
+                <Skeleton height={44} />
+              </SpotlightCard>
+              <SpotlightCard className="space-y-4 p-5 sm:p-6">
+                <Skeleton height={22} width="28%" />
+                <Skeleton height={120} />
+              </SpotlightCard>
+            </div>
+          }
+        >
+          {initialPending && <PendingPlaceholder />}
+          <SpotlightCard id="general" className="scroll-mt-20 p-5 sm:p-6">
           <h2 className="mb-4 text-base font-bold tracking-tight text-[var(--color-ink)]">{ui.general}</h2>
           <Row setting="uiLanguage" description={ui.uiLanguageDesc}>
             <Select
@@ -287,7 +343,15 @@ export function SettingsPage(): JSX.Element {
 
         <SpotlightCard id="network" className="scroll-mt-20 p-5 sm:p-6">
           <h2 className="mb-4 text-base font-bold tracking-tight text-[var(--color-ink)]">{ui.networkAndDownloads}</h2>
-          {!downloads.data ? (
+          {downloads.isError && !downloads.data ? (
+            <EmptyState
+              size="sm"
+              tone="error"
+              title={ui.configLoadFailed}
+              description={downloads.error.message}
+              action={<Button size="sm" onClick={() => void downloads.refetch()}>{ui.retry}</Button>}
+            />
+          ) : !downloads.data ? (
             <Skeleton height={120} />
           ) : (
             <>
@@ -413,7 +477,12 @@ export function SettingsPage(): JSX.Element {
             />
           </Row>
           <Row setting="logMessageContent" description={ui.logMessageContentDesc}>
-            {messageContent.error && <span role="alert" className="text-sm text-[var(--color-danger)]">{messageContent.error.message}</span>}
+            {messageContent.error && (
+              <span role="alert" className="inline-flex items-center gap-2 text-sm text-[var(--color-danger)]">
+                <span>{messageContent.error.message}</span>
+                <Button size="sm" variant="ghost" onClick={() => void messageContent.refetch()}>{ui.retry}</Button>
+              </span>
+            )}
             {messageContent.data ? (
               <Switch
                 aria-label={ui.logMessageContent}
@@ -507,6 +576,7 @@ export function SettingsPage(): JSX.Element {
         </SpotlightCard>
 
         <ExecutionSettingsSection />
+        </ContentSwap>
       </div>
 
       {core.data && (

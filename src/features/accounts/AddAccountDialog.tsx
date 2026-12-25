@@ -9,6 +9,7 @@ import { ConfigFieldRow, ConfigForm, schemaDefaults } from '../../components/Con
 import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope, type FormDraft, type FormDraftOwner } from '../../components/UnsavedChanges';
 import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
+import { ContentSwap } from '../../ui/ContentSwap';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
 import { Input } from '../../ui/Input';
@@ -83,7 +84,7 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
   const drafts = useCurrentDraftScope();
   const client = useQueryClient();
   const actions = usePackageActions();
-  const formId = useId();
+  const baseFormId = useId();
   const nameId = useId();
   const adapters = packages.filter(item => item.Role === 'adapter');
   const choices = useMemo(() => {
@@ -94,6 +95,8 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
   const [adapterID, setAdapterID] = useState(choices[0]?.adapterID ?? '');
   const choice = choices.find(item => item.adapterID === adapterID);
   const pkg = choice?.pkg;
+  const pkgID = pkg?.ID ?? '';
+  const activeFormId = pkgID ? `${baseFormId}-${pkgID}` : baseFormId;
   const [name, setName] = useState('');
   const [profile, setProfile] = useState('default');
   const [pending, setPending] = useState(false);
@@ -141,24 +144,41 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
   };
 
   const nameInput = useRef<HTMLInputElement>(null);
-  const form = useRef<FormDraft>(null);
-  const [formDirty, setFormDirty] = useState(false);
+  // 按适配器包 ID 隔离草稿引用与脏状态，避免 ContentSwap 过渡期旧表单卸载时清掉新表单句柄。
+  const formRefs = useRef(new Map<string, { current: FormDraft | null }>());
+  const [dirtyByPkg, setDirtyByPkg] = useState<Readonly<Record<string, boolean>>>({});
+  const formDirty = Boolean(pkgID && dirtyByPkg[pkgID]);
   const save = async (): Promise<boolean> => {
     if (!instanceID) {
       nameInput.current?.focus();
       return false;
     }
-    const patch = form.current?.patch();
+    const patch = pkgID ? formRefs.current.get(pkgID)?.current?.patch() : null;
     if (!patch) return false;
     return create(patch);
   };
   useDraft(name !== '' || profile !== 'default' || formDirty, {
     save,
-    discard: () => { setName(''); setProfile('default'); form.current?.reset(); },
+    discard: () => {
+      setName('');
+      setProfile('default');
+      if (pkgID) formRefs.current.get(pkgID)?.current?.reset();
+    },
   });
   const latestSave = useRef(save);
   useLayoutEffect(() => { latestSave.current = save; });
-  const draft = useMemo<FormDraftOwner>(() => ({ form, onDirtyChange: setFormDirty, save: () => void latestSave.current() }), []);
+  const activeDraft = useMemo<FormDraftOwner | undefined>(() => {
+    if (!pkgID) return undefined;
+    const form = { current: null as FormDraft | null };
+    formRefs.current.set(pkgID, form);
+    return {
+      form,
+      onDirtyChange: dirty => {
+        setDirtyByPkg(previous => (Boolean(previous[pkgID]) === dirty ? previous : { ...previous, [pkgID]: dirty }));
+      },
+      save: () => void latestSave.current(),
+    };
+  }, [pkgID]);
   const close = (): void => drafts.guard(onClose);
 
   const install = async (): Promise<void> => {
@@ -177,12 +197,12 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
       size="lg"
       anchorTop
       footer={
-        pkg && !schema.isError ? (
+        pkg ? (
           <>
             <Button variant="secondary" onClick={close} disabled={pending}>
               {ui.cancel}
             </Button>
-            <Button type="submit" form={formId} variant="primary" loading={pending} disabled={!formReady || !instanceID}>
+            <Button type="submit" form={activeFormId} variant="primary" loading={pending} disabled={!formReady || !instanceID}>
               {ui.add}
             </Button>
           </>
@@ -215,8 +235,6 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
               {ui.installAdapter.replace('{name}', adapterLabel(ui, adapterID))}
             </Button>
           </div>
-        ) : schema.isError ? (
-          <EmptyState tone="error" title={ui.noInstanceSchema} description={schema.error.message} />
         ) : (
           <>
             <ConfigFieldRow label={ui.instanceName} hint={ui.instanceNameHint} required htmlFor={nameId}>
@@ -231,39 +249,59 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
               />
             </ConfigFieldRow>
             <fieldset disabled={pending} className={styles.newSchema}>
-              {schema.isPending ? (
-                <div className={styles.formSkeleton}>
-                  <Skeleton width={120} />
-                  <Skeleton height={36} />
-                </div>
-              ) : (
-                /* 实例选项端点要求实例已存在，创建前沿用表单的普通文本输入。 */
-                <ConfigForm
-                  key={pkg.ID}
-                  draft={draft}
-                  formId={formId}
-                  layout="compact"
-                  schema={schema.data}
-                  value={initial}
-                  messages={messages}
-                  exampleImageURL={image => pluginExampleURL(pkg.ID, image)}
-                  collapseOptional
-                  beforeOptional={
-                    <ConfigFieldRow label={ui.configProfile}>
-                      <Select
-                        className="w-full"
-                        aria-label={ui.configProfile}
-                        value={profile}
-                        onValueChange={setProfile}
-                        options={(profiles.data ?? [{ id: 'default', name: ui.defaultProfile }]).map(item => ({
-                          value: item.id,
-                          label: profileLabel(item, ui.defaultProfile),
-                        }))}
-                      />
-                    </ConfigFieldRow>
-                  }
-                />
-              )}
+              <ContentSwap
+                id={pkg.ID}
+                placeholder={
+                  <div className={styles.formSkeleton}>
+                    <Skeleton width={120} />
+                    <Skeleton height={36} />
+                    <Skeleton width={96} />
+                    <Skeleton height={36} />
+                  </div>
+                }
+              >
+                {schema.isError ? (
+                  <EmptyState
+                    size="sm"
+                    tone="error"
+                    title={ui.noInstanceSchema}
+                    description={schema.error.message}
+                    action={<Button size="sm" onClick={() => void schema.refetch()}>{ui.retry}</Button>}
+                  />
+                ) : schema.isPending ? (
+                  <div className={styles.formSkeleton}>
+                    <Skeleton width={120} />
+                    <Skeleton height={36} />
+                  </div>
+                ) : (
+                  /* 实例选项端点要求实例已存在，创建前沿用表单的普通文本输入。 */
+                  <ConfigForm
+                    key={pkg.ID}
+                    draft={activeDraft}
+                    formId={activeFormId}
+                    layout="compact"
+                    schema={schema.data}
+                    value={initial}
+                    messages={messages}
+                    exampleImageURL={image => pluginExampleURL(pkg.ID, image)}
+                    collapseOptional
+                    beforeOptional={
+                      <ConfigFieldRow label={ui.configProfile}>
+                        <Select
+                          className="w-full"
+                          aria-label={ui.configProfile}
+                          value={profile}
+                          onValueChange={setProfile}
+                          options={(profiles.data ?? [{ id: 'default', name: ui.defaultProfile }]).map(item => ({
+                            value: item.id,
+                            label: profileLabel(item, ui.defaultProfile),
+                          }))}
+                        />
+                      </ConfigFieldRow>
+                    }
+                  />
+                )}
+              </ContentSwap>
             </fieldset>
           </>
         )}

@@ -35,6 +35,7 @@ import { useUI } from '../../i18n/UI';
 import { compareVersions } from '../plugins/versions';
 import { Alert } from '../../ui/Alert';
 import { Button } from '../../ui/Button';
+import { useLoadingPlaceholder } from '../../ui/ContentSwap';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
 import { Spinner } from '../../ui/EmptyState';
 import { PulseDot } from '../../ui/PulseDot';
@@ -67,6 +68,12 @@ interface VersionMismatchNotice {
 const reconnectPollIntervalMs = 1500;
 const reconnectProbeTimeoutMs = 5000;
 const reconnectTimeoutMs = 60_000;
+
+/** PendingPlaceholder 在本地生命周期查询尚未返回时向 ContentSwap 登记占位。 */
+function PendingPlaceholder(): null {
+  useLoadingPlaceholder();
+  return null;
+}
 
 function formatTransferBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -465,6 +472,7 @@ export function CoreLifecycleSection({
 
   return (
     <>
+      {(lifecycleQuery.isPending || updateStatusQuery.isLoading) && <PendingPlaceholder />}
       <SpotlightCard
         id="core-lifecycle"
         className="scroll-mt-20 p-5 sm:p-6"

@@ -136,9 +136,12 @@ interface ProfileConfigEditorProps {
 /** ProfileConfigEditor 编辑组件在一个 Profile 下的配置；修改留在本地草稿，由所在界面的保存栏提交。 */
 export function ProfileConfigEditor({ id, profileID, layout = 'compact', toolbarLeft, ...props }: ProfileConfigEditorProps): JSX.Element {
   const [loaded, setLoaded] = useState<LoadedTarget | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     let active = true;
+    if (reloadNonce > 0) setRetrying(true);
     Promise.all([
       getPluginConfig(id),
       getDefaultPlatform(),
@@ -147,6 +150,7 @@ export function ProfileConfigEditor({ id, profileID, layout = 'compact', toolbar
       .then(([config, platform, plugins]): LoadedTarget => ({
         id,
         profileID,
+        revision: reloadNonce,
         config,
         prefix: platform.command_prefixes[0] ?? '/',
         profilePlugin: plugins.find(plugin => plugin.plugin_id === id) ?? null,
@@ -155,27 +159,34 @@ export function ProfileConfigEditor({ id, profileID, layout = 'compact', toolbar
       .catch((err: unknown): LoadedTarget => ({
         id,
         profileID,
+        revision: reloadNonce,
         config: null,
         prefix: '',
         profilePlugin: null,
         error: err instanceof Error ? err.message : String(err),
       }))
-      .then(next => { if (active) setLoaded(next); });
+      .then(next => {
+        if (!active) return;
+        setLoaded(next);
+        setRetrying(false);
+      });
     return () => {
       active = false;
     };
-  }, [id, profileID]);
+  }, [id, profileID, reloadNonce]);
 
   return (
     <div className={cn(layout === 'page' ? 'flex h-full min-h-0 flex-1 flex-col gap-3.5' : 'space-y-4')}>
       {toolbarLeft && <div className="shrink-0 border-b border-[var(--color-line)]/80 pb-3.5">{toolbarLeft}</div>}
       {loaded ? (
         <TargetConfigEditor
-          key={`${loaded.id}:${loaded.profileID}`}
+          key={`${loaded.id}:${loaded.profileID}:${loaded.revision}`}
           {...props}
           layout={layout}
           initial={loaded}
           stale={loaded.id !== id || loaded.profileID !== profileID}
+          retrying={retrying}
+          onRetry={() => setReloadNonce(value => value + 1)}
         />
       ) : (
         <LoadingRows />
@@ -188,6 +199,7 @@ export function ProfileConfigEditor({ id, profileID, layout = 'compact', toolbar
 interface LoadedTarget {
   readonly id: string;
   readonly profileID: string;
+  readonly revision: number;
   readonly config: PluginConfig | null;
   readonly prefix: string;
   readonly profilePlugin: ProfilePlugin | null;
@@ -197,6 +209,8 @@ interface LoadedTarget {
 function TargetConfigEditor({
   initial,
   stale,
+  retrying,
+  onRetry,
   layout,
   renderForm,
   onChanged,
@@ -204,6 +218,8 @@ function TargetConfigEditor({
   readonly initial: LoadedTarget;
   /** 正在读取另一个目标，这份表单即将被替换，不再接受操作。 */
   readonly stale: boolean;
+  readonly retrying: boolean;
+  readonly onRetry: () => void;
 }): JSX.Element {
   const { id, profileID, prefix } = initial;
   const ui = useUI();
@@ -458,12 +474,26 @@ function TargetConfigEditor({
 
   return (
     <div inert={stale} className={cn(layout === 'page' ? 'flex min-h-0 flex-1 flex-col gap-3.5' : 'space-y-4')}>
-      {error && !failed && (
+      {error && !failed && pluginConfig && (
         <p className="alona-plugins-error-banner shrink-0" role="alert">
           {error}
         </p>
       )}
-      {!pluginConfig ? null : pluginConfig.schema == null ? (
+      {!pluginConfig ? (
+        error ? (
+          <EmptyState
+            tone="error"
+            size="sm"
+            title={ui.configLoadFailed}
+            description={error}
+            action={
+              <Button size="sm" variant="primary" loading={retrying} onClick={onRetry}>
+                {ui.retry}
+              </Button>
+            }
+          />
+        ) : null
+      ) : pluginConfig.schema == null ? (
         <EmptyState size="sm" title={ui.noConfig} />
       ) : (
         <>

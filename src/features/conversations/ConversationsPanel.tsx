@@ -1,40 +1,36 @@
-import { LocalTime } from '../../components/LocalTime';
-import { useEffect, useState, type JSX } from 'react';
+import { useState, type JSX } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Search, Trash2 } from 'lucide-react';
 import { clearPluginConversation, listPluginConversations } from '../../api/conversations';
-import { ActionDialog } from '../../ui/Dialog';
+import { LocalTime } from '../../components/LocalTime';
 import { useUI } from '../../i18n/UI';
+import { cn } from '../../lib/cn';
 import { Button } from '../../ui/Button';
+import { ActionDialog } from '../../ui/Dialog';
 import { EmptyState, LoadingRows } from '../../ui/EmptyState';
 import { Pagination } from '../../ui/Pagination';
 import { SpotlightCard } from '../../ui/SpotlightCard';
+import { errorMessage } from '../../ui/toast';
 
+/** ConversationsPanel 展示并清理单个组件的会话历史记录，刷新与清理时保持列表不坍塌。 */
 export function ConversationsPanel({ id }: { id: string }): JSX.Element {
   const ui = useUI();
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof listPluginConversations>>>([]);
-  const [error, setError] = useState('');
+  const client = useQueryClient();
+  const conversations = useQuery({
+    queryKey: ['conversations', id],
+    queryFn: () => listPluginConversations(id),
+    placeholderData: keepPreviousData,
+  });
+
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [clear, setClear] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
 
-  async function load(): Promise<void> {
-    setLoading(true);
-    try {
-      setRows(await listPluginConversations(id));
-    } catch (err) {
-      setError(String(err));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void load();
-  }, [id]);
-
+  const rows = conversations.data ?? [];
   const filtered = rows.filter(row => row.key.toLowerCase().includes(query.trim().toLowerCase()));
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / 20)));
+  const initialError = conversations.error && !conversations.data;
+  const refreshError = conversations.error && conversations.data;
 
   return (
     <section className="space-y-4">
@@ -61,24 +57,36 @@ export function ConversationsPanel({ id }: { id: string }): JSX.Element {
           <Button
             size="sm"
             variant="secondary"
-            icon={<RefreshCw size={14} />}
-            onClick={() => {
-              setError('');
-              void load();
-            }}
+            disabled={conversations.isFetching}
+            icon={<RefreshCw size={14} className={cn(conversations.isFetching && 'animate-spin')} />}
+            onClick={() => void conversations.refetch()}
           >
             {ui.refresh}
           </Button>
         </div>
       </SpotlightCard>
 
-      {error && (
+      {refreshError && (
         <pre role="alert" className="alona-form-error whitespace-pre-wrap">
-          {error}
+          {errorMessage(conversations.error)}
         </pre>
       )}
 
-      {loading ? (
+      {initialError ? (
+        <SpotlightCard className="p-6">
+          <EmptyState
+            size="sm"
+            tone="error"
+            title={ui.conversationsLoadFailed}
+            description={errorMessage(conversations.error)}
+            action={
+              <Button size="sm" variant="primary" onClick={() => void conversations.refetch()}>
+                {ui.retry}
+              </Button>
+            }
+          />
+        </SpotlightCard>
+      ) : conversations.isPending ? (
         <SpotlightCard className="p-5">
           <LoadingRows />
         </SpotlightCard>
@@ -113,14 +121,14 @@ export function ConversationsPanel({ id }: { id: string }): JSX.Element {
                 ))}
               </tbody>
             </table>
-            {!filtered.length && (
-              <EmptyState size="sm" title={ui.noEntries} />
-            )}
+            {!filtered.length && <EmptyState size="sm" title={ui.noEntries} />}
           </div>
         </SpotlightCard>
       )}
 
-      <Pagination page={currentPage} total={filtered.length} size={20} onChange={setPage} />
+      {!initialError && !conversations.isPending && (
+        <Pagination page={currentPage} total={filtered.length} size={20} onChange={setPage} />
+      )}
 
       {clear !== null && (
         <ActionDialog
@@ -128,7 +136,7 @@ export function ConversationsPanel({ id }: { id: string }): JSX.Element {
           onClose={() => setClear(null)}
           onConfirm={async () => {
             await clearPluginConversation(id, clear);
-            await load();
+            await client.invalidateQueries({ queryKey: ['conversations', id] });
           }}
         >
           <p className="break-all font-mono text-xs text-[var(--color-ink-muted)]">{clear}</p>

@@ -1,14 +1,16 @@
 import { useState, type JSX } from 'react';
-import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, Loader2, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, ShieldCheck } from 'lucide-react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import type { SpanSummary, TraceDetailResponse, TraceLogRecord } from '../../api/logs';
 import { useUI } from '../../i18n/UI';
+import { cn } from '../../lib/cn';
+import { Button } from '../../ui/Button';
+import { EmptyState, LoadingRows } from '../../ui/EmptyState';
 import { Fields, JsonTree, Pager, Panel, type Field } from './DetailBlocks';
 import { formatLogLevel, parseSourceLocation } from './logsFormat';
 import { spanFields } from './spanFields';
 import { formatPreciseClock, shortenTraceId } from './traceFormat';
 import { spanTitle } from './traceIcons';
-import { EmptyState } from '../../ui/EmptyState';
 
 export type StepLogScope = 'direct' | 'subtree' | 'all';
 interface StepInspectorPanelProps {
@@ -20,7 +22,9 @@ interface StepInspectorPanelProps {
   readonly onLogScopeChange?: (scope: StepLogScope) => void;
   readonly logs: TraceLogRecord[];
   readonly logsLoading: boolean;
+  readonly logsFetching?: boolean;
   readonly logsError: string | null;
+  readonly onRetryLogs?: () => void;
   readonly logPage: number;
   readonly hasMoreLogs: boolean;
   readonly onLogPage: (page: number) => void;
@@ -39,7 +43,9 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
     onLogScopeChange,
     logs,
     logsLoading,
+    logsFetching = false,
     logsError,
+    onRetryLogs,
     logPage,
     hasMoreLogs,
     onLogPage,
@@ -139,17 +145,27 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
       )}
       {/* 关联日志列表 */}
       <Panel className="px-3 py-1">{logsError ? (
-        <EmptyState size="sm" tone="error" title={logsError} />
+        <EmptyState
+          size="sm"
+          tone="error"
+          title={logsError}
+          action={onRetryLogs && <Button size="sm" onClick={onRetryLogs}>{ui.retry}</Button>}
+        />
       ) : logsLoading && logs.length === 0 ? (
-        <div className="alona-trace-step-empty">
-          <Loader2 size={14} className="animate-spin text-[var(--color-accent)]" aria-hidden="true" />
-          <span>{ui.logsTraceLoadingLogs}</span>
+        <div className="py-2">
+          <LoadingRows rows={4} height={26} />
         </div>
       ) : logs.length === 0 ? (
         <EmptyState size="sm" title={ui.logsTraceNoStepLogs} />
       ) : (
         <Tooltip.Provider delayDuration={200}>
-          <div className="alona-trace-step-log-list">
+          <div
+            aria-busy={logsFetching}
+            className={cn(
+              'alona-trace-step-log-list transition-opacity delay-200 duration-150',
+              logsFetching && 'opacity-60',
+            )}
+          >
             {logs.map((record) => {
               const level = formatLogLevel(record.level);
               const location = parseSourceLocation(record.attrs);

@@ -32,7 +32,7 @@ export function FactorSettings(): JSX.Element {
         {title}
       </Button>
       {open && (
-        <Dialog open size="sm" title={title} onOpenChange={close}>
+        <Dialog open size="sm" anchorTop title={title} onOpenChange={close}>
           <FactorForm mode={status.data?.enabled ? 'disable' : 'setup'} done={close} cancel={close} />
         </Dialog>
       )}

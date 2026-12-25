@@ -62,6 +62,7 @@ import { SearchContext } from '../../shell/search';
 import { useUISettings } from '../../shell/settings';
 import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';
+import { ContentSwap } from '../../ui/ContentSwap';
 import { Dialog as SharedDialog } from '../../ui/Dialog';
 import { EmptyState, LoadingRows, Skeleton } from '../../ui/EmptyState';
 import { Menu, MenuItem, MenuSeparator } from '../../ui/Menu';
@@ -609,10 +610,10 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
   const preparing = loading || !toolPolicies.isFetched;
   const fallbackTab = configAvailable ? 'config' : isWebUI ? 'versions' : 'data';
   const shownTab = tabs.some(item => item.value === activeTab) ? activeTab : fallbackTab;
-  const isConfigWorkbench = !preparing && shownTab === 'config';
+  const isPageTab = !isWebUI && shownTab.startsWith('page:');
 
   return (
-    <div className={cn(isConfigWorkbench ? 'flex flex-col gap-5 md:h-[calc(100dvh-128px)] md:min-h-[540px]' : 'space-y-5')}>
+    <div className="space-y-5">
       {pkg && (
         <>
           <ChangelogDialog
@@ -762,21 +763,24 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
             />
           </div>
 
-          <div className={cn(isConfigWorkbench ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4')}>
-            {shownTab === 'config' && (
-              <SpotlightCard
-                className="flex min-h-0 flex-1 flex-col p-5 md:p-6"
-                contentClassName="flex h-full min-h-0 flex-1 flex-col"
-              >
-                <PluginConfigPanel key={shownConfigRevision} id={id} layout="page" renderDefaultForm={id === webSearchPluginID && connections === '1' ? form => <WebSearchConnections {...form} /> : undefined} />
-              </SpotlightCard>
-            )}
-
-            {!isWebUI &&
-              pages?.map(p =>
-                shownTab === `page:${p.id}` ? (
-                  <PluginPageFrame key={p.id} page={p} />
-                ) : null,
+          {isPageTab ? (
+            pages?.map(p => (shownTab === `page:${p.id}` ? <PluginPageFrame key={p.id} page={p} /> : null))
+          ) : (
+            <ContentSwap
+              id={`${id}:${shownTab}`}
+              placeholder={
+                <SpotlightCard className="p-5">
+                  <LoadingRows rows={3} />
+                </SpotlightCard>
+              }
+            >
+              {shownTab === 'config' && (
+                <SpotlightCard
+                  className="flex min-h-0 flex-col p-5 md:h-[calc(100dvh-340px)] md:min-h-[420px] md:p-6"
+                  contentClassName="flex h-full min-h-0 flex-1 flex-col"
+                >
+                  <PluginConfigPanel key={shownConfigRevision} id={id} layout="page" renderDefaultForm={id === webSearchPluginID && connections === '1' ? form => <WebSearchConnections {...form} /> : undefined} />
+                </SpotlightCard>
               )}
 
             {(shownTab === 'commands' || shownTab === 'tools') && (
@@ -839,20 +843,29 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                     items={dataSubTabs}
                   />
                 )}
-                {shownDataView === 'database' ? (
-                  <>
-                    {generationError && (
-                      <pre role="alert" className="alona-form-error whitespace-pre-wrap">
-                        {generationError}
-                      </pre>
-                    )}
-                    <DatabasePanel id={id} generations={generations ?? retained} />
-                  </>
-                ) : shownDataView === 'storage' ? (
-                  <StoragePanel id={id} hasDatabase={hasActiveDatabase} />
-                ) : (
-                  <ConversationsPanel id={id} />
-                )}
+                <ContentSwap
+                  id={`${id}:data:${shownDataView}`}
+                  placeholder={
+                    <SpotlightCard className="p-5">
+                      <LoadingRows rows={3} />
+                    </SpotlightCard>
+                  }
+                >
+                  {shownDataView === 'database' ? (
+                    <>
+                      {generationError && (
+                        <pre role="alert" className="alona-form-error whitespace-pre-wrap">
+                          {generationError}
+                        </pre>
+                      )}
+                      <DatabasePanel id={id} generations={generations ?? retained} />
+                    </>
+                  ) : shownDataView === 'storage' ? (
+                    <StoragePanel id={id} hasDatabase={hasActiveDatabase} />
+                  ) : (
+                    <ConversationsPanel id={id} />
+                  )}
+                </ContentSwap>
               </div>
             )}
 
@@ -866,7 +879,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                           {ui.currentVersion}
                         </span>
                         <span className="block font-mono text-lg font-bold text-[var(--color-ink)]">
-                          {pkg?.Version ?? <Skeleton width={60} height={18} />}
+                          {pkg?.Version ?? '—'}
                         </span>
                       </div>
                       <div className="space-y-1">
@@ -1042,6 +1055,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                           loading={sleepLoading}
                           busy={savingSleep}
                           onSubmit={saveSleep}
+                          onRetry={() => void readSleep()}
                         />
                       </div>
                     )}
@@ -1163,7 +1177,8 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                 </SpotlightCard>
               </div>
             )}
-          </div>
+            </ContentSwap>
+          )}
         </>
       )}
 

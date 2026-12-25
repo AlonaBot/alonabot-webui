@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChartColumn, RefreshCw } from 'lucide-react';
 import { useState, type JSX } from 'react';
 import { getUsageStatistics, type UsageBucketMetrics, type UsageModelItem, type UsageStatisticsResponse } from '../../api/logs';
 import { useUI } from '../../i18n/UI';
+import { cn } from '../../lib/cn';
 import { Button } from '../../ui/Button';
 import { EmptyState, LoadingRows } from '../../ui/EmptyState';
 import { Input } from '../../ui/Input';
@@ -183,12 +184,16 @@ export function UsageStatisticsView(): JSX.Element {
     queryKey: ['usage-statistics', preset, preset === 'custom' ? range : range?.from, timezone, filters],
     enabled: range !== null,
     throwOnError: false,
-    queryFn: ({ signal }) => {
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => {
       if (!range) throw new Error(ui.usageInvalid);
-      return getUsageStatistics({ ...(preset === 'custom' ? range : presetRange(preset)), timezone, ...filters }, signal);
+      const currentRange = preset === 'custom' ? range : presetRange(preset);
+      const stats = await getUsageStatistics({ ...currentRange, timezone, ...filters }, signal);
+      return { stats, bucket: currentRange.bucket };
     },
   });
-  const { data } = query;
+  const data = query.data?.stats;
+  const activeBucket = query.data?.bucket ?? range?.bucket ?? 'hour';
   const labels = { plugin: ui.usagePlugin, provider: ui.modelProvider, model: ui.sectionModel,
     instance: ui.usageInstance, user: ui.usageUser, chat: ui.usageChat };
   const suggestions = {
@@ -236,8 +241,11 @@ export function UsageStatisticsView(): JSX.Element {
       </section>
       {range && (query.isError ? <EmptyState tone="error" title={ui.usageError} description={query.error.message}
         action={<Button onClick={() => void query.refetch()}>{ui.retry}</Button>} />
-        : data ? <UsageResults data={data} bucket={range.bucket} select={({ provider, model }) => apply({ ...filters, provider, model })} />
-          : <LoadingRows height={110} />)}
+        : data ? (
+          <div className={cn('space-y-3 transition-opacity duration-200', query.isPlaceholderData && 'opacity-65')} data-refreshing={query.isFetching || undefined}>
+            <UsageResults data={data} bucket={activeBucket} select={({ provider, model }) => apply({ ...filters, provider, model })} />
+          </div>
+        ) : <LoadingRows height={110} />)}
     </div>
   );
 }

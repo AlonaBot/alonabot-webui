@@ -1,5 +1,5 @@
 import { LocalTime } from '../../components/LocalTime';
-import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { AlertCircle, Calendar, Pause, Play, RefreshCw, Search, X } from 'lucide-react';
 import { changePluginJob, listPluginJobs, type PluginJob } from '../../api/packages';
 import { useUI } from '../../i18n/UI';
@@ -13,32 +13,47 @@ export function PluginJobsPanel(props: { id: string }): JSX.Element {
   const { id } = props;
   const ui = useUI();
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [jobs, setJobs] = useState<PluginJob[]>([]);
+  const [jobsState, setJobsState] = useState<{ readonly id: string; readonly jobs: PluginJob[] } | null>(null);
+  const [errorState, setErrorState] = useState<{ readonly id: string; readonly message: string } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState('');
   const [operatingId, setOperatingId] = useState<string | null>(null);
+  const requestSeq = useRef(0);
+
+  const loadedForId = jobsState?.id === id;
+  const jobs = loadedForId ? jobsState.jobs : [];
+  const error = errorState?.id === id ? errorState.message : null;
+  const loading = !loadedForId && !error;
 
   const loadData = useCallback(async () => {
-    setError(null);
+    const seq = ++requestSeq.current;
+    setRefreshing(true);
     try {
       const res = await listPluginJobs(id);
-      setJobs(res.jobs);
+      if (seq !== requestSeq.current) return;
+      setJobsState({ id, jobs: res.jobs });
+      setErrorState(current => (current?.id === id ? null : current));
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (seq !== requestSeq.current) return;
+      setErrorState({ id, message: err instanceof Error ? err.message : String(err) });
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) {
+        setRefreshing(false);
+      }
     }
   }, [id]);
 
   useEffect(() => {
     void loadData();
+    return () => {
+      requestSeq.current += 1;
+    };
   }, [loadData]);
 
   const handleToggleJob = async (job: PluginJob): Promise<void> => {
     const action = job.paused ? 'resume' : 'pause';
     setOperatingId(job.job_id);
-    setError(null);
+    setErrorState(null);
     try {
       await changePluginJob(id, job.job_id, action);
       await loadData();
@@ -63,6 +78,23 @@ export function PluginJobsPanel(props: { id: string }): JSX.Element {
     );
   }
 
+  if (error && !loadedForId) {
+    return (
+      <SpotlightCard className="p-6">
+        <EmptyState
+          tone="error"
+          title={ui.tabJobs}
+          description={error}
+          action={
+            <Button size="sm" variant="primary" loading={refreshing} onClick={() => void loadData()}>
+              {ui.retry}
+            </Button>
+          }
+        />
+      </SpotlightCard>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {error && (
@@ -71,14 +103,19 @@ export function PluginJobsPanel(props: { id: string }): JSX.Element {
             <AlertCircle size={15} aria-hidden="true" />
             {error}
           </span>
-          <button
-            type="button"
-            aria-label={ui.close}
-            className="alona-error-banner-close"
-            onClick={() => setError(null)}
-          >
-            <X size={14} />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" variant="secondary" loading={refreshing} onClick={() => void loadData()}>
+              {ui.retry}
+            </Button>
+            <button
+              type="button"
+              aria-label={ui.close}
+              className="alona-error-banner-close"
+              onClick={() => setErrorState(null)}
+            >
+              <X size={14} />
+            </button>
+          </div>
         </div>
       )}
 
@@ -103,6 +140,7 @@ export function PluginJobsPanel(props: { id: string }): JSX.Element {
             size="sm"
             variant="secondary"
             iconOnly
+            loading={refreshing}
             onClick={() => void loadData()}
             disabled={operatingId !== null}
             title={ui.refresh}

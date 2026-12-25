@@ -278,6 +278,16 @@ function ProfilesWorkspace(): JSX.Element {
   }, [profiles, profileQuery, ui]);
 
   if (!currentProfile) {
+    if (!loading && loadError) {
+      return (
+        <EmptyState
+          tone="error"
+          title={ui.configLoadFailed}
+          description={loadError}
+          action={<Button variant="primary" onClick={() => void loadData()}>{ui.retry}</Button>}
+        />
+      );
+    }
     return (
       <div className="grid gap-5 lg:grid-cols-[276px_minmax(0,1fr)]">
         <SpotlightCard className="hidden p-4 lg:block">
@@ -622,7 +632,7 @@ function ProfilesWorkspace(): JSX.Element {
         </SpotlightCard>
 
         {/* 未安装 Agent 提示横幅 */}
-        {!agentPackage && !loading && (
+        {!agentPackage && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--color-warning)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-warning)_10%,var(--color-surface))] px-4 py-3 text-sm text-[var(--color-warning-ink)]">
             <span className="inline-flex items-center gap-2 font-medium">
               <AlertTriangle size={16} aria-hidden="true" />

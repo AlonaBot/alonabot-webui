@@ -218,8 +218,9 @@ export function AppShell({
   const contentRef = useRef<HTMLDivElement>(null);
   const slots = useMemo(() => ({ left, right }), [left, right]);
   const title = [...mainEntries, ...bottomEntries].find(entry => entry.active)?.label ?? '';
+  const routeGroup = path.startsWith('/permissions') ? '/permissions' : path;
 
-  // 独立滚动容器在路由切换时回到顶部；若带 hash 锚点（如 #core-lifecycle）则定位到目标区块。
+  // 独立滚动容器在跨页面路由切换时回到顶部（同页子标签共享 routeGroup 不强制复位）；若带 hash 锚点（如 #core-lifecycle）则定位到目标区块。
   useEffect(() => {
     const hash = window.location.hash.replace(/^#/, '');
     if (hash) {
@@ -230,7 +231,7 @@ export function AppShell({
       }
     }
     contentRef.current?.scrollTo({ top: 0 });
-  }, [path]);
+  }, [routeGroup]);
 
   const playEntrance = Boolean(entering && !reduced);
 
@@ -267,7 +268,7 @@ export function AppShell({
                 coreUpdateFailed={coreUpdateFailed}
               />
             </motion.div>
-            <div ref={contentRef} className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+            <div ref={contentRef} className="flex min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]">
               <motion.div
                 className="sticky top-0 z-[var(--z-header)] shrink-0"
                 initial={playEntrance ? { opacity: 0, y: -12 } : false}
@@ -285,7 +286,7 @@ export function AppShell({
               </motion.div>
               <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-5 pb-24 md:px-6 md:pt-6 md:pb-10">
                 <motion.div
-                  key={path.startsWith('/permissions') ? '/permissions' : path}
+                  key={routeGroup}
                   initial={
                     reduced
                       ? false
