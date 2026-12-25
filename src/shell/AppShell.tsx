@@ -53,7 +53,8 @@ export function AppShell({
   // 外壳侧栏与命令面板不因 403 抛出到顶层，确保页面边界展示 403 状态页时导航仍保持可用。
   const packageQuery = usePackages({ throwOnError: false });
   const packages = useMemo(() => installed(packageQuery.data), [packageQuery.data]);
-  const agentMissing = packageQuery.isSuccess && !packages.some(item => item.Role === 'agent');
+  const agentInstalled = packages.some(item => item.Role === 'agent');
+  const agentMissing = packageQuery.isSuccess && !agentInstalled;
 
   const [inspectorID, setInspectorID] = useState<string | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('overview');
@@ -74,6 +75,8 @@ export function AppShell({
     () =>
       packages.flatMap(item =>
         (item.pages ?? [])
+          // 记忆系统仍在完善中，暂时在侧栏隐藏记忆扩展入口，保留组件与页面样式以便后续恢复。
+          .filter(page => page.id !== 'memory')
           .map(page => ({
             id: `page:${page.component_id}:${page.id}`,
             label: page.title,
@@ -99,8 +102,18 @@ export function AppShell({
   );
 
   const mainEntries = useMemo(
-    () => [...routes.filter(route => route.group === 'main' && route.navigation !== false).map(routeEntry), ...pageEntries],
-    [routeEntry, pageEntries],
+    () => [
+      ...routes
+        .filter(
+          route =>
+            route.group === 'main' &&
+            route.navigation !== false &&
+            (route.id !== 'usage' || agentInstalled),
+        )
+        .map(routeEntry),
+      ...pageEntries,
+    ],
+    [routeEntry, pageEntries, agentInstalled],
   );
   const bottomEntries = useMemo(() => routes.filter(route => route.group === 'bottom').map(routeEntry), [routeEntry]);
 

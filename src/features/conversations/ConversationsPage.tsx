@@ -551,7 +551,8 @@ export function ConversationsPage(): JSX.Element {
               {(deleting.session ? ui.deleteConversationDesc : ui.deleteConversationHistoryOnly).replace('{name}', deleting.title)}
               {deleting.session && deleting.records.length > 0 && ` ${ui.deleteConversationAssociatedHistory}`}
             </p>
-            {agent && deleting.memoryScope && (
+            {/* 记忆系统完善中，暂时隐藏清除会话笔记选项，保留组件与样式以便后续恢复。 */}
+            {deleting.memoryScope && agent && Boolean(0) && (
               <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/60 px-3.5 py-2.5">
                 <Checkbox
                   checked={alsoClearMemory}

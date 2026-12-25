@@ -1,9 +1,10 @@
-import { useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
 import { ArrowRight, ArrowUpCircle, Cpu, FileWarning, Info, Layers, Lock, Moon, MoreHorizontal, Package as PackageIcon, Power, RefreshCw, RotateCw, Trash2 } from 'lucide-react';
 import { packageIconURL, type Package } from '@/api/packages';
 import { formatMemoryBytes, formatUptime, isComponentSleeping, type ComponentTelemetry } from '@/api/telemetry';
 import { MiniSparkline } from '@/components/charts/MiniSparkline';
 import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
 import { resolveStatus } from './packageState';
 import { useInspector } from '@/shell/inspector';
 import { navigate } from '@/shell/router';
@@ -13,6 +14,7 @@ import { PulseDot, type PulseTone } from '@/ui/PulseDot';
 import { SpotlightCard } from '@/ui/SpotlightCard';
 import { Switch } from '@/ui/Switch';
 import { Tooltip } from '@/ui/Tooltip';
+import styles from './PluginCard.module.css';
 import { SourceLink } from './SourceLink';
 import { canSuspend, SuspendMenuItem } from './SuspendAction';
 import { packageName } from './usePackageActions';
@@ -68,10 +70,27 @@ export function PluginCard({
   const detail = `/components/${encodeURIComponent(pkg.ID)}`;
   const name = packageName(pkg);
 
+  // 仅在状态真实发生变化时挂载整卡跃迁特效（首屏挂载不触发），播完自动清除以便连续切换重播。
+  const previousToneRef = useRef<PulseTone>(state.tone);
+  const [transition, setTransition] = useState<`to-${PulseTone}` | null>(null);
+  useEffect(() => {
+    const previous = previousToneRef.current;
+    previousToneRef.current = state.tone;
+    if (previous === state.tone) return;
+    setTransition(`to-${state.tone}`);
+    const timer = window.setTimeout(() => setTransition(null), 780);
+    return () => window.clearTimeout(timer);
+  }, [state.tone]);
+
   return (
     <SpotlightCard
       glowTone={state.tone === 'danger' ? 'danger' : state.tone === 'running' ? 'accent' : 'indigo'}
-      className="flex h-full flex-col p-4"
+      data-state={state.tone}
+      data-transition={transition ?? undefined}
+      onAnimationEnd={event => {
+        if (event.target === event.currentTarget) setTransition(null);
+      }}
+      className={cn(styles.card, 'flex h-full flex-col p-4')}
       interactive
       onClick={event => {
         const target = event.target as Element;
@@ -80,12 +99,15 @@ export function PluginCard({
         openComponent(pkg.ID, 'overview');
       }}
     >
-      <div className="flex h-full flex-col gap-3">
+      <div className={cn(styles.cardBody, 'flex h-full flex-col gap-3')}>
         <header className="flex items-start gap-3">
           <button
             type="button"
             onClick={() => openComponent(pkg.ID, 'overview')}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface-2)] transition-transform hover:scale-105 cursor-pointer"
+            className={cn(
+              styles.iconFrame,
+              'inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface-2)] hover:scale-105 cursor-pointer',
+            )}
             aria-label={`${ui.quickInspect} ${name}`}
           >
             {iconFailed ? (
@@ -139,32 +161,32 @@ export function PluginCard({
           {pkg.Description || (self ? ui.webuiSelfDescription : pkg.Source || ui.unknownMetadata)}
         </p>
 
-        {(metrics || pkg.Enabled) && (
-          <div className="flex min-h-[28px] items-center">
+        {!self && (
+          <div className="flex h-8 items-center">
             {metrics && (isComponentSleeping(metrics, pkg.RuntimeState) ? (
-              <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--color-success)_28%,transparent)] bg-[color-mix(in_srgb,var(--color-success)_10%,var(--color-surface))] px-2.5 py-1 text-[11px] font-medium text-[var(--color-success)]">
+              <div className="inline-flex h-7 w-fit items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--color-success)_28%,transparent)] bg-[color-mix(in_srgb,var(--color-success)_10%,var(--color-surface))] px-2.5 text-[11px] font-medium text-[var(--color-success)]">
                 <Moon size={12} aria-hidden="true" />
-                <span>{ui.telemetrySleepingZero}</span>
+                <span className="truncate">{ui.telemetrySleepingZero}</span>
               </div>
             ) : metrics.in_process ? (
-              <div className="inline-flex w-fit items-center gap-1.5 rounded-lg bg-[var(--color-surface-2)]/70 px-2.5 py-1 font-mono text-[11px] text-[var(--color-ink-muted)]">
+              <div className="inline-flex h-7 w-fit items-center gap-1.5 rounded-lg bg-[var(--color-surface-2)]/70 px-2.5 font-mono text-[11px] text-[var(--color-ink-muted)]">
                 <Layers size={12} aria-hidden="true" />
-                <span>{ui.telemetryInProcess}</span>
+                <span className="truncate">{ui.telemetryInProcess}</span>
               </div>
             ) : metrics.running ? (
-              <div className="tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg bg-[var(--color-surface-2)]/70 px-2.5 py-1.5 font-mono text-[11px] text-[var(--color-ink-muted)]">
-                <span className="inline-flex items-center gap-1 text-[var(--color-ink)]">
+              <div className="tabular-nums inline-flex h-7 max-w-full items-center gap-x-2 overflow-hidden whitespace-nowrap rounded-lg bg-[var(--color-surface-2)]/70 px-2.5 font-mono text-[11px] text-[var(--color-ink-muted)]">
+                <span className="inline-flex shrink-0 items-center gap-1 text-[var(--color-ink)]">
                   <Cpu size={11} className="text-[var(--color-accent)]" aria-hidden="true" />
                   {metrics.cpu_percent.toFixed(1)}%
                 </span>
                 <span>·</span>
-                <span className="text-[var(--color-ink)]">{formatMemoryBytes(metrics.rss_bytes)}</span>
+                <span className="shrink-0 text-[var(--color-ink)]">{formatMemoryBytes(metrics.rss_bytes)}</span>
                 <span>·</span>
-                <span>UP {formatUptime(metrics.uptime_seconds)}</span>
+                <span className="truncate">UP {formatUptime(metrics.uptime_seconds)}</span>
                 {metrics.process_count > 1 && (
                   <>
                     <span>·</span>
-                    <span>{ui.telemetryProcesses.replace('{count}', String(metrics.process_count))}</span>
+                    <span className="shrink-0">{ui.telemetryProcesses.replace('{count}', String(metrics.process_count))}</span>
                   </>
                 )}
               </div>

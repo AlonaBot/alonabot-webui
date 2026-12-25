@@ -33,9 +33,11 @@ export function updateVersion(pkg: Package, remote?: string): string | undefined
   return remote && compareVersions(remote, pkg.Version) === 1 ? remote : undefined;
 }
 
-/** hasPackageProblem 只将已启用组件的故障或停止状态计入故障概况。 */
+/** hasPackageProblem 只将已启用且非过渡态组件的故障或停止状态计入故障概况。 */
 export function hasPackageProblem(pkg: Package): boolean {
-  return !pkg.Uninstalled && pkg.Enabled && (pkg.State === 'Degraded' || pkg.State === 'Stopped');
+  if (pkg.Uninstalled || !pkg.Enabled) return false;
+  if (pkg.RuntimeState === 'WAKING' || pkg.RuntimeState === 'QUIESCING') return false;
+  return pkg.State === 'Degraded' || pkg.State === 'Stopped';
 }
 
 /** resolveStatus 为组件卡片和弹窗提供一致的状态颜色和文案。 */

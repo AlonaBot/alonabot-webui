@@ -148,7 +148,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
   useEffect(() => {
     setStale(new Set(commands.error ? [id] : []));
   }, [id, commands.error, commands.dataUpdatedAt, setStale]);
-  const [expandedTools, setExpandedTools] = useState<ReadonlySet<string>>(new Set());
+  const [collapsedTools, setCollapsedTools] = useState<ReadonlySet<string>>(new Set());
   const [collapsedCommands, setCollapsedCommands] = useState<ReadonlySet<string>>(new Set());
   const [dataView, setDataView] = useState<'database' | 'storage' | 'conversations'>('database');
 
@@ -253,7 +253,6 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
     try {
       await setAllowedInstances(id, value);
       setAllowedInstancesState(await getAllowedInstances(id));
-      toast.success(ui.saved);
     } catch (err: unknown) {
       toast.error(err);
       try {
@@ -402,7 +401,6 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
     try {
       const updated = await setPackageLogLevel(pkg.ID, newLevel);
       setLogLevels(updated);
-      toast.success(ui.logLevelSaved);
     } catch (err: unknown) {
       toast.error(err);
       await loadData();
@@ -814,8 +812,8 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                 name={pkg?.Name || id}
                 rows={toolRows}
                 writes={policyWrites}
-                open={expandedTools.has(id)}
-                onToggle={() => setExpandedTools(previous => toggle(previous, id, !previous.has(id)))}
+                open={!collapsedTools.has(id)}
+                onToggle={() => setCollapsedTools(previous => toggle(previous, id, !previous.has(id)))}
               />
             )}
 

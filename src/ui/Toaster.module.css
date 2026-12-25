@@ -1,0 +1,87 @@
+/* 全局提示框淡入淡出与右滑手势动画；配合 Radix Presence 播完退场后再卸载节点。 */
+.toast {
+  will-change: transform, opacity;
+}
+
+.toast[data-state='open'] {
+  animation: alona-toast-in 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.toast[data-state='closed'] {
+  animation: alona-toast-out 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+
+.toast[data-swipe='move'] {
+  transform: translateX(var(--radix-toast-swipe-move-x));
+}
+
+.toast[data-swipe='cancel'] {
+  transform: translateX(0);
+  transition: transform 180ms var(--ease-out);
+}
+
+.toast[data-swipe='end'] {
+  animation: alona-toast-swipe-out 160ms ease-out forwards;
+}
+
+@keyframes alona-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes alona-toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(12px) scale(0.98);
+  }
+}
+
+@keyframes alona-toast-swipe-out {
+  from {
+    opacity: 1;
+    transform: translateX(var(--radix-toast-swipe-end-x));
+  }
+  to {
+    opacity: 0;
+    transform: translateX(calc(100% + 24px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast[data-state='open'] {
+    animation: alona-toast-fade-in 140ms ease-out forwards;
+  }
+
+  .toast[data-state='closed'] {
+    animation: alona-toast-fade-out 140ms ease-in forwards;
+  }
+}
+
+@keyframes alona-toast-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes alona-toast-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
