@@ -1,4 +1,4 @@
-import { useState, type JSX } from 'react';
+import { useMemo, useState, type JSX } from 'react';
 import type { UsageModelItem, UsageTrendPoint } from '../../api/logs';
 import { EChart, readThemeColors, useThemeVersion, type EChartOption } from '../../components/charts/EChart';
 import { useUI } from '../../i18n/UI';
@@ -8,15 +8,21 @@ import { bucketLabels, bucketTime, latency, tokenFields, tokenMetric, type Bucke
 export function TokenTrend({ points, bucket }: { points: UsageTrendPoint[]; bucket: Bucket }): JSX.Element {
   const ui = useUI();
   const [parts, setParts] = useState(false);
-  useThemeVersion();
-  const palette = readThemeColors();
-  const labels = {
-    input: ui.executionInput, output: ui.executionOutput, reasoning: ui.usageReasoning,
-    cache_read: ui.usageRead, cache_write: ui.usageWrite,
-  };
+  const themeVersion = useThemeVersion();
+  const palette = useMemo(() => readThemeColors(), [themeVersion]);
+  const labels = useMemo(
+    () => ({
+      input: ui.executionInput,
+      output: ui.executionOutput,
+      reasoning: ui.usageReasoning,
+      cache_read: ui.usageRead,
+      cache_write: ui.usageWrite,
+    }),
+    [ui],
+  );
   const colors = parts ? palette.series.slice(2) : palette.series.slice(0, 2);
   const fields = parts ? tokenFields.slice(2) : tokenFields.slice(0, 2);
-  const option: EChartOption = {
+  const option = useMemo<EChartOption>(() => ({
     color: colors,
     grid: { top: 18, bottom: 32, left: 4, right: 8, containLabel: true },
     xAxis: { type: 'category', data: bucketLabels(points.map(point => point.from), bucket),
@@ -44,7 +50,7 @@ export function TokenTrend({ points, bucket }: { points: UsageTrendPoint[]; buck
       type: 'bar', name: labels[field], barMaxWidth: 36, itemStyle: { borderRadius: [4, 4, 0, 0] },
       data: points.map(point => tokenMetric(point, field).value ?? '-'),
     })),
-  };
+  }), [points, bucket, parts, palette, labels, colors, fields, ui]);
   return (
     <section className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -71,21 +77,23 @@ export function ModelDistribution({ models, select }: {
   select: (model: UsageModelItem) => void;
 }): JSX.Element {
   const ui = useUI();
-  useThemeVersion();
-  const palette = readThemeColors();
-  const option: EChartOption = {
-    grid: { top: 8, bottom: 8, left: 108, right: 60 },
-    tooltip: { confine: true, backgroundColor: palette.surface, borderColor: palette.line, textStyle: { color: palette.ink } },
-    xAxis: { type: 'value', show: false },
-    yAxis: {
-      type: 'category', inverse: true, data: models.map(row => `${row.provider} / ${row.model}`),
-      axisLine: { show: false }, axisTick: { show: false },
-      axisLabel: { color: palette.ink, interval: 0, overflow: 'truncate', width: 100 },
-    },
-    series: [{ type: 'bar', name: ui.usageRequests, data: models.map(row => row.requests), barMaxWidth: 18,
-      label: { show: true, position: 'right', color: palette.ink },
-      itemStyle: { color: palette.series[0], borderRadius: [0, 5, 5, 0] } }],
-  };
+  const themeVersion = useThemeVersion();
+  const option = useMemo<EChartOption>(() => {
+    const palette = readThemeColors();
+    return {
+      grid: { top: 8, bottom: 8, left: 108, right: 60 },
+      tooltip: { confine: true, backgroundColor: palette.surface, borderColor: palette.line, textStyle: { color: palette.ink } },
+      xAxis: { type: 'value', show: false },
+      yAxis: {
+        type: 'category', inverse: true, data: models.map(row => `${row.provider} / ${row.model}`),
+        axisLine: { show: false }, axisTick: { show: false },
+        axisLabel: { color: palette.ink, interval: 0, overflow: 'truncate', width: 100 },
+      },
+      series: [{ type: 'bar', name: ui.usageRequests, data: models.map(row => row.requests), barMaxWidth: 18,
+        label: { show: true, position: 'right', color: palette.ink },
+        itemStyle: { color: palette.series[0], borderRadius: [0, 5, 5, 0] } }],
+    };
+  }, [models, themeVersion, ui.usageRequests]);
   return (
     <div className="max-h-72 overflow-y-auto">
       <EChart option={option} height={models.length * 36 + 16} ariaLabel={`${ui.usageModels} · ${ui.usageRequests}`}

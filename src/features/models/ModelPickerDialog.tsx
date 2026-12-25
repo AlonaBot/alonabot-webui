@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, type JSX } from 'react';
 import { Loader2, Plus, RefreshCw, Search } from 'lucide-react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert } from '../../ui/Alert';
 import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';
 import { Dialog } from '../../ui/Dialog';
-import { EmptyState } from '../../ui/EmptyState';
+import { EmptyState, LoadingRows } from '../../ui/EmptyState';
 import { Input } from '../../ui/Input';
 import { SelectionTools, toggle } from '../../ui/SelectionTools';
 import styles from './Models.module.css';
@@ -33,7 +33,7 @@ type Props = {
  * 选择某个提供商下某一类型要用的模型：打开即拉取模型列表，已添加的预先勾选，
  * 取消勾选即移除（同时清掉对它的默认模型等引用）。列表未返回或读取失败时仍可手动添加。
  */
-export function ModelPickerDialog({ agentId, pluginConfig, provider, type, labels, busy, onClose, onSave }: Props) {
+export function ModelPickerDialog({ agentId, pluginConfig, provider, type, labels, busy, onClose, onSave }: Props): JSX.Element {
   const ui = useUI();
   const TypeIcon = modelTypeIcons[type];
   const config = editingConfig(pluginConfig);
@@ -50,6 +50,7 @@ export function ModelPickerDialog({ agentId, pluginConfig, provider, type, label
       void client.invalidateQueries({ queryKey: ['model-capabilities', agentId] });
       return result;
     },
+    placeholderData: keepPreviousData,
     retry: false,
     staleTime: 60_000,
   });
@@ -113,27 +114,40 @@ export function ModelPickerDialog({ agentId, pluginConfig, provider, type, label
           </div>
         </div>
 
-        <div role="status">
-          {discovered.isFetching ? <div className={styles.discovering}>
-            <Loader2 size={15} className="shrink-0 animate-spin" aria-hidden="true" />
-            <span className={styles.discoveringText}>{ui.discoveringModels.replace('{url}', provider.base_url)}</span>
-            <Button size="sm" variant="ghost" onClick={() => void client.cancelQueries({ queryKey: discoveryKey })}>{ui.stopDiscovering}</Button>
-          </div> : discovered.isPending && <div className={styles.discovering}>
-            <span className={styles.discoveringText}>{ui.discoverModelsCanceled}</span>
-            <Button size="sm" variant="ghost" onClick={() => void discovered.refetch()}>{ui.retry}</Button>
-          </div>}
-        </div>
+        {/* 固定弹窗列表区高度，避免首次拉取或点击刷新时弹窗整体上下跳动。 */}
+        <div className={styles.pickerBody}>
+          {shown.length > 0 ? <div className={styles.choices} role="group" aria-label={ui.models}>
+            {shown.map(id => <label key={id} className={styles.choice} data-selected={selected.has(id) || undefined}>
+              <Checkbox checked={selected.has(id)} disabled={busy} aria-label={id} onCheckedChange={on => setSelected(current => toggle(current, id, on))} />
+              <BrandLogo brand={modelBrand(id)} fallback={<TypeIcon size={15} />} />
+              <span className={styles.choiceID}>{id}</span>
+              {own.some(model => model.model === id) && <span className={styles.tag}>{ui.addedBadge}</span>}
+            </label>)}
+          </div> : discovered.isFetching ? (
+            <div className={styles.pickerLoading}>
+              <LoadingRows rows={4} height={44} />
+            </div>
+          ) : (discovered.isSuccess || choices.length > 0) ? (
+            <div className={styles.pickerEmpty}>
+              <EmptyState size="sm" icon={<TypeIcon size={22} />}
+                title={choices.length > 0 ? ui.noMatchingModels : discovered.data?.models.length ? ui.pickerTypeEmpty.replace('{type}', labels[type]) : ui.noDiscoveredModels}
+                description={choices.length === 0 && discovered.data?.models.length ? ui.pickerTypeEmptyHint : undefined} />
+            </div>
+          ) : (
+            <div className={styles.pickerEmpty} />
+          )}
 
-        {shown.length > 0 ? <div className={styles.choices} role="group" aria-label={ui.models}>
-          {shown.map(id => <label key={id} className={styles.choice} data-selected={selected.has(id) || undefined}>
-            <Checkbox checked={selected.has(id)} disabled={busy} aria-label={id} onCheckedChange={on => setSelected(current => toggle(current, id, on))} />
-            <BrandLogo brand={modelBrand(id)} fallback={<TypeIcon size={15} />} />
-            <span className={styles.choiceID}>{id}</span>
-            {own.some(model => model.model === id) && <span className={styles.tag}>{ui.addedBadge}</span>}
-          </label>)}
-        </div> : !discovered.isFetching && (discovered.isSuccess || choices.length > 0) && <EmptyState icon={<TypeIcon size={22} />}
-          title={choices.length > 0 ? ui.noMatchingModels : discovered.data?.models.length ? ui.pickerTypeEmpty.replace('{type}', labels[type]) : ui.noDiscoveredModels}
-          description={choices.length === 0 && discovered.data?.models.length ? ui.pickerTypeEmptyHint : undefined} />}
+          <div role="status" className={styles.pickerStatus}>
+            {discovered.isFetching ? <div className={styles.discovering}>
+              <Loader2 size={15} className="shrink-0 animate-spin" aria-hidden="true" />
+              <span className={styles.discoveringText}>{ui.discoveringModels.replace('{url}', provider.base_url)}</span>
+              <Button size="sm" variant="ghost" onClick={() => void client.cancelQueries({ queryKey: discoveryKey })}>{ui.stopDiscovering}</Button>
+            </div> : discovered.isPending && <div className={styles.discovering}>
+              <span className={styles.discoveringText}>{ui.discoverModelsCanceled}</span>
+              <Button size="sm" variant="ghost" onClick={() => void discovered.refetch()}>{ui.retry}</Button>
+            </div>}
+          </div>
+        </div>
 
         <div className={styles.pickerFoot}>
           <div className={styles.manual}>
