@@ -1,6 +1,6 @@
 import type { JSX, ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, CircleAlert, Info } from 'lucide-react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 export type AlertTone = 'info' | 'warning' | 'danger' | 'success';
 

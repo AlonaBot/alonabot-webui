@@ -1,13 +1,13 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2, Zap } from 'lucide-react';
-import { discoverAgentModels, testProviderKeys } from '../../api/agent';
-import { encodeSecretPath, revealPluginSecret, type PluginConfig } from '../../api/config';
-import { SecretInput } from '../../components/SecretInput';
-import { useSecretReveal } from '../../components/SecretReveal';
-import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope } from '../../components/UnsavedChanges';
-import { templateText } from '../../i18n/catalog';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
+import { discoverAgentModels, testProviderKeys } from '@/api/agent';
+import { encodeSecretPath, revealPluginSecret, type PluginConfig } from '@/api/config';
+import { SecretInput } from '@/components/SecretInput';
+import { useSecretReveal } from '@/components/SecretReveal';
+import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope } from '@/components/UnsavedChanges';
+import { templateText } from '@i18n/catalog';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
 import {
   buildDeleteProviderPatch,
   buildSaveProviderPatch,
@@ -22,14 +22,14 @@ import {
   type ModelType,
   type ProviderHeader,
 } from './modelConfig';
-import { fieldsFromSchema } from '../../schema/model';
-import { equalConfigValue, isSecretSet } from '../../schema/patch';
-import { Alert } from '../../ui/Alert';
-import { Button } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
-import { NumberInput } from '../../ui/NumberInput';
-import { Select } from '../../ui/Select';
-import { Switch } from '../../ui/Switch';
+import { fieldsFromSchema } from '@/schema/model';
+import { equalConfigValue, isSecretSet } from '@/schema/patch';
+import { Alert } from '@/ui/Alert';
+import { Button } from '@/ui/Button';
+import { Dialog } from '@/ui/Dialog';
+import { NumberInput } from '@/ui/NumberInput';
+import { Select } from '@/ui/Select';
+import { Switch } from '@/ui/Switch';
 import styles from './Models.module.css';
 import { ProviderLabel } from './ProviderLogo';
 import { TestState } from './TestState';

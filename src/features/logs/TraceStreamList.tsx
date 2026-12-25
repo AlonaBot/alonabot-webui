@@ -1,9 +1,9 @@
 import { AlertCircle, AlertTriangle, ChevronRight, FileText, Layers } from 'lucide-react';
 import type { JSX } from 'react';
-import type { SpanSummary } from '../../api/logs';
-import type { Package } from '../../api/packages';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
+import type { SpanSummary } from '@/api/logs';
+import type { Package } from '@/api/packages';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
 import { Paged } from './DetailBlocks';
 import { executionStatus, reasonText, showStep, stepStatus, stepTitle, unconfirmedStatuses, type ExecutionStep } from './executionFormat';
 import { liveCallPhase, liveDuration, type CallRow } from './liveTasksFormat';

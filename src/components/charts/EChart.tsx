@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState, type JSX } from 'react';
-import { loadComponent } from '../../ui/loadComponent';
+import { loadComponent } from '@/ui/loadComponent';
 import type { EChartProps } from './ChartCanvas';
 
 export type { EChartOption, EChartProps } from './ChartCanvas';

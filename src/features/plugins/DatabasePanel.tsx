@@ -1,4 +1,4 @@
-import { LocalTime } from '../../components/LocalTime';
+import { LocalTime } from '@/components/LocalTime';
 import { useEffect, useState, type JSX } from 'react';
 import { ArrowDown, ArrowUp, Database, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import {
@@ -11,16 +11,16 @@ import {
   type DataRow,
   type DataTable,
   type SQLiteValue,
-} from '../../api/data';
-import type { Generation } from '../../api/packages';
-import { ActionDialog } from '../../ui/Dialog';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { Button } from '../../ui/Button';
-import { EmptyState, Skeleton } from '../../ui/EmptyState';
-import { Pagination } from '../../ui/Pagination';
-import { Select } from '../../ui/Select';
-import { SpotlightCard } from '../../ui/SpotlightCard';
+} from '@/api/data';
+import type { Generation } from '@/api/packages';
+import { ActionDialog } from '@/ui/Dialog';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Button } from '@/ui/Button';
+import { EmptyState, Skeleton } from '@/ui/EmptyState';
+import { Pagination } from '@/ui/Pagination';
+import { Select } from '@/ui/Select';
+import { SpotlightCard } from '@/ui/SpotlightCard';
 
 type Field = { mode: 'default' | 'null' | 'text' | 'number' | 'boolean' | 'blob'; value: string };
 

@@ -1,13 +1,13 @@
 import { useMutation, useMutationState, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useState, type JSX } from 'react';
-import { AdminAPIError } from '../../api/client';
+import { AdminAPIError } from '@/api/client';
 import {
   cancelLiveTask, decideConfirmation, getLiveTasks, isConfirmationGone,
   type ConfirmationDecisionResponse, type LiveTasksResponse,
-} from '../../api/logs';
-import { useUI } from '../../i18n/UI';
-import { ConfirmDialog } from '../../ui/Dialog';
-import { toast } from '../../ui/toast';
+} from '@/api/logs';
+import { useUI } from '@i18n/UI';
+import { ConfirmDialog } from '@/ui/Dialog';
+import { toast } from '@/ui/toast';
 import { Payload } from './DetailBlocks';
 import { liveResult } from './liveTasksFormat';
 

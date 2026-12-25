@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { getCoreAdmins, getCoreDenies } from '../../api/policies';
-import { listSeenUsers, type SeenUser } from '../../api/webui';
+import { getCoreAdmins, getCoreDenies } from '@/api/policies';
+import { listSeenUsers, type SeenUser } from '@/api/webui';
 
 export interface MergedUser extends SeenUser {
   admin: boolean;

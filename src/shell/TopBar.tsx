@@ -1,9 +1,9 @@
 import type { JSX } from 'react';
 import { LogOut, Moon, Sun } from 'lucide-react';
-import { useUI } from '../i18n/UI';
-import { BrandMark } from '../ui/BrandMark';
-import { Menu, MenuItem } from '../ui/Menu';
-import { Tooltip } from '../ui/Tooltip';
+import { useUI } from '@i18n/UI';
+import { BrandMark } from '@/ui/BrandMark';
+import { Menu, MenuItem } from '@/ui/Menu';
+import { Tooltip } from '@/ui/Tooltip';
 import { GlobalSearch } from './GlobalSearch';
 import type { SearchItem } from './search';
 import { useUISettings } from './settings';

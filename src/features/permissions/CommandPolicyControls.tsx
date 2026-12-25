@@ -1,11 +1,11 @@
 import type { JSX } from 'react';
 import { Edit2, RotateCcw } from 'lucide-react';
-import type { CommandOverride, CommandScope } from '../../api/policies';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { Button } from '../../ui/Button';
-import { Select } from '../../ui/Select';
-import { Switch } from '../../ui/Switch';
+import type { CommandOverride, CommandScope } from '@/api/policies';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Button } from '@/ui/Button';
+import { Select } from '@/ui/Select';
+import { Switch } from '@/ui/Switch';
 import { commandOverride, permissionParent, permissionPreset } from './permissionState';
 
 type Change = Partial<Pick<CommandOverride, 'enabled' | 'permissions'>>;

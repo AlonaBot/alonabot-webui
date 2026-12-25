@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { listPackages, type Package } from '../api/packages';
+import { listPackages, type Package } from '@/api/packages';
 
 export const packagesKey = ['packages'] as const;
 

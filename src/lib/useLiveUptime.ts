@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { computeElapsedSeconds } from '../api/telemetry';
+import { computeElapsedSeconds } from '@/api/telemetry';
 
 /**
  * 实时计算进程已运行秒数：1 分钟内按秒跳动，之后每 10 秒刷新一次，

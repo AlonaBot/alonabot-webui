@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState, type JSX } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Check, CheckCircle2, Copy, Download, ShieldCheck } from 'lucide-react';
-import { AdminAPIError } from '../../api/client';
-import { factor, type FactorReply } from '../../api/totp';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { Button } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
+import { AdminAPIError } from '@/api/client';
+import { factor, type FactorReply } from '@/api/totp';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Button } from '@/ui/Button';
+import { Dialog } from '@/ui/Dialog';
 
 type Mode = 'setup' | 'disable' | 'recover' | 'confirm';
 

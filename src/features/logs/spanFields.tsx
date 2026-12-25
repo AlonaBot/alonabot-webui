@@ -1,5 +1,5 @@
-import type { SpanSummary } from '../../api/logs';
-import type { useUI } from '../../i18n/UI';
+import type { SpanSummary } from '@/api/logs';
+import type { useUI } from '@i18n/UI';
 import type { Field } from './DetailBlocks';
 import { computeDurationMs, extractSpanReceipt, formatDurationMs, formatPreciseClock, parseIsoMs } from './traceFormat';
 import { getCategoryLabel, getStatusLabel, statusClass } from './traceIcons';

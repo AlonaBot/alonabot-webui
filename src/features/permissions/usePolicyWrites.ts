@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { getPluginPolicies, type CommandPoliciesSnapshot } from '../../api/policies';
-import { toolPoliciesKey } from '../../queries/toolPolicies';
-import { errorMessage, toast } from '../../ui/toast';
+import { getPluginPolicies, type CommandPoliciesSnapshot } from '@/api/policies';
+import { toolPoliciesKey } from '@/queries/toolPolicies';
+import { errorMessage, toast } from '@/ui/toast';
 
 export interface PolicyWrites {
   readonly busy: boolean;

@@ -4,9 +4,9 @@ import type {
   ToolIdentity,
   ToolPolicy,
   ToolPolicyValue,
-} from '../../api/policies';
-import type { Package } from '../../api/packages';
-import type { ProfileToolPolicy } from '../../api/profiles';
+} from '@/api/policies';
+import type { Package } from '@/api/packages';
+import type { ProfileToolPolicy } from '@/api/profiles';
 
 export type ToolPolicyState = EffectiveToolPolicy | 'unavailable' | 'profile-disabled' | 'operation-default' | null;
 

@@ -9,6 +9,7 @@ const forward: ProxyOptions = { target: core, changeOrigin: true, headers: { ori
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: { tsconfigPaths: true },
   server: { proxy: { '/api': forward, '/plugins': forward, '/plugin-pages': forward } },
   build: {
     rolldownOptions: {
@@ -20,6 +21,8 @@ export default defineConfig({
             {
               name: 'shell', test: /src\/main\.tsx$/, priority: 1,
             },
+            // 每种语言的文案合成一个文件，启动时只请求一次。
+            { name: id => /\/src\/i18n\/([^/]+)\/[^/]+\.json$/.exec(id)?.[1], test: /\/src\/i18n\/.+\.json$/, priority: 1 },
             {
               name: 'shared',
               minShareCount: 2,

@@ -1,14 +1,14 @@
 import { useState, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getExecutionSettings, updateExecutionSettings, type ExecutionSettings, type ExecutionSettingsPatch } from '../../api/logs';
-import { useCurrentDraftScope, useDraft } from '../../components/UnsavedChanges';
-import { useUI } from '../../i18n/UI';
-import { Button } from '../../ui/Button';
-import { Skeleton } from '../../ui/EmptyState';
-import { NumberInput } from '../../ui/NumberInput';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { Switch } from '../../ui/Switch';
-import { toast } from '../../ui/toast';
+import { getExecutionSettings, updateExecutionSettings, type ExecutionSettings, type ExecutionSettingsPatch } from '@/api/logs';
+import { useCurrentDraftScope, useDraft } from '@/components/UnsavedChanges';
+import { useUI } from '@i18n/UI';
+import { Button } from '@/ui/Button';
+import { Skeleton } from '@/ui/EmptyState';
+import { NumberInput } from '@/ui/NumberInput';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { Switch } from '@/ui/Switch';
+import { toast } from '@/ui/toast';
 import { captures, periods } from './sections';
 import { Row, scrollToSetting } from './Row';
 

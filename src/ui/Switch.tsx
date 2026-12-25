@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import * as RadixSwitch from '@radix-ui/react-switch';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 /** 开关；无可见标签时必须提供 aria-label。pending 表示请求进行中，开关不可再点但不变淡，避免很快完成的请求造成闪烁。 */
 export function Switch({

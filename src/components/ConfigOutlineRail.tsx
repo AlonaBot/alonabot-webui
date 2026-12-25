@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { Search, X } from 'lucide-react';
-import { useUI } from '../i18n/UI';
-import { cn } from '../lib/cn';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
 
 export type ConfigFilterMode = 'all' | 'modified';
 

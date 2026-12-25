@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { flushSync } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
-import { AdminAPIError } from '../../api/client';
+import { AdminAPIError } from '@/api/client';
 import {
   applyPluginConfig,
   getConfigOperation,
@@ -15,33 +15,33 @@ import {
   prunePluginConfig,
   resolveConfigOptions,
   revealPluginSecret,
-} from '../../api/config';
-import type { ConfigOperation, PluginConfig } from '../../api/config';
-import { getDefaultPlatform } from '../../api/core';
-import { pluginExampleURL } from '../../api/packages';
+} from '@/api/config';
+import type { ConfigOperation, PluginConfig } from '@/api/config';
+import { getDefaultPlatform } from '@/api/core';
+import { pluginExampleURL } from '@/api/packages';
 import {
   getProfilePlugins,
   listProfiles,
   patchProfilePlugin,
   pruneProfilePlugin,
   type ProfilePlugin,
-} from '../../api/profiles';
-import { ConfigForm, type ConfigFormLayout, type ConfigFormProps } from '../../components/ConfigForm';
-import { useSecretReveal } from '../../components/SecretReveal';
-import { useCurrentDraftScope, useDraft, type FormDraft, type FormDraftOwner } from '../../components/UnsavedChanges';
-import { useUI } from '../../i18n/UI';
-import { usePluginConfig, usePluginTranslation } from '../../queries/resources';
-import { cn } from '../../lib/cn';
-import { equalConfigValue } from '../../schema/patch';
-import { navigate } from '../../shell/router';
-import { useUISettings } from '../../shell/settings';
-import { Button } from '../../ui/Button';
-import { Dialog as SharedDialog } from '../../ui/Dialog';
-import { EmptyState, LoadingRows } from '../../ui/EmptyState';
-import { Select } from '../../ui/Select';
-import { toast } from '../../ui/toast';
-import { invalidatedProfileModelReferences } from '../models/modelSave';
-import { profileLabel } from '../profiles/profileLabel';
+} from '@/api/profiles';
+import { ConfigForm, type ConfigFormLayout, type ConfigFormProps } from '@/components/ConfigForm';
+import { useSecretReveal } from '@/components/SecretReveal';
+import { useCurrentDraftScope, useDraft, type FormDraft, type FormDraftOwner } from '@/components/UnsavedChanges';
+import { useUI } from '@i18n/UI';
+import { usePluginConfig, usePluginTranslation } from '@/queries/resources';
+import { cn } from '@/lib/cn';
+import { equalConfigValue } from '@/schema/patch';
+import { navigate } from '@/shell/router';
+import { useUISettings } from '@/shell/settings';
+import { Button } from '@/ui/Button';
+import { Dialog as SharedDialog } from '@/ui/Dialog';
+import { EmptyState, LoadingRows } from '@/ui/EmptyState';
+import { Select } from '@/ui/Select';
+import { toast } from '@/ui/toast';
+import { invalidatedProfileModelReferences } from '@/features/models/modelSave';
+import { profileLabel } from '@/features/profiles/profileLabel';
 import {
   applyMergePatch,
   applyProfileOverrides,

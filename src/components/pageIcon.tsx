@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import { AppWindow } from 'lucide-react';
-import type { PackagePage } from '../api/packages';
+import type { PackagePage } from '@/api/packages';
 
 /** 导航图标：Lucide 图标或组件页面自带的图标。 */
 export type NavIcon = ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;

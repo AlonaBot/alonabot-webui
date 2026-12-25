@@ -1,6 +1,6 @@
 import { useId, useState, type JSX, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 /** 可展开区块，取代 <details>；收起时保留子树挂载以不丢失内部表单状态。 */
 export function Disclosure({

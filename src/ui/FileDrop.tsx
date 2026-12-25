@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type JSX, type ReactNode } from 'react';
 import { FileUp, X } from 'lucide-react';
-import { useUI } from '../i18n/UI';
-import { cn } from '../lib/cn';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
 
 /** 拖放或点击选择单个文件；选中后显示文件名与大小，可一键清除。 */
 export function FileDrop({

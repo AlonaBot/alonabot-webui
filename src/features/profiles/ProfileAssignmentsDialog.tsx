@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type JSX } from 'react';
 import { Plus, Search, X } from 'lucide-react';
-import { listChats, type Chat } from '../../api/conversations';
-import { listInstances, type AdapterInstance } from '../../api/instances';
+import { listChats, type Chat } from '@/api/conversations';
+import { listInstances, type AdapterInstance } from '@/api/instances';
 import {
   assignInstanceProfile,
   assignSessionProfile,
@@ -9,14 +9,14 @@ import {
   listProfiles,
   type Profile,
   type ProfileAssignments,
-} from '../../api/profiles';
-import { useUI } from '../../i18n/UI';
-import { Button } from '../../ui/Button';
-import { Dialog as SharedDialog } from '../../ui/Dialog';
-import { EmptyState, Skeleton } from '../../ui/EmptyState';
-import { Switch } from '../../ui/Switch';
-import { errorMessage, toast } from '../../ui/toast';
-import { chatProfile } from '../accounts/accountState';
+} from '@/api/profiles';
+import { useUI } from '@i18n/UI';
+import { Button } from '@/ui/Button';
+import { Dialog as SharedDialog } from '@/ui/Dialog';
+import { EmptyState, Skeleton } from '@/ui/EmptyState';
+import { Switch } from '@/ui/Switch';
+import { errorMessage, toast } from '@/ui/toast';
+import { chatProfile } from '@/features/accounts/accountState';
 import { profileLabel } from './profileLabel';
 
 export function ProfileAssignmentsDialog({

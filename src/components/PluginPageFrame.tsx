@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useContext, type JSX } from 'react';
-import { AdminAPIError, request } from '../api/client';
-import type { PackagePage } from '../api/packages';
-import { bindPluginPage, themeState } from '../bridge/pluginPage';
-import { assemblePluginPage, pageResources } from '../bridge/pluginPageDocument';
-import { SearchContext } from '../shell/search';
-import { useUI } from '../i18n/UI';
-import { useUISettings } from '../shell/settings';
-import { LoadingRows } from '../ui/EmptyState';
+import { AdminAPIError, request } from '@/api/client';
+import type { PackagePage } from '@/api/packages';
+import { bindPluginPage, themeState } from '@/bridge/pluginPage';
+import { assemblePluginPage, pageResources } from '@/bridge/pluginPageDocument';
+import { SearchContext } from '@/shell/search';
+import { useUI } from '@i18n/UI';
+import { useUISettings } from '@/shell/settings';
+import { LoadingRows } from '@/ui/EmptyState';
 
 // 首轮请求迟迟没有结果的页面（例如一打开就长轮询）最多再等这么久就显示。
 const revealDelay = 1000;

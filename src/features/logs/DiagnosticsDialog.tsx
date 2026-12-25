@@ -1,11 +1,11 @@
 import { useId, useState, type JSX } from 'react';
 import { AlertTriangle, Download } from 'lucide-react';
-import { downloadDiagnostics, type DiagnosticsOptions } from '../../api/logs';
-import { useUI } from '../../i18n/UI';
-import { Button } from '../../ui/Button';
-import { Checkbox } from '../../ui/Checkbox';
-import { Dialog as SharedDialog } from '../../ui/Dialog';
-import { Select } from '../../ui/Select';
+import { downloadDiagnostics, type DiagnosticsOptions } from '@/api/logs';
+import { useUI } from '@i18n/UI';
+import { Button } from '@/ui/Button';
+import { Checkbox } from '@/ui/Checkbox';
+import { Dialog as SharedDialog } from '@/ui/Dialog';
+import { Select } from '@/ui/Select';
 
 interface DiagnosticsDialogProps {
   readonly open: boolean;

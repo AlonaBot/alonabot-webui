@@ -1,7 +1,7 @@
-import { AdminAPIError } from '../api/client';
-import { queryClient } from '../queries/client';
-import { translationQuery } from '../queries/resources';
-import { requestPluginPage } from '../api/packages';
+import { AdminAPIError } from '@/api/client';
+import { queryClient } from '@/queries/client';
+import { translationQuery } from '@/queries/resources';
+import { requestPluginPage } from '@/api/packages';
 import type { PageAppearance, PageLanguage } from './pluginPageDocument';
 
 const channel = 'alonabot.plugin';

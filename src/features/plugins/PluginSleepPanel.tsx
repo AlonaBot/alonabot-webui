@@ -1,15 +1,15 @@
 import { useId, useState, type JSX } from 'react';
 import { AlertTriangle, CheckCircle2, ExternalLink, LockKeyhole } from 'lucide-react';
-import type { PluginRuntime, SleepPolicy } from '../../api/packages';
-import { DurationInput } from '../../components/DurationInput';
-import { useUI } from '../../i18n/UI';
-import { formatDuration, isPositiveDuration } from '../../lib/duration';
-import { Link } from '../../shell/router';
-import { useUISettings } from '../../shell/settings';
-import { Button } from '../../ui/Button';
-import { Skeleton } from '../../ui/EmptyState';
-import { Select } from '../../ui/Select';
-import { toast } from '../../ui/toast';
+import type { PluginRuntime, SleepPolicy } from '@/api/packages';
+import { DurationInput } from '@/components/DurationInput';
+import { useUI } from '@i18n/UI';
+import { formatDuration, isPositiveDuration } from '@/lib/duration';
+import { Link } from '@/shell/router';
+import { useUISettings } from '@/shell/settings';
+import { Button } from '@/ui/Button';
+import { Skeleton } from '@/ui/EmptyState';
+import { Select } from '@/ui/Select';
+import { toast } from '@/ui/toast';
 import { reasonText, warningText } from './sleepText';
 
 /** PluginSleepPanel 编辑休眠覆盖，分别展示已读取策略、运行记录与保存错误。 */

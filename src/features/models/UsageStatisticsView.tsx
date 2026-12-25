@@ -1,12 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChartColumn, RefreshCw } from 'lucide-react';
 import { useState, type JSX } from 'react';
-import { getUsageStatistics, type UsageBucketMetrics, type UsageModelItem, type UsageStatisticsResponse } from '../../api/logs';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { Button } from '../../ui/Button';
-import { EmptyState, LoadingRows } from '../../ui/EmptyState';
-import { Input } from '../../ui/Input';
+import { getUsageStatistics, type UsageBucketMetrics, type UsageModelItem, type UsageStatisticsResponse } from '@/api/logs';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Button } from '@/ui/Button';
+import { EmptyState, LoadingRows } from '@/ui/EmptyState';
+import { Input } from '@/ui/Input';
 import { ModelDistribution, TokenTrend } from './UsageCharts';
 import {
   cacheHitRate, customRange, latency, localDateTime, presetRange, tokenMetric, usageFilterFields, usageRate,

@@ -1,9 +1,9 @@
 import { useState, type JSX } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { useUI } from '../i18n/UI';
-import { cn } from '../lib/cn';
-import { isSecretSet } from '../schema/patch';
-import { toast } from '../ui/toast';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { isSecretSet } from '@/schema/patch';
+import { toast } from '@/ui/toast';
 
 /** SecretInput 是带显示开关的密钥输入框；value 为掩码时，点击显示先经 onReveal 读取已保存的原值。 */
 export function SecretInput({

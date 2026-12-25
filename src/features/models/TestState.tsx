@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
-import { useUI } from '../../i18n/UI';
-import { useUISettings } from '../../shell/settings';
+import { useUI } from '@i18n/UI';
+import { useUISettings } from '@/shell/settings';
 import styles from './Models.module.css';
 
 export interface TestStateProps {

@@ -1,6 +1,6 @@
 import { useEffect, useState, type JSX } from 'react';
 import { useMotionValue, useReducedMotion, useSpring } from 'motion/react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 export interface AnimatedNumberProps {
   readonly value: number;

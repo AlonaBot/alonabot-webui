@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { ChartCanvas } from './components/charts/EChart';
 import { LanguageSwitch } from './components/LanguageSwitch';
 import { TokenRevealDialog } from './features/auth/TokenRevealDialog';
-import { catalogs, loadUI, UIContext, type UIMessages } from './i18n/UI';
+import { loadUI, locales, UIContext, type UIMessages } from './i18n/UI';
 import { pickLocale } from './i18n/catalog';
 import { toast, errorMessage } from './ui/toast';
 import { matchPage, PagePrefetch, routes } from './routes';
@@ -35,7 +35,7 @@ import { StatusPage } from './features/errors/StatusPage';
 
 const languageStorageKey = 'alonabot.webui.locale';
 const saved = localStorage.getItem(languageStorageKey);
-const initialLocale = pickLocale(Object.keys(catalogs), saved ? [saved] : navigator.languages);
+const initialLocale = pickLocale(locales, saved ? [saved] : navigator.languages);
 setClientLocale(initialLocale);
 const initialPath = window.location.pathname === '/' ? loginDestination(null) : window.location.pathname;
 const initialPage = matchPage(initialPath);

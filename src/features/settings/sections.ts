@@ -1,7 +1,7 @@
 import { ClipboardList, Globe, Palette, Shield, Sliders, Wrench } from 'lucide-react';
-import type { UIMessages } from '../../i18n/UI';
-import { navigate } from '../../shell/router';
-import type { SearchItem } from '../../shell/search';
+import type { UIMessages } from '@i18n/UI';
+import { navigate } from '@/shell/router';
+import type { SearchItem } from '@/shell/search';
 
 type Message = keyof UIMessages;
 

@@ -1,5 +1,5 @@
 import type { JSX, Ref, TextareaHTMLAttributes } from 'react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   ref?: Ref<HTMLTextAreaElement>;

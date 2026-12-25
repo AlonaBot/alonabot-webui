@@ -2,26 +2,26 @@ import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, 
 import type { ChangeEvent, FormEvent, JSX, ReactNode } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { Eye, EyeOff, RotateCcw, Search, X } from 'lucide-react';
-import { AdminAPIError } from '../api/client';
-import type { ConfigOption, OptionsPage } from '../api/config';
-import { getValueByDottedPath } from '../features/plugins/pluginConfig';
-import { fieldExamples, fieldText, templateText } from '../i18n/catalog';
-import { useUI } from '../i18n/UI';
-import { cn } from '../lib/cn';
-import { fieldsFromSchema } from '../schema/model';
-import type { Field } from '../schema/model';
-import { buildPatch, equalConfigValue, isSecretSet, MissingSecretsError } from '../schema/patch';
-import { Button } from '../ui/Button';
-import { Checkbox } from '../ui/Checkbox';
-import { Disclosure } from '../ui/Disclosure';
-import { EmptyState, Spinner } from '../ui/EmptyState';
-import { Input } from '../ui/Input';
-import { NumberInput } from '../ui/NumberInput';
-import { OptionSelect } from '../ui/NativeAdapters';
-import { RangeSlider, Slider } from '../ui/Slider';
-import { Switch } from '../ui/Switch';
-import { Textarea } from '../ui/Textarea';
-import { Tooltip } from '../ui/Tooltip';
+import { AdminAPIError } from '@/api/client';
+import type { ConfigOption, OptionsPage } from '@/api/config';
+import { getValueByDottedPath } from '@/features/plugins/pluginConfig';
+import { fieldExamples, fieldText, templateText } from '@i18n/catalog';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { fieldsFromSchema } from '@/schema/model';
+import type { Field } from '@/schema/model';
+import { buildPatch, equalConfigValue, isSecretSet, MissingSecretsError } from '@/schema/patch';
+import { Button } from '@/ui/Button';
+import { Checkbox } from '@/ui/Checkbox';
+import { Disclosure } from '@/ui/Disclosure';
+import { EmptyState, Spinner } from '@/ui/EmptyState';
+import { Input } from '@/ui/Input';
+import { NumberInput } from '@/ui/NumberInput';
+import { OptionSelect } from '@/ui/NativeAdapters';
+import { RangeSlider, Slider } from '@/ui/Slider';
+import { Switch } from '@/ui/Switch';
+import { Textarea } from '@/ui/Textarea';
+import { Tooltip } from '@/ui/Tooltip';
 import {
   DictSheetControl,
   ObjectListSheetControl,

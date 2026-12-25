@@ -1,8 +1,8 @@
 import { Component, type ErrorInfo, type JSX, type ReactNode } from 'react';
 import { TriangleAlert } from 'lucide-react';
-import { StatusPage } from '../features/errors/StatusPage';
-import { useUI } from '../i18n/UI';
-import { isForbiddenAPIError } from '../queries/client';
+import { StatusPage } from '@/features/errors/StatusPage';
+import { useUI } from '@i18n/UI';
+import { isForbiddenAPIError } from '@/queries/client';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
 import { componentLoadErrors } from './loadComponent';

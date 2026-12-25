@@ -1,13 +1,13 @@
 import { useMemo, type JSX } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { useUI } from '../../i18n/UI';
-import { installed, usePackages } from '../../queries/packages';
-import { PageHeader } from '../../shell/PageHeader';
-import { navigate, useQueryParam } from '../../shell/router';
-import { Button } from '../../ui/Button';
-import { ContentSwap } from '../../ui/ContentSwap';
-import { EmptyState, Skeleton } from '../../ui/EmptyState';
-import { TabBar } from '../../ui/Tabs';
+import { useUI } from '@i18n/UI';
+import { installed, usePackages } from '@/queries/packages';
+import { PageHeader } from '@/shell/PageHeader';
+import { navigate, useQueryParam } from '@/shell/router';
+import { Button } from '@/ui/Button';
+import { ContentSwap } from '@/ui/ContentSwap';
+import { EmptyState, Skeleton } from '@/ui/EmptyState';
+import { TabBar } from '@/ui/Tabs';
 import { InstalledPanel } from './InstalledPanel';
 import { StorePanel } from './StorePanel';
 

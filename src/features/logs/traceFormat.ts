@@ -2,15 +2,15 @@
  * 调用视图（Trace View）纯逻辑：视图模式持久化、序号去重、耗时与瀑布计算、Span 树组装与筛选映射。
  */
 
-import type { AdapterInstance } from '../../api/instances';
+import type { AdapterInstance } from '@/api/instances';
 import type {
   GlobalLogLevel,
   SpanCategory,
   SpanSummary,
   TraceLogQueryParams,
   TraceSummary,
-} from '../../api/logs';
-import type { Package } from '../../api/packages';
+} from '@/api/logs';
+import type { Package } from '@/api/packages';
 import { createDefaultFilterState, type LogFilterState, type LogLevelKey } from './logsFormat';
 
 export type LogsViewMode = 'console' | 'trace';

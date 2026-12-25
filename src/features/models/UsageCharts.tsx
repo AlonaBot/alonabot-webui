@@ -1,8 +1,8 @@
 import { useMemo, useState, type JSX } from 'react';
-import type { UsageModelItem, UsageTrendPoint } from '../../api/logs';
-import { EChart, readThemeColors, useThemeVersion, type EChartOption } from '../../components/charts/EChart';
-import { useUI } from '../../i18n/UI';
-import { Button } from '../../ui/Button';
+import type { UsageModelItem, UsageTrendPoint } from '@/api/logs';
+import { EChart, readThemeColors, useThemeVersion, type EChartOption } from '@/components/charts/EChart';
+import { useUI } from '@i18n/UI';
+import { Button } from '@/ui/Button';
 import { bucketLabels, bucketTime, latency, tokenFields, tokenMetric, type Bucket } from './usageFormat';
 
 export function TokenTrend({ points, bucket }: { points: UsageTrendPoint[]; bucket: Bucket }): JSX.Element {

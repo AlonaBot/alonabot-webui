@@ -1,11 +1,11 @@
 import { useState, type JSX } from 'react';
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, ShieldCheck } from 'lucide-react';
 import * as Tooltip from '@radix-ui/react-tooltip';
-import type { SpanSummary, TraceDetailResponse, TraceLogRecord } from '../../api/logs';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { Button } from '../../ui/Button';
-import { EmptyState, LoadingRows } from '../../ui/EmptyState';
+import type { SpanSummary, TraceDetailResponse, TraceLogRecord } from '@/api/logs';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Button } from '@/ui/Button';
+import { EmptyState, LoadingRows } from '@/ui/EmptyState';
 import { Fields, JsonTree, Pager, Panel, type Field } from './DetailBlocks';
 import { formatLogLevel, parseSourceLocation } from './logsFormat';
 import { spanFields } from './spanFields';

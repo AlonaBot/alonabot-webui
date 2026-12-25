@@ -1,14 +1,14 @@
 import { useState, type JSX } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AdminAPIError, isConfirmationError } from '../../api/client';
-import { changePackage, installPackage, suspendPlugin, uninstallPackage, updatePackage, type InstallTarget, type Package } from '../../api/packages';
-import { ChangelogDialog } from '../../components/ChangelogDialog';
-import { useUI } from '../../i18n/UI';
-import { packagesKey, packagesQuery } from '../../queries/packages';
-import { useUISettings } from '../../shell/settings';
-import { Button } from '../../ui/Button';
-import { ConfirmDialog, Dialog } from '../../ui/Dialog';
-import { toast } from '../../ui/toast';
+import { AdminAPIError, isConfirmationError } from '@/api/client';
+import { changePackage, installPackage, suspendPlugin, uninstallPackage, updatePackage, type InstallTarget, type Package } from '@/api/packages';
+import { ChangelogDialog } from '@/components/ChangelogDialog';
+import { useUI } from '@i18n/UI';
+import { packagesKey, packagesQuery } from '@/queries/packages';
+import { useUISettings } from '@/shell/settings';
+import { Button } from '@/ui/Button';
+import { ConfirmDialog, Dialog } from '@/ui/Dialog';
+import { toast } from '@/ui/toast';
 import { AdapterChoices, adapterEntries, githubPrefix, type Review } from './AdapterChoices';
 import { summarizeWarnings } from './sleepText';
 

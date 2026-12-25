@@ -13,8 +13,8 @@ import {
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
-import { AdminAPIError } from '../../api/client';
-import { getCore, type CoreInfo } from '../../api/core';
+import { AdminAPIError } from '@/api/client';
+import { getCore, type CoreInfo } from '@/api/core';
 import {
   applyCoreUpdate,
   buildHostUpgradeCommands,
@@ -29,18 +29,18 @@ import {
   type CoreEnvironment,
   type CoreUpdateState,
   type HostUpgradeCommand,
-} from '../../api/lifecycle';
-import type { LatestRelease } from '../../api/webui';
-import { useUI } from '../../i18n/UI';
-import { compareVersions } from '../plugins/versions';
-import { Alert } from '../../ui/Alert';
-import { Button } from '../../ui/Button';
-import { useLoadingPlaceholder } from '../../ui/ContentSwap';
-import { ConfirmDialog, Dialog } from '../../ui/Dialog';
-import { Spinner } from '../../ui/EmptyState';
-import { PulseDot } from '../../ui/PulseDot';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { toast } from '../../ui/toast';
+} from '@/api/lifecycle';
+import type { LatestRelease } from '@/api/webui';
+import { useUI } from '@i18n/UI';
+import { compareVersions } from '@/features/plugins/versions';
+import { Alert } from '@/ui/Alert';
+import { Button } from '@/ui/Button';
+import { useLoadingPlaceholder } from '@/ui/ContentSwap';
+import { ConfirmDialog, Dialog } from '@/ui/Dialog';
+import { Spinner } from '@/ui/EmptyState';
+import { PulseDot } from '@/ui/PulseDot';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { toast } from '@/ui/toast';
 
 export interface CoreLifecycleSectionProps {
   readonly core: CoreInfo | undefined;

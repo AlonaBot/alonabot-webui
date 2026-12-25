@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { usePluginConfig } from '../../queries/resources';
-import { LocalTime } from '../../components/LocalTime';
+import { usePluginConfig } from '@/queries/resources';
+import { LocalTime } from '@/components/LocalTime';
 import { useContext, useEffect, useRef, useState, type JSX } from 'react';
 import {
   Activity,
@@ -25,10 +25,10 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { isConfirmationError } from '../../api/client';
-import { listCoreOptions, resolveCoreOptions, type ConfigOption } from '../../api/config';
-import { listInstances, type AdapterInstance } from '../../api/instances';
-import { getLogLevels, setPackageLogLevel, type LogLevels, type SourceLogLevel } from '../../api/logs';
+import { isConfirmationError } from '@/api/client';
+import { listCoreOptions, resolveCoreOptions, type ConfigOption } from '@/api/config';
+import { listInstances, type AdapterInstance } from '@/api/instances';
+import { getLogLevels, setPackageLogLevel, type LogLevels, type SourceLogLevel } from '@/api/logs';
 import {
   changePackage,
   getPluginRuntime,
@@ -41,47 +41,47 @@ import {
   type Generation,
   type PluginRuntime,
   type SleepPolicy,
-} from '../../api/packages';
+} from '@/api/packages';
 import {
   getAllowedInstances,
   getPluginPolicies,
   setAllowedInstances,
   type AllowedInstances,
-} from '../../api/policies';
-import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraftScope } from '../../components/UnsavedChanges';
-import { ChangelogDialog } from '../../components/ChangelogDialog';
-import { pageIcon } from '../../components/pageIcon';
-import { PluginPageFrame } from '../../components/PluginPageFrame';
+} from '@/api/policies';
+import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraftScope } from '@/components/UnsavedChanges';
+import { ChangelogDialog } from '@/components/ChangelogDialog';
+import { pageIcon } from '@/components/pageIcon';
+import { PluginPageFrame } from '@/components/PluginPageFrame';
 import { UninstallDialog } from './PluginDialogs';
 import { usePackageActions } from './usePackageActions';
-import { useUI } from '../../i18n/UI';
-import { toggle } from '../../ui/SelectionTools';
-import { cn } from '../../lib/cn';
-import { packagesQuery, usePackages } from '../../queries/packages';
-import { useToolPolicies } from '../../queries/toolPolicies';
-import { Link, navigate, useQueryParam } from '../../shell/router';
-import { SearchContext } from '../../shell/search';
-import { useUISettings } from '../../shell/settings';
-import { Button } from '../../ui/Button';
-import { Checkbox } from '../../ui/Checkbox';
-import { ContentSwap } from '../../ui/ContentSwap';
-import { Dialog as SharedDialog } from '../../ui/Dialog';
-import { EmptyState, LoadingRows, Skeleton } from '../../ui/EmptyState';
-import { Menu, MenuItem, MenuSeparator } from '../../ui/Menu';
-import { PulseDot, type PulseTone } from '../../ui/PulseDot';
-import { RadioGroup } from '../../ui/RadioGroup';
-import { Select } from '../../ui/Select';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { TabBar, type TabItem } from '../../ui/Tabs';
-import { toast } from '../../ui/toast';
-import { ConversationsPanel } from '../conversations/ConversationsPanel';
-import { CommandPolicyCard } from '../permissions/CommandPolicyCard';
-import { ToolPolicyCard } from '../permissions/ToolPolicyCard';
-import { usePolicyWrites } from '../permissions/usePolicyWrites';
-import { describeToolPolicy } from '../profiles/profileTools';
+import { useUI } from '@i18n/UI';
+import { toggle } from '@/ui/SelectionTools';
+import { cn } from '@/lib/cn';
+import { packagesQuery, usePackages } from '@/queries/packages';
+import { useToolPolicies } from '@/queries/toolPolicies';
+import { Link, navigate, useQueryParam } from '@/shell/router';
+import { SearchContext } from '@/shell/search';
+import { useUISettings } from '@/shell/settings';
+import { Button } from '@/ui/Button';
+import { Checkbox } from '@/ui/Checkbox';
+import { ContentSwap } from '@/ui/ContentSwap';
+import { Dialog as SharedDialog } from '@/ui/Dialog';
+import { EmptyState, LoadingRows, Skeleton } from '@/ui/EmptyState';
+import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
+import { PulseDot, type PulseTone } from '@/ui/PulseDot';
+import { RadioGroup } from '@/ui/RadioGroup';
+import { Select } from '@/ui/Select';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { TabBar, type TabItem } from '@/ui/Tabs';
+import { toast } from '@/ui/toast';
+import { ConversationsPanel } from '@/features/conversations/ConversationsPanel';
+import { CommandPolicyCard } from '@/features/permissions/CommandPolicyCard';
+import { ToolPolicyCard } from '@/features/permissions/ToolPolicyCard';
+import { usePolicyWrites } from '@/features/permissions/usePolicyWrites';
+import { describeToolPolicy } from '@/features/profiles/profileTools';
 import { DatabasePanel } from './DatabasePanel';
 import { hasVisibleConfig } from './pluginConfig';
-import { WebSearchConnections, webSearchPluginID } from '../profiles/WebSearchPanel';
+import { WebSearchConnections, webSearchPluginID } from '@/features/profiles/WebSearchPanel';
 import { PluginConfigPanel } from './PluginConfigPanel';
 import { SourceLink } from './SourceLink';
 import { PluginJobsPanel } from './PluginJobsPanel';

@@ -1,8 +1,8 @@
-import { AdminAPIError } from '../../api/client';
-import type { ReleaseSummary } from '../../api/webui';
-import type { useUI } from '../../i18n/UI';
-import type { PulseTone } from '../../ui/PulseDot';
-import type { Package } from '../../api/packages';
+import { AdminAPIError } from '@/api/client';
+import type { ReleaseSummary } from '@/api/webui';
+import type { useUI } from '@i18n/UI';
+import type { PulseTone } from '@/ui/PulseDot';
+import type { Package } from '@/api/packages';
 import { compareVersions } from './versions';
 
 /** updateCheckError 为组件和 Core 的更新检查生成本地化提示。 */

@@ -1,8 +1,8 @@
 import type { JSX } from 'react';
 import { RotateCcw } from 'lucide-react';
-import type { EffectiveToolPolicy, ToolPolicyValue } from '../../api/policies';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
+import type { EffectiveToolPolicy, ToolPolicyValue } from '@/api/policies';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
 
 const EFFECTIVE_POLICY_OPTIONS: readonly EffectiveToolPolicy[] = ['allow', 'confirm', 'deny'];
 

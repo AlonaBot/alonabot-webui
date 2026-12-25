@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from 'react';
 import { HelpCircle } from 'lucide-react';
-import { useUI } from '../../i18n/UI';
-import { Tooltip } from '../../ui/Tooltip';
+import { useUI } from '@i18n/UI';
+import { Tooltip } from '@/ui/Tooltip';
 import type { SettingKey } from './sections';
 
 /** scrollToSetting 在异步加载的设置项挂载后补定位。 */

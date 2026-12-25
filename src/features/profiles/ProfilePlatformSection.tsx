@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type ChangeEvent, type JSX } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { MessageSquareReply, Plus, RotateCcw, Terminal, X } from 'lucide-react';
-import { getProfilePlatform, putProfilePlatform, type ProfilePlatform } from '../../api/profiles';
-import { useCurrentDraftScope, useDraft } from '../../components/UnsavedChanges';
-import { useUI } from '../../i18n/UI';
-import { equalConfigValue } from '../../schema/patch';
-import { Button } from '../../ui/Button';
-import { EmptyState, Skeleton } from '../../ui/EmptyState';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { Switch } from '../../ui/Switch';
-import { toast } from '../../ui/toast';
+import { getProfilePlatform, putProfilePlatform, type ProfilePlatform } from '@/api/profiles';
+import { useCurrentDraftScope, useDraft } from '@/components/UnsavedChanges';
+import { useUI } from '@i18n/UI';
+import { equalConfigValue } from '@/schema/patch';
+import { Button } from '@/ui/Button';
+import { EmptyState, Skeleton } from '@/ui/EmptyState';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { Switch } from '@/ui/Switch';
+import { toast } from '@/ui/toast';
 
 /** ProfilePlatformSection 负责展示与编辑配置文件的平台命令前缀与消息回复偏好。 */
 export function ProfilePlatformSection({ profileID }: { profileID: string }): JSX.Element {

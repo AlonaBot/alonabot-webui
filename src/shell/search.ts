@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import type { NavIcon } from '../components/pageIcon';
+import type { NavIcon } from '@/components/pageIcon';
 
 /** 全局命令与搜索条目；既支持页面跳转，也支持直接执行动作。 */
 export type SearchItem = {

@@ -1,4 +1,4 @@
-import { LocalTime } from '../../components/LocalTime';
+import { LocalTime } from '@/components/LocalTime';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import {
   ArrowUp,
@@ -14,7 +14,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { AdminAPIError } from '../../api/client';
+import { AdminAPIError } from '@/api/client';
 import {
   clearPluginData,
   deletePluginFile,
@@ -28,16 +28,16 @@ import {
   renamePluginFile,
   setPluginKV,
   uploadPluginFile,
-} from '../../api/data';
-import { ActionDialog } from '../../ui/Dialog';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { Button } from '../../ui/Button';
-import { EmptyState, Skeleton } from '../../ui/EmptyState';
-import { Pagination } from '../../ui/Pagination';
-import { Select } from '../../ui/Select';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { TabBar } from '../../ui/Tabs';
+} from '@/api/data';
+import { ActionDialog } from '@/ui/Dialog';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Button } from '@/ui/Button';
+import { EmptyState, Skeleton } from '@/ui/EmptyState';
+import { Pagination } from '@/ui/Pagination';
+import { Select } from '@/ui/Select';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { TabBar } from '@/ui/Tabs';
 
 export function downloadBlob(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);

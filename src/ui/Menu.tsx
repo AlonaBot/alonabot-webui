@@ -1,6 +1,6 @@
 import type { JSX, ReactNode } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 /** 下拉菜单。trigger 必须能接收 ref；open/onOpenChange 可选，用于右键等受控场景。 */
 export function Menu({

@@ -1,8 +1,8 @@
-import { FactorSettings } from '../auth/FactorForm';
+import { FactorSettings } from '@/features/auth/FactorForm';
 import { useEffect, useState, type FormEvent, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { HardDrive, KeyRound, Laptop, LogOut, Moon, Sun, Trash2 } from 'lucide-react';
-import { rotateAdminToken } from '../../api/auth';
+import { rotateAdminToken } from '@/api/auth';
 import {
   clearBuildEnvironment,
   getBuildEnvironment,
@@ -25,30 +25,30 @@ import {
   type DownloadSettings,
   type GitHubSettings,
   type GitHubSettingsUpdate,
-} from '../../api/core';
-import { getLogLevels, getLogMessageContent, setGlobalLogLevel, setLogMessageContent } from '../../api/logs';
-import type { GlobalLogLevel } from '../../api/logs';
-import { useCoreLatestRelease } from '../../queries/plugins';
-import { ChangelogDialog } from '../../components/ChangelogDialog';
-import { DurationInput } from '../../components/DurationInput';
-import { SecretInput } from '../../components/SecretInput';
-import { ReauthDialog, useSecretReveal } from '../../components/SecretReveal';
-import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraft, useDraftScope } from '../../components/UnsavedChanges';
-import { useUI } from '../../i18n/UI';
-import { isPositiveDuration } from '../../lib/duration';
-import { isSecretSet } from '../../schema/patch';
-import { Link } from '../../shell/router';
-import { useUISettings } from '../../shell/settings';
-import { Button } from '../../ui/Button';
-import { ContentSwap, useLoadingPlaceholder } from '../../ui/ContentSwap';
-import { ConfirmDialog, Dialog } from '../../ui/Dialog';
-import { Disclosure } from '../../ui/Disclosure';
-import { EmptyState, Skeleton } from '../../ui/EmptyState';
-import { Select } from '../../ui/Select';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { Switch } from '../../ui/Switch';
-import { TabBar } from '../../ui/Tabs';
-import { toast } from '../../ui/toast';
+} from '@/api/core';
+import { getLogLevels, getLogMessageContent, setGlobalLogLevel, setLogMessageContent } from '@/api/logs';
+import type { GlobalLogLevel } from '@/api/logs';
+import { useCoreLatestRelease } from '@/queries/plugins';
+import { ChangelogDialog } from '@/components/ChangelogDialog';
+import { DurationInput } from '@/components/DurationInput';
+import { SecretInput } from '@/components/SecretInput';
+import { ReauthDialog, useSecretReveal } from '@/components/SecretReveal';
+import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraft, useDraftScope } from '@/components/UnsavedChanges';
+import { useUI } from '@i18n/UI';
+import { isPositiveDuration } from '@/lib/duration';
+import { isSecretSet } from '@/schema/patch';
+import { Link } from '@/shell/router';
+import { useUISettings } from '@/shell/settings';
+import { Button } from '@/ui/Button';
+import { ContentSwap, useLoadingPlaceholder } from '@/ui/ContentSwap';
+import { ConfirmDialog, Dialog } from '@/ui/Dialog';
+import { Disclosure } from '@/ui/Disclosure';
+import { EmptyState, Skeleton } from '@/ui/EmptyState';
+import { Select } from '@/ui/Select';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { Switch } from '@/ui/Switch';
+import { TabBar } from '@/ui/Tabs';
+import { toast } from '@/ui/toast';
 import { CoreLifecycleSection } from './CoreLifecycleSection';
 import { ExecutionSettingsSection } from './ExecutionSettingsSection';
 import { RenderServiceSection } from './RenderServiceSection';

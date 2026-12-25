@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useReducer, useRef, useState, type JSX, type ReactNode } from 'react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 const PlaceholderContext = createContext<((delta: 1 | -1) => void) | null>(null);
 

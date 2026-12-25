@@ -1,9 +1,9 @@
 import { useId, useState, type FormEvent, type JSX } from 'react';
 import { ListChecks, Plus } from 'lucide-react';
-import { useUI } from '../../i18n/UI';
-import { Button } from '../../ui/Button';
-import { Input } from '../../ui/Input';
-import { Select } from '../../ui/Select';
+import { useUI } from '@i18n/UI';
+import { Button } from '@/ui/Button';
+import { Input } from '@/ui/Input';
+import { Select } from '@/ui/Select';
 import { inferModelType, MODEL_TYPES, supportsModelType, type ConfiguredModel, type ConfiguredProvider, type ModelChoice, type ModelType } from './modelConfig';
 import styles from './Models.module.css';
 

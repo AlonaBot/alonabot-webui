@@ -1,7 +1,7 @@
 import { useId, type JSX, type ReactNode } from 'react';
 import * as RadixCheckbox from '@radix-ui/react-checkbox';
 import { Check, Minus } from 'lucide-react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 /** 复选框；有 label 时整行可点，description 显示在标签下方。 */
 export function Checkbox({

@@ -1,5 +1,5 @@
 import type { ChangeEvent, JSX } from 'react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 interface RangeSliderProps extends Pick<SliderProps, 'min' | 'max' | 'step' | 'aria-describedby' | 'aria-invalid'> {
   id: string;

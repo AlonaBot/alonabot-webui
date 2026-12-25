@@ -1,4 +1,4 @@
-import type { CommandOverride, CommandPermission, CommandPolicy, CommandScope, PluginPolicies } from '../../api/policies';
+import type { CommandOverride, CommandPermission, CommandPolicy, CommandScope, PluginPolicies } from '@/api/policies';
 
 /** commandTriggers 保留路径别名及每条文本匹配模式的边界。 */
 export function commandTriggers(command: CommandPolicy): string[] {

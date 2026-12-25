@@ -1,4 +1,4 @@
-import { getUsageStatistics, type ExecutionAttempt, type UsageBucketMetrics, type UsageQueryParams } from '../../api/logs';
+import { getUsageStatistics, type ExecutionAttempt, type UsageBucketMetrics, type UsageQueryParams } from '@/api/logs';
 
 export type UsagePreset = 'today' | 'week' | 'custom';
 export type Bucket = UsageQueryParams['bucket'];

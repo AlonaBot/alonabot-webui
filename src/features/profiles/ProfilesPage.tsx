@@ -16,8 +16,8 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { onPackagesChanged } from '../../api/client';
-import { usePackages } from '../../queries/packages';
+import { onPackagesChanged } from '@/api/client';
+import { usePackages } from '@/queries/packages';
 import {
   createProfile,
   deleteProfile,
@@ -26,20 +26,20 @@ import {
   updateProfile,
   type Profile,
   type ProfilePlugin,
-} from '../../api/profiles';
-import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraftScope } from '../../components/UnsavedChanges';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { navigate } from '../../shell/router';
-import { SearchContext } from '../../shell/search';
-import { Button } from '../../ui/Button';
-import { ContentSwap } from '../../ui/ContentSwap';
-import { ConfirmDialog, Dialog as SharedDialog } from '../../ui/Dialog';
-import { EmptyState, Skeleton } from '../../ui/EmptyState';
-import { Menu, MenuItem, MenuSeparator } from '../../ui/Menu';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { TabBar } from '../../ui/Tabs';
-import { errorMessage, toast } from '../../ui/toast';
+} from '@/api/profiles';
+import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraftScope } from '@/components/UnsavedChanges';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { navigate } from '@/shell/router';
+import { SearchContext } from '@/shell/search';
+import { Button } from '@/ui/Button';
+import { ContentSwap } from '@/ui/ContentSwap';
+import { ConfirmDialog, Dialog as SharedDialog } from '@/ui/Dialog';
+import { EmptyState, Skeleton } from '@/ui/EmptyState';
+import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { TabBar } from '@/ui/Tabs';
+import { errorMessage, toast } from '@/ui/toast';
 import { SessionAccessCard } from './SessionAccessCard';
 import { ProfileAISection } from './ProfileAISection';
 import { ProfileAssignmentsDialog } from './ProfileAssignmentsDialog';

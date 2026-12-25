@@ -1,5 +1,5 @@
-import type { Package } from '../../api/packages';
-import type { StoreEntry } from '../../api/webui';
+import type { Package } from '@/api/packages';
+import type { StoreEntry } from '@/api/webui';
 import { updateVersion } from './packageState';
 import { repository } from './versions';
 

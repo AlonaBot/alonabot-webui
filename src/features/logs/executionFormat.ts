@@ -1,5 +1,5 @@
-import type { ExecutionReport, SpanSummary } from '../../api/logs';
-import type { useUI } from '../../i18n/UI';
+import type { ExecutionReport, SpanSummary } from '@/api/logs';
+import type { useUI } from '@i18n/UI';
 
 export function executionStatus(status: string, ui: ReturnType<typeof useUI>): string {
   switch (status) {

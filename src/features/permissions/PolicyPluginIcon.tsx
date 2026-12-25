@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { Package as PackageIcon } from 'lucide-react';
-import { packageIconURL } from '../../api/packages';
+import { packageIconURL } from '@/api/packages';
 
 export function PolicyPluginIcon({ id }: { id: string }): JSX.Element {
   return (

@@ -1,7 +1,7 @@
 import type {
   TraceSummary, LiveTask, LiveTasksResponse, PendingConfirmation,
-} from '../../api/logs';
-import type { useUI } from '../../i18n/UI';
+} from '@/api/logs';
+import type { useUI } from '@i18n/UI';
 import { formatDurationMs, normalizeTraceId } from './traceFormat';
 
 export function liveStage(stage: string, ui: ReturnType<typeof useUI>): string {

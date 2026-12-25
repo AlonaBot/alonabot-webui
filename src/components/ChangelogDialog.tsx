@@ -1,14 +1,14 @@
 import { LocalTime } from './LocalTime';
 import { useEffect, useState, type JSX } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { getCoreChangelog, type Changelog } from '../api/core';
-import { getPackageChangelog } from '../api/packages';
-import { getLatestRelease, getSeenVersion, setSeenVersion, type LatestRelease } from '../api/webui';
-import { useUISettings } from '../shell/settings';
-import { useUI } from '../i18n/UI';
-import { compareVersions, splitReleaseTitle, unreadEntries } from '../features/plugins/versions';
-import { Dialog as SharedDialog } from '../ui/Dialog';
-import { EmptyState, LoadingRows, Skeleton } from '../ui/EmptyState';
+import { getCoreChangelog, type Changelog } from '@/api/core';
+import { getPackageChangelog } from '@/api/packages';
+import { getLatestRelease, getSeenVersion, setSeenVersion, type LatestRelease } from '@/api/webui';
+import { useUISettings } from '@/shell/settings';
+import { useUI } from '@i18n/UI';
+import { compareVersions, splitReleaseTitle, unreadEntries } from '@/features/plugins/versions';
+import { Dialog as SharedDialog } from '@/ui/Dialog';
+import { EmptyState, LoadingRows, Skeleton } from '@/ui/EmptyState';
 import { Markdown, safeLink } from './Markdown';
 
 export function ChangelogDialog({

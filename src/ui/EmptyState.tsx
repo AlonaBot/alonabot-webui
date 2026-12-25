@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from 'react';
 import { Inbox, TriangleAlert } from 'lucide-react';
-import { useUI } from '../i18n/UI';
-import { cn } from '../lib/cn';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
 import { useLoadingPlaceholder } from './ContentSwap';
 
 /** 空状态或页面级错误：光环图标、标题、说明与可选主操作。所有空数据都用它显示，sm 用于卡片、表格和弹窗内部。 */

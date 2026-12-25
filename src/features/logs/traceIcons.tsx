@@ -12,9 +12,9 @@ import {
   Terminal,
   Wrench,
 } from 'lucide-react';
-import type { SpanSummary } from '../../api/logs';
-import type { Package } from '../../api/packages';
-import type { useUI } from '../../i18n/UI';
+import type { SpanSummary } from '@/api/logs';
+import type { Package } from '@/api/packages';
+import type { useUI } from '@i18n/UI';
 import { formatFriendlySource } from './traceFormat';
 
 type UIMessages = ReturnType<typeof useUI>;

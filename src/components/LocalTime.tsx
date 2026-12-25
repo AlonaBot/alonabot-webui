@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { useUISettings } from '../shell/settings';
+import { useUISettings } from '@/shell/settings';
 
 /** LocalTime 按界面语言显示本地时间，纯日期保留原日历日。 */
 export function LocalTime({ value }: { value: string }): JSX.Element {

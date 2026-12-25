@@ -1,6 +1,6 @@
 import { MutationCache, QueryClient } from '@tanstack/react-query';
-import { AdminAPIError, onPackagesChanged, onSessionExpired } from '../api/client';
-import { toast } from '../ui/toast';
+import { AdminAPIError, onPackagesChanged, onSessionExpired } from '@/api/client';
+import { toast } from '@/ui/toast';
 
 declare module '@tanstack/react-query' {
   interface Register {

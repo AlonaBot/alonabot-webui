@@ -1,16 +1,16 @@
 import { useState, type JSX } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Search, Trash2 } from 'lucide-react';
-import { clearPluginConversation, listPluginConversations } from '../../api/conversations';
-import { LocalTime } from '../../components/LocalTime';
-import { useUI } from '../../i18n/UI';
-import { cn } from '../../lib/cn';
-import { Button } from '../../ui/Button';
-import { ActionDialog } from '../../ui/Dialog';
-import { EmptyState, LoadingRows } from '../../ui/EmptyState';
-import { Pagination } from '../../ui/Pagination';
-import { SpotlightCard } from '../../ui/SpotlightCard';
-import { errorMessage } from '../../ui/toast';
+import { clearPluginConversation, listPluginConversations } from '@/api/conversations';
+import { LocalTime } from '@/components/LocalTime';
+import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
+import { Button } from '@/ui/Button';
+import { ActionDialog } from '@/ui/Dialog';
+import { EmptyState, LoadingRows } from '@/ui/EmptyState';
+import { Pagination } from '@/ui/Pagination';
+import { SpotlightCard } from '@/ui/SpotlightCard';
+import { errorMessage } from '@/ui/toast';
 
 /** ConversationsPanel 展示并清理单个组件的会话历史记录，刷新与清理时保持列表不坍塌。 */
 export function ConversationsPanel({ id }: { id: string }): JSX.Element {

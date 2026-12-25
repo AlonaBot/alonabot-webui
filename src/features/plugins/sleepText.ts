@@ -1,4 +1,4 @@
-import type { useUI } from '../../i18n/UI';
+import type { useUI } from '@i18n/UI';
 
 type Messages = ReturnType<typeof useUI>;
 

@@ -1,5 +1,5 @@
 import { useRef, type HTMLAttributes, type JSX, type MouseEvent, type ReactNode } from 'react';
-import { cn } from '../lib/cn';
+import { cn } from '@/lib/cn';
 
 export interface SpotlightCardProps extends HTMLAttributes<HTMLDivElement> {
   readonly children: ReactNode;

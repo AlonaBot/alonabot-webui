@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AdminAPIError } from '../api/client';
-import { getSecretReveal, secretRevealKey } from '../api/core';
-import { useUI } from '../i18n/UI';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Input } from '../ui/Input';
+import { AdminAPIError } from '@/api/client';
+import { getSecretReveal, secretRevealKey } from '@/api/core';
+import { useUI } from '@i18n/UI';
+import { Button } from '@/ui/Button';
+import { Dialog } from '@/ui/Dialog';
+import { Input } from '@/ui/Input';
 
 /** ReauthDialog 再次收取管理令牌；onConfirm 失败时保持打开并显示原因。 */
 export function ReauthDialog({ title, description, onConfirm, onClose }: {

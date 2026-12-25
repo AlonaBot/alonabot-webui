@@ -1,10 +1,10 @@
 import { useRef } from 'react';
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { listInstances } from '../api/instances';
-import { getCoreTelemetry, type CoreTelemetry, type TelemetryWindow } from '../api/telemetry';
-import { getPluginSleepPolicy, type Package } from '../api/packages';
-import { getLatestRelease, getLatestReleases, getStatistics, getStore, type LatestRelease, type ReleaseSummary, type Statistics, type StatisticsRange, type StoreQueryInput } from '../api/webui';
-import { repository } from '../features/plugins/versions';
+import { listInstances } from '@/api/instances';
+import { getCoreTelemetry, type CoreTelemetry, type TelemetryWindow } from '@/api/telemetry';
+import { getPluginSleepPolicy, type Package } from '@/api/packages';
+import { getLatestRelease, getLatestReleases, getStatistics, getStore, type LatestRelease, type ReleaseSummary, type Statistics, type StatisticsRange, type StoreQueryInput } from '@/api/webui';
+import { repository } from '@/features/plugins/versions';
 
 /** 小时统计；总览与插件卡片的活跃度共用，每分钟后台刷新一次，切换时间范围时保留旧值避免页面坍塌。 */
 export function useStatistics(range: StatisticsRange): UseQueryResult<Statistics> {

@@ -1,5 +1,5 @@
-import type { EffectiveToolPolicy, ToolPolicy } from '../../api/policies';
-import type { useUI } from '../../i18n/UI';
+import type { EffectiveToolPolicy, ToolPolicy } from '@/api/policies';
+import type { useUI } from '@i18n/UI';
 
 type Messages = ReturnType<typeof useUI>;
 

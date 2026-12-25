@@ -1,7 +1,7 @@
-import { applyPluginConfig, ConfigApplyError, getPluginConfig, patchPluginConfig } from '../../api/config';
-import type { PluginConfig, PendingConfig } from '../../api/config';
-import { getProfilePlugins, listProfiles } from '../../api/profiles';
-import { equalConfigValue } from '../../schema/patch';
+import { applyPluginConfig, ConfigApplyError, getPluginConfig, patchPluginConfig } from '@/api/config';
+import type { PluginConfig, PendingConfig } from '@/api/config';
+import { getProfilePlugins, listProfiles } from '@/api/profiles';
+import { equalConfigValue } from '@/schema/patch';
 import { editingConfig, parseModels } from './modelConfig';
 
 /** invalidatedProfileModelReferences 列出本次模型修改会导致失效的 Profile 显式模型引用。 */

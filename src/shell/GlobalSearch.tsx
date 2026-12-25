@@ -3,12 +3,12 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { CornerDownLeft, Search, Sparkles, SearchX } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { settingsSearch } from '../features/settings/sections';
+import { settingsSearch } from '@/features/settings/sections';
 import { useUISettings } from './settings';
-import { loadUI, useUI } from '../i18n/UI';
-import { cn } from '../lib/cn';
+import { loadUI, useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
 import { filterSearch, type SearchItem } from './search';
-import { EmptyState } from '../ui/EmptyState';
+import { EmptyState } from '@/ui/EmptyState';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 
