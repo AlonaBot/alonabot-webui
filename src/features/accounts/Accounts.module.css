@@ -7,6 +7,7 @@
   flex-direction: column;
   gap: 14px;
   min-width: 0;
+  min-height: 204px;
   padding: 20px;
   overflow: hidden;
   cursor: pointer;
@@ -211,6 +212,9 @@
 }
 .quiet { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--color-ink-muted); }
 
+.chatsError { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: auto 0; font-size: var(--text-xs); color: var(--color-danger); }
+.chatsErrorText { flex: 1; min-width: 140px; overflow-wrap: anywhere; }
+
 .issue { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: auto 0; font-size: 13px; color: var(--color-warning-ink); }
 .issueIcon { color: var(--color-warning); }
 .issueText { flex: 1; min-width: 160px; }
@@ -229,6 +233,7 @@
 .statusPill {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 6px;
   padding: 3px 10px;
   border-radius: 999px;
@@ -236,6 +241,7 @@
   background: var(--color-surface-2);
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--color-ink-muted);
 }
 .statusPill[data-tone="running"] {
@@ -386,7 +392,7 @@
 /* 对话框与抽屉辅助样式（表单控件统一样式交由 ConfigForm 与 ui 原语控制） */
 .installPrompt { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-surface-2); font-size: var(--text-sm); }
 .installHint { margin: 0; color: var(--color-ink-muted); line-height: 1.5; }
-.formSkeleton { display: flex; flex-direction: column; gap: 12px; }
+.formSkeleton { display: flex; flex-direction: column; gap: 12px; min-height: 168px; }
 .form { display: flex; flex-direction: column; gap: 14px; }
 .schema { min-width: 0; margin: 0; padding: 0; border: 0; }
 /* 接在名称与配置文件两行之后，沿用配置表单的行分隔。 */
