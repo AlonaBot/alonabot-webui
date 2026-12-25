@@ -14,6 +14,7 @@ import {
   getGitHubSettings,
   getSecretReveal,
   pruneCoreConfig,
+  revealGitHubToken,
   setCoreSleep,
   setDefaultLocale,
   setDownloadSettings,
@@ -23,16 +24,19 @@ import {
   type CoreSleep,
   type DownloadSettings,
   type GitHubSettings,
+  type GitHubSettingsUpdate,
 } from '../../api/core';
 import { getLogLevels, getLogMessageContent, setGlobalLogLevel, setLogMessageContent } from '../../api/logs';
 import type { GlobalLogLevel } from '../../api/logs';
 import { useCoreLatestRelease } from '../../queries/plugins';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
 import { DurationInput } from '../../components/DurationInput';
-import { ReauthDialog } from '../../components/SecretReveal';
+import { SecretInput } from '../../components/SecretInput';
+import { ReauthDialog, useSecretReveal } from '../../components/SecretReveal';
 import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraft, useDraftScope } from '../../components/UnsavedChanges';
 import { useUI } from '../../i18n/UI';
 import { isPositiveDuration } from '../../lib/duration';
+import { isSecretSet } from '../../schema/patch';
 import { Link } from '../../shell/router';
 import { useUISettings } from '../../shell/settings';
 import { Button } from '../../ui/Button';
@@ -154,6 +158,76 @@ function SettingsDraftBinding({
   return null;
 }
 
+function GitHubTokenField({ value, onCommit }: {
+  value: GitHubSettings['github_token'];
+  onCommit: (token: string | null) => Promise<void>;
+}): JSX.Element {
+  const ui = useUI();
+  const drafts = useCurrentDraftScope();
+  const secrets = useSecretReveal('github', (_, token) => revealGitHubToken(token));
+  const [draft, setDraft] = useState('');
+  const [revealed, setRevealed] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const [revision, setRevision] = useState(0);
+
+  const reset = (): void => {
+    setDraft('');
+    setRevealed(undefined);
+    setRevision(current => current + 1);
+  };
+  const commit = async (token: string | null): Promise<boolean> => {
+    setPending(true);
+    try {
+      await onCommit(token);
+      reset();
+      return true;
+    } catch (error) {
+      toast.error(error);
+      return false;
+    } finally {
+      setPending(false);
+    }
+  };
+  useDraft(Boolean(draft.trim()), { save: () => commit(draft.trim()), discard: reset });
+
+  return (
+    <>
+      <form className="flex w-full items-center gap-2 sm:w-auto" onSubmit={event => {
+        event.preventDefault();
+        drafts.save();
+      }}>
+        <SecretInput
+          key={revision}
+          label={ui.githubToken}
+          className="alona-input w-full sm:w-88"
+          value={draft || value}
+          revealed={revealed}
+          placeholder={ui.secretUnset}
+          disabled={pending || drafts.busy}
+          onReveal={async () => {
+            setPending(true);
+            try {
+              setRevealed(await secrets.reveal([]));
+            } finally {
+              setPending(false);
+            }
+          }}
+          onChange={next => {
+            setRevealed(undefined);
+            setDraft(next);
+          }}
+        />
+        {isSecretSet(value) && (
+          <Button type="button" size="sm" variant="ghost" aria-label={ui.renderTokenClear} disabled={pending || drafts.busy} onClick={() => void commit(null)}>
+            {ui.clear}
+          </Button>
+        )}
+      </form>
+      {secrets.dialog}
+    </>
+  );
+}
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -205,12 +279,26 @@ export function SettingsPage(): JSX.Element {
     await write(() => setDownloadSettings(patch), [['core-downloads']], note);
     client.setQueryData<DownloadSettings>(['core-downloads'], current => (current ? { ...current, ...patch } : current));
   };
-  const saveGitHub = async (patch: Partial<GitHubSettings>, note?: string): Promise<void> => {
+  const saveGitHub = async (patch: Partial<GitHubSettingsUpdate>, note?: string): Promise<void> => {
     const current = client.getQueryData<GitHubSettings>(['core-github']) ?? github.data;
     if (!current) return;
-    const next = { ...current, ...patch };
-    await write(() => setGitHubSettings(next), [['core-github']], note);
-    client.setQueryData<GitHubSettings>(['core-github'], next);
+    const { github_api_base, github_download_prefix } = current;
+    const { github_token, ...addresses } = patch;
+    const update = { github_api_base, github_download_prefix, ...patch };
+    if (github_token === undefined) {
+      await write(() => setGitHubSettings(update), [['core-github']], note);
+      client.setQueryData<GitHubSettings>(['core-github'], previous => previous && { ...previous, ...addresses });
+      return;
+    }
+    await setGitHubSettings(update);
+    await client.cancelQueries({ queryKey: ['core-github'] });
+    client.setQueryData<GitHubSettings>(['core-github'], previous => previous && {
+      ...previous, ...addresses, github_token: { $secret_set: github_token !== null },
+    });
+    for (const key of ['core-github', 'latest-release', 'latest-releases', 'core-latest-release']) {
+      void client.invalidateQueries({ queryKey: [key] });
+    }
+    toast.success(ui.saveSuccess);
   };
   const sleepValue = sleepDraft ?? sleep.data;
   const sleepDirty = Boolean(
@@ -440,6 +528,9 @@ export function SettingsPage(): JSX.Element {
                       presets={[{ value: '', label: ui.officialAPI }]}
                       onCommit={(value, explicit) => saveGitHub({ github_api_base: value }, explicit ? ui.saveSuccess : undefined)}
                     />
+                  </Row>
+                  <Row setting="githubToken" hint={ui.githubTokenHint}>
+                    <GitHubTokenField value={github.data.github_token} onCommit={github_token => saveGitHub({ github_token })} />
                   </Row>
                 </>
               )}

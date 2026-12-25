@@ -32,7 +32,7 @@ export const settingsSections = [
   },
   {
     id: 'network', label: 'networkAndDownloads', icon: Globe,
-    fields: ['networkProxy', 'githubMirror', 'githubAPIBase', 'storeRoute', 'sourceBuildSettings', 'goDownloadBase', 'goProxy', 'buildEnvironment'],
+    fields: ['networkProxy', 'githubMirror', 'githubAPIBase', 'githubToken', 'storeRoute', 'sourceBuildSettings', 'goDownloadBase', 'goProxy', 'buildEnvironment'],
   },
   {
     id: 'system', label: 'system', icon: Sliders,

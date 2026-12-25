@@ -137,14 +137,31 @@ export async function setCoreSleep(value: Pick<CoreSleep, 'mode' | 'idle_timeout
 export type DownloadSettings = { proxy: string; go_download_base: string; goproxy: string };
 
 /** GitHub Release 元数据基址与下载前缀；API 基址决定资产摘要的信任根。 */
-export type GitHubSettings = { github_api_base: string; github_download_prefix: string };
-
-export function getGitHubSettings(): Promise<GitHubSettings> {
-  return request<GitHubSettings>('/api/v1/core/github');
+interface GitHubAddresses {
+  github_api_base: string;
+  github_download_prefix: string;
 }
 
-export async function setGitHubSettings(value: GitHubSettings): Promise<void> {
-  await request<void>('/api/v1/core/github', jsonBody(value, 'PUT'));
+export interface GitHubSettings extends GitHubAddresses {
+  github_token: { $secret_set: boolean };
+}
+
+export interface GitHubSettingsUpdate extends GitHubAddresses {
+  github_token?: string | null;
+}
+
+const githubSettingsPath = '/api/v1/core/github';
+
+export function getGitHubSettings(): Promise<GitHubSettings> {
+  return request<GitHubSettings>(githubSettingsPath);
+}
+
+export async function setGitHubSettings(value: GitHubSettingsUpdate): Promise<void> {
+  await request<void>(githubSettingsPath, jsonBody(value, 'PUT'));
+}
+
+export function revealGitHubToken(token?: string): Promise<{ value: string }> {
+  return request<{ value: string }>(`${githubSettingsPath}/token/reveal`, jsonBody({ token }));
 }
 
 export function getDownloadSettings(): Promise<DownloadSettings> {

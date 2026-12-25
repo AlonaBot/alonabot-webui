@@ -50,14 +50,14 @@ export function Sidebar({
   version,
   coreStartedAt,
   coreUpdate,
-  coreUpdateFailed,
+  coreUpdateError,
 }: {
   entries: readonly NavEntry[];
   bottom: readonly NavEntry[];
   version: string;
   coreStartedAt?: string;
   coreUpdate?: { version: string; releaseURL: string };
-  coreUpdateFailed?: boolean;
+  coreUpdateError?: string;
 }): JSX.Element {
   const ui = useUI();
   const [state, setState] = useState<SidebarState>(loadSidebar);
@@ -205,7 +205,7 @@ export function Sidebar({
           startedAt={coreStartedAt}
           collapsed={collapsed}
           coreUpdate={coreUpdate}
-          coreUpdateFailed={coreUpdateFailed}
+          coreUpdateError={coreUpdateError}
           onOpenAbout={() => setAbout(true)}
         />
       </div>

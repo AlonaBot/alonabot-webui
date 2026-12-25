@@ -21,6 +21,7 @@ import { AdminAPIError, onSessionExpired, setClientLocale } from './api/client';
 import { getCore } from './api/core';
 import { LoginPage } from './features/auth/LoginPage';
 import { useCoreLatestRelease } from './queries/plugins';
+import { updateCheckError } from './features/plugins/packageState';
 import { compareVersions } from './features/plugins/versions';
 import { ChangelogDialog } from './components/ChangelogDialog';
 import { useTheme } from './theme/theme';
@@ -64,7 +65,7 @@ function AdminApp() {
   const coreInfo = sessionState === 'authenticated' ? coreQuery.data : undefined;
   const coreError = coreQuery.error instanceof Error ? coreQuery.error.message : coreQuery.error ? String(coreQuery.error) : null;
 
-  const { data: latestCore, isError: coreUpdateFailed } = useCoreLatestRelease(sessionState === 'authenticated');
+  const { data: latestCore, error: coreUpdateError } = useCoreLatestRelease(sessionState === 'authenticated');
   const [showCoreContent, setShowCoreContent] = useState(true);
   const [appError, setAppError] = useState<string | null>(null);
 
@@ -230,7 +231,7 @@ function AdminApp() {
           coreStartedAt={coreInfo?.started_at}
           entering={justAuthenticated}
           onLogout={handleLogout}
-          coreUpdateFailed={coreUpdateFailed}
+          coreUpdateError={updateCheckError(coreUpdateError, ui, locale)}
           coreUpdate={latestCore && coreInfo && compareVersions(latestCore.version, coreInfo.version) === 1 ? { version: latestCore.version, releaseURL: latestCore.release_url } : undefined}
         >
           {coreInfo && <ChangelogDialog component="core" version={coreInfo.version} open={showCoreContent} automatic onClose={() => setShowCoreContent(false)} />}

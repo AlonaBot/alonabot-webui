@@ -36,7 +36,7 @@ export function AppShell({
   entering,
   onLogout,
   coreUpdate,
-  coreUpdateFailed,
+  coreUpdateError,
   children,
 }: {
   version: string;
@@ -44,7 +44,7 @@ export function AppShell({
   entering?: boolean;
   onLogout?: () => void;
   coreUpdate?: { version: string; releaseURL: string };
-  coreUpdateFailed?: boolean;
+  coreUpdateError?: string;
   children: ReactNode;
 }): JSX.Element {
   const ui = useUI();
@@ -265,7 +265,7 @@ export function AppShell({
                 version={version}
                 coreStartedAt={coreStartedAt}
                 coreUpdate={coreUpdate}
-                coreUpdateFailed={coreUpdateFailed}
+                coreUpdateError={coreUpdateError}
               />
             </motion.div>
             <div ref={contentRef} className="flex min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]">
