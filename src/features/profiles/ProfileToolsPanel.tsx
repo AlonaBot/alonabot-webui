@@ -6,6 +6,7 @@ import { packageIconURL, type Package } from '../../api/packages';
 import { setToolPolicies, type EffectiveToolPolicy, type ToolPolicy, type ToolPolicyValue } from '../../api/policies';
 import { getProfileTools, putProfileTools, type ProfilePlugin } from '../../api/profiles';
 import { useUI } from '../../i18n/UI';
+import { useGroupExpansion } from '../../lib/useGroupExpansion';
 import { cn } from '../../lib/cn';
 import { toolPoliciesKey, useToolPolicies } from '../../queries/toolPolicies';
 import { Button } from '../../ui/Button';
@@ -70,7 +71,7 @@ export function ProfileToolsPanel({
   const [pluginFilter, setPluginFilter] = useState('');
   const [policyFilter, setPolicyFilter] = useState('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const groups = useGroupExpansion(Boolean(filter.trim() || pluginFilter || policyFilter));
 
   useLayoutEffect(() => {
     const button = focusedAction.current;
@@ -181,18 +182,10 @@ export function ProfileToolsPanel({
       .includes(term);
   });
 
-  const selectable = visible.filter(({ row, writable }) => writable && !collapsed.has(row.pluginID)).map(({ row }) => row);
+  const selectable = visible.filter(({ row, writable }) => writable && groups.isOpen(row.pluginID)).map(({ row }) => row);
   const chosen = selectable.filter(row => selected.has(row.key));
   const visiblePluginIDs = [...new Set(visible.map(({ row }) => row.pluginID))];
   const editPaused = busy || readbackError !== null;
-
-  const toggleGroup = (id: string): void =>
-    setCollapsed(previous => {
-      const next = new Set(previous);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
 
   return (
     <div ref={panel} tabIndex={-1} className="space-y-3">
@@ -249,6 +242,7 @@ export function ProfileToolsPanel({
                 value={filter}
                 onChange={event => {
                   setFilter(event.target.value);
+                  groups.resetFilter();
                   setSelected(new Set());
                 }}
                 onKeyDown={event => {
@@ -266,6 +260,7 @@ export function ProfileToolsPanel({
                 value={pluginFilter}
                 onValueChange={next => {
                   setPluginFilter(next);
+                  groups.resetFilter();
                   setSelected(new Set());
                 }}
                 options={[
@@ -282,6 +277,7 @@ export function ProfileToolsPanel({
               value={policyFilter}
               onValueChange={next => {
                 setPolicyFilter(next);
+                groups.resetFilter();
                 setSelected(new Set());
               }}
               options={[
@@ -341,7 +337,7 @@ export function ProfileToolsPanel({
             >
               {visiblePluginIDs.map(id => {
                 const rows = visible.filter(({ row }) => row.pluginID === id);
-                const open = !collapsed.has(id);
+                const open = groups.isOpen(id);
                 return (
                   <div
                     key={id}
@@ -350,7 +346,7 @@ export function ProfileToolsPanel({
                     <button
                       type="button"
                       aria-expanded={open}
-                      onClick={() => toggleGroup(id)}
+                      onClick={() => groups.setOpen([id], !open)}
                       className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--color-surface-2)]/65 cursor-pointer disabled:cursor-not-allowed"
                     >
                       <span className="text-[var(--color-ink-muted)]">

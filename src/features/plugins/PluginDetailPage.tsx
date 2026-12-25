@@ -54,6 +54,7 @@ import { PluginPageFrame } from '../../components/PluginPageFrame';
 import { UninstallDialog } from './PluginDialogs';
 import { usePackageActions } from './usePackageActions';
 import { useUI } from '../../i18n/UI';
+import { toggle } from '../../ui/SelectionTools';
 import { cn } from '../../lib/cn';
 import { usePackages } from '../../queries/packages';
 import { useToolPolicies } from '../../queries/toolPolicies';
@@ -143,7 +144,8 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
   const [commandPolicies, setCommandPolicies] = useState<PluginPolicies | null>(null);
   const toolPolicies = useToolPolicies();
   const policyWrites = usePolicyWrites({ onCommandPolicies: (_, next) => setCommandPolicies(next) });
-  const [collapsedPolicies, setCollapsedPolicies] = useState<ReadonlySet<string>>(new Set());
+  const [expandedTools, setExpandedTools] = useState<ReadonlySet<string>>(new Set());
+  const [collapsedCommands, setCollapsedCommands] = useState<ReadonlySet<string>>(new Set());
   const [dataView, setDataView] = useState<'database' | 'storage' | 'conversations'>('database');
 
   const [logLevels, setLogLevels] = useState<LogLevels | null>(null);
@@ -481,12 +483,8 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
   const toolRows = (toolPolicies.data?.policies ?? [])
     .filter(tool => tool.plugin_id === id)
     .map(tool => describeToolPolicy(tool, pkg ?? undefined));
-  const togglePolicies = (key: string): void =>
-    setCollapsedPolicies(previous => {
-      const next = new Set(previous);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
+  const toggleCommand = (key: string): void =>
+    setCollapsedCommands(previous => toggle(previous, key, !previous.has(key)));
 
   const tabs: TabItem[] = [
     ...(configAvailable
@@ -814,8 +812,8 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                 name={pkg?.Name || id}
                 policy={commandPolicies}
                 writes={policyWrites}
-                collapsed={collapsedPolicies}
-                onToggle={togglePolicies}
+                collapsed={collapsedCommands}
+                onToggle={toggleCommand}
               />
             )}
 
@@ -825,8 +823,8 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                 name={pkg?.Name || id}
                 rows={toolRows}
                 writes={policyWrites}
-                open={!collapsedPolicies.has(id)}
-                onToggle={() => togglePolicies(id)}
+                open={expandedTools.has(id)}
+                onToggle={() => setExpandedTools(previous => toggle(previous, id, !previous.has(id)))}
               />
             )}
 
