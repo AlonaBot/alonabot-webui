@@ -78,7 +78,7 @@ Core 管理请求使用 `/api/v1/`，实例统一使用 `/api/v1/instances`，�
 
 `ProfileConfigEditor` 为插件配置和 AI 设置保存本地草稿，保存时把全部修改合成一个补丁。默认配置以 `pending.config ?? active` 为基线，携带 `active_generation` 和 `active_revision` 写入；优先使用返回的 `operation`，否则回读并应用一次 Pending。写入后应用失败时，以留在 Core 的 Pending 为新基线重试，放弃草稿时，仅撤销本次单独写入且回读时仍一致的 Pending。合并了旧修改的 Pending 会保留。普通配置文件只写可编辑的覆盖值。409 保留草稿并允许显式采用最新配置。共享 `ConfigForm` 保留密钥再认证、动态选项、回复示例及双语字段。插件详情标签单行横滚，Agent 页面入口为 `pages/memory`（记忆），Core 数据标签保留。父桥在 layout effect 提前绑定，保留首次 hello 的主题与语言订阅。
 
-本仓当前没有 `go:generate` 入口。CI 按改动路径选择前端、Go 与组件检查；纯文档只运行 Repository 提交范围空白检查。文档变更另核对链接，GitHub 配置核对 YAML 与脚本；本地执行 `git diff --check`。贡献与测试提交范围见 [CONTRIBUTING.zh-CN.md](../CONTRIBUTING.zh-CN.md)。
+本仓当前没有 `go:generate` 入口。CI 按改动路径选择前端、Go 与组件检查；纯文档只运行 Repository 提交范围空白检查。PR 不启用 race，也不构建五个平台；发布流程和手动触发启用 race，五平台构建由发布打包完成。文档变更另核对链接，GitHub 配置核对 YAML 与脚本；本地执行 `git diff --check`。贡献与测试提交范围见 [CONTRIBUTING.zh-CN.md](../CONTRIBUTING.zh-CN.md)。
 
 现有 GORM 依赖使用 `go.mod` 固定的上游正式版本。
 
