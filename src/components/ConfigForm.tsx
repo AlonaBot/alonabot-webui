@@ -48,6 +48,7 @@ export type ConfigFormLayout = 'page' | 'compact';
 export type ConfigFormProps = {
   /** 配置编辑器管理草稿时传入：表单不显示提交按钮，由编辑器的保存栏提交。 */
   draft?: FormDraftOwner;
+  onDirtyChange?: (dirty: boolean) => void;
   schema: unknown;
   value: unknown;
   messages: Record<string, unknown>;
@@ -1448,6 +1449,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
     }
   }
 
+  useLayoutEffect(() => { props.onDirtyChange?.(isDirty || edits.active); }, [props.onDirtyChange, isDirty, edits.active]);
   useFormDraft(props.draft, isDirty || edits.active, {
     patch: createPatch,
     reset() {

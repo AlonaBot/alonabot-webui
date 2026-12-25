@@ -1,3 +1,5 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePluginConfig } from '../../queries/resources';
 import { LocalTime } from '../../components/LocalTime';
 import { useContext, useEffect, useRef, useState, type JSX } from 'react';
 import {
@@ -45,7 +47,6 @@ import {
   getPluginPolicies,
   setAllowedInstances,
   type AllowedInstances,
-  type PluginPolicies,
 } from '../../api/policies';
 import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraftScope } from '../../components/UnsavedChanges';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
@@ -56,7 +57,7 @@ import { usePackageActions } from './usePackageActions';
 import { useUI } from '../../i18n/UI';
 import { toggle } from '../../ui/SelectionTools';
 import { cn } from '../../lib/cn';
-import { usePackages } from '../../queries/packages';
+import { packagesQuery, usePackages } from '../../queries/packages';
 import { useToolPolicies } from '../../queries/toolPolicies';
 import { Link, navigate, useQueryParam } from '../../shell/router';
 import { SearchContext } from '../../shell/search';
@@ -133,17 +134,20 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
   const [allowedOptions, setAllowedOptions] = useState<ConfigOption[]>([]);
   const [allowedMore, setAllowedMore] = useState(false);
 
-  const [configAvailable, setConfigAvailable] = useState(true);
-  const [configRevision, setConfigRevision] = useState(0);
-  // 有未保存修改时推迟重新载入配置，重启、重载等操作不会丢掉草稿。
-  const [shownConfigRevision, setShownConfigRevision] = useState(0);
-  useEffect(() => {
-    if (!drafts.dirty) setShownConfigRevision(configRevision);
-  }, [drafts.dirty, configRevision]);
-  const [hasJobs, setHasJobs] = useState(false);
-  const [commandPolicies, setCommandPolicies] = useState<PluginPolicies | null>(null);
+  const client = useQueryClient();
+  const config = usePluginConfig(id);
+  const configAvailable = drafts.dirty || hasVisibleConfig(config.data, config.error);
+  const jobs = useQuery({ queryKey: ['plugin-jobs', id], queryFn: () => listPluginJobs(id), staleTime: 0, throwOnError: false });
+  const hasJobs = jobs.isError || !!jobs.data?.jobs.length;
+  const commands = useQuery({ queryKey: ['plugin-policies', id], queryFn: () => getPluginPolicies(id),
+    enabled: !!pkg && pkg.Role !== 'webui', staleTime: 0, throwOnError: false });
+  const commandPolicies = commands.data;
   const toolPolicies = useToolPolicies();
-  const policyWrites = usePolicyWrites({ onCommandPolicies: (_, next) => setCommandPolicies(next) });
+  const policyWrites = usePolicyWrites();
+  const { setStale } = policyWrites;
+  useEffect(() => {
+    setStale(new Set(commands.error ? [id] : []));
+  }, [id, commands.error, commands.dataUpdatedAt, setStale]);
   const [expandedTools, setExpandedTools] = useState<ReadonlySet<string>>(new Set());
   const [collapsedCommands, setCollapsedCommands] = useState<ReadonlySet<string>>(new Set());
   const [dataView, setDataView] = useState<'database' | 'storage' | 'conversations'>('database');
@@ -217,33 +221,16 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
     return written && read;
   };
 
-  const readCommandPolicies = async (): Promise<void> => {
-    if (policyWrites.inFlight.current) return;
-    policyWrites.inFlight.current = true;
-    try {
-      setCommandPolicies(await getPluginPolicies(id));
-      policyWrites.setStale(new Set());
-    } catch (error) {
-      policyWrites.setStale(new Set([id]));
-      throw error;
-    } finally {
-      policyWrites.inFlight.current = false;
-    }
-  };
-
   const loadData = async (): Promise<void> => {
     setGenerationError(null);
     const report = (error: unknown): void =>
       setErrorBanner(previous => [previous, error instanceof Error ? error.message : String(error)].filter(Boolean).join('\n'));
     await Promise.all([
-      packages.refetch({ throwOnError: true })
-        .then(async ({ data }) => {
+      client.fetchQuery(packagesQuery)
+        .then(async data => {
           const found = data?.find(item => item.ID === id && !item.Uninstalled);
           if (!found) setErrorBanner(ui.packageNotFound);
-          await Promise.all([
-            found?.Role === 'plugin' || found?.Role === 'agent' ? readSleep() : undefined,
-            found && found.Role !== 'webui' ? readCommandPolicies() : undefined,
-          ]);
+          if (found?.Role === 'plugin' || found?.Role === 'agent') await readSleep();
         })
         .catch(report),
       getLogLevels().then(setLogLevels).catch(report),
@@ -257,12 +244,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
         : Promise.resolve(),
       getAllowedInstances(id).then(setAllowedInstancesState).catch(report),
       listInstances().then(setAllAdapterInstances).catch(report),
-      hasVisibleConfig(id).then(setConfigAvailable).catch(report),
-      listPluginJobs(id)
-        .then(result => setHasJobs(result.jobs.length > 0))
-        .catch(() => setHasJobs(true)),
     ]);
-    setConfigRevision(value => value + 1);
     setLoading(false);
   };
 
@@ -377,7 +359,13 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
         title: `${id}: ${ui.refresh}`,
         section: ui.searchActions,
         keywords: [id, 'refresh'],
-        run: () => void loadData(),
+        run: () => {
+          void packages.refetch();
+          void config.refetch();
+          void jobs.refetch();
+          if (pkg && pkg.Role !== 'webui') void commands.refetch();
+          void loadData();
+        },
       },
     ]);
   }, [id, pkg, register, ui]);
@@ -479,7 +467,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
   const pages = pkg?.Enabled ? pkg.pages : undefined;
   const hasSleep = pkg?.Role === 'plugin' || pkg?.Role === 'agent';
 
-  const hasCommands = commandPolicies !== null && commandPolicies.commands.length > 0;
+  const hasCommands = !!commandPolicies && commandPolicies.commands.length > 0;
   const toolRows = (toolPolicies.data?.policies ?? [])
     .filter(tool => tool.plugin_id === id)
     .map(tool => describeToolPolicy(tool, pkg ?? undefined));
@@ -604,10 +592,12 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
       )
     : [];
 
-  // 等工具目录首次读取结束再显示标签栏，避免标签晚出现时挤动其他标签；失败后的重试不能卸载正在编辑的内容。
-  const preparing = loading || !toolPolicies.isFetched;
   const fallbackTab = configAvailable ? 'config' : isWebUI ? 'versions' : 'data';
   const shownTab = tabs.some(item => item.value === activeTab) ? activeTab : fallbackTab;
+  // 等工具目录首次读取结束再显示标签栏，避免标签晚出现时挤动其他标签；失败后的重试不能卸载正在编辑的内容。
+  const waitingForDetails = loading && !['config', 'commands', 'tools', 'jobs'].includes(shownTab);
+  const preparing = waitingForDetails || packages.isPending || !jobs.isFetched || config.isPending ||
+    (!!pkg && pkg.Role !== 'webui' && commands.isPending) || !toolPolicies.isFetched;
   const isPageTab = !isWebUI && shownTab.startsWith('page:');
 
   return (
@@ -736,6 +726,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
         </div>
       )}
 
+      {commands.error && <p className="alona-plugins-error-banner" role="alert">{commands.error.message}</p>}
       {toolPolicies.error && (
         <p className="alona-plugins-error-banner" role="alert">
           {toolPolicies.error.message}
@@ -777,7 +768,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                   className="flex min-h-0 flex-col p-5 md:h-[calc(100dvh-340px)] md:min-h-[420px] md:p-6"
                   contentClassName="flex h-full min-h-0 flex-1 flex-col"
                 >
-                  <PluginConfigPanel key={shownConfigRevision} id={id} layout="page" renderDefaultForm={id === webSearchPluginID && connections === '1' ? form => <WebSearchConnections {...form} /> : undefined} />
+                  <PluginConfigPanel key={id} id={id} layout="page" renderDefaultForm={id === webSearchPluginID && connections === '1' ? form => <WebSearchConnections {...form} /> : undefined} />
                 </SpotlightCard>
               )}
 
@@ -798,7 +789,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                   aria-label={ui.refresh}
                   title={ui.refresh}
                   onClick={() =>
-                    void (shownTab === 'commands' ? readCommandPolicies().catch(toast.error) : toolPolicies.refetch())
+                    void (shownTab === 'commands' ? commands.refetch() : toolPolicies.refetch())
                   }
                 >
                   <RefreshCw size={14} />
@@ -828,7 +819,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
               />
             )}
 
-            {shownTab === 'jobs' && <PluginJobsPanel id={id} />}
+            {shownTab === 'jobs' && <PluginJobsPanel id={id} directory={jobs} />}
 
             {shownTab === 'data' && (
               <div className="space-y-4">

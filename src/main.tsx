@@ -20,7 +20,7 @@ import { logout, restoreSession } from './api/auth';
 import { AdminAPIError, onSessionExpired, setClientLocale } from './api/client';
 import { getCore } from './api/core';
 import { LoginPage } from './features/auth/LoginPage';
-import { getLatestRelease, type LatestRelease } from './api/webui';
+import { useCoreLatestRelease } from './queries/plugins';
 import { compareVersions } from './features/plugins/versions';
 import { ChangelogDialog } from './components/ChangelogDialog';
 import { useTheme } from './theme/theme';
@@ -64,8 +64,7 @@ function AdminApp() {
   const coreInfo = sessionState === 'authenticated' ? coreQuery.data : undefined;
   const coreError = coreQuery.error instanceof Error ? coreQuery.error.message : coreQuery.error ? String(coreQuery.error) : null;
 
-  const [coreUpdateFailed, setCoreUpdateFailed] = useState(false);
-  const [latestCore, setLatestCore] = useState<LatestRelease | null>(null);
+  const { data: latestCore, isError: coreUpdateFailed } = useCoreLatestRelease(sessionState === 'authenticated');
   const [showCoreContent, setShowCoreContent] = useState(true);
   const [appError, setAppError] = useState<string | null>(null);
 
@@ -105,14 +104,6 @@ function AdminApp() {
     void restore();
     return unsubscribe;
   }, []);
-
-  useEffect(() => {
-    if (sessionState !== 'authenticated') return;
-    let active = true;
-    setCoreUpdateFailed(false); setLatestCore(null);
-    getLatestRelease('AlonaBot/AlonaBot').then(value => { if (active) setLatestCore(value); }).catch(() => { if (active) setCoreUpdateFailed(true); });
-    return () => { active = false; };
-  }, [sessionState]);
 
   // 路由跳转与鉴权保护
   useEffect(() => {

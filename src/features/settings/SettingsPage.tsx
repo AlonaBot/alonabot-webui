@@ -26,7 +26,7 @@ import {
 } from '../../api/core';
 import { getLogLevels, getLogMessageContent, setGlobalLogLevel, setLogMessageContent } from '../../api/logs';
 import type { GlobalLogLevel } from '../../api/logs';
-import { getLatestRelease } from '../../api/webui';
+import { useCoreLatestRelease } from '../../queries/plugins';
 import { ChangelogDialog } from '../../components/ChangelogDialog';
 import { DurationInput } from '../../components/DurationInput';
 import { ReauthDialog } from '../../components/SecretReveal';
@@ -168,7 +168,7 @@ export function SettingsPage(): JSX.Element {
   const { locale, setLocale, theme, setTheme, logout, tokenRotated } = useUISettings();
 
   const core = useQuery({ queryKey: ['core-info'], queryFn: getCore });
-  const latestRelease = useQuery({ queryKey: ['core-latest-release'], queryFn: () => getLatestRelease('AlonaBot/AlonaBot'), retry: false });
+  const latestRelease = useCoreLatestRelease();
   const logs = useQuery({ queryKey: ['log-levels'], queryFn: getLogLevels });
   const messageContent = useQuery({ queryKey: ['log-message-content'], queryFn: getLogMessageContent });
   const coreLocale = useQuery({ queryKey: ['core-locale'], queryFn: getDefaultLocale });

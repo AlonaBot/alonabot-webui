@@ -7,6 +7,7 @@ export class AdminAPIError extends Error {
   responseBody?: string;
   description?: string;
   committed?: boolean;
+  retryAt?: string;
   reason?: string;
 
   constructor(status: number, message: string, code?: string, affected?: string[], description?: string, reason?: string) {
@@ -55,7 +56,7 @@ export function notifySessionExpired() {
   }
 }
 
-type PackagesChangedHandler = () => void;
+type PackagesChangedHandler = (id: string, filesChanged: boolean) => void;
 
 const packagesChangedHandlers = new Set<PackagesChangedHandler>();
 
@@ -67,10 +68,10 @@ export function onPackagesChanged(handler: PackagesChangedHandler): () => void {
   };
 }
 
-export function notifyPackagesChanged() {
+export function notifyPackagesChanged(id: string, filesChanged = true): void {
   for (const handler of packagesChangedHandlers) {
     try {
-      handler();
+      handler(id, filesChanged);
     } catch (err) {
       console.error('Packages changed handler failed:', err);
     }
@@ -98,6 +99,7 @@ async function parseErrorResponse(response: Response): Promise<AdminAPIError> {
         : (description ?? text);
       const result = new AdminAPIError(response.status, message, code, affected, description, reason);
       result.responseBody = text;
+      if (typeof error.retry_at === 'string') result.retryAt = error.retry_at;
       if (error.committed === true) result.committed = true;
       return result;
     }

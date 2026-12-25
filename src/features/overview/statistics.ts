@@ -1,5 +1,5 @@
 import type { HourBucket } from '../../api/webui';
-import { adminRequest } from '../../api/client';
+import { getLogHistoryRange } from '../../api/logs';
 import type { Package } from '../../api/packages';
 export type LogRecord = { time: string; level: string; source: string; message: string };
 export function groupStatistics(buckets: HourBucket[], packages: Package[]) {
@@ -16,7 +16,6 @@ export async function rangeLogs(buckets: HourBucket[]): Promise<LogRecord[]> {
   if (!buckets.length) return [];
   const from = new Date(buckets[0].hour);
   const end = new Date(buckets[buckets.length - 1].hour).getTime() + 3600000;
-  const dates = [...new Set(buckets.map(bucket => bucket.hour.slice(0, 10)))];
-  const rows = await Promise.all(dates.map(date => adminRequest<LogRecord[]>(`/api/v1/logs/history?${new URLSearchParams({ date, level: 'warn' })}`)));
-  return rows.flat().filter(record => new Date(record.time).getTime() >= from.getTime() && new Date(record.time).getTime() < end);
+  const rows = await getLogHistoryRange(buckets[0].hour.slice(0, 10), buckets[buckets.length - 1].hour.slice(0, 10), 'warn');
+  return rows.filter(record => new Date(record.time).getTime() >= from.getTime() && new Date(record.time).getTime() < end);
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type JSX } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   ChevronDown,
   ChevronRight,
@@ -9,10 +9,9 @@ import {
   Wrench,
 } from 'lucide-react';
 import {
-  getPluginPolicies,
+  getCommandPolicies,
   setToolPolicies,
   type CommandPolicy,
-  type PluginPolicies,
   type ToolPolicy,
   type ToolPolicyValue,
 } from '../../api/policies';
@@ -45,12 +44,6 @@ import { usePolicyWrites } from './usePolicyWrites';
 const BATCH_POLICY_VALUES: readonly ToolPolicyValue[] = ['allow', 'confirm', 'deny', 'inherit'];
 const toolKey = (tool: ToolPolicy): string => JSON.stringify([tool.plugin_id, tool.service]);
 
-interface CommandPoliciesSnapshot {
-  readonly policies: Readonly<Record<string, PluginPolicies>>;
-  readonly stale: ReadonlySet<string>;
-  readonly error: string | null;
-}
-
 function PermissionsSkeleton(): JSX.Element {
   return (
     <div className="space-y-4">
@@ -78,41 +71,22 @@ export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tool
 
 function CommandsTabPanel(): JSX.Element {
   const ui = useUI();
-  const client = useQueryClient();
   const packagesQuery = usePackages({ throwOnError: false });
   const packages = useMemo(
     () => (packagesQuery.data ?? []).filter(value => !value.Uninstalled && value.Role !== 'webui'),
     [packagesQuery.data],
   );
-  const packageIDs = useMemo(() => packages.map(value => value.ID), [packages]);
-  const queryKey = useMemo(() => ['command-policies', packageIDs] as const, [packageIDs]);
-
-  const commandsQuery = useQuery<CommandPoliciesSnapshot>({
-    queryKey,
-    enabled: packagesQuery.isSuccess,
-    placeholderData: keepPreviousData,
-    queryFn: async () => {
-      const previous = client.getQueryData<CommandPoliciesSnapshot>(queryKey)?.policies ?? {};
-      const results = await Promise.allSettled(packageIDs.map(id => getPluginPolicies(id)));
-      const next: Record<string, PluginPolicies> = {};
-      const failed = new Set<string>();
-      const errors: string[] = [];
-      for (const [index, result] of results.entries()) {
-        const id = packageIDs[index];
-        if (result.status === 'fulfilled') {
-          next[id] = result.value;
-        } else {
-          if (previous[id]) next[id] = previous[id];
-          failed.add(id);
-          errors.push(errorMessage(result.reason));
-        }
-      }
-      return {
-        policies: next,
-        stale: failed,
-        error: errors.length ? errors.join('\n') : null,
-      };
+  const writes = usePolicyWrites();
+  const { busy, setStale } = writes;
+  const commandsQuery = useQuery({
+    queryKey: ['command-policies'],
+    queryFn: async ({ signal }) => {
+      const snapshot = await getCommandPolicies();
+      if (!signal.aborted) setStale(new Set());
+      return snapshot;
     },
+    staleTime: 0,
+    throwOnError: false,
   });
 
   const [plugin, setPlugin] = useState('');
@@ -120,23 +94,9 @@ function CommandsTabPanel(): JSX.Element {
   const [permission, setPermission] = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
-  const writes = usePolicyWrites({
-    onCommandPolicies: (pluginID, next) =>
-      client.setQueryData<CommandPoliciesSnapshot>(queryKey, previous => {
-        const stale = new Set(previous?.stale);
-        stale.delete(pluginID);
-        return {
-          policies: { ...(previous?.policies ?? {}), [pluginID]: next },
-          stale,
-          error: previous?.error ?? null,
-        };
-      }),
-  });
-  const { busy, setStale } = writes;
-
   useEffect(() => {
-    if (commandsQuery.data) setStale(commandsQuery.data.stale);
-  }, [commandsQuery.data, setStale]);
+    if (commandsQuery.error) setStale(new Set(Object.keys(commandsQuery.data?.plugins ?? {})));
+  }, [commandsQuery.error, commandsQuery.data, setStale]);
 
   if (packagesQuery.error && !packagesQuery.data) {
     return (
@@ -167,7 +127,6 @@ function CommandsTabPanel(): JSX.Element {
               size="sm"
               variant="primary"
               onClick={() => {
-                void packagesQuery.refetch();
                 void commandsQuery.refetch();
               }}
             >
@@ -183,9 +142,8 @@ function CommandsTabPanel(): JSX.Element {
     return <Skeleton />;
   }
 
-  const policies = commandsQuery.data?.policies ?? {};
+  const policies = commandsQuery.data?.plugins ?? {};
   const bannerError =
-    commandsQuery.data?.error ??
     (commandsQuery.error ? errorMessage(commandsQuery.error) : null) ??
     (packagesQuery.error ? errorMessage(packagesQuery.error) : null);
   const refreshing = packagesQuery.isFetching || commandsQuery.isFetching;
@@ -350,7 +308,6 @@ function ToolsTabPanel(): JSX.Element {
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const writes = usePolicyWrites({
-    onCommandPolicies: () => {},
     onToolsWritten: () => setSelected(new Set()),
   });
   const { busy, mutate } = writes;

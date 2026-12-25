@@ -22,7 +22,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { useUI } from '../../i18n/UI';
 import { SearchContext, type SearchItem } from '../../shell/search';
-import { listInstances, type AdapterInstance } from '../../api/instances';
+import { listInstances } from '../../api/instances';
 import {
   getRecentLogs,
   getLogHistory,
@@ -30,7 +30,8 @@ import {
   type LogRecord,
   type TraceQueryCounts,
 } from '../../api/logs';
-import { listPackages, type Package } from '../../api/packages';
+import { usePackages } from '../../queries/packages';
+import { useQuery } from '@tanstack/react-query';
 import {
   type LogFilterState,
   type LogLevelKey,
@@ -111,8 +112,10 @@ export function LogsPage(): JSX.Element {
 
   // 2. 数据与连接状态
   const [logs, setLogs] = useState<LogRecord[]>([]);
-  const [packages, setPackages] = useState<Package[]>([]);
-  const [instances, setInstances] = useState<AdapterInstance[]>([]);
+  const packageList = usePackages({ throwOnError: false });
+  const accounts = useQuery({ queryKey: ['instances'], queryFn: listInstances, throwOnError: false });
+  const packages = packageList.data ?? [];
+  const instances = accounts.data ?? [];
   const [isLive, setIsLive] = useState(true);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [overflowTime, setOverflowTime] = useState<string | null>(null);
@@ -120,7 +123,7 @@ export function LogsPage(): JSX.Element {
   const [gap, setGap] = useState(false);
   const [streamState, setStreamState] = useState<'waiting' | 'live' | 'paused' | 'disconnected'>('waiting');
   const [loading, setLoading] = useState(true);
-  const [sourcesError, setSourcesError] = useState<string | null>(null);
+  const sourcesError = [packageList.error, accounts.error].filter(Boolean).join('\n');
   const [copyError, setCopyError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
@@ -170,51 +173,34 @@ export function LogsPage(): JSX.Element {
     return Array.from(tags).sort();
   }, [logs, packages, instances, filter.date]);
 
-  // 5. 加载组件与账号列表（用于筛选分组）
+  // 5. 等待筛选分组就绪后再应用来源参数。
   useEffect(() => {
-    let active = true;
-    let applySource: (() => void) | undefined;
-    void Promise.allSettled([
-      listPackages(),
-      listInstances(),
-    ]).then(([pkgs, insts]) => {
-      if (active) {
-        const errors: string[] = [];
-        if (pkgs.status === 'fulfilled') setPackages(pkgs.value);
-        else errors.push(String(pkgs.reason));
-        if (insts.status === 'fulfilled') setInstances(insts.value);
-        else errors.push(String(insts.reason));
-        applySource = () => {
-          // ?source=<组件 ID>（例如从「查看原因」跳来）：只看这个组件及其账号的日志，应用后从地址栏移除，刷新不再覆盖筛选。
-          const source = new URLSearchParams(window.location.search).get('source');
-          if (source && window.location.pathname === '/logs') {
-            const plugins = pkgs.status === 'fulfilled' ? pkgs.value.map(pkg => pkg.ID) : [];
-            setFilter(current => ({
-              ...current,
-              levels: { ...current.levels, critical: true, error: true, warning: true, info: true },
-              sources: {
-                includeUnknown: false,
-                core: source === 'core',
-                plugins: Object.fromEntries([...plugins, source].map(id => [id, id === source])),
-                accounts: Object.fromEntries((insts.status === 'fulfilled' ? insts.value : []).map(instance => [instance.instance_id, instance.package_id === source])),
-                other: Object.fromEntries(Object.keys(current.sources.other).map(key => [key, false])),
-              },
-            }));
-            const url = new URL(window.location.href);
-            url.searchParams.delete('source');
-            window.history.replaceState(window.history.state, '', url);
-          }
-        };
-        applySource();
-        window.addEventListener('popstate', applySource);
-        setSourcesError(errors.length ? errors.join('\n') : null);
+    if (packageList.isPending || accounts.isPending) return;
+    const applySource = () => {
+      // ?source=<组件 ID>（例如从「查看原因」跳来）：只看这个组件及其账号的日志，应用后从地址栏移除，刷新不再覆盖筛选。
+      const source = new URLSearchParams(window.location.search).get('source');
+      if (source && window.location.pathname === '/logs') {
+        const plugins = packages.map(pkg => pkg.ID);
+        setFilter(current => ({
+          ...current,
+          levels: { ...current.levels, critical: true, error: true, warning: true, info: true },
+          sources: {
+            includeUnknown: false,
+            core: source === 'core',
+            plugins: Object.fromEntries([...plugins, source].map(id => [id, id === source])),
+            accounts: Object.fromEntries(instances.map(instance => [instance.instance_id, instance.package_id === source])),
+            other: Object.fromEntries(Object.keys(current.sources.other).map(key => [key, false])),
+          },
+        }));
+        const url = new URL(window.location.href);
+        url.searchParams.delete('source');
+        window.history.replaceState(window.history.state, '', url);
       }
-    });
-    return () => {
-      active = false;
-      if (applySource) window.removeEventListener('popstate', applySource);
     };
-  }, []);
+    applySource();
+    window.addEventListener('popstate', applySource);
+    return () => window.removeEventListener('popstate', applySource);
+  }, [packageList.isPending, accounts.isPending, packages, instances]);
 
   // 6. 终端日志加载与 SSE 订阅调度（仅在终端日志模式下运行，避免双倍订阅）
   useEffect(() => {

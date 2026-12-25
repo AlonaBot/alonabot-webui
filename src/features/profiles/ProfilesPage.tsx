@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
@@ -16,7 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import { onPackagesChanged } from '../../api/client';
-import { listPackages, type Package } from '../../api/packages';
+import { usePackages } from '../../queries/packages';
 import {
   createProfile,
   deleteProfile,
@@ -64,13 +65,15 @@ function ProfilesWorkspace(): JSX.Element {
   const drafts = useCurrentDraftScope();
   const guard = drafts.guard;
 
-  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const client = useQueryClient();
+  const [profiles, setProfiles] = useState(() => client.getQueryData<Profile[]>(['profiles']) ?? []);
   const [selectedProfileID, setSelectedProfileID] = useState(
     () => new URLSearchParams(window.location.search).get('profile') || 'default',
   );
-  const [packages, setPackages] = useState<Package[]>([]);
-  const [profilePlugins, setProfilePlugins] = useState<ProfilePlugin[]>([]);
-  const [pluginsProfileID, setPluginsProfileID] = useState('');
+  const packageList = usePackages({ throwOnError: false });
+  const packages = packageList.data ?? [];
+  const [profilePlugins, setProfilePlugins] = useState(() => client.getQueryData<ProfilePlugin[]>(['profile-plugins', selectedProfileID]) ?? []);
+  const [pluginsProfileID, setPluginsProfileID] = useState(() => client.getQueryData(['profile-plugins', selectedProfileID]) ? selectedProfileID : '');
   const [selectedTab, setSelectedTab] = useState<'ai' | 'platform' | 'plugins'>('ai');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -120,12 +123,11 @@ function ProfilesWorkspace(): JSX.Element {
     setLoading(true);
     setLoadError(null);
     try {
-      const [profList, pkgList] = await Promise.all([listProfiles(), listPackages()]);
+      const profList = await client.fetchQuery({ queryKey: ['profiles'], queryFn: listProfiles, staleTime: 0 });
       const targetID = profList.some(p => p.id === selectedProfileID) ? selectedProfileID : 'default';
-      const pluginsInProf = await getProfilePlugins(targetID);
+      const pluginsInProf = await client.fetchQuery({ queryKey: ['profile-plugins', targetID], queryFn: () => getProfilePlugins(targetID), staleTime: 0 });
       if (version !== requestVersion.current) return;
       setProfiles(profList);
-      setPackages(pkgList);
       setProfilePlugins(pluginsInProf);
       setPluginsProfileID(targetID);
       if (targetID !== selectedProfileID) handleSelectProfile(targetID);
@@ -137,7 +139,7 @@ function ProfilesWorkspace(): JSX.Element {
     } finally {
       if (version === requestVersion.current) setLoading(false);
     }
-  }, [selectedProfileID, handleSelectProfile]);
+  }, [client, selectedProfileID, handleSelectProfile]);
 
   useEffect(() => {
     void loadData();
@@ -277,14 +279,14 @@ function ProfilesWorkspace(): JSX.Element {
     return profiles.filter(p => `${profileLabel(p, ui.defaultProfile)} ${p.id}`.toLowerCase().includes(q));
   }, [profiles, profileQuery, ui]);
 
-  if (!currentProfile) {
-    if (!loading && loadError) {
+  if (!currentProfile || !packageList.data) {
+    if ((!loading && loadError) || packageList.error) {
       return (
         <EmptyState
           tone="error"
           title={ui.configLoadFailed}
-          description={loadError}
-          action={<Button variant="primary" onClick={() => void loadData()}>{ui.retry}</Button>}
+          description={packageList.error?.message ?? loadError ?? undefined}
+          action={<Button variant="primary" onClick={() => void (packageList.error ? packageList.refetch() : loadData())}>{ui.retry}</Button>}
         />
       );
     }

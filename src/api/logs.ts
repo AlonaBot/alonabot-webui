@@ -73,6 +73,12 @@ export async function getLogHistory(date: string): Promise<LogRecord[]> {
   return request<LogRecord[]>(`/api/v1/logs/history?date=${encodeURIComponent(date)}`);
 }
 
+export async function getLogHistoryRange(from: string, to: string, level?: string): Promise<LogRecord[]> {
+  const params = new URLSearchParams({ from, to });
+  if (level) params.set('level', level);
+  return request<LogRecord[]>(`/api/v1/logs/history?${params}`);
+}
+
 /** 解析 Content-Disposition 中的 attachment 文件名。 */
 function parseContentDispositionFilename(header: string | null): string {
   if (!header) return 'alonabot-diagnostics.zip';

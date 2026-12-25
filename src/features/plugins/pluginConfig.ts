@@ -1,5 +1,5 @@
 import { AdminAPIError } from '../../api/client';
-import { getPluginConfig } from '../../api/config';
+import type { PluginConfig } from '../../api/config';
 import { fieldsFromSchema, type Field } from '../../schema/model';
 import { equalConfigValue } from '../../schema/patch';
 
@@ -10,13 +10,9 @@ function hasVisibleField(schema: unknown): boolean {
 }
 
 /** hasVisibleConfig 判断组件是否有可显示的配置项；没有配置接口的 WebUI 组件返回 false。 */
-export async function hasVisibleConfig(id: string): Promise<boolean> {
-  try {
-    return hasVisibleField((await getPluginConfig(id)).schema);
-  } catch (error) {
-    if (error instanceof AdminAPIError && error.status === 400 && error.message === 'webui has no config') return false;
-    throw error;
-  }
+export function hasVisibleConfig(config: PluginConfig | undefined, error: Error | null): boolean {
+  if (config) return hasVisibleField(config.schema);
+  return !!error && !(error instanceof AdminAPIError && error.status === 400 && error.message === 'webui has no config');
 }
 
 /** fieldDottedPath 从 schemaPath 中去除 items 与 templates 结构层，生成点分字段路径。 */

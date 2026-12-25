@@ -4,12 +4,12 @@ import { useContext, useEffect, useMemo, useRef, useState, type JSX } from 'reac
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Bot, Download, MoreVertical, Pencil, Plus, Power, Trash2 } from 'lucide-react';
 import { getAgentModelCapabilities, testAgentModel } from '../../api/agent';
-import { applyPluginConfig, ConfigApplyError, discardPluginConfig, getPluginConfig } from '../../api/config';
+import { applyPluginConfig, ConfigApplyError, discardPluginConfig } from '../../api/config';
 import type { PluginConfig } from '../../api/config';
-import english from '../../../i18n/en-US.json';
+import { useUISettings } from '../../shell/settings';
 import { ConfigForm } from '../../components/ConfigForm';
 import { useUI } from '../../i18n/UI';
-import { pickLocale } from '../../i18n/catalog';
+import { usePluginConfig, usePluginTranslation } from '../../queries/resources';
 import { buildAddModelPatch, buildDefaultModelPatch, buildDeleteModelPatch, checkModelReferences, editingConfig, filterModelsByType, groupModelsByProvider, hasProviderKey, isGenerationConflict, isMissingModelRoute, modelFieldKeys, modelSchema, modelsForPluginConfig, parseProviders, supportsModelType, MODEL_TYPES, type ConfiguredModel, type ConfiguredProvider, type ModelType } from './modelConfig';
 import { ModelPickerDialog } from './ModelPickerDialog';
 import { checkModelConfig, invalidatedProfileModelReferences, saveModelConfig, StaleConfigError } from './modelSave';
@@ -73,7 +73,9 @@ export function ModelsPage(): JSX.Element {
   const packages = usePackages();
   const agent = installed(packages.data).find(item => item.Role === 'agent');
   const ready = !!agent?.Enabled;
-  const config = useQuery({ queryKey: ['plugin-config', agent?.ID], queryFn: ready && agent ? () => getPluginConfig(agent.ID) : skipToken });
+  const { locale } = useUISettings();
+  const config = usePluginConfig(ready ? agent?.ID : undefined);
+  const translation = usePluginTranslation(ready ? agent?.ID : undefined, locale);
   const usage = useQuery({ queryKey: ['model-usage'], queryFn: ready && agent && config.data ? ({ signal }) => todayUsage(signal) : skipToken, retry: false, throwOnError: false });
   const capabilities = useQuery({
     queryKey: ['model-capabilities', agent?.ID],
@@ -86,7 +88,12 @@ export function ModelsPage(): JSX.Element {
     const entry = byName.get(model.name);
     return entry?.provider === model.provider && entry.model === model.model ? entry : undefined;
   };
-  const pluginConfig = config.data;
+  const [formBase, setFormBase] = useState<{ id: string; config: PluginConfig }>();
+  const pluginConfig = formBase && formBase.id === agent?.ID ? formBase.config : config.data;
+  useEffect(() => {
+    if (config.data && config.error) toast.error(config.error);
+    if (translation.data && translation.error) toast.error(translation.error);
+  }, [config.data, config.error, translation.data, translation.error]);
   const hasRoutes = !(capabilities.error && isMissingModelRoute(capabilities.error));
   const [tests, setTests] = useState<Record<string, ModelTestResult>>({});
   const [tab, setTab] = useState<ModelType | 'all' | 'usage'>('all');
@@ -107,8 +114,7 @@ export function ModelsPage(): JSX.Element {
   const supportsContextWindow = useMemo(() => modelFieldKeys(schema).has('context_window'), [schema]);
   const value = useMemo(() => pluginConfig ? editingConfig(pluginConfig) : {}, [pluginConfig]);
   const formValue = useMemo(() => Object.fromEntries(Object.keys(schema).map(key => [key, value[key]])), [schema, value]);
-  const locale = ui === english.messages ? 'en-US' : 'zh-CN';
-  const messages = useMemo(() => ({ config: pluginConfig?.i18n[pickLocale(Object.keys(pluginConfig?.i18n ?? {}), [locale])] ?? {} }), [pluginConfig?.i18n, locale]);
+  const messages = { config: translation.data?.config };
   const models = useMemo(() => pluginConfig ? modelsForPluginConfig(pluginConfig) : [], [pluginConfig]);
   const grouped = groupModelsByProvider(filterModelsByType(models, type));
   const providers = pluginConfig ? parseProviders(editingConfig(pluginConfig)) : [];
@@ -160,6 +166,7 @@ export function ModelsPage(): JSX.Element {
     const base = outcome?.base ?? pluginConfig;
     if (!agent || !base || Object.keys(patch).length === 0) return false;
     let persisted = false;
+    let refreshed = false;
     setBusy(true);
     setApplyingSave(!base.pending);
     try {
@@ -178,7 +185,9 @@ export function ModelsPage(): JSX.Element {
         // 保存期间用户可能已离开本页，不改动其他页面的地址。
         if (mounted.current && outcome && Object.hasOwn(outcome, 'provider')) selectProvider(outcome.provider, { replace: true });
       });
+      await client.cancelQueries({ queryKey: ['plugin-config', agent.ID] });
       client.setQueryData(['plugin-config', agent.ID], next);
+      refreshed = true;
       toast.success(ui.modelsConfigSaved);
     } catch (error) {
       if (error instanceof StaleConfigError || isGenerationConflict(error)) { closeDialogs(); toast.error(error, ui.staleGenerationConflict); }
@@ -187,7 +196,8 @@ export function ModelsPage(): JSX.Element {
     } finally {
       setBusy(false);
       setApplyingSave(false);
-      void client.invalidateQueries({ queryKey: ['plugin-config', agent.ID] });
+      if (persisted) setFormBase(undefined);
+      if (!refreshed) void client.invalidateQueries({ queryKey: ['plugin-config', agent.ID] });
       void client.invalidateQueries({ queryKey: ['model-capabilities', agent.ID] });
       void client.invalidateQueries({ queryKey: ['model-usage'] });
     }
@@ -282,7 +292,11 @@ export function ModelsPage(): JSX.Element {
   );
 
   const configEditor = <fieldset disabled={busy} className={styles.fieldset}>
-    <ConfigForm schema={schema} value={formValue} messages={messages} onSubmit={patch => void save(patch)} />
+    <ConfigForm schema={schema} value={formValue} messages={messages}
+      onDirtyChange={dirty => {
+        if (dirty && agent && pluginConfig && formBase?.id !== agent.ID) setFormBase({ id: agent.ID, config: pluginConfig });
+        if (!dirty && formBase) setFormBase(undefined);
+      }} onSubmit={patch => void save(patch)} />
   </fieldset>;
 
   const modelsBody = packages.isError ? (
@@ -309,15 +323,15 @@ export function ModelsPage(): JSX.Element {
       description={ui.agentDisabledDesc}
       action={<Button variant="primary" icon={<Power size={16} />} loading={actions.busy.has(agent.ID)} onClick={() => void actions.toggle(agent)}>{ui.enableAgent}</Button>}
     />
-  ) : config.isError ? (
+  ) : (config.error && !config.data) || (translation.error && !translation.data) ? (
     <EmptyState
       tone="error"
       icon={<AlertTriangle size={22} />}
       title={ui.modelsLoadFailed}
-      description={config.error.message}
-      action={<Button variant="primary" onClick={() => void config.refetch()}>{ui.retry}</Button>}
+      description={config.error?.message ?? translation.error?.message}
+      action={<Button variant="primary" onClick={() => void (config.error ? config : translation).refetch()}>{ui.retry}</Button>}
     />
-  ) : !pluginConfig ? (
+  ) : !pluginConfig || !translation.data ? (
     <Skeleton height={240} />
   ) : (
     <>

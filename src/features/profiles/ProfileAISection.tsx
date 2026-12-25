@@ -47,6 +47,7 @@ export function ProfileAISection({
     <div className="space-y-5">
       <ProfileConfigEditor
         id={agent.ID}
+        profilePlugin={plugin}
         profileID={profileID}
         onChanged={onChanged}
         renderForm={(form, pluginConfig) => (
@@ -55,7 +56,6 @@ export function ProfileAISection({
             form={form}
             pluginConfig={pluginConfig}
             profileID={profileID}
-            plugin={plugin}
             toolPolicies={<ProfileToolsPanel profileID={profileID} packages={packages} plugins={plugins} />}
             trailingSlot={trailingSlot}
           />
@@ -78,7 +78,6 @@ function AIForm({
   form,
   pluginConfig,
   profileID,
-  plugin,
   toolPolicies,
   trailingSlot,
 }: {
@@ -86,7 +85,6 @@ function AIForm({
   form: ConfigEditorForm;
   pluginConfig: PluginConfig;
   profileID: string;
-  plugin: ProfilePlugin;
   toolPolicies: JSX.Element;
   trailingSlot: HTMLElement | null;
 }): JSX.Element {
@@ -111,7 +109,8 @@ function AIForm({
     [schemaFields],
   );
   const base = form.value as Record<string, unknown>;
-  const patch = changedFields(edits, base, plugin.overrides);
+  const overrides = form.profile?.overrides ?? {};
+  const patch = changedFields(edits, base, overrides);
   const value = (name: string): unknown =>
     Object.hasOwn(patch, name) ? (patch[name] === null ? pluginConfig.active[name] : patch[name]) : base[name];
   const fallbackModels = (value('fallback_chat_models') as string[] | undefined) ?? [];
@@ -120,7 +119,7 @@ function AIForm({
   const changeChatModel = (next: string): void =>
     setEdits(previous => ({ ...previous, ...buildChatModelPatch(next, profileID === 'default' ? fallbackModels : undefined) }));
   const inherited = (name: string): boolean =>
-    Object.hasOwn(patch, name) ? patch[name] === null : !Object.hasOwn(plugin.overrides, name);
+    Object.hasOwn(patch, name) ? patch[name] === null : !Object.hasOwn(overrides, name);
 
   // 旧版 Agent 没有技能启用设置，不显示技能区块。
   const hasSkills = schemaFields.some(field => field.key === 'skills' && field.type === 'dict' && field.profile);

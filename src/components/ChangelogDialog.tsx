@@ -48,23 +48,20 @@ export function ChangelogDialog({
     setError('');
     setLoading(true);
     setEntries([]);
-    Promise.all([
-      component === 'core' ? getCoreChangelog(locale) : getPackageChangelog(component, locale),
-      automatic ? getSeenVersion(component) : Promise.resolve({ version: null }),
-    ])
-      .then(([value, seen]) => {
+    (automatic ? getSeenVersion(component) : Promise.resolve({ version: null }))
+      .then(async seen => {
+        if (!active || (seen.version && compareVersions(normalizedVersion, seen.version) !== 1)) return;
+        // 全新安装还没有已读记录：直接记为已读当前版本，不在第一次登录时弹出整段更新说明。
+        if (automatic && component === 'core' && seen.version === null) {
+          await setSeenVersion(component, normalizedVersion);
+          return;
+        }
+        const value = await (component === 'core' ? getCoreChangelog(locale) : getPackageChangelog(component, locale));
         if (!active) return;
         const installed = value.entries.filter(entry => {
           const compared = compareVersions(entry.version, normalizedVersion);
           return compared === 0 || compared === -1;
         });
-        // 全新安装还没有已读记录：直接记为已读当前版本，不在第一次登录时弹出整段更新说明。
-        if (automatic && component === 'core' && seen.version === null) {
-          void setSeenVersion(component, normalizedVersion).catch(err => {
-            if (active) setError(String(err));
-          });
-          return;
-        }
         // 只显示最新一版；版本号都无法比较时没有可靠的先后，手动查看就列出全部。
         const latest = unreadEntries(installed, seen.version).slice(0, 1);
         setEntries(installed.length || automatic ? latest : value.entries);

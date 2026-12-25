@@ -1,9 +1,10 @@
+import { usePluginConfig } from '../queries/resources';
 import { useMemo, useRef, useState, type JSX } from 'react';
-import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowUpCircle, ArrowUpRight, Cpu, HardDrive, Layers, Moon, Package as PackageIcon, RefreshCw, RotateCw, ScrollText, Timer } from 'lucide-react';
 import { getRecentLogs } from '../api/logs';
 import { packageIconURL } from '../api/packages';
-import { formatMemoryBytes, formatUptime, getCoreTelemetry, isComponentSleeping } from '../api/telemetry';
+import { formatMemoryBytes, formatUptime, isComponentSleeping } from '../api/telemetry';
 import { MiniSparkline } from '../components/charts/MiniSparkline';
 import { SaveBar, type DraftScope } from '../components/UnsavedChanges';
 import { useUI } from '../i18n/UI';
@@ -16,7 +17,7 @@ import { SourceLink } from '../features/plugins/SourceLink';
 import { canSuspend, SuspendButton } from '../features/plugins/SuspendAction';
 import { packageName, usePackageActions } from '../features/plugins/usePackageActions';
 import { installed, usePackages } from '../queries/packages';
-import { useLatestReleases, useStatistics } from '../queries/plugins';
+import { useCoreTelemetry, useLatestReleases, useStatistics } from '../queries/plugins';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { ContentSwap } from '../ui/ContentSwap';
@@ -67,21 +68,10 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
   const actions = usePackageActions();
   const packagesQuery = usePackages({ statusID: componentID });
   const statsQuery = useStatistics('24h');
-  const configQuery = useQuery({
-    queryKey: ['plugin-config-visible', componentID],
-    queryFn: componentID === null ? skipToken : () => hasVisibleConfig(componentID),
-  });
-  // 读取失败时保留标签，由配置面板显示错误。
-  const showConfig = configQuery.data ?? configQuery.isFetched;
+  const configQuery = usePluginConfig(componentID ?? undefined);
+  const showConfig = drafts.dirty || hasVisibleConfig(configQuery.data, configQuery.error);
   const tab = requestedTab === 'config' && !showConfig ? 'overview' : requestedTab;
-  const telemetryQuery = useQuery({
-    queryKey: ['core-telemetry', '5m'],
-    queryFn: () => getCoreTelemetry('5m'),
-    enabled: componentID !== null,
-    placeholderData: keepPreviousData,
-    refetchInterval: 5000,
-    retry: false,
-  });
+  const telemetryQuery = useCoreTelemetry('5m', componentID !== null);
   const logsQuery = useQuery({
     queryKey: ['inspector-logs', componentID],
     queryFn: getRecentLogs,
@@ -99,8 +89,8 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
   );
 
   const busy = pkg !== null && actions.busy.has(pkg.ID);
-  const [release] = useLatestReleases(pkg ? [pkg] : []).values();
-  const updatable = pkg && updateVersion(pkg, release?.data?.version);
+  const latest = useLatestReleases(pkg ? [pkg] : []);
+  const updatable = pkg && updateVersion(pkg, latest(pkg)?.version);
 
   const activity = useMemo(() => {
     const buckets = statsQuery.data?.buckets ?? [];

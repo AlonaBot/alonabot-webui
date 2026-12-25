@@ -71,6 +71,14 @@ export async function getPluginPolicies(id: string): Promise<PluginPolicies> {
   return request<PluginPolicies>(`/api/v1/plugins/${encodeURIComponent(id)}/policies`);
 }
 
+export interface CommandPoliciesSnapshot {
+  readonly plugins: Record<string, PluginPolicies>;
+}
+
+export function getCommandPolicies(): Promise<CommandPoliciesSnapshot> {
+  return request<CommandPoliciesSnapshot>('/api/v1/commands/policies');
+}
+
 export async function setPluginPolicy(id: string, override: CommandOverride): Promise<void> {
   await request<void>(`/api/v1/plugins/${encodeURIComponent(id)}/policies`, {
     method: 'PUT',

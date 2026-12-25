@@ -1,5 +1,6 @@
+import { useInstanceResource, useResources } from '../../queries/resources';
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type MouseEvent } from 'react';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ChevronRight,
@@ -18,7 +19,7 @@ import {
   Users,
 } from 'lucide-react';
 import { listChats, type Chat } from '../../api/conversations';
-import { changeInstance, getInstanceConfig, getInstanceSchema, listInstances, pruneInstanceConfig, revealInstanceSecret, updateInstanceConfig, type AdapterInstance } from '../../api/instances';
+import { changeInstance, getInstanceConfig, listInstances, pruneInstanceConfig, revealInstanceSecret, updateInstanceConfig, type AdapterInstance } from '../../api/instances';
 import { listInstanceOptions, resolveInstanceOptions } from '../../api/config';
 import { ConfigForm } from '../../components/ConfigForm';
 import { useSecretReveal } from '../../components/SecretReveal';
@@ -76,7 +77,7 @@ export function AccountsPage(): JSX.Element {
   const packages = installed(packagesQuery.data);
   const instances = useInstances();
   // 提前取好各平台的表单定义，打开弹窗和切换平台时无需等待。
-  useQueries({ queries: packages.filter(item => item.Role === 'adapter').map(item => ({ queryKey: ['instance-schema', item.AdapterID], queryFn: () => getInstanceSchema(item.AdapterID) })) });
+  useResources(packages.some(pkg => pkg.Role === 'adapter'));
   const chats = useQuery({ queryKey: ['chats'], queryFn: listChats });
   const profiles = useQuery({ queryKey: ['profiles'], queryFn: listProfiles });
   const assignments = useQuery({ queryKey: ['profile-assignments'], queryFn: getProfileAssignments });
@@ -113,10 +114,6 @@ export function AccountsPage(): JSX.Element {
     if (!await actions.install({ Source: repo })) return;
     try { await changePackage('enable', packageID); }
     catch (error) { toast.error(error); }
-    finally {
-      void client.invalidateQueries({ queryKey: ['packages'] });
-      void client.invalidateQueries({ queryKey: ['instances'] });
-    }
   };
 
   /** 适配器组件停用或未安装时的提示与一键处理。 */
@@ -341,7 +338,7 @@ function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
   const client = useQueryClient();
   const formId = useId();
   const config = useQuery({ queryKey: ['instance-config', instance.instance_id], queryFn: () => getInstanceConfig(instance.instance_id), gcTime: 0, refetchOnWindowFocus: false });
-  const schema = useQuery({ queryKey: ['instance-schema', instance.adapter_id], queryFn: () => getInstanceSchema(instance.adapter_id) });
+  const schema = useInstanceResource(instance.package_id, locale);
   const secrets = useSecretReveal(instance.instance_id, (path, token) => revealInstanceSecret(instance.instance_id, path, token));
   const [busy, setBusy] = useState(false);
   // 表单以打开时读到的配置为准，每次写入后换成最新配置并重建表单。
@@ -396,7 +393,10 @@ function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
     list: (path: string, q: string) => listInstanceOptions(instance.instance_id, path, q, locale),
     resolve: (path: string, values: string[]) => resolveInstanceOptions(instance.instance_id, path, values, locale),
   }), [instance.instance_id, locale]);
-  const error = config.error ?? schema.error;
+  useEffect(() => {
+    if (dirty && schema.error && schema.data) toast.error(schema.error);
+  }, [dirty, schema.error, schema.data]);
+  const error = config.error ?? (dirty && schema.data ? null : schema.error);
   const platform = adapterLabel(ui, instance.adapter_id);
   const ready = Boolean(data && schema.data && !error);
 
@@ -480,9 +480,9 @@ function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
               formId={formId}
               layout="compact"
               searchable
-              schema={schema.data}
+              schema={schema.data.instance_schema}
               value={data.config}
-              messages={adapterFieldMessages(ui, instance.adapter_id)}
+              messages={adapterFieldMessages(ui, instance.adapter_id, schema.data.config)}
               options={options}
               exampleImageURL={image => pluginExampleURL(instance.package_id, image)}
               onReveal={secrets.reveal}

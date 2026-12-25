@@ -58,9 +58,9 @@ export function WebSearchPanel({ profileID, component, plugin, onChanged }: WebS
         {plugin?.enabled === false && <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--color-surface-2)] p-3 text-sm">
           <span>{ui.webSearchProfileDisabled}</span><Button size="sm" loading={busy} onClick={() => void run(() => patchProfilePlugin(profileID, component.ID, { enabled: true }))}>{ui.enableWebSearchProfile}</Button>
         </div>}
-        <ProfileConfigEditor id={component.ID} profileID={profileID} onChanged={onChanged}
+        <ProfileConfigEditor id={component.ID} profilePlugin={plugin ?? null} profileID={profileID} onChanged={onChanged}
           renderForm={(form, pluginConfig) => profileID === 'default' ? <div className={styles.form}><ConfigForm {...form} /></div> :
-            <WebSearchOverrides form={form} pluginConfig={pluginConfig} plugin={plugin} componentID={component.ID} />} />
+            <WebSearchOverrides form={form} pluginConfig={pluginConfig} componentID={component.ID} />} />
       </>}
     </SpotlightCard>
     {actions.dialogs}
@@ -84,18 +84,17 @@ export function WebSearchConnections(form: ConfigEditorForm): JSX.Element {
 interface WebSearchOverridesProps {
   form: ConfigEditorForm;
   pluginConfig: PluginConfig;
-  plugin?: ProfilePlugin;
   componentID: string;
 }
 
 /** WebSearchOverrides 仅保存 Profile 字段覆盖，全局凭据由默认配置维护。 */
-function WebSearchOverrides({ form, pluginConfig, plugin, componentID }: WebSearchOverridesProps): JSX.Element {
+function WebSearchOverrides({ form, pluginConfig, componentID }: WebSearchOverridesProps): JSX.Element {
   const ui = useUI();
   const fields = useMemo(() => fieldsFromSchema(pluginConfig.schema).filter(field => field.profile), [pluginConfig.schema]);
   const element = useRef<HTMLFormElement>(null);
   const [edits, setEdits] = useState<Record<string, unknown>>({});
   const base = form.value as Record<string, unknown>;
-  const overrides = plugin?.overrides ?? {};
+  const overrides = form.profile?.overrides ?? {};
   const patch = changedFields(edits, base, overrides);
   const value = (key: string): unknown => Object.hasOwn(patch, key) ? patch[key] === null ? pluginConfig.active[key] : patch[key] : base[key];
   const inherited = (key: string): boolean => Object.hasOwn(patch, key) ? patch[key] === null : !Object.hasOwn(overrides, key);

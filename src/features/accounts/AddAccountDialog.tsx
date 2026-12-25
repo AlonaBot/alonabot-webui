@@ -1,9 +1,11 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useUISettings } from '../../shell/settings';
+import { useInstanceResource } from '../../queries/resources';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Download, MessageCircle, Send } from 'lucide-react';
 import { isConfirmationError } from '../../api/client';
 import { assignInstanceProfile, listProfiles } from '../../api/profiles';
-import { createInstance, getInstanceSchema, listInstances } from '../../api/instances';
+import { createInstance, listInstances } from '../../api/instances';
 import { pluginExampleURL, type Package } from '../../api/packages';
 import { ConfigFieldRow, ConfigForm, schemaDefaults } from '../../components/ConfigForm';
 import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope, type FormDraft, type FormDraftOwner } from '../../components/UnsavedChanges';
@@ -51,7 +53,7 @@ export function AdapterIcon({ adapterID, size = 22 }: { adapterID: string; size?
 }
 
 /** 官方 Adapter 的配置字段用面向用户的名称；其他 Adapter 沿用自己的 Schema 文案。 */
-export function adapterFieldMessages(ui: Record<string, string>, adapterID: string): Record<string, unknown> {
+export function adapterFieldMessages(ui: Record<string, string>, adapterID: string, config?: Record<string, unknown>): Record<string, unknown> {
   return { config: adapterID === 'telegram'
     ? { token: { description: ui.botToken, hint: ui.botTokenHint }, api_base_url: { description: ui.apiBaseURL }, proxy_mode: { description: ui.proxyMode, labels: [ui.proxyModeNone, ui.proxyModeCore, ui.proxyModeCustom] }, proxy: { description: ui.proxyURL },
       file_base_url: { description: ui.fileBaseURL, hint: ui.fileBaseURLHint }, auto_sync_commands: { description: ui.autoSyncCommands, hint: ui.autoSyncCommandsHint },
@@ -62,7 +64,7 @@ export function adapterFieldMessages(ui: Record<string, string>, adapterID: stri
       media_dir: { description: ui.mediaDir, hint: ui.mediaDirHint, items: { local: { description: ui.mediaDirLocal }, remote: { description: ui.mediaDirRemote, hint: ui.mediaDirRemoteHint } } } }
     : adapterID === 'qq' ? { app_id: { description: ui.qqAppID, hint: ui.qqAppHint }, app_secret: { description: ui.qqAppSecret },
       mode: { description: ui.qqMode, hint: ui.qqModeHint, labels: ['Webhook', 'WebSocket'] }, sandbox: { description: ui.qqSandbox },
-      guild_messages: { description: ui.qqGuildMessages, labels: [ui.qqGuildMentions, ui.qqGuildAll] } } : {} };
+      guild_messages: { description: ui.qqGuildMessages, labels: [ui.qqGuildMentions, ui.qqGuildAll] } } : config };
 }
 
 interface AddAccountDialogProps {
@@ -103,13 +105,14 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
   const [installing, setInstalling] = useState(false);
   const [confirm, setConfirm] = useState<{ affected: string[]; patch: Record<string, unknown> } | null>(null);
 
-  const schema = useQuery({ queryKey: ['instance-schema', adapterID], queryFn: () => getInstanceSchema(adapterID), enabled: !!choice?.pkg });
+  const { locale } = useUISettings();
+  const schema = useInstanceResource(pkg?.ID, locale);
   const profiles = useQuery({ queryKey: ['profiles'], queryFn: listProfiles });
   const instanceID = name.trim();
-  const messages = adapterFieldMessages(ui, adapterID);
+  const messages = adapterFieldMessages(ui, adapterID, schema.data?.config);
   // 新建表单带上 Schema 缺省值，依赖它的条件字段（如连接模式）一开始就能显示。
-  const initial = useMemo(() => schema.data === undefined ? {} : schemaDefaults(schema.data), [schema.data]);
-  const formReady = Boolean(choice && pkg && !schema.isPending && !schema.isError && schema.data !== undefined);
+  const initial = useMemo(() => schema.data === undefined ? {} : schemaDefaults(schema.data.instance_schema), [schema.data]);
+
 
   /** 返回账号是否已建好。 */
   const create = async (patch: Record<string, unknown>, confirmed = false): Promise<boolean> => {
@@ -148,6 +151,11 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
   const formRefs = useRef(new Map<string, { current: FormDraft | null }>());
   const [dirtyByPkg, setDirtyByPkg] = useState<Readonly<Record<string, boolean>>>({});
   const formDirty = Boolean(pkgID && dirtyByPkg[pkgID]);
+  const schemaError = formDirty && schema.data ? null : schema.error;
+  useEffect(() => {
+    if (formDirty && schema.error && schema.data) toast.error(schema.error);
+  }, [formDirty, schema.error, schema.data]);
+  const formReady = Boolean(choice && pkg && !schemaError && schema.data);
   const save = async (): Promise<boolean> => {
     if (!instanceID) {
       nameInput.current?.focus();
@@ -260,12 +268,12 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
                   </div>
                 }
               >
-                {schema.isError ? (
+                {schemaError ? (
                   <EmptyState
                     size="sm"
                     tone="error"
                     title={ui.noInstanceSchema}
-                    description={schema.error.message}
+                    description={schemaError.message}
                     action={<Button size="sm" onClick={() => void schema.refetch()}>{ui.retry}</Button>}
                   />
                 ) : schema.isPending ? (
@@ -280,7 +288,7 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
                     draft={activeDraft}
                     formId={activeFormId}
                     layout="compact"
-                    schema={schema.data}
+                    schema={schema.data?.instance_schema}
                     value={initial}
                     messages={messages}
                     exampleImageURL={image => pluginExampleURL(pkg.ID, image)}
