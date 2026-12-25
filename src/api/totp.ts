@@ -9,11 +9,22 @@ export interface FactorReply {
   codes?: string[];
 }
 
+export interface FactorStatus {
+  readonly enabled: boolean;
+}
+
 const key = 'alonabot.webui.totp';
 let expires = 0;
 
 export function resetFactor(): void {
   localStorage.removeItem(key);
+}
+
+/** getFactorEnabled 在登录前查询双重验证是否开启。 */
+export async function getFactorEnabled(): Promise<boolean> {
+  const result = await request<FactorStatus>('/plugins/alonabot-webui-admin/totp/status');
+  if (typeof result.enabled !== 'boolean') throw new Error('Invalid WebUI authentication response');
+  return result.enabled;
 }
 
 export async function factor(

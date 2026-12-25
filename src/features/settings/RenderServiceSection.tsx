@@ -1,8 +1,9 @@
-import { useState, type FormEvent, type JSX } from 'react';
+import { useCallback, useState, type FormEvent, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getRenderSettings, getRenderStatus, revealRenderToken, setRenderSettings, testRender, type RenderSettings, type RenderTestResult } from '../../api/core';
+import { getRenderSettings, revealRenderToken, setRenderSettings, testRender, type RenderSettings, type RenderTestResult } from '../../api/core';
 import { SecretInput } from '../../components/SecretInput';
 import { useSecretReveal } from '../../components/SecretReveal';
+import { useCurrentDraftScope, useDraft } from '../../components/UnsavedChanges';
 import { useUI } from '../../i18n/UI';
 import { isSecretSet } from '../../schema/patch';
 import { Button } from '../../ui/Button';
@@ -15,8 +16,8 @@ const renderSettingsKey = ['core-render'];
 export function RenderServiceSection(): JSX.Element {
   const ui = useUI();
   const client = useQueryClient();
+  const drafts = useCurrentDraftScope();
   const render = useQuery({ queryKey: renderSettingsKey, queryFn: getRenderSettings });
-  const status = useQuery({ queryKey: [...renderSettingsKey, 'status'], queryFn: getRenderStatus });
   const [enabled, setEnabled] = useState<boolean>();
   const [endpoint, setEndpoint] = useState<string>();
   const [token, setToken] = useState('');
@@ -33,21 +34,23 @@ export function RenderServiceSection(): JSX.Element {
     token: clearToken ? null : token || undefined,
   };
   const changed = Object.values(patch).some(value => value !== undefined);
-  const service = status.data?.service;
-  const chromium = service?.engines?.chromium;
-  const descriptions = {
-    ready: ui.renderReady, disabled: ui.renderDisabled, unconfigured: ui.renderUnconfigured,
-    restricted_unsupported: ui.renderUnsupported, unavailable: ui.renderUnavailable,
-  };
+  const isEnabled = enabled ?? render.data?.enabled ?? false;
   const stages = {
     config: ui.renderStageConfig, connect: ui.renderStageConnect, health: ui.renderStageHealth,
     capability: ui.renderStageCapability, request: ui.renderStageRequest, auth: ui.renderStageAuth,
     input: ui.renderStageInput, render: ui.renderStageRender, response: ui.renderStageResponse,
   };
 
-  async function save(event: FormEvent): Promise<void> {
-    event.preventDefault();
-    if (!changed || saving || testing) return;
+  const resetDraft = useCallback((): void => {
+    setToken('');
+    setRevealedToken(undefined);
+    setClearToken(false);
+    setEnabled(undefined);
+    setEndpoint(undefined);
+  }, []);
+
+  const commitSave = async (): Promise<boolean> => {
+    if (!changed || saving || testing) return false;
     setSaving(true);
     try {
       await setRenderSettings(patch);
@@ -59,18 +62,23 @@ export function RenderServiceSection(): JSX.Element {
         token: patch.token === undefined ? current.token : { $secret_set: patch.token !== null },
       });
       setResult(undefined);
-      setToken('');
-      setRevealedToken(undefined);
-      setClearToken(false);
-      setEnabled(undefined);
-      setEndpoint(undefined);
+      resetDraft();
       toast.success(ui.saveSuccess);
       await client.invalidateQueries({ queryKey: renderSettingsKey });
+      return true;
     } catch (error) {
       toast.error(error);
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  useDraft(changed, { save: commitSave, discard: resetDraft });
+
+  function handleSubmit(event: FormEvent): void {
+    event.preventDefault();
+    drafts.save();
   }
 
   async function test(): Promise<void> {
@@ -81,7 +89,6 @@ export function RenderServiceSection(): JSX.Element {
       setResult({ ok: false, error: error instanceof Error ? error.message : String(error) });
     } finally {
       setTesting(false);
-      void status.refetch();
     }
   }
 
@@ -90,7 +97,7 @@ export function RenderServiceSection(): JSX.Element {
       <div className="flex items-center justify-between gap-3">
         <h3 id="render-service" className="font-semibold">{ui.renderService}</h3>
         {render.data && (
-          <Switch aria-labelledby="render-service" checked={enabled ?? render.data.enabled} disabled={saving || testing} onCheckedChange={setEnabled} />
+          <Switch aria-labelledby="render-service" checked={isEnabled} disabled={saving || testing} onCheckedChange={setEnabled} />
         )}
       </div>
       {render.error && (
@@ -100,92 +107,86 @@ export function RenderServiceSection(): JSX.Element {
         </div>
       )}
       {render.data ? (
-        <form className="w-full" onSubmit={save}>
-          <fieldset className="grid min-w-0 gap-3 sm:grid-cols-2" disabled={saving || testing}>
-            <label className="block space-y-1 text-xs text-[var(--color-ink-muted)]">
-              <span className="block">{ui.renderEndpoint}</span>
-              <input
-                className="alona-input w-full font-mono text-xs"
-                value={endpoint ?? render.data.endpoint}
-                placeholder={ui.renderEndpointExample}
-                spellCheck={false}
-                onChange={event => setEndpoint(event.target.value)}
-              />
-            </label>
-            <div className="space-y-1 text-xs text-[var(--color-ink-muted)]">
-              <span className="block">{ui.renderToken} · {tokenSet ? ui.secretSet : ui.secretUnset}</span>
-              <SecretInput
-                label={ui.renderToken}
-                className="alona-input w-full font-mono text-xs"
-                value={clearToken ? '' : token || render.data.token}
-                revealed={revealedToken}
-                placeholder={clearToken ? ui.renderTokenWillClear : undefined}
-                disabled={clearToken}
-                onReveal={async () => setRevealedToken(await secrets.reveal([]))}
-                onChange={value => {
-                  setRevealedToken(undefined);
-                  setToken(value);
-                }}
-              />
-            </div>
-            <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
-              {tokenSet && (
-                <Button type="button" size="sm" onClick={() => setClearToken(current => !current)}>
-                  {clearToken ? ui.cancel : ui.renderTokenClear}
-                </Button>
-              )}
-              <Button type="submit" size="sm" variant="primary" loading={saving} disabled={!changed}>
-                {ui.save}
-              </Button>
-            </div>
-          </fieldset>
-        </form>
-      ) : render.isPending ? <Skeleton height={80} /> : null}
-      <div className="space-y-2 rounded-lg bg-[var(--color-surface-2)] p-3 text-xs leading-relaxed">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="font-semibold">{ui.renderStatus}</h4>
-          <Button size="sm" variant="ghost" loading={status.isFetching} disabled={saving} onClick={() => void status.refetch()}>{ui.refresh}</Button>
-        </div>
-        <div aria-live="polite" className="min-h-[2.75rem] space-y-1">
-          {status.error ? <p role="alert">{status.error.message}</p> : status.data ? (
+        <>
+          {isEnabled ? (
             <>
-              <p>{descriptions[status.data.status]}</p>
-              {service && (
-                <p className="flex flex-wrap gap-x-4 text-[var(--color-ink-muted)]">
-                  <span>{ui.version}: {service.version || ui.renderNotReported}</span>
-                  <span>{ui.renderChromium}: {chromium?.state || ui.renderNotReported}</span>
-                  <span>{ui.renderRestricted}: {service.capabilities?.includes('restricted') ? ui.renderSupported : ui.renderNotSupported}</span>
-                </p>
-              )}
-              {chromium?.error && <p className="whitespace-pre-wrap text-[var(--color-danger)]">{chromium.error}</p>}
-              {status.data.error && (
-                <p className="whitespace-pre-wrap text-[var(--color-danger)]">{status.data.error_stage && stages[status.data.error_stage]} {status.data.error}</p>
-              )}
+              <form className="w-full" onSubmit={handleSubmit}>
+                <fieldset className="max-w-lg min-w-0 space-y-3" disabled={saving || testing}>
+                  <div className="space-y-1 text-xs text-[var(--color-ink-muted)]">
+                    <label htmlFor="render-endpoint" className="block">{ui.renderEndpoint}</label>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <input
+                        id="render-endpoint"
+                        className="alona-input min-w-0 flex-1 font-mono text-xs"
+                        value={endpoint ?? render.data.endpoint}
+                        placeholder={ui.renderEndpointExample}
+                        spellCheck={false}
+                        onChange={event => setEndpoint(event.target.value)}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="shrink-0 sm:h-9"
+                        loading={testing}
+                        disabled={!render.data || changed || saving}
+                        onClick={test}
+                      >
+                        {ui.renderTest}
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="space-y-1 text-xs text-[var(--color-ink-muted)]">
+                    <span className="block">{ui.renderToken} · {tokenSet ? ui.secretSet : ui.secretUnset}</span>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <SecretInput
+                        label={ui.renderToken}
+                        className="alona-input w-full font-mono text-xs"
+                        value={clearToken ? '' : token || render.data.token}
+                        revealed={revealedToken}
+                        placeholder={clearToken ? ui.renderTokenWillClear : undefined}
+                        disabled={clearToken}
+                        onReveal={async () => setRevealedToken(await secrets.reveal([]))}
+                        onChange={value => {
+                          setRevealedToken(undefined);
+                          setToken(value);
+                        }}
+                      />
+                      {tokenSet && (
+                        <Button type="button" size="sm" className="shrink-0 sm:h-9" onClick={() => setClearToken(current => !current)}>
+                          {clearToken ? ui.cancel : ui.renderTokenClear}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </fieldset>
+              </form>
+              <div aria-live="polite" className="space-y-2 text-xs">
+                {result && (
+                  <div className="space-y-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/60 p-3.5">
+                    <h4 className="font-semibold text-[var(--color-ink)]">{ui.renderLastTest}</h4>
+                    {result.ok ? (
+                      <figure className="space-y-2.5">
+                        <figcaption className="text-[var(--color-ink-muted)]">
+                          {ui.renderSuccess} · {result.image.width} × {result.image.height} px{result.duration_ms !== undefined && ` · ${result.duration_ms} ms`}
+                        </figcaption>
+                        <img
+                          className="h-auto max-w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-sm"
+                          alt={ui.renderPreview}
+                          src={`data:${result.image.media_type};base64,${result.image.data_base64}`}
+                        />
+                      </figure>
+                    ) : (
+                      <p role="alert" className="whitespace-pre-wrap text-[var(--color-danger)]">{result.error_stage && stages[result.error_stage]} {result.error}</p>
+                    )}
+                  </div>
+                )}
+              </div>
             </>
-          ) : ui.loading}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" loading={testing} disabled={!render.data || changed || saving} aria-describedby={changed ? 'render-save-first' : undefined} onClick={test}>
-            {ui.renderTest}
-          </Button>
-          {changed && <span id="render-save-first" role="status">{ui.renderSaveFirst}</span>}
-        </div>
-      </div>
-      <div aria-live="polite" className="space-y-2 text-xs">
-        {result && (
-          <>
-            <h4 className="font-semibold">{ui.renderLastTest}</h4>
-            {result.ok ? (
-              <figure className="space-y-2">
-                <figcaption>{ui.renderSuccess} · {result.image.width} × {result.image.height} px{result.duration_ms !== undefined && ` · ${result.duration_ms} ms`}</figcaption>
-                <img className="h-auto max-w-full rounded-lg" alt={ui.renderPreview} src={`data:${result.image.media_type};base64,${result.image.data_base64}`} />
-              </figure>
-            ) : (
-              <p role="alert" className="whitespace-pre-wrap text-[var(--color-danger)]">{result.error_stage && stages[result.error_stage]} {result.error}</p>
-            )}
-          </>
-        )}
-      </div>
+          ) : (
+            <p className="text-xs text-[var(--color-ink-muted)]">{ui.renderDisabled}</p>
+          )}
+        </>
+      ) : render.isPending ? <Skeleton height={80} /> : null}
       {secrets.dialog}
     </section>
   );

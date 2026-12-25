@@ -62,6 +62,10 @@ type factorReply struct {
 	Codes    []string `json:"codes,omitempty"`
 }
 
+type factorStatusReply struct {
+	Enabled bool `json:"enabled"`
+}
+
 // dynamicCode 按 RFC 6238 的 SHA-1 参数计算六位验证码，保留前导零。
 func dynamicCode(key []byte, step int64) string {
 	mac := hmac.New(sha1.New, key)
@@ -167,6 +171,34 @@ func (s *secondFactor) load() (string, binding, error) {
 		return "", b, errors.New("invalid binding secret")
 	}
 	return dir, b, nil
+}
+
+// serveStatus 处理登录前只读状态查询，仅返回双重验证是否开启且禁止缓存。
+func (s *secondFactor) serveStatus(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+	enabled, err := s.enabledStatus()
+	if err != nil {
+		slog.Error("WebUI could not read authentication state", "error", err)
+		http.Error(w, "authentication storage unavailable", 500)
+		return
+	}
+	respond(w, factorStatusReply{Enabled: enabled}, nil)
+}
+
+// enabledStatus 只读检查当前是否启用了双重验证，未初始化目录时不产生磁盘写入。
+func (s *secondFactor) enabledStatus() (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, err := os.Stat(s.dir); errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	dir, _, err := s.load()
+	if err != nil {
+		return false, err
+	}
+	return dir != "", nil
 }
 
 // serve 处理已通过管理认证的请求，禁止缓存绑定信息和恢复码。

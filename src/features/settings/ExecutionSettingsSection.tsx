@@ -1,6 +1,7 @@
 import { useState, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getExecutionSettings, updateExecutionSettings, type ExecutionSettings, type ExecutionSettingsPatch } from '../../api/logs';
+import { useCurrentDraftScope, useDraft } from '../../components/UnsavedChanges';
 import { useUI } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
 import { Skeleton } from '../../ui/EmptyState';
@@ -18,14 +19,15 @@ const metadataOnly = { capture_context: false, capture_response: false, capture_
 export function ExecutionSettingsSection(): JSX.Element {
   const ui = useUI();
   const client = useQueryClient();
+  const drafts = useCurrentDraftScope();
   const { data, error, refetch } = useQuery({ queryKey, queryFn: getExecutionSettings });
   // 逐项记录保存状态，切换一项时其他控件保持原样。
   const [saving, setSaving] = useState<readonly string[]>([]);
   const [draft, setDraft] = useState<Record<string, string>>({});
 
-  async function save(patch: ExecutionSettingsPatch, retention = false): Promise<void> {
+  async function save(patch: ExecutionSettingsPatch, retention = false): Promise<boolean> {
     const keys = Object.keys(patch) as (keyof ExecutionSettings)[];
-    if (keys.some(key => saving.includes(key))) return;
+    if (keys.some(key => saving.includes(key))) return false;
     setSaving(current => [...current, ...keys]);
     try {
       const saved = await updateExecutionSettings(patch);
@@ -37,8 +39,10 @@ export function ExecutionSettingsSection(): JSX.Element {
         setDraft({});
         toast.success(ui.saveSuccess);
       }
+      return true;
     } catch (cause) {
       toast.error(cause);
+      return false;
     } finally {
       setSaving(current => current.filter(key => !keys.includes(key as keyof ExecutionSettings)));
     }
@@ -53,6 +57,15 @@ export function ExecutionSettingsSection(): JSX.Element {
   const values = Object.values(changes);
   const savingRetention = periods.some(([key]) => saving.includes(key));
   const invalid = values.some(days => !Number.isSafeInteger(days) || days < 1);
+  const retentionDirty = values.length > 0;
+
+  useDraft(retentionDirty, {
+    save: async () => {
+      if (invalid || savingRetention || !values.length) return false;
+      return save(changes, true);
+    },
+    discard: () => setDraft({}),
+  });
 
   return (
     <SpotlightCard id="execution" className="scroll-mt-20 p-5 sm:p-6">
@@ -104,7 +117,7 @@ export function ExecutionSettingsSection(): JSX.Element {
             className="border-t border-[var(--color-line)] pt-5"
             onSubmit={event => {
               event.preventDefault();
-              if (!invalid && !savingRetention && values.length) void save(changes, true);
+              drafts.save();
             }}
           >
             <h3 id="execution-retention" className="text-xs font-semibold text-[var(--color-ink-muted)]">
@@ -131,16 +144,11 @@ export function ExecutionSettingsSection(): JSX.Element {
                 </Row>
               ))}
             </div>
-            <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
-              {invalid && (
-                <p role="alert" className="text-xs text-[var(--color-danger)]">
-                  {ui.executionInvalidDays}
-                </p>
-              )}
-              <Button type="submit" size="sm" variant="primary" loading={savingRetention} disabled={invalid || !values.length}>
-                {ui.save}
-              </Button>
-            </div>
+            {invalid && (
+              <p role="alert" className="mt-3 text-right text-xs text-[var(--color-danger)]">
+                {ui.executionInvalidDays}
+              </p>
+            )}
           </form>
         </div>
       )}
