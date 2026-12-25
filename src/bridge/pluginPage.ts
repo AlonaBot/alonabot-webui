@@ -2,7 +2,7 @@ import { AdminAPIError } from '../api/client';
 import { queryClient } from '../queries/client';
 import { translationQuery } from '../queries/resources';
 import { requestPluginPage } from '../api/packages';
-import type { PageAppearance } from './pluginPageDocument';
+import type { PageAppearance, PageLanguage } from './pluginPageDocument';
 
 const channel = 'alonabot.plugin';
 
@@ -68,9 +68,9 @@ export function themeState(): Pick<PageAppearance, 'theme' | 'tokens'> {
 }
 
 /** bindPluginPage 将消息和响应限定到当前 iframe 窗口，释放后丢弃在途结果。 */
-export function bindPluginPage(frame: HTMLIFrameElement, input: { id: string; locale: string; openSearch: () => void; onReady: () => void }): { setLocale: (locale: string) => void; dispose: () => void } {
+export function bindPluginPage(frame: HTMLIFrameElement, input: { id: string; language: PageLanguage; openSearch: () => void; onReady: () => void }): { setLocale: (language: PageLanguage) => void; dispose: () => void } {
   const target = frame.contentWindow;
-  let locale = input.locale;
+  let language = input.language;
   let ready = false;
   let disposed = false;
   let requestedLocale: string | undefined;
@@ -87,12 +87,13 @@ export function bindPluginPage(frame: HTMLIFrameElement, input: { id: string; lo
     try {
       let result: unknown;
       switch (op) {
-        case 'hello': ready = true; result = { locale, ...themeState() }; break;
+        case 'hello': ready = true; result = { ...language, ...themeState() }; break;
         case 'ready': input.onReady(); return;
         case 'shortcut':
           if (message.key !== 'mod+k') throw new AdminAPIError(400, 'unsupported shortcut', 'INVALID_ARGUMENT');
           input.openSearch(); result = {}; break;
         case 'translate': {
+          const { locale } = language;
           if (typeof message.key !== 'string' || (message.args !== undefined && !stringRecord(message.args))) throw new AdminAPIError(400, 'invalid translation message', 'INVALID_ARGUMENT');
           const options = translationQuery(queryClient, input.id, locale);
           const snapshot = await queryClient.ensureQueryData({
@@ -126,7 +127,7 @@ export function bindPluginPage(frame: HTMLIFrameElement, input: { id: string; lo
   });
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style', 'class'] });
   return {
-    setLocale(next) { locale = next; if (ready) post({ channel, event: 'locale', data: { locale } }); },
+    setLocale(next) { language = next; if (ready) post({ channel, event: 'locale', data: language }); },
     dispose() { disposed = true; window.removeEventListener('message', handleMessage); observer.disconnect(); },
   };
 }

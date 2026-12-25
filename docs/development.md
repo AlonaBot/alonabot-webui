@@ -18,7 +18,7 @@ npm ci
 npm run dev
 ```
 
-Open the address printed by Vite. The dev server forwards `/api`, `/plugins` and `/plugin-pages` to Core at `http://127.0.0.1:7650` and rewrites Host and Origin to Core's origin: start Core, sign in on the dev page (or sign in at 7650 first; cookies are not port-specific), and front-end edits hot-reload against real data. The WebUI's own Go backend is still the version installed in Core; repack and reinstall after backend changes. Routes live in `src/routes.tsx`, translations in `i18n/`, and reusable theme/shell elements in `src/theme/` and `src/shell/`.
+Open the address printed by Vite. The dev server forwards `/api`, `/plugins` and `/plugin-pages` to Core at `http://127.0.0.1:7650` and rewrites Host and Origin to Core's origin: start Core, sign in on the dev page (or sign in at 7650 first; cookies are not port-specific), and front-end edits hot-reload against real data. The WebUI's own Go backend is still the version installed in Core; repack and reinstall after backend changes. Routes live in `src/routes.tsx`, UI text in `src/i18n/<locale>/<domain>.json`, component metadata in `i18n/`, and reusable theme/shell elements in `src/theme/` and `src/shell/`.
 
 ```fish
 npm run typecheck
@@ -54,7 +54,7 @@ Adjust the package version and target. Open Core at `http://127.0.0.1:7650` to c
 
 ## Add pages to the shell
 
-Register a `RouteEntry` in `src/routes.tsx`: `id`, `path`, `label`, `icon: LucideIcon`, `group: 'main' | 'bottom'`, and `render: () => JSX.Element`. `label` is a `messages` key present in both `i18n/en-US.json` and `zh-CN.json`; navigation, titles, and search share it. Routes include overview, plugins, accounts, models, profiles, conversations, logs, permissions, and system settings. Permission subpages share one navigation entry. Signed-in `/` redirects to `/overview`; unauthenticated management access redirects to `/login`.
+Register a `RouteEntry` in `src/routes.tsx`: `id`, `path`, `label`, `icon: LucideIcon`, `group: 'main' | 'bottom'`, and `render: () => JSX.Element`. `label` is a key present in both `src/i18n/en-US/` and `src/i18n/zh-CN/`; navigation, titles, and search share it. Routes include overview, plugins, accounts, models, profiles, conversations, logs, permissions, and system settings. Permission subpages share one navigation entry. Signed-in `/` redirects to `/overview`; unauthenticated management access redirects to `/login`.
 
 The desktop sidebar lists all `main` entries on equal footing (official pages and plugin pages share one flat list so custom entries can be dragged to the top and any official or custom entry can be hidden or restored), preserving order, hidden entries, and collapse preferences in browser storage. `bottom` entries stay at the bottom alongside the Core status pill (version, update badge, and About trigger). The floating mobile dock pins `overview`, `plugins`, `logs`, and the `⌘K` command palette; remaining entries (including `profiles` and `bottom`) appear in More. More is omitted when no entries remain.
 

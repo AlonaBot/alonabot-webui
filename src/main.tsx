@@ -7,10 +7,9 @@ import { createRoot } from 'react-dom/client';
 import { ChartCanvas } from './components/charts/EChart';
 import { LanguageSwitch } from './components/LanguageSwitch';
 import { TokenRevealDialog } from './features/auth/TokenRevealDialog';
-import { UIContext } from './i18n/UI';
+import { catalogs, loadUI, UIContext, type UIMessages } from './i18n/UI';
 import { pickLocale } from './i18n/catalog';
-import english from '../i18n/en-US.json';
-import chinese from '../i18n/zh-CN.json';
+import { toast, errorMessage } from './ui/toast';
 import { matchPage, PagePrefetch, routes } from './routes';
 import { AppShell } from './shell/AppShell';
 import { loginDestination, navigate, usePath } from './shell/router';
@@ -35,11 +34,13 @@ import { LoadingRows, Spinner } from './ui/EmptyState';
 import { StatusPage } from './features/errors/StatusPage';
 
 const languageStorageKey = 'alonabot.webui.locale';
+const saved = localStorage.getItem(languageStorageKey);
+const initialLocale = pickLocale(Object.keys(catalogs), saved ? [saved] : navigator.languages);
+setClientLocale(initialLocale);
 const initialPath = window.location.pathname === '/' ? loginDestination(null) : window.location.pathname;
 const initialPage = matchPage(initialPath);
 const initialPageLoad = initialPage?.load();
 if (initialPage?.id === 'overview') void ChartCanvas.load();
-const catalogs = { 'en-US': english, 'zh-CN': chinese };
 
 function AdminApp() {
   const [starting, setStarting] = useState(Boolean(initialPageLoad));
@@ -50,13 +51,8 @@ function AdminApp() {
     void initialPageLoad?.then(finish, finish);
   }, []);
   const [theme, setTheme] = useTheme();
-  const [locale, setLocale] = useState(() => {
-    const saved = localStorage.getItem(languageStorageKey);
-    const initial = pickLocale(Object.keys(catalogs), saved ? [saved] : navigator.languages);
-    setClientLocale(initial);
-    return initial;
-  });
-  const ui = catalogs[locale as keyof typeof catalogs].messages;
+  const [{ locale, ui }, setLanguage] = useState<{ locale: string; ui?: UIMessages }>({ locale: initialLocale });
+  const [languageError, setLanguageError] = useState<string>();
   const currentPath = usePath();
 
   const [sessionState, setSessionState] = useState<'checking' | 'authenticated' | 'unauthenticated' | 'factor' | 'failed'>('checking');
@@ -102,6 +98,10 @@ function AdminApp() {
       queryClient.removeQueries({ queryKey: ['core-info'] });
       setSessionState('unauthenticated');
     });
+    void loadUI(initialLocale).then(
+      ui => setLanguage({ locale: initialLocale, ui }),
+      error => setLanguageError(errorMessage(error)),
+    );
     void restore();
     return unsubscribe;
   }, []);
@@ -122,9 +122,8 @@ function AdminApp() {
 
   // 设置页面语言与标题
   useEffect(() => {
+    if (!ui) return;
     document.documentElement.lang = locale;
-    setClientLocale(locale);
-    const labels = ui as Record<string, string>;
     if (currentPath === '/login') {
       document.title = `${ui.loginTitle} · AlonaBot`;
     } else if (currentPath === '/403') {
@@ -133,7 +132,7 @@ function AdminApp() {
       document.title = `${ui.plugins} · AlonaBot`;
     } else {
       const activeRoute = routes.find(r => r.path === currentPath);
-      const title = activeRoute ? labels[activeRoute.label] : `404 · ${ui.status404Title}`;
+      const title = activeRoute ? ui[activeRoute.label] : `404 · ${ui.status404Title}`;
       document.title = `${title} · AlonaBot`;
     }
   }, [locale, currentPath, ui]);
@@ -184,11 +183,16 @@ function AdminApp() {
     setSessionState('unauthenticated');
   }, []);
 
-  const handleSetLocale = useCallback((tag: string) => {
-    localStorage.setItem(languageStorageKey, tag);
-    setClientLocale(tag);
-    void queryClient.invalidateQueries({ queryKey: packagesKey });
-    setLocale(tag);
+  const handleSetLocale = useCallback(async (tag: string) => {
+    try {
+      const messages = await loadUI(tag);
+      localStorage.setItem(languageStorageKey, tag);
+      setClientLocale(tag);
+      setLanguage({ locale: tag, ui: messages });
+      void queryClient.invalidateQueries({ queryKey: packagesKey });
+    } catch (error) {
+      toast.error(error);
+    }
   }, []);
 
   const uiSettingsValue = useMemo<UISettings>(() => ({
@@ -199,6 +203,8 @@ function AdminApp() {
     logout: handleLogout,
     tokenRotated: handleTokenRotated,
   }), [locale, handleSetLocale, theme, setTheme, handleLogout, handleTokenRotated]);
+
+  if (!ui) return languageError ? <p role="alert">{languageError}</p> : null;
 
   const renderContent = () => {
     if (sessionState === 'checking' || sessionState === 'failed' || (sessionState === 'authenticated' && starting && (currentPath === initialPath || currentPath === '/'))) {

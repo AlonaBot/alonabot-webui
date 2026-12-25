@@ -1,10 +1,9 @@
 import { ClipboardList, Globe, Palette, Shield, Sliders, Wrench } from 'lucide-react';
-import english from '../../../i18n/en-US.json';
-import chinese from '../../../i18n/zh-CN.json';
+import type { UIMessages } from '../../i18n/UI';
 import { navigate } from '../../shell/router';
 import type { SearchItem } from '../../shell/search';
 
-type Message = keyof typeof english.messages;
+type Message = keyof UIMessages;
 
 export const captures = [
   ['capture_context', 'executionContext', 'executionContextHint'],
@@ -53,8 +52,8 @@ const aliases: Partial<Record<Message, Message[]>> = {
   buildEnvironment: ['clearBuildEnvironment'], corrections: ['pruneConfig'], renderToken: ['renderTokenClear'],
 };
 
-/** settingsSearch 从两份界面词典取搜索词，显示当前语言的名称。 */
-export function settingsSearch(ui: typeof english.messages): SearchItem[] {
+/** settingsSearch 以当前语言显示名称，另一种语言加载后补充搜索词。 */
+export function settingsSearch(ui: UIMessages, other?: UIMessages): SearchItem[] {
   return settingsSections.flatMap(({ id, label, icon, fields }) => [label, ...fields].map(key => {
     const anchor = key === label || id === 'core-lifecycle' ? id
       : key.startsWith('render') ? 'render-service'
@@ -63,7 +62,7 @@ export function settingsSearch(ui: typeof english.messages): SearchItem[] {
     return {
       id: `setting-${key}`, title: ui[key], section: ui.settings, icon,
       context: key === label ? undefined : ui[label],
-      keywords: [key, ...(aliases[key] ?? [])].flatMap(name => [english.messages[name], chinese.messages[name]]),
+      keywords: [key, ...(aliases[key] ?? [])].flatMap(name => other ? [ui[name], other[name]] : [ui[name]]),
       run: () => navigate(`/settings#${anchor}`),
     };
   }));

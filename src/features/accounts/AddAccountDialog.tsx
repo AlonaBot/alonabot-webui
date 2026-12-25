@@ -9,7 +9,7 @@ import { createInstance, listInstances } from '../../api/instances';
 import { pluginExampleURL, type Package } from '../../api/packages';
 import { ConfigFieldRow, ConfigForm, schemaDefaults } from '../../components/ConfigForm';
 import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope, type FormDraft, type FormDraftOwner } from '../../components/UnsavedChanges';
-import { useUI } from '../../i18n/UI';
+import { useUI, type UIMessages } from '../../i18n/UI';
 import { Button } from '../../ui/Button';
 import { ContentSwap } from '../../ui/ContentSwap';
 import { ConfirmDialog, Dialog } from '../../ui/Dialog';
@@ -31,7 +31,7 @@ export const officialAdapters = [
 ] as const;
 
 /** adapterLabel 返回官方适配器面向用户的名称，其他适配器显示自己的标识。 */
-export function adapterLabel(ui: Record<string, string>, adapterID: string): string {
+export function adapterLabel(ui: UIMessages, adapterID: string): string {
   return { telegram: ui.adapterTelegram, onebot11: ui.adapterOneBot, qq: ui.adapterQQ }[adapterID] ?? adapterID;
 }
 
@@ -53,7 +53,7 @@ export function AdapterIcon({ adapterID, size = 22 }: { adapterID: string; size?
 }
 
 /** 官方 Adapter 的配置字段用面向用户的名称；其他 Adapter 沿用自己的 Schema 文案。 */
-export function adapterFieldMessages(ui: Record<string, string>, adapterID: string, config?: Record<string, unknown>): Record<string, unknown> {
+export function adapterFieldMessages(ui: UIMessages, adapterID: string, config?: Record<string, unknown>): Record<string, unknown> {
   return { config: adapterID === 'telegram'
     ? { token: { description: ui.botToken, hint: ui.botTokenHint }, api_base_url: { description: ui.apiBaseURL }, proxy_mode: { description: ui.proxyMode, labels: [ui.proxyModeNone, ui.proxyModeCore, ui.proxyModeCustom] }, proxy: { description: ui.proxyURL },
       file_base_url: { description: ui.fileBaseURL, hint: ui.fileBaseURLHint }, auto_sync_commands: { description: ui.autoSyncCommands, hint: ui.autoSyncCommandsHint },

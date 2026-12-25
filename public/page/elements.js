@@ -1,7 +1,5 @@
 // 扩展页面共享控件，业务脚本可在解析页面时直接创建和赋值。
 (() => {
-  const labels = JSON.parse(document.currentScript.dataset.labels);
-
   class PageSelect extends HTMLElement {
     static observedAttributes = ['value', 'disabled', 'aria-label', 'name'];
     control = document.createElement('select');
@@ -103,8 +101,8 @@
         this.append(this.toolbar, this.input, this.preview);
         this.show('edit');
       }
-      this.unsubscribe = window.AlonaBot.onLocale(locale => {
-        const names = labels[locale];
+      this.unsubscribe = window.AlonaBot.onLocale(() => {
+        const names = JSON.parse(document.documentElement.dataset.abEditorLabels);
         Array.from(this.toolbar.children).forEach((button, i) => { button.textContent = names[i]; });
         this.input.setAttribute('aria-label', this.getAttribute('aria-label') ?? names[0]);
       });

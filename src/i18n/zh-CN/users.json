@@ -1,0 +1,20 @@
+{
+  "administrator": "管理员",
+  "denied": "已禁止",
+  "normal": "正常",
+  "identity": "身份",
+  "platform": "平台",
+  "allPlatforms": "全部平台",
+  "addUser": "添加用户",
+  "userID": "用户 ID",
+  "searchUsers": "按名称或用户 ID 筛选",
+  "grantAdmin": "授予管理员",
+  "removeAdmin": "移除管理员",
+  "denyUser": "禁止用户",
+  "allowUser": "解除禁止",
+  "noUsers": "暂无用户",
+  "deleteUser": "删除用户",
+  "deleteUserTitle": "删除用户",
+  "deleteUserDesc": "从用户目录移除「{name}」，若其为管理员或已被禁止将同步撤销对应身份与限制。该用户后续发送消息后会重新被收录。",
+  "userDeleted": "已删除用户"
+}

@@ -1,0 +1,23 @@
+{
+  "clearConversation": "Clear conversation",
+  "conversationEntries": "Messages",
+  "conversationUpdatedAt": "Last active",
+  "account": "Account",
+  "profileTitle": "Profile",
+  "paginationSummary": "Showing {from}-{to} of {total}",
+  "clearConversationTitle": "Clear conversation",
+  "allProfiles": "All profiles",
+  "allAccounts": "All accounts",
+  "conversationsLoadFailed": "Could not load conversations",
+  "noConversationsYet": "No conversations yet",
+  "entriesCount": "{count}",
+  "conversationCleared": "Message history cleared",
+  "clearConversationDesc": "Clear {count} messages from \"{name}\"? The bot forgets this conversation's context. This cannot be undone.",
+  "deleteConversation": "Delete conversation",
+  "deleteConversationTitle": "Delete conversation",
+  "deleteConversationDesc": "Remove \"{name}\" from the chat directory and remove its session-specific profile assignment. Access rules stay in place. The chat will reappear if new messages arrive.",
+  "deleteConversationHistoryOnly": "Clear the Agent history for \"{name}\". The chat directory and profile assignments stay in place.",
+  "deleteConversationAssociatedHistory": "The Agent history linked to this directory entry will also be cleared.",
+  "deleteConversationClearMemory": "Also clear shared Agent notes for this chat or topic",
+  "conversationDeleted": "Conversation deleted"
+}

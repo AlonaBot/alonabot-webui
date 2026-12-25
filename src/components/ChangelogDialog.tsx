@@ -4,7 +4,7 @@ import { ExternalLink } from 'lucide-react';
 import { getCoreChangelog, type Changelog } from '../api/core';
 import { getPackageChangelog } from '../api/packages';
 import { getLatestRelease, getSeenVersion, setSeenVersion, type LatestRelease } from '../api/webui';
-import chinese from '../../i18n/zh-CN.json';
+import { useUISettings } from '../shell/settings';
 import { useUI } from '../i18n/UI';
 import { compareVersions, splitReleaseTitle, unreadEntries } from '../features/plugins/versions';
 import { Dialog as SharedDialog } from '../ui/Dialog';
@@ -27,7 +27,7 @@ export function ChangelogDialog({
   onClose: () => void;
 }): JSX.Element {
   const ui = useUI();
-  const locale = ui === chinese.messages ? 'zh-CN' : 'en-US';
+  const { locale } = useUISettings();
   const [entries, setEntries] = useState<Changelog['entries']>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type React
 import { motion, useReducedMotion } from 'motion/react';
 import { Languages, Laptop, Moon, Puzzle, RotateCw, ScrollText, Sun } from 'lucide-react';
 import { pageIcon } from '../components/pageIcon';
-import { settingsSearch } from '../features/settings/sections';
 import { changePackage } from '../api/packages';
 import { DraftScopeProvider, useDraftScope } from '../components/UnsavedChanges';
 import { useUI } from '../i18n/UI';
@@ -50,7 +49,6 @@ export function AppShell({
   const ui = useUI();
   const reduced = useReducedMotion();
   const { locale, setLocale, setTheme } = useUISettings();
-  const labels = ui as Record<string, string>;
   const path = usePath();
   // 外壳侧栏与命令面板不因 403 抛出到顶层，确保页面边界展示 403 状态页时导航仍保持可用。
   const packageQuery = usePackages({ throwOnError: false });
@@ -91,13 +89,13 @@ export function AppShell({
   const routeEntry = useCallback(
     (route: (typeof routes)[number]): NavEntry => ({
       id: route.id,
-      label: labels[route.label],
+      label: ui[route.label],
       icon: route.icon,
       to: route.path,
       active: path === route.path || path.startsWith(`${route.path}/`),
       disabledReason: route.id === 'models' && agentMissing ? ui.modelsNeedAgent : undefined,
     }),
-    [labels, path, agentMissing, ui],
+    [path, agentMissing, ui],
   );
 
   const mainEntries = useMemo(
@@ -209,7 +207,6 @@ export function AppShell({
       ...quickCommands,
       ...componentActions,
       ...registered.filter(item => !(agentMissing && item.id.startsWith('models-'))),
-      ...settingsSearch(ui),
     ];
   }, [mainEntries, bottomEntries, packages, registered, agentMissing, ui, openComponent, setTheme, locale, setLocale]);
 

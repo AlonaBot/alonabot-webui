@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, useContext, type JSX } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useContext, type JSX } from 'react';
 import { AdminAPIError, request } from '../api/client';
 import type { PackagePage } from '../api/packages';
 import { bindPluginPage, themeState } from '../bridge/pluginPage';
 import { assemblePluginPage, pageResources } from '../bridge/pluginPageDocument';
 import { SearchContext } from '../shell/search';
+import { useUI } from '../i18n/UI';
 import { useUISettings } from '../shell/settings';
 import { LoadingRows } from '../ui/EmptyState';
 
@@ -15,20 +16,22 @@ export function PluginPageFrame({ page: { component_id: id, id: pageID, entry, t
   const { open } = useContext(SearchContext);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const bridgeRef = useRef<ReturnType<typeof bindPluginPage> | null>(null);
-  const localeRef = useRef(locale);
+  const ui = useUI();
+  const language = useMemo(() => ({ locale, editorLabels: [ui.markdownEdit, ui.markdownSplit, ui.markdownPreview] }), [locale, ui]);
+  const languageRef = useRef(language);
   const key = `${id}:${pageID}:${entry}`;
   const [page, setPage] = useState<{ key: string; error?: string }>();
   const current = page?.key === key ? page : undefined;
   const [readyKey, setReadyKey] = useState<string>();
   const ready = readyKey === key;
   const revealTimer = useRef<number>(undefined);
-  localeRef.current = locale;
+  languageRef.current = language;
   useLayoutEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
     let disposed = false;
     // 在子页脚本运行前绑定，保留 hello 握手后收到的主题与语言订阅。
-    bridgeRef.current = bindPluginPage(frame, { id, locale: localeRef.current, openSearch: open, onReady: () => setReadyKey(key) });
+    bridgeRef.current = bindPluginPage(frame, { id, language: languageRef.current, openSearch: open, onReady: () => setReadyKey(key) });
     void request(entry, {}, async response => {
       const contentType = response.headers.get('content-type') ?? '';
       if (!/^text\/html(?:\s*;|\s*$)/i.test(contentType)) throw new Error(`Expected text/html, received ${contentType}`);
@@ -36,7 +39,7 @@ export function PluginPageFrame({ page: { component_id: id, id: pageID, entry, t
       return new TextDecoder(encoding).decode(await response.arrayBuffer());
     }).then(html => {
       if (disposed) return;
-      const assembled = assemblePluginPage(html, new URL(entry, window.location.href).href, pageResources, pageID, { locale: localeRef.current, ...themeState() });
+      const assembled = assemblePluginPage(html, new URL(entry, window.location.href).href, pageResources, pageID, { ...languageRef.current, ...themeState() });
       frame.srcdoc = assembled;
       setPage({ key });
     }).catch(error => {
@@ -48,7 +51,7 @@ export function PluginPageFrame({ page: { component_id: id, id: pageID, entry, t
     });
     return () => { disposed = true; window.clearTimeout(revealTimer.current); setReadyKey(undefined); bridgeRef.current?.dispose(); bridgeRef.current = null; };
   }, [id, pageID, entry, key, open]);
-  useEffect(() => { bridgeRef.current?.setLocale(locale); }, [locale]);
+  useEffect(() => { bridgeRef.current?.setLocale(language); }, [language]);
   return <>
     {current?.error && <pre role="alert" className="alona-form-error">{current.error}</pre>}
     <div className="alona-plugin-page" hidden={Boolean(current?.error)}>
