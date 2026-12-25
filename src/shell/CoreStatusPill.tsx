@@ -10,7 +10,7 @@ export interface CoreStatusPillProps {
   readonly startedAt?: string;
   readonly collapsed: boolean;
   readonly coreUpdate?: { readonly version: string; readonly releaseURL: string };
-  readonly coreUpdateFailed?: boolean;
+  readonly coreUpdateError?: string;
   readonly onOpenAbout: () => void;
 }
 
@@ -22,7 +22,7 @@ export function CoreStatusPill({
   version,
   collapsed,
   coreUpdate,
-  coreUpdateFailed,
+  coreUpdateError,
   onOpenAbout,
 }: CoreStatusPillProps): JSX.Element {
   const ui = useUI();
@@ -32,8 +32,8 @@ export function CoreStatusPill({
   if (collapsed) {
     const tooltipText = coreUpdate
       ? `${cleanVersion} · ${ui.newVersionAvailable}: ${cleanUpdateVersion}`
-      : coreUpdateFailed
-        ? `AlonaBot ${cleanVersion} · ${ui.updateCheckFailed}`
+      : coreUpdateError
+        ? `AlonaBot ${cleanVersion} · ${coreUpdateError}`
         : `AlonaBot ${cleanVersion}`;
 
     return (
@@ -45,7 +45,7 @@ export function CoreStatusPill({
             aria-label={coreUpdate ? `${ui.newVersionAvailable}: ${cleanUpdateVersion}` : `${ui.about} (${cleanVersion})`}
             className={cn(
               'relative flex h-8 w-full items-center justify-center rounded-xl px-1 transition-colors hover:bg-[var(--color-surface-2)] cursor-pointer',
-              coreUpdateFailed && !coreUpdate
+              coreUpdateError && !coreUpdate
                 ? 'text-[var(--color-warning-ink)]'
                 : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]',
             )}
@@ -89,9 +89,9 @@ export function CoreStatusPill({
           </button>
         </Tooltip>
       )}
-      {coreUpdateFailed && !coreUpdate && (
-        <Tooltip content={ui.updateCheckFailed} side="right">
-          <span className="inline-flex pr-1 text-[var(--color-warning)]" role="status" aria-label={ui.updateCheckFailed}>
+      {coreUpdateError && !coreUpdate && (
+        <Tooltip content={coreUpdateError} side="right">
+          <span className="inline-flex pr-1 text-[var(--color-warning)]" role="status" aria-label={coreUpdateError}>
             <AlertCircle size={14} />
           </span>
         </Tooltip>

@@ -2,8 +2,9 @@ import { useMemo, useState, type JSX } from 'react';
 import { Filter, PackageOpen, Store } from 'lucide-react';
 import type { Package } from '../../api/packages';
 import type { HourBucket } from '../../api/webui';
+import { useUISettings } from '../../shell/settings';
 import { useUI } from '../../i18n/UI';
-import { hasPackageProblem, updateVersion } from './packageState';
+import { hasPackageProblem, updateCheckError, updateVersion } from './packageState';
 import { useCoreTelemetry, useInstances, useLatestReleases, useStatistics } from '../../queries/plugins';
 import { Button } from '../../ui/Button';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
@@ -41,6 +42,7 @@ export function InstalledPanel({
   onOpenStore: () => void;
 }): JSX.Element {
   const ui = useUI();
+  const { locale } = useUISettings();
   const actions = usePackageActions();
   const [role, setRole] = useState('all');
   const [query, setQuery] = useState('');
@@ -176,7 +178,7 @@ export function InstalledPanel({
               key={pkg.ID}
               pkg={pkg}
               latest={updateVersion(pkg, latest(pkg)?.version)}
-              updateFailed={!!latest(pkg)?.error}
+              updateError={updateCheckError(latest(pkg)?.error, ui, locale)}
               activity={activity(pkg, statistics.data?.buckets ?? [], instancesOf)}
               metrics={metricsByID.get(pkg.ID)}
               busy={actions.busy.has(pkg.ID)}

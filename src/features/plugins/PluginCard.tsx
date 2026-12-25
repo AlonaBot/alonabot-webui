@@ -34,7 +34,7 @@ const statusPillTone: Readonly<Record<PulseTone, string>> = {
 export function PluginCard({
   pkg,
   latest,
-  updateFailed,
+  updateError,
   activity,
   metrics,
   busy,
@@ -48,7 +48,7 @@ export function PluginCard({
 }: {
   pkg: Package;
   latest?: string;
-  updateFailed: boolean;
+  updateError?: string;
   activity: readonly number[];
   metrics?: ComponentTelemetry;
   busy: boolean;
@@ -181,9 +181,9 @@ export function PluginCard({
             <PulseDot tone={state.tone} size="sm" />
             {state.text}
           </span>
-          {updateFailed && (
-            <Tooltip content={ui.updateCheckFailed}>
-              <FileWarning size={14} className="text-[var(--color-warning)]" aria-label={ui.updateCheckFailed} />
+          {updateError && (
+            <Tooltip content={updateError}>
+              <FileWarning size={14} className="text-[var(--color-warning)]" aria-label={updateError} />
             </Tooltip>
           )}
           <span className="flex-1" />
