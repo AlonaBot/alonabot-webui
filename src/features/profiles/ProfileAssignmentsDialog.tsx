@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from 'react';
+import { useCallback, useEffect, useState, type JSX } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import { listChats, type Chat } from '../../api/conversations';
 import { listInstances, type AdapterInstance } from '../../api/instances';
@@ -15,7 +15,7 @@ import { Button } from '../../ui/Button';
 import { Dialog as SharedDialog } from '../../ui/Dialog';
 import { EmptyState, Skeleton } from '../../ui/EmptyState';
 import { Switch } from '../../ui/Switch';
-import { toast } from '../../ui/toast';
+import { errorMessage, toast } from '../../ui/toast';
 import { chatProfile } from '../accounts/accountState';
 import { profileLabel } from './profileLabel';
 
@@ -32,6 +32,7 @@ export function ProfileAssignmentsDialog({
 }): JSX.Element {
   const ui = useUI();
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [instances, setInstances] = useState<AdapterInstance[]>([]);
   const [assignments, setAssignments] = useState<ProfileAssignments | null>(null);
   const [chats, setChats] = useState<Chat[]>([]);
@@ -40,7 +41,8 @@ export function ProfileAssignmentsDialog({
   const [adding, setAdding] = useState(false);
   const [session, setSession] = useState('');
 
-  async function load(): Promise<void> {
+  const load = useCallback(async (): Promise<void> => {
+    setLoadError(null);
     const [insts, assigned, directory, allProfiles] = await Promise.all([
       listInstances(),
       getProfileAssignments(),
@@ -51,15 +53,47 @@ export function ProfileAssignmentsDialog({
     setAssignments(assigned);
     setChats(directory);
     setProfiles(allProfiles);
-  }
+  }, []);
+
+  const reload = useCallback(async (): Promise<void> => {
+    try {
+      await load();
+    } catch (error) {
+      setLoadError(errorMessage(error));
+      toast.error(error);
+    }
+  }, [load]);
 
   useEffect(() => {
     if (!open) return;
+    let active = true;
     setAssignments(null);
+    setLoadError(null);
     setAdding(false);
     setQuery('');
     setSession('');
-    void load().catch(error => toast.error(error));
+    void Promise.all([
+      listInstances(),
+      getProfileAssignments(),
+      listChats(),
+      listProfiles(),
+    ]).then(
+      ([insts, assigned, directory, allProfiles]) => {
+        if (!active) return;
+        setInstances(insts);
+        setAssignments(assigned);
+        setChats(directory);
+        setProfiles(allProfiles);
+      },
+      error => {
+        if (!active) return;
+        setLoadError(errorMessage(error));
+        toast.error(error);
+      },
+    );
+    return () => {
+      active = false;
+    };
   }, [open, profile.id]);
 
   async function mutate(action: () => Promise<void>): Promise<void> {
@@ -97,6 +131,7 @@ export function ProfileAssignmentsDialog({
       open={open}
       onOpenChange={onOpenChange}
       size="md"
+      anchorTop
       title={ui.scopeDialogTitle.replace('{name}', profileLabel(profile, ui.defaultProfile))}
       footer={
         <Button variant="primary" onClick={() => onOpenChange(false)}>
@@ -105,7 +140,17 @@ export function ProfileAssignmentsDialog({
       }
     >
       {!assignments ? (
-        <Skeleton height={160} />
+        loadError ? (
+          <EmptyState
+            size="sm"
+            tone="error"
+            title={ui.configLoadFailed}
+            description={loadError}
+            action={<Button size="sm" onClick={() => void reload()}>{ui.retry}</Button>}
+          />
+        ) : (
+          <Skeleton height={160} />
+        )
       ) : (
         <fieldset disabled={busy} className="m-0 space-y-5 border-0 p-0">
           <div className="relative">

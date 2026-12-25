@@ -209,7 +209,20 @@ export function ProfileToolsPanel({
             {ui.retry}
           </Button>
         </div>
-      ) : error && <p className="alona-plugins-error-banner" role="alert">{errorMessage(error)}</p>}
+      ) : error && (
+        <div className="alona-plugins-error-banner flex flex-wrap items-center justify-between gap-2">
+          <p role="alert">{errorMessage(error)}</p>
+          <Button
+            size="sm"
+            onClick={() => {
+              void directory.refetch();
+              if (!isDefault) void saved.refetch();
+            }}
+          >
+            {ui.retry}
+          </Button>
+        </div>
+      )}
       {loading ? (
         <Skeleton height={110} />
       ) : error && allRows.length === 0 ? null : allRows.length === 0 ? (
