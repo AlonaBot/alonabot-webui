@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type JSX } from 'react';
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
 import { getTraceLogs, getTraceSpans, locateTraceSpan, type ExecutionReport, type SpanSummary, type TraceDetailResponse } from '../../api/logs';
 import { useUI } from '../../i18n/UI';
+import { Button } from '../../ui/Button';
 import { Panel } from './DetailBlocks';
 import { matchingToolSpan } from './executionFormat';
 import { SpanWaterfallTree } from './SpanWaterfallTree';
@@ -26,11 +27,32 @@ export function TechnicalDetails({ detail, spanTree, report, span, view, copiedV
   const ui = useUI();
   const selectedTraceId = detail.trace.trace_id;
   const [error, setError] = useState<Error>();
+  const failedParentRef = useRef<string | null>(null);
   const [spansById, setSpansById] = useState(() => new Map([...(detail.root_span ? [detail.root_span] : []), ...Object.values(spanTree).flat()].map(s => [s.span_id, s])));
   const [childrenOrder, setChildrenOrder] = useState(() => new Map(Object.entries(spanTree).map(([parent, spans]) => [parent, spans.map(s => s.span_id)])));
   const [moreCursorByParent, setMoreCursorByParent] = useState(() => new Map<string, string | null>());
   const [expandedSpanIds, setExpandedSpanIds] = useState(() => new Set(Object.keys(spanTree)));
   const [loadingParents, setLoadingParents] = useState<Set<string>>(() => new Set());
+  // 活跃调用轮询刷新 spanTree 时就地合并，保留用户已展开节点、选中步骤与翻页位置。
+  useEffect(() => {
+    setSpansById(prev => {
+      const next = new Map(prev);
+      if (detail.root_span) next.set(detail.root_span.span_id, detail.root_span);
+      for (const s of Object.values(spanTree).flat()) next.set(s.span_id, s);
+      return next;
+    });
+    setChildrenOrder(prev => {
+      const next = new Map(prev);
+      for (const [parent, spans] of Object.entries(spanTree)) {
+        const existing = prev.get(parent) ?? [];
+        const incomingIds = spans.map(s => s.span_id);
+        const incomingSet = new Set(incomingIds);
+        const extra = existing.filter(id => !incomingSet.has(id));
+        next.set(parent, [...incomingIds, ...extra]);
+      }
+      return next;
+    });
+  }, [detail.root_span, spanTree]);
   const loadedSpans = [...spansById.values()];
   const pendingParent = report?.stage === 'tool' && loadedSpans.find(s => s.span_id !== detail.trace.root_span_id && s.child_count > 0
     && (!childrenOrder.has(s.span_id) || moreCursorByParent.get(s.span_id)));
@@ -47,6 +69,8 @@ export function TechnicalDetails({ detail, spanTree, report, span, view, copiedV
   const loadChildren = useCallback((parent: string): void => {
     if (loadingParents.has(parent)) return;
     const cursor = moreCursorByParent.get(parent) ?? undefined;
+    setError(undefined);
+    failedParentRef.current = null;
     setLoadingParents(prev => new Set(prev).add(parent));
     void getTraceSpans(selectedTraceId, { parentSpanId: parent, limit: 100, cursor })
       .then(page => {
@@ -57,12 +81,22 @@ export function TechnicalDetails({ detail, spanTree, report, span, view, copiedV
         });
         setChildrenOrder(prev => new Map(prev).set(parent, [...(prev.get(parent) ?? []), ...page.spans.map(s => s.span_id)]));
         setMoreCursorByParent(prev => new Map(prev).set(parent, page.next_cursor));
-      }).catch(setError).finally(() => setLoadingParents(prev => {
+      }).catch((err: unknown) => {
+        failedParentRef.current = parent;
+        setError(err instanceof Error ? err : new Error(String(err)));
+      }).finally(() => setLoadingParents(prev => {
         const next = new Set(prev);
         next.delete(parent);
         return next;
       }));
   }, [selectedTraceId, loadingParents, moreCursorByParent]);
+
+  const handleRetrySpans = (): void => {
+    const target = failedParentRef.current ?? (pendingParent ? pendingParent.span_id : null);
+    setError(undefined);
+    failedParentRef.current = null;
+    if (target) loadChildren(target);
+  };
 
   useEffect(() => {
     if (pendingParent && !error && !loadingParents.size) loadChildren(pendingParent.span_id);
@@ -114,13 +148,19 @@ export function TechnicalDetails({ detail, spanTree, report, span, view, copiedV
   const selected = selectedSpanId ? spansById.get(selectedSpanId) : undefined;
   const parent = selected?.parent_span_id ? spansById.get(selected.parent_span_id) : undefined;
   return <div className="space-y-3 text-xs">
-    {error && <p role="alert">{error.message}</p>}
+    {error && (
+      <p role="alert" className="flex flex-wrap items-center gap-2 text-[var(--color-danger)]">
+        <span>{error.message}</span>
+        <Button size="sm" onClick={handleRetrySpans}>{ui.retry}</Button>
+      </p>
+    )}
     {view === 'chain' && <Panel className="p-0"><SpanWaterfallTree rows={rows} scale={scale} selectedSpanId={selectedSpanId}
       onSelectSpan={s => { setSelectedSpanId(s.span_id); setLogScope('direct'); }} onToggleExpand={handleToggleExpandSpan}
       onLoadMoreChildren={loadChildren} logsOnly={detail.coverage.spans === 'logs_only'} /></Panel>}
-    <StepInspectorPanel key={selectedSpanId} view={view} detail={detail} selectedSpan={selected ?? null}
-      parentName={parent && spanTitle(parent, ui)} logScope={logScope} onLogScopeChange={report ? undefined : setLogScope} logs={logs.data?.logs ?? []} logsLoading={logs.isLoading || !!pendingParent}
-      logsError={logs.error?.message ?? null} logPage={logPage} hasMoreLogs={!!logs.data?.next_cursor} onLogPage={changeLogPage}
+    <StepInspectorPanel view={view} detail={detail} selectedSpan={selected ?? null}
+      parentName={parent && spanTitle(parent, ui)} logScope={logScope} onLogScopeChange={report ? undefined : setLogScope} logs={logs.data?.logs ?? []}
+      logsLoading={logs.isLoading || (!!pendingParent && !error)} logsFetching={logs.isFetching && !logs.isLoading}
+      logsError={logs.error?.message ?? null} onRetryLogs={() => void logs.refetch()} logPage={logPage} hasMoreLogs={!!logs.data?.next_cursor} onLogPage={changeLogPage}
       onSelectParentSpan={handleSelectParentSpan} onCopyText={onCopyText} copiedValue={copiedValue} />
   </div>;
 }

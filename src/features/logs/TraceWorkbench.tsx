@@ -1,15 +1,17 @@
 import { LocalTime } from '../../components/LocalTime';
-import { useQueries, useQuery, skipToken, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { keepPreviousData, useQueries, useQuery, skipToken, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowLeft, RefreshCw, MousePointerClick } from 'lucide-react';
 import { AdminAPIError } from '../../api/client';
 import { getTraceDetail, getTraceSpans, getTraceExecutions, queryTraceLogs, subscribeTraceStream,
-  type ExecutionReport, type SpanSummary, type TraceSummary, type CaptureStatus, type TraceQueryCounts } from '../../api/logs';
+  type ExecutionReport, type SpanSummary, type CaptureStatus, type TraceQueryCounts, type TraceQueryResponse } from '../../api/logs';
 import type { AdapterInstance } from '../../api/instances';
 import type { Package } from '../../api/packages';
 import { useUI } from '../../i18n/UI';
 import { cn } from '../../lib/cn';
 import { Button } from '../../ui/Button';
+import { ContentSwap } from '../../ui/ContentSwap';
+import { EmptyState, LoadingRows, Skeleton } from '../../ui/EmptyState';
 import { TabBar } from '../../ui/Tabs';
 import { Fields, Pager, type Field } from './DetailBlocks';
 import { ExecutionDetails } from './ExecutionDetails';
@@ -25,9 +27,9 @@ import { callTitle, getStatusLabel, isNormalStatus, spanTitle, statusClass } fro
 import { buildTraceQueryParams, clampSplitRatio, compareSeq, computeDurationMs, DEFAULT_SPLIT_RATIO, formatDurationMs, hidesIdleJobs,
   loadSplitRatio, MAX_SPLIT_RATIO, MIN_SPLIT_RATIO, normalizeTraceId, resolveTraceEntryCategory, ROOT_BUCKET, saveSplitRatio,
   TRACE_PAGE_SIZE, type SpanTree, type TraceEntryFilter } from './traceFormat';
-import { EmptyState } from '../../ui/EmptyState';
 
 interface TraceWorkbenchProps {
+  readonly active?: boolean;
   readonly filter: LogFilterState;
   readonly packages: Package[];
   readonly instances: AdapterInstance[];
@@ -68,6 +70,7 @@ function isTraceUnavailableError(err: unknown): boolean {
 
 export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   const {
+    active = true,
     filter,
     packages,
     instances,
@@ -79,6 +82,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     onCopyError,
   } = props;
   const ui = useUI();
+  const client = useQueryClient();
 
   // 1. 搜索输入防抖，避免每次击键都发起服务端查询
   const [debouncedQuery, setDebouncedQuery] = useState(filter.query);
@@ -92,33 +96,39 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     [filter, debouncedQuery],
   );
 
-  // 2. 主列表状态
-  const [rows, setRows] = useState<TraceSummary[]>([]);
-  const [listLoading, setListLoading] = useState(true);
-  const [listError, setListError] = useState<string | null>(null);
-  const [traceUnavailable, setTraceUnavailable] = useState(false);
-  const [capture, setCapture] = useState<CaptureStatus | null>(null);
-  const [prevCursor, setPrevCursor] = useState<string | null>(null);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  // 2. 主列表状态（保留上次分页/筛选数据直至新结果就绪，避免列表清空坍塌）
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [liveCapture, setLiveCapture] = useState<CaptureStatus | null>(null);
   const [{ page, cursor: pageCursor }, setPosition] = useState<{ page: number; cursor?: string }>({ page: 1 });
   const [total, setTotal] = useState<number>();
-  const [resumeCursor, setResumeCursor] = useState<string | null>(null);
   const [pendingUpdates, setPendingUpdates] = useState(0);
   const [reloadNonce, setReloadNonce] = useState(0);
   const linkedTrace = useRef(initialTraceId);
+  const pendingEntrySelectionRef = useRef(false);
   const [selected, setSelected] = useState(initialTraceId);
   const [activeStep, setActiveStep] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(!!initialTraceId);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(!!initialTraceId);
   const [tab, setTab] = useState<DetailTab | null>(null);
   const [copiedValue, setCopiedValue] = useState<string | null>(null);
-  const live = useLiveTasks();
+  const live = useLiveTasks(active);
   const [isResizing, setIsResizing] = useState(false);
   const [entryFilter, setEntryFilter] = useState<TraceEntryFilter>('all');
   const [splitRatio, setSplitRatio] = useState<number>(() => loadSplitRatio());
   const workbenchRef = useRef<HTMLDivElement>(null);
+  const listScrollRef = useRef<HTMLDivElement>(null);
+  const detailScrollRef = useRef<HTMLDivElement>(null);
+  const listScrollTopRef = useRef(0);
+  const detailScrollTopRef = useRef(0);
   const splitRatioRef = useRef(splitRatio);
   splitRatioRef.current = splitRatio;
+
+  // 切回调用视图标签时恢复左右两栏滚动位置。
+  useLayoutEffect(() => {
+    if (!active) return;
+    if (listScrollRef.current) listScrollRef.current.scrollTop = listScrollTopRef.current;
+    if (detailScrollRef.current) detailScrollRef.current.scrollTop = detailScrollTopRef.current;
+  }, [active]);
   const handleSplitterPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0 || !workbenchRef.current) return;
     event.preventDefault();
@@ -193,43 +203,77 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   useEffect(() => {
     setPosition({ page: 1 });
     setTotal(undefined);
-  }, [spec]);
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    setRows([]);
-    setCapture(null);
-    setResumeCursor(null);
-    setListError(null);
-    setTraceUnavailable(false);
+    setPageError(null);
     setPendingUpdates(0);
-    setPrevCursor(null);
-    setNextCursor(null);
-    if (!pageCursor) onCountsChange(null);
-    setListLoading(!spec.empty);
-    if (spec.empty) return;
-    void queryTraceLogs({ ...spec.params, cursor: pageCursor }, signal).then(page => {
-      if (signal.aborted) return;
-      setRows(page.rows.map(row => row.trace));
-      setCapture(page.capture);
-      setResumeCursor(page.resume_cursor);
-      setPrevCursor(page.prev_cursor);
-      setNextCursor(page.next_cursor);
-      // 只有第一页带总数。
-      if (page.counts) {
-        setTotal(page.counts.traces);
-        onCountsChange(page.counts);
-      }
-    }).catch(error => {
-      if (signal.aborted) return;
-      if (isTraceUnavailableError(error)) setTraceUnavailable(true);
-      else if (pageCursor && error instanceof AdminAPIError && error.status === 409 && error.reason === 'cursor_expired') setPosition({ page: 1 });
-      else setListError(error.message);
-    }).finally(() => { if (!signal.aborted) setListLoading(false); });
-    return () => controller.abort();
-  }, [spec, pageCursor, reloadNonce, onCountsChange]);
+  }, [spec]);
+  const listQueryKey = useMemo(
+    () => ['traces', 'list', spec.params, pageCursor ?? null] as const,
+    [spec.params, pageCursor],
+  );
+  const listQuery = useQuery({
+    queryKey: listQueryKey,
+    queryFn: spec.empty ? skipToken : ({ signal }) => queryTraceLogs({ ...spec.params, cursor: pageCursor }, signal),
+    placeholderData: keepPreviousData,
+    throwOnError: false,
+    enabled: active,
+    retry: false,
+  });
+  const { refetch: refetchList } = listQuery;
+  const listData = spec.empty ? undefined : listQuery.data;
+  const isCursorExpired = !spec.empty && listQuery.isError && !!pageCursor
+    && listQuery.error instanceof AdminAPIError && listQuery.error.status === 409 && listQuery.error.reason === 'cursor_expired';
+  const traceUnavailable = !spec.empty && listQuery.isError && isTraceUnavailableError(listQuery.error);
+  const listError = pageError ?? (!spec.empty && listQuery.isError && !traceUnavailable && !isCursorExpired
+    ? listQuery.error.message : null);
+  const rows = useMemo(
+    () => (spec.empty || listQuery.isError ? [] : (listData?.rows.map(row => row.trace) ?? [])),
+    [spec.empty, listQuery.isError, listData],
+  );
+  const capture = liveCapture ?? listData?.capture ?? null;
+  const prevCursor = listData?.prev_cursor ?? null;
+  const nextCursor = listData?.next_cursor ?? null;
+  const resumeCursor = listQuery.isPlaceholderData ? null : (listData?.resume_cursor ?? null);
+  const listInitialLoading = !spec.empty && listQuery.isPending;
+  const listRefreshing = !spec.empty && listQuery.isFetching && !listQuery.isPending;
+
+  useEffect(() => {
+    if (isCursorExpired) setPosition({ page: 1 });
+  }, [isCursorExpired]);
+
+  useEffect(() => {
+    if (!active) return;
+    if (spec.empty) {
+      onCountsChange(null);
+      setTotal(undefined);
+      return;
+    }
+    if (listData?.counts && !listQuery.isPlaceholderData) {
+      setTotal(listData.counts.traces);
+      onCountsChange(listData.counts);
+    }
+  }, [active, spec.empty, listData, listQuery.isPlaceholderData, onCountsChange]);
+
+  useEffect(() => {
+    setLiveCapture(null);
+    setPendingUpdates(0);
+  }, [listQueryKey, reloadNonce]);
+
+  const reloadList = useCallback((): void => {
+    setPageError(null);
+    setPendingUpdates(0);
+    setReloadNonce(n => n + 1);
+    if (!spec.empty) void refetchList();
+  }, [spec.empty, refetchList]);
+
+  const reloadListRef = useRef(reloadList);
+  reloadListRef.current = reloadList;
+  const effectiveFilterRef = useRef(effectiveFilter);
+  effectiveFilterRef.current = effectiveFilter;
+  const hasServerFilterRef = useRef(spec.hasServerFilter);
+  hasServerFilterRef.current = spec.hasServerFilter;
 
   async function changePage(next: number): Promise<void> {
+    setPageError(null);
     if (next === 1) return setPosition({ page: 1 });
     if (page > 1) return setPosition({ page: next, cursor: (next > page ? nextCursor : prevCursor) ?? undefined });
     // 实时插入的新调用会把旧的挤出第一页，翻页前重新取第一页的游标才不会漏掉它们。
@@ -237,42 +281,50 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
       const first = await queryTraceLogs(spec.params);
       if (first.next_cursor) setPosition({ page: next, cursor: first.next_cursor });
     } catch (error) {
-      setListError(error instanceof Error ? error.message : String(error));
+      setPageError(error instanceof Error ? error.message : String(error));
     }
   }
 
   const atTop = useRef(true);
+  const shouldSubscribe = active && isLive && filter.date === 'today' && !pageCursor && !!resumeCursor;
+  // 非订阅态的状态上报独立于 SSE 生命周期，避免后台 refetch 或重渲染打断已建立的连接。
   useEffect(() => {
-    if (!isLive || filter.date !== 'today' || pageCursor || !resumeCursor) {
-      onStreamStateChange(listLoading && isLive ? 'waiting' : 'paused');
-      return;
-    }
+    if (!active || shouldSubscribe) return;
+    onStreamStateChange(listQuery.isFetching && isLive ? 'waiting' : 'paused');
+  }, [active, shouldSubscribe, listQuery.isFetching, isLive, onStreamStateChange]);
+
+  useEffect(() => {
+    if (!shouldSubscribe || !resumeCursor) return;
     onStreamStateChange('waiting');
     return subscribeTraceStream({
       cursor: resumeCursor,
-      onReady: payload => { setCapture(payload.capture); onStreamStateChange('live'); },
-      onCapture: payload => setCapture(payload.capture),
+      onReady: payload => { setLiveCapture(payload.capture); onStreamStateChange('live'); },
+      onCapture: payload => setLiveCapture(payload.capture),
       onTrace: incoming => {
         if (incoming.root_category !== 'event' && incoming.root_category !== 'command') return;
-        if (incoming.idle && hidesIdleJobs(effectiveFilter)) return;
-        if (spec.hasServerFilter || !atTop.current) {
+        if (incoming.idle && hidesIdleJobs(effectiveFilterRef.current)) return;
+        if (hasServerFilterRef.current || !atTop.current) {
           setPendingUpdates(count => count + 1);
           return;
         }
-        setRows(current => {
-          const existing = current.find(row => row.trace_id === incoming.trace_id);
-          if (!existing) {
-            setTotal(count => count === undefined ? undefined : count + 1);
-            return [incoming, ...current].slice(0, TRACE_PAGE_SIZE);
+        client.setQueryData<TraceQueryResponse>(listQueryKey, current => {
+          if (!current) return current;
+          const existingIndex = current.rows.findIndex(row => row.trace.trace_id === incoming.trace_id);
+          if (existingIndex === -1) {
+            const nextRows = [{ trace: incoming }, ...current.rows].slice(0, TRACE_PAGE_SIZE);
+            const nextCounts = current.counts ? { ...current.counts, traces: current.counts.traces + 1 } : current.counts;
+            return { ...current, rows: nextRows, counts: nextCounts };
           }
-          if (compareSeq(incoming.seq, existing.seq) <= 0) return current;
-          return current.map(row => row === existing ? incoming : row);
+          if (compareSeq(incoming.seq, current.rows[existingIndex].trace.seq) <= 0) return current;
+          const nextRows = current.rows.slice();
+          nextRows[existingIndex] = { ...nextRows[existingIndex], trace: incoming };
+          return { ...current, rows: nextRows };
         });
       },
-      onReset: () => setReloadNonce(n => n + 1),
+      onReset: () => reloadListRef.current(),
       onError: () => onStreamStateChange('disconnected'),
     });
-  }, [isLive, filter.date, pageCursor, resumeCursor, listLoading, spec.hasServerFilter, effectiveFilter, onStreamStateChange]);
+  }, [shouldSubscribe, resumeCursor, client, listQueryKey, onStreamStateChange]);
 
   // 5. 实时任务与历史快照分开加载，任一查询失败仍可使用另一侧数据。
   const showLive = entryFilter === 'all' || entryFilter === 'agent';
@@ -280,6 +332,20 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   const calls = showLive ? merged : merged.filter(row => !row.live);
   const current = calls.find(row => row.id === selected);
   const firstId = calls[0]?.id;
+  // 切换入口筛选时等新列表就绪后再切换选中项，避免右侧详情先闪回空态再重绘。
+  useEffect(() => {
+    if (!pendingEntrySelectionRef.current || listQuery.isPlaceholderData || listQuery.isFetching) return;
+    pendingEntrySelectionRef.current = false;
+    setActiveStep(null);
+    if (window.innerWidth <= 860) {
+      setSelected(null);
+      setExpanded(false);
+      setMobileDetailOpen(false);
+      return;
+    }
+    setSelected(firstId ?? null);
+    setExpanded(!!firstId);
+  }, [firstId, listQuery.isPlaceholderData, listQuery.isFetching]);
   useEffect(() => {
     if (selected || !firstId || (showLive && live.query.isPending) || window.innerWidth <= 860) return;
     setSelected(firstId);
@@ -288,14 +354,11 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   function changeEntry(key: TraceEntryFilter): void {
     if (entryFilter === key) return;
     linkedTrace.current = null;
-    setSelected(null);
-    setActiveStep(null);
-    setRows([]);
+    pendingEntrySelectionRef.current = true;
     setEntryFilter(key);
   }
   const traceId = normalizeTraceId(selected);
   const running = current?.live;
-  const client = useQueryClient();
   const version = running
     ? JSON.stringify([running.tasks.map(task => task.updated_at_ms), running.confirmations.map(request => request.id)])
     : current?.trace?.seq;
@@ -306,25 +369,25 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     if (!traceId || last.traceId !== traceId) return;
     if (last.running && !running && live.data) {
       linkedTrace.current = traceId;
-      setReloadNonce(n => n + 1);
+      reloadList();
     }
     else if (last.reloadNonce !== reloadNonce || (version && last.version && last.version !== version)) {
       void client.invalidateQueries({ queryKey: ['trace', traceId] });
     }
-  }, [client, traceId, version, reloadNonce, running, live.data]);
-  const detail = useQuery({ queryKey: ['trace', traceId, 'detail'], throwOnError: false,
+  }, [client, traceId, version, reloadNonce, running, live.data, reloadList]);
+  const detail = useQuery({ queryKey: ['trace', traceId, 'detail'], throwOnError: false, enabled: active,
     queryFn: traceId ? ({ signal }) => getTraceDetail(traceId, signal) : skipToken });
   const agents = new Set(packages.filter(pkg => pkg.Role === 'agent').map(pkg => pkg.ID));
   const agentCall = !!detail.data && resolveTraceEntryCategory(detail.data.trace, agents) === 'agent';
-  const layer = useQuery({ queryKey: ['trace', traceId, 'spans', agentCall], throwOnError: false,
+  const layer = useQuery({ queryKey: ['trace', traceId, 'spans', agentCall], throwOnError: false, enabled: active,
     queryFn: traceId && detail.data ? ({ signal }) => loadSpanTree(traceId, agentCall, signal) : skipToken });
-  const executions = useQuery({ queryKey: ['trace', traceId, 'executions'], throwOnError: false,
+  const executions = useQuery({ queryKey: ['trace', traceId, 'executions'], throwOnError: false, enabled: active,
     queryFn: traceId ? ({ signal }) => getTraceExecutions(traceId, signal) : skipToken });
   // 列表标题取自执行记录里的用户消息，读到后不再变。刚开始的调用可能还没写入，等到写入为止。
   const agentCalls = calls.filter(row => normalizeTraceId(row.id) && (row.live || (row.trace && resolveTraceEntryCategory(row.trace, agents) === 'agent')));
-  const agentRecords = useQueries({ queries: agentCalls.map(({ id, live }) => ({ queryKey: ['trace', id, 'executions'], staleTime: Infinity, throwOnError: false,
+  const agentRecords = useQueries({ queries: agentCalls.map(({ id, live }) => ({ queryKey: ['trace', id, 'executions'], staleTime: Infinity, throwOnError: false, enabled: active,
     queryFn: ({ signal }: { signal: AbortSignal }) => getTraceExecutions(id, signal),
-    refetchInterval: (query: { state: { data?: ExecutionReport[] } }) => live && !userMessage(query.state.data ?? []) ? messagePollMs : false })) });
+    refetchInterval: (query: { state: { data?: ExecutionReport[] } }) => active && live && !userMessage(query.state.data ?? []) ? messagePollMs : false })) });
   const messages = new Map(agentRecords.flatMap(({ data }, index) => {
     const message = data && userMessage(data)?.trim();
     return message ? [[agentCalls[index].id, message.split(/\r?\n/, 1)[0]] as const] : [];
@@ -347,18 +410,39 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   const duration = pending ? live.query.dataUpdatedAt - pending.started_at_ms : report ? report.duration_ms : span ? computeDurationMs(span.started_at, span.ended_at)
     : trace && computeDurationMs(trace.started_at, trace.ended_at, running ? live.query.dataUpdatedAt : Date.parse(detail.data?.observed_at ?? ''));
   const title = step ? stepTitle(step, ui) : (span && spanTitle(span, ui, packages)) || pending?.tool_name
-    || callMessage?.split(/\r?\n/, 1)[0] || callTitle(callCategory, trace?.title, ui);
+    || callMessage?.split(/\r?\n/, 1)[0] || (selected ? messages.get(selected) : undefined) || callTitle(callCategory, trace?.title, ui);
   const status = step ? stepStatus(step) : span ? span.status : running ? liveCallPhase(running) : trace?.status;
   const failedSteps = !step && !span && !!(trace?.logs_by_level.error || trace?.logs_by_level.critical);
   function selectStep(id: string | null): void {
     setActiveStep(id);
     setMobileDetailOpen(true);
   }
+  const detailPending = !!traceId && !running && !detail.error && !executions.error && (detail.isLoading || executions.isLoading);
   // 切换调用或步骤时停留在同一标签页，目标没有这一页时回到默认页。
-  const tabs: DetailTab[] = pending || !traceId || !detail.data ? [] : operation ? ['overview', 'chain', 'logs']
+  const resolvedTabs: DetailTab[] = pending || !traceId || !detail.data ? [] : operation ? ['overview', 'chain', 'logs']
     : !steps.length ? ['chain', 'logs'] : report ? stepTabs(report.stage) : ['overview', 'request', 'response', 'chain', 'logs'];
   // 命令和事件的失败原因只写在关联日志里，默认打开日志。
-  const activeTab = tab && tabs.includes(tab) ? tab : operation?.error_code ? 'logs' : tabs[0];
+  const resolvedActiveTab = tab && resolvedTabs.includes(tab) ? tab : operation?.error_code ? 'logs' : resolvedTabs[0];
+  // 加载新调用期间保留上一次的标签栏结构，避免标签栏卸载导致详情区上下跳动。
+  const lastTabsRef = useRef<{ tabs: DetailTab[]; activeTab: DetailTab | undefined }>({ tabs: [], activeTab: undefined });
+  if (!detailPending) {
+    lastTabsRef.current = { tabs: resolvedTabs, activeTab: resolvedActiveTab };
+  }
+  const displayTabs = detailPending ? lastTabsRef.current.tabs : resolvedTabs;
+  const activeTab = detailPending ? lastTabsRef.current.activeTab : resolvedActiveTab;
+  const layerPending = (activeTab === 'chain' || activeTab === 'logs') && !!traceId && !detail.error && !layer.error
+    && (!detail.data || layer.isLoading);
+  const detailSwapId = `${selected ?? ''}:${activeStep ?? ''}:${activeTab === 'logs' ? 'chain' : (activeTab ?? 'none')}`;
+  const detailScrollResetKey = `${selected ?? ''}:${activeStep ?? ''}`;
+  const lastResetKeyRef = useRef(detailScrollResetKey);
+  useEffect(() => {
+    if (detailPending || layerPending) return;
+    if (lastResetKeyRef.current !== detailScrollResetKey) {
+      lastResetKeyRef.current = detailScrollResetKey;
+      detailScrollTopRef.current = 0;
+      if (detailScrollRef.current) detailScrollRef.current.scrollTop = 0;
+    }
+  }, [detailScrollResetKey, detailPending, layerPending]);
   const tabLabels: Record<DetailTab, string> = { overview: ui.callOverview, request: ui.callRequest, response: ui.callResponse,
     chain: ui.callChain, logs: ui.logs };
   const startedAt = report ? new Date(report.started_at_ms).toISOString() : span?.started_at ?? trace?.started_at;
@@ -367,24 +451,40 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   if (!report && !span && traceId) facts.push(['Trace ID', <button key="trace" type="button" className="cursor-pointer text-left font-mono text-xs hover:text-[var(--color-accent-strong)]"
     aria-label={ui.logsTraceCopyId} onClick={() => handleCopyText(traceId)}>{copiedValue === traceId ? ui.copied : traceId}</button>]);
   const filters = { all: ui.logsTraceQuickAll, agent: ui.logsCatAgent, command: ui.logsCatCommand, event: ui.logsCatEvent, errors: ui.callErrors };
-  return <div ref={workbenchRef} className={cn('alona-trace-workbench', mobileDetailOpen && 'alona-is-mobile-detail', isResizing && 'alona-is-resizing')}>
+  const detailErrors = traceId ? ([detail, executions, layer] as const).filter(query => query.error) : [];
+  return <div ref={workbenchRef} className={cn('alona-trace-workbench', !active && 'hidden', mobileDetailOpen && 'alona-is-mobile-detail', isResizing && 'alona-is-resizing')}>
     <section className="alona-trace-stream-pane" style={{ flexBasis: `${splitRatio}%` }}>
       <div className="flex flex-wrap items-center gap-1 border-b border-[var(--color-line)] bg-[var(--color-surface)] p-2">
         {(Object.keys(filters) as TraceEntryFilter[]).map(key => <Button key={key} size="sm" variant={entryFilter === key ? 'soft' : 'ghost'}
           aria-pressed={entryFilter === key} onClick={() => changeEntry(key)}>{filters[key]}</Button>)}
-        <Button size="sm" className="ml-auto" variant="ghost" iconOnly aria-label={ui.refresh} onClick={() => { setReloadNonce(n => n + 1); void live.query.refetch(); }}><RefreshCw size={14} /></Button>
+        <Button size="sm" className="ml-auto" variant="ghost" iconOnly aria-label={ui.refresh} onClick={() => { reloadList(); void live.query.refetch(); }}><RefreshCw size={14} /></Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto text-xs" onScroll={event => { atTop.current = event.currentTarget.scrollTop === 0; }}>
+      <div
+        ref={listScrollRef}
+        aria-busy={listInitialLoading || listRefreshing}
+        className="min-h-0 flex-1 overflow-auto text-xs"
+        onScroll={event => {
+          listScrollTopRef.current = event.currentTarget.scrollTop;
+          atTop.current = event.currentTarget.scrollTop === 0;
+        }}
+      >
         {live.query.error && <p role="alert" className="p-3">{ui.liveLoadError} · {live.query.error.message}</p>}
         {live.data && !live.data.agent_online && <p className="p-3">{ui.liveOffline}</p>}
-        {pendingUpdates > 0 && <Button size="sm" onClick={() => setReloadNonce(n => n + 1)}>{ui.logsTraceNewUpdates.replace('{count}', String(pendingUpdates))}</Button>}
+        {pendingUpdates > 0 && <Button size="sm" onClick={reloadList}>{ui.logsTraceNewUpdates.replace('{count}', String(pendingUpdates))}</Button>}
         {capture && (capture.index === 'catching_up' || capture.write === 'stopped' || capture.has_gaps) && <p className="p-3 text-[var(--color-warning-ink)]">
           {capture.write === 'stopped' ? ui.logsTraceWriteStopped : capture.index === 'catching_up' ? ui.logsTraceCatchingUp : ui.logsTraceHasGaps}</p>}
         {!showLive && livePendingCount > 0 && <Button size="sm" className="m-2" variant="soft" onClick={() => changeEntry('agent')}>{ui.pendingCalls.replace('{count}', String(livePendingCount))}</Button>}
-        <TraceStreamList rows={calls} packages={packages} now={live.query.dataUpdatedAt} selected={selected} expanded={expanded} activeStep={activeStep}
-          steps={steps} spanTree={spanTree} messages={messages} onCall={id => { if (id !== selected) linkedTrace.current = null; setExpanded(id !== selected || !expanded); setSelected(id); selectStep(null); }} onStep={selectStep} />
-        {traceUnavailable ? <EmptyState title={ui.logsTraceDisabled} /> : listError ? <EmptyState tone="error" title={listError} />
-          : listLoading ? <p className="p-3">{ui.loading}</p> : !calls.length && <div className="grid h-[90%] place-items-center"><EmptyState title={ui.logsTraceEmpty} /></div>}
+        {calls.length > 0 && (
+          <div className={cn('transition-opacity delay-300 duration-200', listRefreshing && 'opacity-60')}>
+            <TraceStreamList rows={calls} packages={packages} now={live.query.dataUpdatedAt} selected={selected} expanded={expanded} activeStep={activeStep}
+              steps={steps} spanTree={spanTree} messages={messages} onCall={id => { if (id !== selected) linkedTrace.current = null; setExpanded(id !== selected || !expanded); setSelected(id); selectStep(null); }} onStep={selectStep} />
+          </div>
+        )}
+        {traceUnavailable ? <EmptyState title={ui.logsTraceDisabled} /> : listError ? (
+          <EmptyState tone="error" title={listError} action={<Button size="sm" onClick={reloadList}>{ui.retry}</Button>} />
+        ) : listInitialLoading ? (
+          <div className="p-3"><LoadingRows rows={6} height={64} /></div>
+        ) : !calls.length && <div className="grid h-[90%] place-items-center"><EmptyState title={ui.logsTraceEmpty} /></div>}
       </div>
       {(page > 1 || nextCursor) && <div className="border-t border-[var(--color-line)] bg-[var(--color-surface)] p-1.5">
         <Pager page={page} count={total === undefined ? undefined : Math.ceil(total / TRACE_PAGE_SIZE)} hasNext={!!nextCursor} onChange={next => void changePage(next)} />
@@ -416,7 +516,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
       </div>
       {!selected ? <div className="alona-trace-detail-empty"><EmptyState icon={<MousePointerClick size={22} />} title={ui.logsTraceSelectPrompt} /></div> :
         <>
-          <header className="flex shrink-0 flex-wrap items-center gap-2 px-5 pt-4 pb-2 text-sm [overflow-wrap:anywhere]">
+          <header className="flex min-h-[44px] shrink-0 flex-wrap items-center gap-2 px-5 pt-4 pb-2 text-sm [overflow-wrap:anywhere]">
             <h2 className="line-clamp-2 min-w-0 flex-[1_1_10rem] text-base font-semibold">{title}</h2>
             {status && (failedSteps || !isNormalStatus(status)) && <span className={statusClass(status)}>{step || (running && !span) ? executionStatus(status, ui)
               : getStatusLabel(status, span ? span.reason : detail.data?.reason, failedSteps, ui)}</span>}
@@ -425,21 +525,43 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
           {running && !step && !span && <div className="max-h-[60%] shrink-0 overflow-auto px-5 py-2 text-sm [overflow-wrap:anywhere]">
             <LiveControls live={live} call={pending ? { tasks: running.tasks, confirmations: [pending] } : running} />
           </div>}
-          {activeTab && <div className="shrink-0 border-b border-[var(--color-line)] px-3">
-            <TabBar value={activeTab} onValueChange={value => setTab(value as DetailTab)} className="border-b-0" aria-label={title}
-              items={tabs.map(value => ({ value, label: tabLabels[value] }))} />
-          </div>}
-          <div key={`${selected}:${activeStep}:${activeTab === 'logs' ? 'chain' : activeTab}`} className="min-h-0 flex-1 space-y-4 overflow-auto bg-[var(--color-bg)] p-4 text-sm [overflow-wrap:anywhere]">
-            {!traceId && !running && <p>{live.query.error?.message || ui.liveEnded}</p>}
-            {traceId && [detail, executions, layer].map((query, index) => query.error && <p role="alert" key={index}>{query.error.message} <Button size="sm" onClick={() => void query.refetch()}>{ui.retry}</Button></p>)}
-            {traceId && !running && (detail.isLoading || executions.isLoading) && <p role="status">{ui.logsTraceLoadingDetail}</p>}
-            {activeTab === 'overview' && operation && <Fields rows={[...spanFields(operation, ui), ...facts]} />}
-            {!operation && (activeTab === 'overview' || activeTab === 'request' || activeTab === 'response')
-              && <ExecutionDetails tab={activeTab} message={callMessage} reason={detail.data?.reason} steps={steps} selected={step} running={!!running}
-                facts={facts} copy={handleCopyText} copied={copiedValue} />}
-            {(activeTab === 'chain' || activeTab === 'logs') && detail.data && layer.data
-              && <TechnicalDetails key={layer.data.seq} view={activeTab} detail={detail.data} spanTree={layer.data.tree} span={span} report={report}
-                onCopyText={handleCopyText} copiedValue={copiedValue} />}
+          {activeTab ? (
+            <div className={cn('shrink-0 border-b border-[var(--color-line)] px-3 transition-opacity delay-300 duration-200', detailPending && 'pointer-events-none opacity-60')}>
+              <TabBar value={activeTab} onValueChange={value => setTab(value as DetailTab)} className="border-b-0" aria-label={title}
+                items={displayTabs.map(value => ({ value, label: tabLabels[value] }))} />
+            </div>
+          ) : detailPending ? (
+            <div className="shrink-0 border-b border-[var(--color-line)] px-4 py-2">
+              <Skeleton width={220} height={24} radius={8} />
+            </div>
+          ) : null}
+          <div
+            ref={detailScrollRef}
+            onScroll={event => { detailScrollTopRef.current = event.currentTarget.scrollTop; }}
+            className="min-h-0 flex-1 overflow-auto bg-[var(--color-bg)] p-4 text-sm [overflow-wrap:anywhere]"
+          >
+            <ContentSwap id={detailSwapId} placeholder={<LoadingRows rows={3} height={84} />}>
+              <div className="space-y-4">
+                {!traceId && !running && <p>{live.query.error?.message || ui.liveEnded}</p>}
+                {detailErrors.map((query, index) => (
+                  <EmptyState
+                    key={index}
+                    size="sm"
+                    tone="error"
+                    title={query.error?.message ?? ui.logsLoadFailed}
+                    action={<Button size="sm" onClick={() => void query.refetch()}>{ui.retry}</Button>}
+                  />
+                ))}
+                {(detailPending || layerPending) && <LoadingRows rows={3} height={84} />}
+                {!detailPending && activeTab === 'overview' && operation && <Fields rows={[...spanFields(operation, ui), ...facts]} />}
+                {!detailPending && !operation && (activeTab === 'overview' || activeTab === 'request' || activeTab === 'response')
+                  && <ExecutionDetails tab={activeTab} message={callMessage} reason={detail.data?.reason} steps={steps} selected={step} running={!!running}
+                    facts={facts} copy={handleCopyText} copied={copiedValue} />}
+                {!detailPending && !layerPending && (activeTab === 'chain' || activeTab === 'logs') && detail.data && layer.data
+                  && <TechnicalDetails key={detail.data.trace.trace_id} view={activeTab} detail={detail.data} spanTree={layer.data.tree} span={span} report={report}
+                    onCopyText={handleCopyText} copiedValue={copiedValue} />}
+              </div>
+            </ContentSwap>
           </div>
         </>}
     </section>

@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import { useUI } from '../../i18n/UI';
+import { useLoadingPlaceholder } from '../../ui/ContentSwap';
 
 interface SkeletonRowSpec {
   readonly sourceWidth: number;
@@ -32,6 +33,7 @@ export interface LogsSkeletonProps {
  * 每行按真实日志列结构排布：等宽时间戳条、错落组件徽标条、级别短条与参差正文条。
  */
 export function LogsSkeleton({ rows = SKELETON_ROWS.length }: LogsSkeletonProps): JSX.Element {
+  useLoadingPlaceholder();
   const ui = useUI();
   const visibleRows = SKELETON_ROWS.slice(0, Math.max(1, rows));
 

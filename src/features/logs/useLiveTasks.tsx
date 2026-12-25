@@ -42,7 +42,7 @@ function actionKey({ choice, id }: Pick<LiveAction, 'choice' | 'id'>): string {
  *
  * 每个使用者都会各自计时，因此整个调用视图只调用一次，再把结果传给列表和详情。
  */
-export function useLiveTasks(): LiveTasks {
+export function useLiveTasks(enabled = true): LiveTasks {
   const ui = useUI();
   const client = useQueryClient();
   const [action, setAction] = useState<LiveAction | null>(null);
@@ -53,7 +53,8 @@ export function useLiveTasks(): LiveTasks {
   }));
   const query = useQuery({
     queryKey: tasksKey, queryFn: ({ signal }) => getLiveTasks(signal), staleTime: 0,
-    refetchInterval: pollInterval, refetchOnWindowFocus: true,
+    enabled,
+    refetchInterval: enabled ? pollInterval : false, refetchOnWindowFocus: enabled,
     // 任务接口无权访问时只影响任务入口，调用记录仍可查看。
     throwOnError: false,
   });
