@@ -78,7 +78,7 @@ export function AreaChart({
         backgroundColor: palette.surface,
         borderColor: palette.line,
         borderWidth: 1,
-        textStyle: { color: palette.ink, fontSize: 12 },
+        textStyle: { color: palette.ink, fontSize: palette.fontSize },
         axisPointer: { type: 'line', lineStyle: { color: palette.accent, width: 1, type: 'dashed' } },
       },
       xAxis: {
@@ -87,13 +87,13 @@ export function AreaChart({
         data: [...labels],
         axisLine: { lineStyle: { color: palette.line } },
         axisTick: { show: false },
-        axisLabel: { color: palette.muted, fontSize: 11, fontFamily: palette.fontMono },
+        axisLabel: { color: palette.muted, fontSize: palette.fontSize, fontFamily: palette.fontMono },
       },
       yAxis: {
         type: 'value',
         minInterval: 1,
         splitLine: { lineStyle: { color: palette.line, type: 'dashed', opacity: 0.6 } },
-        axisLabel: { color: palette.muted, fontSize: 11, fontFamily: palette.fontMono },
+        axisLabel: { color: palette.muted, fontSize: palette.fontSize, fontFamily: palette.fontMono },
       },
       series: resolvedSeries,
     };
@@ -123,7 +123,7 @@ export function Donut({
         backgroundColor: palette.surface,
         borderColor: palette.line,
         borderWidth: 1,
-        textStyle: { color: palette.ink, fontSize: 12 },
+        textStyle: { color: palette.ink, fontSize: palette.fontSize },
       },
       series: [
         {
@@ -149,7 +149,7 @@ export function Donut({
       <EChart option={option} height={168} />
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
         <span className="tabular-nums text-xl font-bold tracking-tight text-[var(--color-ink)]">{total}</span>
-        <span className="text-[11px] font-medium text-[var(--color-ink-muted)]">{totalLabel}</span>
+        <span className="text-xs font-medium text-[var(--color-ink-muted)]">{totalLabel}</span>
       </div>
     </div>
   );
@@ -178,20 +178,20 @@ export function StackedBars({
         backgroundColor: palette.surface,
         borderColor: palette.line,
         borderWidth: 1,
-        textStyle: { color: palette.ink, fontSize: 12 },
+        textStyle: { color: palette.ink, fontSize: palette.fontSize },
       },
       xAxis: {
         type: 'category',
         data: [...labels],
         axisLine: { lineStyle: { color: palette.line } },
         axisTick: { show: false },
-        axisLabel: { color: palette.muted, fontSize: 10, fontFamily: palette.fontMono },
+        axisLabel: { color: palette.muted, fontSize: palette.fontSize, fontFamily: palette.fontMono },
       },
       yAxis: {
         type: 'value',
         minInterval: 1,
         splitLine: { lineStyle: { color: palette.line, type: 'dashed', opacity: 0.55 } },
-        axisLabel: { color: palette.muted, fontSize: 10, fontFamily: palette.fontMono },
+        axisLabel: { color: palette.muted, fontSize: palette.fontSize, fontFamily: palette.fontMono },
       },
       series: series.map((item, idx) => ({
         name: item.label,
@@ -280,7 +280,7 @@ export function ResourceTrendChart({
         backgroundColor: palette.surface,
         borderColor: palette.line,
         borderWidth: 1,
-        textStyle: { color: palette.ink, fontSize: 12 },
+        textStyle: { color: palette.ink, fontSize: palette.fontSize },
         axisPointer: { type: 'line', lineStyle: { color: palette.accent, width: 1, type: 'dashed' } },
         valueFormatter: value => {
           const numeric = typeof value === 'number' ? value : Number(value);
@@ -293,7 +293,7 @@ export function ResourceTrendChart({
         data: [...labels],
         axisLine: { lineStyle: { color: palette.line } },
         axisTick: { show: false },
-        axisLabel: { color: palette.muted, fontSize: 11, fontFamily: palette.fontMono },
+        axisLabel: { color: palette.muted, fontSize: palette.fontSize, fontFamily: palette.fontMono },
       },
       yAxis: {
         type: 'value',
@@ -301,7 +301,7 @@ export function ResourceTrendChart({
         splitLine: { lineStyle: { color: palette.line, type: 'dashed', opacity: 0.55 } },
         axisLabel: {
           color: palette.muted,
-          fontSize: 11,
+          fontSize: palette.fontSize,
           fontFamily: palette.fontMono,
           formatter: (val: number) =>
             unit === 'percent' ? `${val}%` : val >= 1024 ? `${(val / 1024).toFixed(1)}G` : `${Math.round(val)}M`,

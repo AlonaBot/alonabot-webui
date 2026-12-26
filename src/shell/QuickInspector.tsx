@@ -290,7 +290,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                           <>
                             <div className="grid grid-cols-3 gap-2.5">
                               <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3">
-                                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
+                                <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-muted)]">
                                   <Cpu size={13} aria-hidden="true" /> CPU
                                 </div>
                                 <div className="tabular-nums mt-1 font-mono text-base font-semibold text-[var(--color-ink)]">
@@ -298,7 +298,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                                 </div>
                               </div>
                               <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3">
-                                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
+                                <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-muted)]">
                                   <HardDrive size={13} aria-hidden="true" /> RAM
                                 </div>
                                 <div className="tabular-nums mt-1 font-mono text-base font-semibold text-[var(--color-ink)]">
@@ -306,7 +306,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                                 </div>
                               </div>
                               <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3">
-                                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
+                                <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-muted)]">
                                   <Timer size={13} aria-hidden="true" /> {ui.telemetryUptime}
                                 </div>
                                 <div className="tabular-nums mt-1 font-mono text-base font-semibold text-[var(--color-ink)]">
@@ -315,7 +315,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                               </div>
                             </div>
                             {componentMetrics.running && componentMetrics.pid > 0 && (
-                              <div className="tabular-nums flex items-center justify-between px-1 font-mono text-[11px] text-[var(--color-ink-muted)]">
+                              <div className="tabular-nums flex items-center justify-between px-1 font-mono text-xs text-[var(--color-ink-muted)]">
                                 <span>PID {componentMetrics.pid}</span>
                                 <span>{ui.telemetryProcesses.replace('{count}', String(componentMetrics.process_count))}</span>
                               </div>
@@ -417,10 +417,10 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                     <div className="flex flex-col gap-1.5 rounded-xl border border-[var(--color-console-line)] bg-[var(--color-console-bg)] p-3 font-mono text-xs text-[var(--color-console-text)]">
                       {componentLogs.map((record, idx) => (
                         <div key={`${record.time}-${idx}`} className="flex items-start gap-2 border-b border-[var(--color-console-line)]/70 pb-1.5 last:border-b-0 last:pb-0">
-                          <span className="tabular-nums shrink-0 text-[11px] text-[var(--color-console-dim)]">
+                          <span className="tabular-nums shrink-0 text-xs text-[var(--color-console-dim)]">
                             {new Date(record.time).toLocaleTimeString()}
                           </span>
-                          <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${levelBadge[record.level] ?? 'bg-slate-500/20 text-slate-300'}`}>
+                          <span className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold ${levelBadge[record.level] ?? 'bg-slate-500/20 text-slate-300'}`}>
                             {record.level}
                           </span>
                           <span className="min-w-0 flex-1 break-words leading-relaxed">{record.message}</span>

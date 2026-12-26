@@ -112,7 +112,7 @@ export function TraceStreamList({ rows, packages, messages, now, selected, expan
               </span>}
               <span className="shrink-0 tabular-nums text-[var(--color-ink-muted)]">{start && formatCompactClock(start)}</span>
             </span>
-            <span className="flex items-center gap-2 text-[11px] text-[var(--color-ink-muted)]">
+            <span className="flex items-center gap-2 text-xs text-[var(--color-ink-muted)]">
               <span className={cn('shrink-0 rounded px-1.5 py-0.5 font-medium', getCategoryClass(category))}>{getCategoryLabel(category, ui)}</span>
               {trace && category !== 'agent' && <span className="min-w-0 truncate" title={trace.source}>{formatFriendlySource(trace.source, packages)}</span>}
               {stages.length > 0 && <span className="hidden shrink-0 items-center gap-1.5 @[290px]:flex" title={stages.map(name => getCategoryLabel(name, ui)).join(' · ')}>

@@ -8,8 +8,8 @@ import { toolEffectLabels } from './policyText';
 type BadgeSize = 'sm' | 'xs';
 
 const SIZE_CLASS: Record<BadgeSize, string> = {
-  sm: 'px-2 py-0.5 text-[11px]',
-  xs: 'px-1.5 py-0.5 text-[10px]',
+  sm: 'px-2 py-0.5 text-xs',
+  xs: 'px-1.5 py-0.5 text-xs',
 };
 
 /** permissionRuleKind 将权限树归一为预设类别，用于筛选与语义配色。 */

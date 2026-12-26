@@ -24,6 +24,7 @@
   "permissionOr": "OR",
   "permEveryone": "Everyone",
   "permGroupAdmin": "Group admins",
+  "permAdmin": "Core admins",
   "permAdminOnly": "Admin only",
   "searchToolPlaceholder": "Filter by tool name",
   "declaredPrompt": "Declared by developer: ",

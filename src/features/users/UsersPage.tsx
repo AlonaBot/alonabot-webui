@@ -372,19 +372,19 @@ export function UsersPage(): JSX.Element {
                           <p className="truncate font-mono text-xs text-[var(--color-ink-muted)]">{user.user}</p>
                           <div className="flex flex-wrap items-center gap-1.5 pt-1">
                             {user.adapter && (
-                              <span className="rounded-md bg-[var(--color-surface-2)] px-2 py-0.5 font-mono text-[11px] text-[var(--color-ink-muted)]">
+                              <span className="rounded-md bg-[var(--color-surface-2)] px-2 py-0.5 font-mono text-xs text-[var(--color-ink-muted)]">
                                 {user.adapter}
                               </span>
                             )}
                             {user.admin && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-accent-strong)]">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--color-accent-strong)]">
                                 <ShieldCheck size={12} aria-hidden="true" />
                                 {ui.administrator}
                               </span>
                             )}
                             <span
                               className={cn(
-                                'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium',
+                                'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
                                 user.denied
                                   ? 'bg-[color-mix(in_srgb,var(--color-danger)_14%,transparent)] text-[var(--color-danger)]'
                                   : 'bg-[color-mix(in_srgb,var(--color-success)_12%,transparent)] text-[var(--color-success)]',

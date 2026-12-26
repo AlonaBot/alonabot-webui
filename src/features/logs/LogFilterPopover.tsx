@@ -153,7 +153,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
           <div className="max-h-[min(520px,70vh)] space-y-4 overflow-y-auto p-4">
             {/* 级别筛选 */}
             <div className="space-y-1.5">
-              <span className="block text-[11px] font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
+              <span className="block text-xs font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
                 {ui.logsLevel}
               </span>
               <div className="space-y-0.5">
@@ -173,7 +173,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
                     <Checkbox checked={filter.levels[key]} onCheckedChange={() => handleLevelToggle(key)} />
                     <span className={cn('h-2 w-2 shrink-0 rounded-full', levelDotClass[key])} aria-hidden="true" />
                     <span className="flex-1 font-mono font-medium text-[var(--color-ink)]">{label}</span>
-                    <span className="tabular-nums font-mono text-[11px] text-[var(--color-ink-muted)]">
+                    <span className="tabular-nums font-mono text-xs text-[var(--color-ink-muted)]">
                       {counts[key]}
                     </span>
                   </label>
@@ -183,7 +183,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
 
             {/* 来源筛选 */}
             <div className="space-y-2 border-t border-[var(--color-line)]/70 pt-3">
-              <span className="block text-[11px] font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
+              <span className="block text-xs font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
                 {ui.logsSource}
               </span>
               <div className="relative">
@@ -229,7 +229,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
                         />
                         <span className="font-medium text-[var(--color-ink)]">{ui.logsPluginsGroup}</span>
                       </label>
-                      <span className="tabular-nums pr-1 font-mono text-[11px] text-[var(--color-ink-muted)]">
+                      <span className="tabular-nums pr-1 font-mono text-xs text-[var(--color-ink-muted)]">
                         {selectedPluginsCount}/{packages.length}
                       </span>
                     </div>
@@ -244,7 +244,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
                               checked={filter.sources.plugins[pkg.ID] ?? true}
                               onCheckedChange={() => handlePluginToggle(pkg.ID)}
                             />
-                            <span className="truncate font-mono text-[11px] text-[var(--color-ink)]">{pkg.ID}</span>
+                            <span className="truncate font-mono text-xs text-[var(--color-ink)]">{pkg.ID}</span>
                           </label>
                         ))}
                       </div>
@@ -271,7 +271,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
                         />
                         <span className="font-medium text-[var(--color-ink)]">{ui.logsAccountsGroup}</span>
                       </label>
-                      <span className="tabular-nums pr-1 font-mono text-[11px] text-[var(--color-ink-muted)]">
+                      <span className="tabular-nums pr-1 font-mono text-xs text-[var(--color-ink-muted)]">
                         {selectedAccountsCount}/{instances.length}
                       </span>
                     </div>
@@ -286,7 +286,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
                               checked={filter.sources.accounts[inst.instance_id] ?? true}
                               onCheckedChange={() => handleAccountToggle(inst.instance_id)}
                             />
-                            <span className="truncate font-mono text-[11px] text-[var(--color-ink)]">
+                            <span className="truncate font-mono text-xs text-[var(--color-ink)]">
                               {inst.instance_id}
                             </span>
                           </label>
@@ -321,7 +321,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
                               checked={filter.sources.other[tag] ?? filter.sources.includeUnknown ?? true}
                               onCheckedChange={() => handleOtherToggle(tag)}
                             />
-                            <span className="truncate font-mono text-[11px] text-[var(--color-ink)]">{tag}</span>
+                            <span className="truncate font-mono text-xs text-[var(--color-ink)]">{tag}</span>
                           </label>
                         ))}
                       </div>
@@ -334,7 +334,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
             {/* 按调用包含的步骤类别筛选 */}
             {viewMode === 'trace' && (
               <div className="space-y-2.5 border-t border-[var(--color-line)]/70 pt-3">
-                <span className="block text-[11px] font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
+                <span className="block text-xs font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
                   {ui.logsTraceFilterSection}
                 </span>
 
@@ -371,7 +371,7 @@ export function LogFilterPopover(props: LogFilterPopoverProps): JSX.Element {
 
             {/* 日期筛选 */}
             <div className="space-y-2 border-t border-[var(--color-line)]/70 pt-3">
-              <span className="block text-[11px] font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
+              <span className="block text-xs font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
                 {ui.logsDate}
               </span>
               <Select

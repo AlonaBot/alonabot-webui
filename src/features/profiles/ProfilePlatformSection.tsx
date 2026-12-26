@@ -173,7 +173,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
     if (profileID === 'default') return null;
     if (!overridden) {
       return (
-        <span className="rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
+        <span className="rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-xs font-medium text-[var(--color-ink-muted)]">
           {ui.followDefault}
         </span>
       );
@@ -182,7 +182,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
       <button
         type="button"
         onClick={onReset}
-        className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--color-accent)_35%,transparent)] bg-[var(--color-accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-accent-strong)] transition-colors hover:brightness-105 cursor-pointer disabled:cursor-not-allowed"
+        className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--color-accent)_35%,transparent)] bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--color-accent-strong)] transition-colors hover:brightness-105 cursor-pointer disabled:cursor-not-allowed"
       >
         <RotateCcw size={11} aria-hidden="true" />
         {ui.followDefault}

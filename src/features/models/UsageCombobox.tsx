@@ -146,7 +146,7 @@ export function UsageCombobox({
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate">{option.label}</span>
                     {option.description && option.description !== option.label && (
-                      <span className="truncate font-mono text-[11px] text-[var(--color-ink-muted)]">{option.description}</span>
+                      <span className="truncate font-mono text-xs text-[var(--color-ink-muted)]">{option.description}</span>
                     )}
                   </span>
                   {active && <Check size={14} className="shrink-0 text-[var(--color-accent)]" />}
@@ -163,7 +163,7 @@ export function UsageCombobox({
               </button>
             )}
             {!trimmed && filtered.length === 0 && (
-              <p className="px-2.5 py-3 text-center text-[11px] text-[var(--color-ink-muted)]">{ui.usageNoOptions}</p>
+              <p className="px-2.5 py-3 text-center text-xs text-[var(--color-ink-muted)]">{ui.usageNoOptions}</p>
             )}
           </div>
         </Popover.Content>

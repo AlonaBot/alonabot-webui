@@ -115,7 +115,7 @@ export function TabBar({
                 {item.count !== undefined && (
                   <span
                     className={cn(
-                      'tabular-nums rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none',
+                      'tabular-nums rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none',
                       active
                         ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-strong)]'
                         : 'bg-[var(--color-line)]/65 text-[var(--color-ink-muted)]',

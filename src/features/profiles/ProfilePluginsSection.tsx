@@ -185,7 +185,7 @@ export function ProfilePluginsSection({
                       <span className="truncate text-sm font-semibold text-[var(--color-ink)]">
                         {pkg?.Name || plugin.plugin_id}
                       </span>
-                      <span className="font-mono text-[11px] text-[var(--color-ink-muted)]">{plugin.plugin_id}</span>
+                      <span className="font-mono text-xs text-[var(--color-ink-muted)]">{plugin.plugin_id}</span>
                     </div>
                     <p className="text-xs text-[var(--color-ink-muted)]">
                       {disabled

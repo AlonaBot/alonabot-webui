@@ -53,7 +53,7 @@ export function CoreStatusPill({
             {coreUpdate ? (
               <ArrowUpCircle size={16} className="text-[var(--color-accent)]" aria-hidden="true" />
             ) : (
-              <span className="tabular-nums max-w-[54px] truncate font-mono text-[10.5px] font-medium tracking-tight">
+              <span className="tabular-nums max-w-[54px] truncate font-mono text-xs font-medium tracking-tight">
                 {cleanVersion}
               </span>
             )}
@@ -71,7 +71,7 @@ export function CoreStatusPill({
         aria-label={`${ui.about} (${cleanVersion})`}
         className="group inline-flex min-w-0 items-center rounded-lg px-2 py-1 text-left transition-colors hover:bg-[var(--color-surface-2)]/85 cursor-pointer"
       >
-        <span className="tabular-nums truncate font-mono text-[11.5px] font-medium text-[var(--color-ink-muted)] transition-colors group-hover:text-[var(--color-ink)]">
+        <span className="tabular-nums truncate font-mono text-xs font-medium text-[var(--color-ink-muted)] transition-colors group-hover:text-[var(--color-ink)]">
           {cleanVersion}
         </span>
       </button>
@@ -81,7 +81,7 @@ export function CoreStatusPill({
           <button
             type="button"
             onClick={() => navigate('/settings#core-lifecycle')}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--color-accent)_38%,transparent)] bg-[var(--color-accent-soft)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--color-accent-strong)] transition-all hover:brightness-105 cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--color-accent)_38%,transparent)] bg-[var(--color-accent-soft)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--color-accent-strong)] transition-all hover:brightness-105 cursor-pointer"
             aria-label={`${ui.newVersionAvailable}: ${cleanUpdateVersion}`}
           >
             <ArrowUpCircle size={12} aria-hidden="true" />

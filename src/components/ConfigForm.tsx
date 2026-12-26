@@ -958,7 +958,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
           control = (
             <div className="w-full space-y-1.5">
               {field.editorMode && (
-                <span className="alona-editor-language block font-mono text-[11px]">
+                <span className="alona-editor-language block font-mono text-xs">
                   {ui.codeLanguage}: {field.editorLanguage}
                 </span>
               )}
@@ -1085,7 +1085,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
         disabled={!editable && !group}
       >
         <div className="rounded-xl border border-[var(--color-line)] bg-[color-mix(in_srgb,var(--color-surface-2)_40%,var(--color-surface))] px-4 py-3.5">
-          <legend className="mb-1.5 px-0 text-[13.5px] font-semibold text-[var(--color-ink)]">{titleNode}</legend>
+          <legend className="mb-1.5 px-0 text-sm font-semibold text-[var(--color-ink)]">{titleNode}</legend>
           {hintNode}
           <div className="mt-2">{control}</div>
           {examplesNode}
