@@ -71,7 +71,8 @@ export function getConfigOperation(id: string, operationID: string): Promise<Con
 
 /** 应用 Pending；连接中断时核对同一操作，避免重复执行组件回调。 */
 export async function applyPluginConfig(id: string, pluginConfig: PluginConfig): Promise<ConfigOperation> {
-  const operationID = crypto.randomUUID();
+  // randomUUID 只在 HTTPS 和 localhost 下可用，经局域网 IP 访问时须用 getRandomValues。
+  const operationID = Array.from(crypto.getRandomValues(new Uint32Array(4)), part => part.toString(16).padStart(8, '0')).join('');
   try {
     return await request<ConfigOperation>(`/api/v1/plugins/${encodeURIComponent(id)}/config/apply`, {
       method: 'POST',
