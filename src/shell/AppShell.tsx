@@ -104,16 +104,11 @@ export function AppShell({
   const mainEntries = useMemo(
     () => [
       ...routes
-        .filter(
-          route =>
-            route.group === 'main' &&
-            route.navigation !== false &&
-            (route.id !== 'usage' || agentInstalled),
-        )
+        .filter(route => route.group === 'main' && route.navigation !== false)
         .map(routeEntry),
       ...pageEntries,
     ],
-    [routeEntry, pageEntries, agentInstalled],
+    [routeEntry, pageEntries],
   );
   const bottomEntries = useMemo(() => routes.filter(route => route.group === 'bottom').map(routeEntry), [routeEntry]);
 
