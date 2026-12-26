@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ToolPolicy } from '@/api/policies';
-import { buildProfileToolRows, canWriteToolPolicy, profileToolUpdate, toolPolicyState } from './profileTools';
+import { boundProfileAdapters, buildProfileToolRows, canWriteToolPolicy, profileToolUpdate, toolPolicyState } from './profileTools';
 
 describe('adapter action tool policies', () => {
   const pluginID = 'alonabot-adapter-telegram';
@@ -27,5 +27,20 @@ describe('adapter action tool policies', () => {
     expect(toolPolicyState(adapter, true, 'inherit', 'allow', false)).toBe('allow');
     expect(toolPolicyState(adapter, true, 'deny', 'allow', false)).toBe('deny');
     expect(toolPolicyState({ ...adapter, Enabled: false }, true, 'deny', 'allow', false)).toBe('unavailable');
+  });
+
+  it('derives bound adapters for scoped profiles and leaves default or unbound profiles empty', () => {
+    const instances = [
+      { instance_id: 'ob-main', adapter_id: 'onebot11' },
+      { instance_id: 'tg-main', adapter_id: 'telegram' },
+    ];
+    const assignments = {
+      instances: { 'ob-main': 'work' },
+      sessions: [{ session: 'tg-main:group:-1001', profile: 'mixed' }],
+    };
+    expect([...boundProfileAdapters('default', assignments, instances)]).toEqual([]);
+    expect([...boundProfileAdapters('work', assignments, instances)]).toEqual(['onebot11']);
+    expect([...boundProfileAdapters('mixed', assignments, instances)]).toEqual(['telegram']);
+    expect([...boundProfileAdapters('unbound', assignments, instances)]).toEqual([]);
   });
 });

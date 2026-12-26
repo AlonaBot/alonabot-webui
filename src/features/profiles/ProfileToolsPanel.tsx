@@ -4,9 +4,10 @@ import { ChevronDown, ChevronRight, Package as PackageIcon, RotateCcw, Search, W
 import { AdminAPIError } from '@/api/client';
 import { packageIconURL, type Package } from '@/api/packages';
 import { setToolPolicies, setToolPolicy, type EffectiveToolPolicy, type ToolPolicyValue } from '@/api/policies';
-import { getProfileTools, putProfileTools, type ProfilePlugin } from '@/api/profiles';
+import { getProfileAssignments, getProfileTools, putProfileTools, type ProfilePlugin } from '@/api/profiles';
 import { useUI } from '@i18n/UI';
 import { useGroupExpansion } from '@/lib/useGroupExpansion';
+import { useInstances } from '@/queries/plugins';
 import { toolPoliciesKey, useToolPolicies } from '@/queries/toolPolicies';
 import { Button } from '@/ui/Button';
 import { Checkbox } from '@/ui/Checkbox';
@@ -15,6 +16,7 @@ import { Select } from '@/ui/Select';
 import { SelectionTools, toggle } from '@/ui/SelectionTools';
 import { errorMessage, toast } from '@/ui/toast';
 import {
+  boundProfileAdapters,
   buildProfileToolRows,
   canWriteToolPolicy,
   matchesToolPolicy,
@@ -46,6 +48,13 @@ export function ProfileToolsPanel({
     queryFn: () => getProfileTools(profileID),
     enabled: !isDefault,
   });
+  const assignments = useQuery({
+    queryKey: ['profile-assignments'],
+    queryFn: getProfileAssignments,
+    enabled: !isDefault,
+    throwOnError: false,
+  });
+  const instances = useInstances();
   const loading = directory.isLoading || saved.isLoading;
   const error = directory.error ?? saved.error;
   const [busy, setBusy] = useState(false);
@@ -154,16 +163,24 @@ export function ProfileToolsPanel({
 
   const packageByID = new Map(packages.map(pkg => [pkg.ID, pkg]));
   const disabledPlugins = new Set(plugins.filter(plugin => !plugin.enabled).map(plugin => plugin.plugin_id));
-  const allRows = buildProfileToolRows(directory.data?.policies ?? [], saved.data?.items ?? [], isDefault)
+  const boundAdapters = boundProfileAdapters(profileID, assignments.data, instances.data ?? []);
+  const rawRows = buildProfileToolRows(directory.data?.policies ?? [], saved.data?.items ?? [], isDefault)
     .map(row => {
       const component = packageByID.get(row.pluginID);
+      const adapterAction = component?.Role === 'adapter';
+      const unrelatedAdapter = !isDefault && boundAdapters.size > 0 && adapterAction && Boolean(component?.AdapterID) && !boundAdapters.has(component.AdapterID);
       return {
         row,
-        adapterAction: component?.Role === 'adapter',
+        adapterAction,
+        unrelatedAdapter,
         writable: canWriteToolPolicy(component, row.service, isDefault ? undefined : row.identities[0]),
         state: toolPolicyState(component, !disabledPlugins.has(row.pluginID), row.override, row.globalPolicy, row.operationDefaultMayDiffer),
       };
     });
+  const unrelatedOverrides = rawRows
+    .filter(({ unrelatedAdapter, row }) => unrelatedAdapter && row.override !== 'inherit')
+    .map(({ row }) => row);
+  const allRows = rawRows.filter(({ unrelatedAdapter }) => !unrelatedAdapter);
   const pluginIDs = [...new Set(allRows.map(({ row }) => row.pluginID))];
   const pluginDisplayName = (id: string): string => packageByID.get(id)?.Name || id;
   const identityLabels = { tool: ui.profileToolIdentity, operation: ui.profileOperationIdentity };
@@ -227,7 +244,24 @@ export function ProfileToolsPanel({
       ) : (
         <div aria-busy={busy} className="min-w-0 space-y-3">
           {allRows.some(({ adapterAction }) => adapterAction) && (
-            <p className="text-xs text-[var(--color-ink-muted)]">{ui.profileAdapterActionPolicyNotice}</p>
+            <p className="text-xs text-[var(--color-ink-muted)]">
+              {boundAdapters.size > 0 ? ui.profileAdapterActionScopedNotice : ui.profileAdapterActionPolicyNotice}
+            </p>
+          )}
+          {unrelatedOverrides.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/70 px-3 py-2 text-xs text-[var(--color-ink-muted)]">
+              <span>{ui.profileUnrelatedAdapterOverrides.replace('{count}', String(unrelatedOverrides.length))}</span>
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-disabled={editPaused}
+                onClick={event => {
+                  if (!editPaused) void saveMany(unrelatedOverrides, 'inherit', event.currentTarget);
+                }}
+              >
+                {ui.pruneOverrides}
+              </Button>
+            </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-full min-w-[160px] flex-1 sm:max-w-[280px]">
