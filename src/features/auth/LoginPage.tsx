@@ -276,7 +276,7 @@ export function LoginPage({
                   disabled={pending || needsFactor}
                   aria-invalid={fieldError ? true : undefined}
                   aria-describedby={fieldError ? 'admin-token-error' : undefined}
-                  className="min-w-0 flex-1 bg-transparent font-mono text-sm text-[var(--color-ink)] outline-none placeholder:font-sans placeholder:text-[var(--color-ink-muted)]"
+                  className="alona-own-reveal min-w-0 flex-1 bg-transparent font-mono text-sm text-[var(--color-ink)] outline-none placeholder:font-sans placeholder:text-[var(--color-ink-muted)]"
                 />
                 {needsFactor ? <Check size={16} aria-hidden="true" /> : <Tooltip content={visible ? ui.hideSecret : ui.showSecret}>
                   <button

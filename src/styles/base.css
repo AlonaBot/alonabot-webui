@@ -56,6 +56,43 @@
   ::selection {
     background: color-mix(in srgb, var(--color-accent) 24%, transparent);
   }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* 滑块不碰到弹窗圆角 */
+  ::-webkit-scrollbar-track {
+    margin: 4px;
+  }
+
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: var(--color-scrollbar-thumb) padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-scrollbar-thumb-hover);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    /* 写在 * 上而不是 html 上：变量在每个元素上取值，终端区改写变量才生效 */
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-scrollbar-thumb) transparent;
+    }
+  }
 }
 
 /* 骨架屏占位块扫光动画 */
@@ -128,6 +165,17 @@
     color: var(--color-ink-muted);
     opacity: 0.7;
     cursor: not-allowed;
+  }
+
+  /* 自带显隐按钮的密码框隐藏 Edge 原生眼睛图标，避免并排出现两个按钮 */
+  .alona-own-reveal::-ms-reveal {
+    display: none;
+  }
+
+  /* 深底终端区改用终端配色，避免亮色主题下滑块落在深底上看不清 */
+  .alona-console-scroll {
+    --color-scrollbar-thumb: color-mix(in srgb, var(--color-console-dim) 36%, transparent);
+    --color-scrollbar-thumb-hover: color-mix(in srgb, var(--color-console-dim) 62%, transparent);
   }
 
   /* 正文与元信息中的文字链接，悬停或常显的下划线统一为细线 */
