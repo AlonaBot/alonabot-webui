@@ -57,7 +57,7 @@ export function SecretInput({
   return (
     <div className="relative flex min-w-0 flex-1 items-center">
       <input
-        className={cn(className, 'pr-10 font-mono text-[13px]')}
+        className={cn(className, 'pr-10 font-mono text-sm')}
         aria-label={label}
         type={visible ? 'text' : 'password'}
         autoComplete="new-password"

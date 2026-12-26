@@ -120,7 +120,7 @@ export function ChangelogDialog({
             const released = entry.date || date;
             return (
               <article key={entry.version} className="border-t border-[var(--color-line)]/80 pt-4 first:border-t-0 first:pt-0">
-                <h3 className="mb-3 flex items-baseline gap-2.5 text-[17px] font-semibold text-[var(--color-ink)]">
+                <h3 className="mb-3 flex items-baseline gap-2.5 text-lg font-semibold text-[var(--color-ink)]">
                   <span>{entry.version}</span>
                   {released && <small className="text-xs font-normal text-[var(--color-ink-muted)]"><LocalTime value={released} /></small>}
                 </h3>
@@ -178,7 +178,7 @@ export function ReleasePreview({
     <section className="space-y-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/55 p-4 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.releasePreview}</h3>
-        <span className="font-mono text-[11px] text-[var(--color-ink-muted)]">
+        <span className="font-mono text-xs text-[var(--color-ink-muted)]">
           {ui.releaseSource}: {repo}
         </span>
       </div>

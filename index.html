@@ -18,6 +18,15 @@
         } catch (e) {
           document.documentElement.dataset.theme = 'light';
         }
+        try {
+          var size = Number(localStorage.getItem('alonabot.webui.fontSize'));
+          if (size >= 12 && size <= 20) {
+            document.documentElement.style.fontSize = size + 'px';
+            document.documentElement.style.setProperty('--font-scale', size / 14);
+          }
+        } catch (e) {
+          // 浏览器禁止读取本地存储时使用标准字号
+        }
       })();
     </script>
   </head>

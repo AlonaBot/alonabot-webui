@@ -351,7 +351,7 @@ export function DatabasePanel({ id, generations }: { id: string; generations: re
                                 <span>{column.name}</span>
                                 {order === column.name && (desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
                               </button>
-                              <div className="mt-0.5 font-mono text-[10px] font-normal text-[var(--color-ink-muted)]">
+                              <div className="mt-0.5 font-mono text-xs font-normal text-[var(--color-ink-muted)]">
                                 {column.type || '—'}
                                 {column.pk ? ' · PK' : ''}
                                 {column.notnull ? ' · NOT NULL' : ''}

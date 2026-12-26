@@ -123,7 +123,7 @@ export function TagListControl({
                 key={`${index}:${entry}`}
                 className="inline-flex max-w-full items-center gap-1 rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-2 py-0.5 text-xs font-medium text-[var(--color-ink)] shadow-[0_1px_1px_rgba(31,42,68,0.03)]"
               >
-                <span className="truncate font-mono text-[12px]">{entry}</span>
+                <span className="truncate font-mono text-xs">{entry}</span>
                 {!disabled && (
                   <button
                     type="button"
@@ -141,7 +141,7 @@ export function TagListControl({
               <button
                 type="button"
                 onClick={() => setExpanded(true)}
-                className="inline-flex items-center rounded-md bg-[var(--color-accent-soft)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--color-accent-strong)] transition-colors hover:brightness-95 cursor-pointer disabled:cursor-not-allowed"
+                className="inline-flex items-center rounded-md bg-[var(--color-accent-soft)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--color-accent-strong)] transition-colors hover:brightness-95 cursor-pointer disabled:cursor-not-allowed"
               >
                 {ui.moreItems.replace('{count}', String(overflowCount))}
               </button>
@@ -154,7 +154,7 @@ export function TagListControl({
                   setExpanded(false);
                   setFilter('');
                 }}
-                className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)] cursor-pointer disabled:cursor-not-allowed"
+                className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)] cursor-pointer disabled:cursor-not-allowed"
               >
                 {ui.collapseItems}
               </button>
@@ -271,7 +271,7 @@ function CollectionRowCard({
           />
           <span className="truncate font-semibold">{summary}</span>
           {badge && (
-            <span className="shrink-0 rounded-md bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--color-ink-muted)]">
+            <span className="shrink-0 rounded-md bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-xs font-medium text-[var(--color-ink-muted)]">
               {badge}
             </span>
           )}
@@ -354,7 +354,7 @@ function CollectionSummaryBar({
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           <span
             className={cn(
-              'tabular-nums inline-flex shrink-0 items-center rounded-md px-2 py-0.5 font-mono text-[11.5px] font-semibold',
+              'tabular-nums inline-flex shrink-0 items-center rounded-md px-2 py-0.5 font-mono text-xs font-semibold',
               count > 0
                 ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-strong)]'
                 : 'bg-[var(--color-surface-2)] text-[var(--color-ink-muted)]',
@@ -373,7 +373,7 @@ function CollectionSummaryBar({
           ))}
 
           {overflow > 0 && (
-            <span className="tabular-nums font-mono text-[11px] font-medium text-[var(--color-ink-muted)]">
+            <span className="tabular-nums font-mono text-xs font-medium text-[var(--color-ink-muted)]">
               {ui.moreItems.replace('{count}', String(overflow))}
             </span>
           )}

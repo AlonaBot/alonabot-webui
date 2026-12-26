@@ -227,7 +227,7 @@ export function CustomPermissionsDialog({
                 type="button"
                 disabled={busy}
                 onClick={() => onChange(example)}
-                className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-2 py-1 font-mono text-[11px] text-[var(--color-ink)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent-strong)] cursor-pointer"
+                className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-2 py-1 font-mono text-xs text-[var(--color-ink)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent-strong)] cursor-pointer"
               >
                 {example}
               </button>

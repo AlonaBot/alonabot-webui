@@ -391,7 +391,7 @@ function ProfilesWorkspace(): JSX.Element {
           <div className="mb-3 flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold tracking-tight text-[var(--color-ink)]">{ui.profiles}</h2>
-              <span className="tabular-nums rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-ink-muted)]">
+              <span className="tabular-nums rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-xs font-semibold text-[var(--color-ink-muted)]">
                 {profiles.length}
               </span>
             </div>
@@ -457,7 +457,7 @@ function ProfilesWorkspace(): JSX.Element {
                   />
                   <span className="relative z-10 min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{profileLabel(profile, ui.defaultProfile)}</span>
-                    <span className="block truncate text-[11px] text-[var(--color-ink-muted)]">
+                    <span className="block truncate text-xs text-[var(--color-ink-muted)]">
                       {ui.sessionCount.replace('{count}', String(profile.sessions))}
                     </span>
                   </span>

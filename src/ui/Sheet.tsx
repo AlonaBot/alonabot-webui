@@ -134,7 +134,7 @@ export function Sheet({
                 )}
                 <header className="flex items-start justify-between gap-3 border-b border-[var(--color-line)]/80 px-5 py-4">
                   <div className="min-w-0 flex-1">
-                    <RadixDialog.Title className="truncate text-[17px] font-semibold tracking-tight text-[var(--color-ink)]">
+                    <RadixDialog.Title className="truncate text-lg font-semibold tracking-tight text-[var(--color-ink)]">
                       {title}
                     </RadixDialog.Title>
                     {description ? (

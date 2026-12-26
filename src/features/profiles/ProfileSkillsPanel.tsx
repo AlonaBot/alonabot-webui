@@ -147,7 +147,7 @@ export function ProfileSkillsPanel({
               <BookOpen size={14} aria-hidden="true" />
             </span>
             <span className="truncate text-xs font-semibold text-[var(--color-ink)]">{ui.sectionSkills}</span>
-            <span className="tabular-nums shrink-0 rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
+            <span className="tabular-nums shrink-0 rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-xs font-medium text-[var(--color-ink-muted)]">
               {visible.length}
             </span>
           </button>
@@ -165,10 +165,10 @@ export function ProfileSkillsPanel({
                       <span className="flex flex-wrap items-center gap-1.5">
                         <code className="truncate font-mono text-xs font-semibold text-[var(--color-ink)]">{skill.name}</code>
                         {!skill.enabled && (
-                          <span className="rounded-full bg-[var(--color-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-ink-muted)]">{ui.skillDisabledGlobally}</span>
+                          <span className="rounded-full bg-[var(--color-surface)] px-1.5 py-0.5 text-xs font-medium text-[var(--color-ink-muted)]">{ui.skillDisabledGlobally}</span>
                         )}
                       </span>
-                      <span className="block truncate text-[11px] text-[var(--color-ink-muted)]" title={skill.description}>{skill.description}</span>
+                      <span className="block truncate text-xs text-[var(--color-ink-muted)]" title={skill.description}>{skill.description}</span>
                     </span>}
                   />
                   {overridden(skill) && (

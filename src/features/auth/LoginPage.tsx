@@ -239,7 +239,7 @@ export function LoginPage({
       >
         <SpotlightCard className="alona-glass-elevated rounded-[18px] p-7">
           <BrandMark size={56} className="mx-auto mb-3" />
-          <h1 className="mb-5 text-center text-[19px] font-bold tracking-tight text-[var(--color-ink)]">
+          <h1 className="mb-5 text-center text-lg font-bold tracking-tight text-[var(--color-ink)]">
             {recovering ? ui.totpTitle : ui.loginHeading}
           </h1>
 
@@ -345,7 +345,7 @@ export function LoginPage({
                   >
                     <p className="leading-relaxed text-[var(--color-ink)]">{ui.tokenHelp}</p>
                     <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 py-2">
-                      <code className="truncate font-mono text-[11px] text-[var(--color-ink)]">{ui.tokenCommand}</code>
+                      <code className="truncate font-mono text-xs text-[var(--color-ink)]">{ui.tokenCommand}</code>
                       <button
                         type="button"
                         aria-label={ui.copyCommand}
@@ -379,7 +379,7 @@ export function LoginPage({
           )}
         </SpotlightCard>
 
-        <p className="tabular-nums mt-4 text-center font-mono text-[11px] text-[var(--color-ink-muted)]/75">
+        <p className="tabular-nums mt-4 text-center font-mono text-xs text-[var(--color-ink-muted)]/75">
           v{version}
         </p>
       </motion.main>

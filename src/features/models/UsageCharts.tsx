@@ -32,7 +32,7 @@ export function TokenTrend({ points, bucket }: { points: UsageTrendPoint[]; buck
         type: 'category',
         data: xLabels,
         axisTick: { show: false },
-        axisLabel: { color: palette.muted, fontSize: 11, hideOverlap: true },
+        axisLabel: { color: palette.muted, fontSize: palette.fontSize, hideOverlap: true },
         axisLine: { lineStyle: { color: palette.line } },
       },
       yAxis: {
@@ -40,7 +40,7 @@ export function TokenTrend({ points, bucket }: { points: UsageTrendPoint[]; buck
         minInterval: 1,
         axisLabel: {
           color: palette.muted,
-          fontSize: 11,
+          fontSize: palette.fontSize,
           formatter: (value: number) => compactNumber(value),
         },
         splitLine: { lineStyle: { color: palette.line, type: 'dashed' } },
@@ -52,7 +52,7 @@ export function TokenTrend({ points, bucket }: { points: UsageTrendPoint[]; buck
         renderMode: 'richText',
         backgroundColor: palette.surface,
         borderColor: palette.line,
-        textStyle: { color: palette.ink, fontSize: 12 },
+        textStyle: { color: palette.ink, fontSize: palette.fontSize },
         formatter(params) {
           const point = points[(Array.isArray(params) ? params[0] : params).dataIndex];
           return [
@@ -85,7 +85,7 @@ export function TokenTrend({ points, bucket }: { points: UsageTrendPoint[]; buck
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.usageTrend}</h3>
-          <p className="mt-0.5 text-[11px] text-[var(--color-ink-muted)]">{ui.usageParts.replace('\n', ' ')}</p>
+          <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">{ui.usageParts.replace('\n', ' ')}</p>
         </div>
         <div className="inline-flex rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-surface-2)]/70 p-0.5">
           {[ui.usageTotals, ui.usageBreakdown].map((label, index) => {
@@ -141,7 +141,7 @@ export function ModelDistribution({ models, totalRequests, select }: {
         confine: true,
         backgroundColor: palette.surface,
         borderColor: palette.line,
-        textStyle: { color: palette.ink, fontSize: 12 },
+        textStyle: { color: palette.ink, fontSize: palette.fontSize },
         formatter(params) {
           const item = Array.isArray(params) ? params[0] : params;
           const row = models[item.dataIndex];
@@ -157,7 +157,7 @@ export function ModelDistribution({ models, totalRequests, select }: {
         data: models.map(row => row.model),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: palette.ink, fontSize: 12, interval: 0, overflow: 'truncate', width: 122 },
+        axisLabel: { color: palette.ink, fontSize: palette.fontSize, interval: 0, overflow: 'truncate', width: 122 },
       },
       series: [{
         type: 'bar',
@@ -176,7 +176,7 @@ export function ModelDistribution({ models, totalRequests, select }: {
           show: true,
           position: 'right',
           color: palette.muted,
-          fontSize: 11,
+          fontSize: palette.fontSize,
           formatter(params) {
             const count = Number(params.value ?? 0);
             const pct = ((count / safeTotal) * 100).toFixed(0);
@@ -191,7 +191,7 @@ export function ModelDistribution({ models, totalRequests, select }: {
     <section className="flex h-full min-w-0 flex-col">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-sm font-semibold text-[var(--color-ink)]">{ui.usageModels}</h3>
-        <span className="text-[11px] text-[var(--color-ink-muted)]">{ui.usageClickToDrill}</span>
+        <span className="text-xs text-[var(--color-ink-muted)]">{ui.usageClickToDrill}</span>
       </div>
       <div className="mt-3 max-h-[304px] flex-1 overflow-y-auto">
         <EChart

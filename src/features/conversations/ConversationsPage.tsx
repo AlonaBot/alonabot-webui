@@ -408,12 +408,12 @@ export function ConversationsPage(): JSX.Element {
                                       {row.title}
                                     </span>
                                     {typeLabel(row) && (
-                                      <span className="shrink-0 rounded-md bg-[var(--color-surface-2)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-ink-muted)]">
+                                      <span className="shrink-0 rounded-md bg-[var(--color-surface-2)] px-1.5 py-0.5 text-xs font-medium text-[var(--color-ink-muted)]">
                                         {typeLabel(row)}
                                       </span>
                                     )}
                                   </div>
-                                  <p className="max-w-[40ch] truncate font-mono text-[11px] text-[var(--color-ink-muted)]">
+                                  <p className="max-w-[40ch] truncate font-mono text-xs text-[var(--color-ink-muted)]">
                                     {row.key}
                                   </p>
                                 </div>
@@ -464,7 +464,7 @@ export function ConversationsPage(): JSX.Element {
                           </span>
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-[var(--color-ink)]">{row.title}</p>
-                            <p className="truncate font-mono text-[11px] text-[var(--color-ink-muted)]">{row.instance}</p>
+                            <p className="truncate font-mono text-xs text-[var(--color-ink-muted)]">{row.instance}</p>
                           </div>
                         </div>
                         {renderRowMenu(row)}
@@ -474,7 +474,7 @@ export function ConversationsPage(): JSX.Element {
                         <div className="flex flex-wrap items-center gap-1.5">
                           {renderProfileBadge(row.profile)}
                           {typeLabel(row) && (
-                            <span className="rounded-md bg-[var(--color-surface-2)] px-1.5 py-0.5 text-[11px] text-[var(--color-ink-muted)]">
+                            <span className="rounded-md bg-[var(--color-surface-2)] px-1.5 py-0.5 text-xs text-[var(--color-ink-muted)]">
                               {typeLabel(row)}
                             </span>
                           )}

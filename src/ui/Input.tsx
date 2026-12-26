@@ -32,7 +32,7 @@ export function Input({
       className={cn(
         'w-full min-w-0 rounded-[var(--radius-sm)] border border-[var(--color-control-line)] bg-[var(--color-input-bg)] text-[var(--color-ink)] shadow-[0_1px_2px_rgba(31,42,68,0.04)] placeholder:text-[var(--color-ink-muted)] outline-none transition-[border-color,background-color,box-shadow] duration-150 hover:border-[color-mix(in_srgb,var(--color-ink-muted)_42%,var(--color-control-line))] focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-accent)_16%,transparent)] disabled:cursor-not-allowed disabled:bg-[var(--color-input-bg-disabled)] disabled:text-[var(--color-ink-muted)] disabled:opacity-70',
         sizeClasses[size],
-        mono && 'font-mono text-[13px]',
+        mono && 'font-mono text-sm',
         isInvalid && 'border-[var(--color-danger)] focus:border-[var(--color-danger)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-danger)_18%,transparent)]',
         className,
       )}

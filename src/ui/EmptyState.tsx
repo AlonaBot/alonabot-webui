@@ -39,7 +39,7 @@ export function EmptyState({
       >
         {icon ?? <Icon size={size === 'sm' ? 18 : 22} />}
       </div>
-      <p className={cn('m-0 font-semibold text-[var(--color-ink)]', size === 'sm' ? 'text-[13px]' : 'text-sm')}>{title}</p>
+      <p className={cn('m-0 font-semibold text-[var(--color-ink)]', size === 'sm' ? 'text-sm' : 'text-sm')}>{title}</p>
       {description && (
         <div className="mt-1.5 max-w-[420px] text-xs leading-relaxed text-[var(--color-ink-muted)]">
           {description}

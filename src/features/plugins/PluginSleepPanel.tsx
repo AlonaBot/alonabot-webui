@@ -153,21 +153,21 @@ export function PluginSleepPanel({
           <dl className="m-0 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {draft !== undefined && (
               <div className="rounded-xl border border-[var(--color-line)]/70 bg-[var(--color-surface-2)]/55 px-3.5 py-2.5">
-                <dt className="text-[11px] font-medium text-[var(--color-ink-muted)]">{ui.sleepSavedPolicy}</dt>
+                <dt className="text-xs font-medium text-[var(--color-ink-muted)]">{ui.sleepSavedPolicy}</dt>
                 <dd className="m-0 mt-1 text-sm font-semibold text-[var(--color-ink)]">
                   {policyText(policy.policy)}
                 </dd>
               </div>
             )}
             <div className="rounded-xl border border-[var(--color-line)]/70 bg-[var(--color-surface-2)]/55 px-3.5 py-2.5">
-              <dt className="text-[11px] font-medium text-[var(--color-ink-muted)]">{ui.sleepEffectivePolicy}</dt>
+              <dt className="text-xs font-medium text-[var(--color-ink-muted)]">{ui.sleepEffectivePolicy}</dt>
               <dd className="m-0 mt-1 text-sm font-semibold text-[var(--color-ink)]">
                 {policyText(policy.effective_policy)}
               </dd>
             </div>
             {runtime && (
               <div className="rounded-xl border border-[var(--color-line)]/70 bg-[var(--color-surface-2)]/55 px-3.5 py-2.5">
-                <dt className="text-[11px] font-medium text-[var(--color-ink-muted)]">{ui.runtimeStatus}</dt>
+                <dt className="text-xs font-medium text-[var(--color-ink-muted)]">{ui.runtimeStatus}</dt>
                 <dd className="m-0 mt-1 text-sm font-semibold text-[var(--color-ink)]">
                   {ui[`runtime${runtime.state}`]}
                 </dd>
@@ -212,7 +212,7 @@ export function PluginSleepPanel({
       {!policy && runtime && (
         <dl className="m-0 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <div className="rounded-xl border border-[var(--color-line)]/70 bg-[var(--color-surface-2)]/55 px-3.5 py-2.5">
-            <dt className="text-[11px] font-medium text-[var(--color-ink-muted)]">{ui.runtimeStatus}</dt>
+            <dt className="text-xs font-medium text-[var(--color-ink-muted)]">{ui.runtimeStatus}</dt>
             <dd className="m-0 mt-1 text-sm font-semibold text-[var(--color-ink)]">
               {ui[`runtime${runtime.state}`]}
             </dd>

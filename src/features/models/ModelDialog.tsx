@@ -159,7 +159,7 @@ function ModelForm({ model, capability, typeLabel, pluginConfig, busy, error, on
           <label className="flex flex-col gap-1.5">
             <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.remoteModelId}</span>
             <input
-              className={`${fieldInputClass} font-mono text-[13px]`}
+              className={`${fieldInputClass} font-mono text-sm`}
               required
               value={remote}
               onChange={event => setRemote(event.target.value)}
@@ -183,7 +183,7 @@ function ModelForm({ model, capability, typeLabel, pluginConfig, busy, error, on
           {showDimensions && (
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.dimensions}</span>
-              <NumberInput inputClassName={`${fieldInputClass} font-mono text-[13px]`} min={0} step={1} required value={dimensions}
+              <NumberInput inputClassName={`${fieldInputClass} font-mono text-sm`} min={0} step={1} required value={dimensions}
                 onChange={event => setDimensions(Number(event.target.value))} />
               <span className="text-xs text-[var(--color-ink-muted)]">{ui.dimensionsHint}</span>
             </label>
@@ -200,7 +200,7 @@ function ModelForm({ model, capability, typeLabel, pluginConfig, busy, error, on
               <label className="flex flex-col gap-1.5">
                 <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.maxOutputTokens}</span>
                 <NumberInput
-                  inputClassName={`${fieldInputClass} font-mono text-[13px]`}
+                  inputClassName={`${fieldInputClass} font-mono text-sm`}
                   min={0} step={1} required value={maxTokens}
                   onChange={event => setMaxTokens(Number(event.target.value))}
                 />
@@ -209,7 +209,7 @@ function ModelForm({ model, capability, typeLabel, pluginConfig, busy, error, on
               {supportsContextWindow && (
                 <label className="flex flex-col gap-1.5">
                   <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.contextWindow}</span>
-                  <NumberInput inputClassName={`${fieldInputClass} font-mono text-[13px]`} min={0} step={1} required value={contextWindow}
+                  <NumberInput inputClassName={`${fieldInputClass} font-mono text-sm`} min={0} step={1} required value={contextWindow}
                     onChange={event => setContextWindow(Number(event.target.value))} />
                   <span className="text-xs text-[var(--color-ink-muted)]">{tokenHint(contextWindow, model.context_window, capability?.context_window.value)}</span>
                 </label>

@@ -91,7 +91,7 @@ function ToastCard({ item }: { item: ToastItem }): JSX.Element {
               {ui.actionDetails}
             </button>
             {expanded && (
-              <pre className="mt-2 max-h-40 overflow-auto rounded-lg bg-[var(--color-surface-2)] p-2 font-mono text-[11px] whitespace-pre-wrap text-[var(--color-ink-muted)]">
+              <pre className="mt-2 max-h-40 overflow-auto rounded-lg bg-[var(--color-surface-2)] p-2 font-mono text-xs whitespace-pre-wrap text-[var(--color-ink-muted)]">
                 {item.detail}
               </pre>
             )}

@@ -544,7 +544,7 @@ function ProviderForm({
               <label className="flex flex-col gap-1.5">
                 <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.providerBaseUrl}</span>
                 <input
-                  className={`${fieldInputClass} font-mono text-[13px]`}
+                  className={`${fieldInputClass} font-mono text-sm`}
                   required
                   value={String(connection.base_url ?? '')}
                   onChange={event => update('base_url', event.target.value)}
