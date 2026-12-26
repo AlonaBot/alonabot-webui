@@ -268,7 +268,7 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
               type="button"
               onClick={() => toggleTag(tag)}
               aria-label={ui.removeTagFilter.replace('{tag}', tag)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--color-accent)]/35 bg-[var(--color-accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-accent-strong)] transition-colors hover:border-[var(--color-accent)] hover:bg-[var(--color-accent)]/15"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--color-accent)]/35 bg-[var(--color-accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-accent-strong)] transition-colors hover:border-[var(--color-accent)] hover:bg-[var(--color-accent)]/15"
             >
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
               <span>{tag}</span>
@@ -278,7 +278,7 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
           <button
             type="button"
             onClick={clearTags}
-            className="cursor-pointer px-1.5 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-ink)] hover:underline"
+            className="cursor-pointer px-1.5 py-0.5 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-ink)] hover:underline"
           >
             {ui.clearTagFilters}
           </button>
@@ -452,7 +452,7 @@ function StoreCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 title={ui.openRepository.replace('{repo}', entry.repo)}
-                className="alona-link group/repo inline-flex max-w-full items-center gap-1 font-mono text-[11px] text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-accent)] hover:underline"
+                className="alona-link group/repo inline-flex max-w-full items-center gap-1 font-mono text-xs text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-accent)] hover:underline"
               >
                 <span className="truncate">{entry.repo}</span>
                 <ExternalLink
@@ -462,10 +462,10 @@ function StoreCard({
                 />
               </a>
             ) : (
-              <span className="block truncate font-mono text-[11px] text-[var(--color-ink-muted)]">{entry.repo}</span>
+              <span className="block truncate font-mono text-xs text-[var(--color-ink-muted)]">{entry.repo}</span>
             )}
           </div>
-          <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${roleBadgeStyles[entry.role] ?? roleBadgeStyles.plugin}`}>
+          <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${roleBadgeStyles[entry.role] ?? roleBadgeStyles.plugin}`}>
             {roleLabel}
           </span>
         </header>
@@ -485,7 +485,7 @@ function StoreCard({
                   onClick={() => onToggleTag(tag)}
                   aria-pressed={active}
                   title={active ? ui.removeTagFilter.replace('{tag}', tag) : ui.addTagFilter.replace('{tag}', tag)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors ${
                     active
                       ? 'border-[var(--color-accent)]/40 bg-[var(--color-accent-soft)] font-semibold text-[var(--color-accent-strong)]'
                       : 'border-[var(--color-line)] bg-[var(--color-surface-2)]/75 text-[var(--color-ink)] hover:border-[var(--color-accent)]/40 hover:bg-[var(--color-accent-soft)]/70 hover:text-[var(--color-accent-strong)]'
@@ -814,7 +814,7 @@ function PublishDialog({
             ) : null}
           </div>
           {repoValid && normalizedRepo !== repo.trim() && (
-            <p className="text-[11px] text-[var(--color-ink-muted)]">
+            <p className="text-xs text-[var(--color-ink-muted)]">
               {ui.publishRepoNormalized.replace('{repo}', normalizedRepo)}
             </p>
           )}
@@ -836,7 +836,7 @@ function PublishDialog({
           <div className="flex items-start justify-between gap-3 rounded-xl border border-[var(--color-danger)]/35 bg-[var(--color-danger-soft)]/60 p-3" role="alert">
             <div className="flex min-w-0 flex-col gap-1">
               <p className="text-xs font-semibold text-[var(--color-danger)]">{inspectState.message}</p>
-              <p className="text-[11px] text-[var(--color-ink-muted)]">{ui.publishBlockedHint}</p>
+              <p className="text-xs text-[var(--color-ink-muted)]">{ui.publishBlockedHint}</p>
             </div>
             <Button size="sm" onClick={handleRetry}>
               {ui.publishRetryCheck}
@@ -852,15 +852,15 @@ function PublishDialog({
                   <Check size={13} />
                 </span>
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <strong className="truncate text-[13px] text-[var(--color-ink)]">{check.name || check.repo}</strong>
-                  <code className="truncate font-mono text-[11px] text-[var(--color-ink-muted)]">{check.id}</code>
+                  <strong className="truncate text-sm text-[var(--color-ink)]">{check.name || check.repo}</strong>
+                  <code className="truncate font-mono text-xs text-[var(--color-ink-muted)]">{check.id}</code>
                 </div>
               </div>
-              <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${roleBadgeStyles[check.role] ?? roleBadgeStyles.plugin}`}>
+              <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${roleBadgeStyles[check.role] ?? roleBadgeStyles.plugin}`}>
                 {role}
               </span>
             </header>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-line)]/70 pt-2 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-line)]/70 pt-2 text-xs">
               <span className="text-[var(--color-ink-muted)]">{ui.publishLatestRelease.replace('{version}', check.version)}</span>
               <a
                 href={check.release_url}
@@ -875,7 +875,7 @@ function PublishDialog({
             {check.warnings.length > 0 && (
               <ul className="flex flex-col gap-1 border-t border-dashed border-[var(--color-line)] pt-2">
                 {check.warnings.map(warning => (
-                  <li key={warning} className="flex items-start gap-1.5 text-[11px] text-[var(--color-warning-ink)]">
+                  <li key={warning} className="flex items-start gap-1.5 text-xs text-[var(--color-warning-ink)]">
                     <AlertTriangle size={13} className="mt-0.5 shrink-0 text-[var(--color-warning)]" />
                     <span>{warning}</span>
                   </li>
@@ -893,7 +893,7 @@ function PublishDialog({
               {tagList.map(tag => (
                 <span
                   key={tag}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)]/80 px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-ink)]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)]/80 px-2.5 py-0.5 text-xs font-medium text-[var(--color-ink)]"
                 >
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-accent)]/75" aria-hidden="true" />
                   <span>{tag}</span>

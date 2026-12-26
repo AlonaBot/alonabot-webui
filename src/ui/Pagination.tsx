@@ -124,7 +124,7 @@ export function Pagination({
           <button
             type="submit"
             disabled={disabled}
-            className="cursor-pointer whitespace-nowrap border-l border-[var(--color-line)] bg-[var(--color-surface-2)] px-2.5 text-[11px] font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent-strong)] disabled:pointer-events-none disabled:opacity-40"
+            className="cursor-pointer whitespace-nowrap border-l border-[var(--color-line)] bg-[var(--color-surface-2)] px-2.5 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent-strong)] disabled:pointer-events-none disabled:opacity-40"
           >
             {ui.paginationJumpGo}
           </button>

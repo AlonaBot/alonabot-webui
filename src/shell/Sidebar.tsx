@@ -127,7 +127,7 @@ export function Sidebar({
               <BrandMark size={30} badge />
               {!collapsed && (
                 <>
-                  <span className="min-w-0 flex-1 truncate text-[15px] font-bold tracking-[-0.025em] text-[var(--color-ink)]">
+                  <span className="min-w-0 flex-1 truncate text-(length:--text-md) font-bold tracking-[-0.025em] text-[var(--color-ink)]">
                     AlonaBot
                   </span>
                   <ChevronsUpDown

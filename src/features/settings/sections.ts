@@ -19,7 +19,7 @@ export const periods = [
 export const settingsSections = [
   {
     id: 'general', label: 'general', icon: Palette,
-    fields: ['uiLanguage', 'themeMode'],
+    fields: ['uiLanguage', 'themeMode', 'fontSize'],
   },
   {
     id: 'core-lifecycle', label: 'coreLifecycleSection', icon: Wrench,

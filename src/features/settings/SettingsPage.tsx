@@ -53,6 +53,7 @@ import { TabBar } from '@/ui/Tabs';
 import { toast } from '@/ui/toast';
 import { CoreLifecycleSection } from './CoreLifecycleSection';
 import { ExecutionSettingsSection } from './ExecutionSettingsSection';
+import { FontSizeSetting } from './FontSizeSetting';
 import { RenderServiceSection } from './RenderServiceSection';
 import { settingsSections } from './sections';
 import { Row, scrollToSetting } from './Row';
@@ -475,6 +476,7 @@ export function SettingsPage(): JSX.Element {
               ]}
             />
           </Row>
+          <FontSizeSetting />
         </SpotlightCard>
 
         {/* Core 生命周期与在线更新中心 */}

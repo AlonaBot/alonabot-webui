@@ -103,12 +103,12 @@ export function Alert({
         <Icon size={compact ? 14 : 16} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className={cn('m-0 font-semibold leading-snug', compact ? 'text-xs' : 'text-[13px]', style.title)}>{title}</p>
+        <p className={cn('m-0 font-semibold leading-snug', compact ? 'text-xs' : 'text-sm', style.title)}>{title}</p>
         {description && (
           <p
             className={cn(
               'm-0 mt-1 break-words leading-relaxed text-[var(--color-ink-muted)]',
-              monoDescription ? 'font-mono text-[11.5px]' : 'text-xs',
+              monoDescription ? 'font-mono text-xs' : 'text-xs',
             )}
           >
             {description}

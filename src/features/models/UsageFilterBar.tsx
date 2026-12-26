@@ -143,7 +143,7 @@ export function UsageFilterBar({
         >
           <span>{ui.usageMoreFilters}</span>
           {secondaryCount > 0 && (
-            <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-accent)] px-1 font-mono text-[10px] font-semibold text-white">
+            <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-accent)] px-1 font-mono text-xs font-semibold text-white">
               {secondaryCount}
             </span>
           )}

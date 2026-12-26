@@ -84,7 +84,7 @@ export function ConfigFilterBar({
           )}
         >
           <span>{ui.configFilterAll}</span>
-          <span className="font-mono text-[11px] opacity-75">{totalCount}</span>
+          <span className="font-mono text-xs opacity-75">{totalCount}</span>
         </button>
         <button
           type="button"
@@ -98,7 +98,7 @@ export function ConfigFilterBar({
           )}
         >
           <span>{modifiedLabel}</span>
-          <span className="font-mono text-[11px] opacity-75">{modifiedCount}</span>
+          <span className="font-mono text-xs opacity-75">{modifiedCount}</span>
         </button>
       </div>
     </div>
@@ -193,7 +193,7 @@ export function ConfigOutlineRail({
           )}
         >
           <span>{ui.configFilterAll}</span>
-          <span className="font-mono text-[11px] opacity-75">{totalCount}</span>
+          <span className="font-mono text-xs opacity-75">{totalCount}</span>
         </button>
         <button
           type="button"
@@ -207,12 +207,12 @@ export function ConfigOutlineRail({
           )}
         >
           <span>{modifiedLabel}</span>
-          <span className="font-mono text-[11px] opacity-75">{modifiedCount}</span>
+          <span className="font-mono text-xs opacity-75">{modifiedCount}</span>
         </button>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-1.5">
-        <div className="shrink-0 px-2 text-[11.5px] font-semibold text-[var(--color-ink-muted)]">
+        <div className="shrink-0 px-2 text-xs font-semibold text-[var(--color-ink-muted)]">
           {ui.configOutlineTitle}
         </div>
         <nav ref={navRef} className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1">
@@ -246,7 +246,7 @@ export function ConfigOutlineRail({
                   />
                 )}
                 {entry.count !== undefined && (
-                  <span className="tabular-nums shrink-0 font-mono text-[11px] opacity-75">
+                  <span className="tabular-nums shrink-0 font-mono text-xs opacity-75">
                     {entry.count}
                   </span>
                 )}

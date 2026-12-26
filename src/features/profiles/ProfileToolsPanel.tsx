@@ -372,7 +372,7 @@ export function ProfileToolsPanel({
                       <span className="truncate text-xs font-semibold text-[var(--color-ink)]">
                         {pluginDisplayName(id)}
                       </span>
-                      <span className="tabular-nums shrink-0 rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
+                      <span className="tabular-nums shrink-0 rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-xs font-medium text-[var(--color-ink-muted)]">
                         {rows.length} {ui.toolsCount}
                       </span>
                     </button>
@@ -407,17 +407,17 @@ export function ProfileToolsPanel({
                                       size="xs"
                                     />
                                     {state === 'unavailable' && (
-                                      <span className="rounded-full border border-[color-mix(in_srgb,var(--color-warning)_32%,transparent)] bg-[var(--color-warning-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-warning-ink)]">
+                                      <span className="rounded-full border border-[color-mix(in_srgb,var(--color-warning)_32%,transparent)] bg-[var(--color-warning-soft)] px-1.5 py-0.5 text-xs font-medium text-[var(--color-warning-ink)]">
                                         {ui.toolUnavailable}
                                       </span>
                                     )}
                                     {state === 'profile-disabled' && (
-                                      <span className="rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-ink-muted)]">
+                                      <span className="rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 text-xs font-medium text-[var(--color-ink-muted)]">
                                         {ui.pluginDisabled}
                                       </span>
                                     )}
                                     {!writable && (
-                                      <span className="rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-ink-muted)]">
+                                      <span className="rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 text-xs font-medium text-[var(--color-ink-muted)]">
                                         {ui.toolPolicyReadOnly}
                                       </span>
                                     )}

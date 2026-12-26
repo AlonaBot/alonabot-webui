@@ -117,11 +117,11 @@ export function EmptyProvidersCard({
                 />
               )}
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-semibold text-[var(--color-ink)]">
+                <span className="block truncate text-sm font-semibold text-[var(--color-ink)]">
                   {card.label}
                 </span>
                 {card.subtitle && (
-                  <span className="mt-0.5 block truncate font-mono text-[11px] text-[var(--color-ink-muted)]">
+                  <span className="mt-0.5 block truncate font-mono text-xs text-[var(--color-ink-muted)]">
                     {card.subtitle}
                   </span>
                 )}

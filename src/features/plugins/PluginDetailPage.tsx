@@ -937,7 +937,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                                     {gen.id}
                                   </span>
                                   {gen.active && (
-                                    <span className="rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 font-sans text-[11px] font-semibold text-[var(--color-accent-strong)]">
+                                    <span className="rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 font-sans text-xs font-semibold text-[var(--color-accent-strong)]">
                                       {ui.activeGeneration}
                                     </span>
                                   )}
@@ -949,7 +949,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                               </td>
                               <td className="px-4 py-3">
                                 {gen.has_db ? (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--color-success)_12%,transparent)] px-2 py-0.5 font-sans text-[11px] font-medium text-[var(--color-success)]">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--color-success)_12%,transparent)] px-2 py-0.5 font-sans text-xs font-medium text-[var(--color-success)]">
                                     <Database size={12} aria-hidden="true" />
                                     {ui.databasePresent}
                                   </span>

@@ -41,7 +41,7 @@ export function ProviderList({ providers, current, countOf, canAdd, onSelect, on
         <div className="mb-2.5 flex items-center justify-between gap-2 pl-1.5">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="text-sm font-semibold tracking-tight text-[var(--color-ink)]">{ui.providers}</h2>
-            <span className="tabular-nums rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-ink-muted)]">{providers.length}</span>
+            <span className="tabular-nums rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-xs font-semibold text-[var(--color-ink-muted)]">{providers.length}</span>
           </div>
           <Button size="sm" variant="soft" icon={<Plus size={14} />} aria-label={ui.addProvider} disabled={!canAdd} onClick={onAdd}>{ui.add}</Button>
         </div>
@@ -70,7 +70,7 @@ export function ProviderList({ providers, current, countOf, canAdd, onSelect, on
               <ProviderLogo provider={provider} />
               <span className="relative z-10 min-w-0 flex-1">
                 <span className="line-clamp-2 text-sm font-semibold [overflow-wrap:anywhere]">{provider.name}</span>
-                <span className="block text-[11px] text-[var(--color-ink-muted)]">{summary(provider)}</span>
+                <span className="block text-xs text-[var(--color-ink-muted)]">{summary(provider)}</span>
               </span>
             </button>;
           })}

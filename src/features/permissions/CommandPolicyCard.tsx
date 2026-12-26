@@ -135,7 +135,7 @@ export function CommandPolicyCard({
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-1.5">
           {kindBadge && (
-            <span className="rounded-md border border-[color-mix(in_srgb,var(--color-chart-2)_30%,transparent)] bg-[color-mix(in_srgb,var(--color-chart-2)_10%,transparent)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-chart-2)]">
+            <span className="rounded-md border border-[color-mix(in_srgb,var(--color-chart-2)_30%,transparent)] bg-[color-mix(in_srgb,var(--color-chart-2)_10%,transparent)] px-1.5 py-0.5 text-xs font-semibold text-[var(--color-chart-2)]">
               {kindBadge}
             </span>
           )}
@@ -149,31 +149,31 @@ export function CommandPolicyCard({
           {command.dynamic_availability && (
             <span
               title={ui.dynamicAvailabilityHint}
-              className="rounded-full border border-[color-mix(in_srgb,var(--color-accent)_26%,transparent)] bg-[var(--color-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-accent-strong)]"
+              className="rounded-full border border-[color-mix(in_srgb,var(--color-accent)_26%,transparent)] bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--color-accent-strong)]"
             >
               {ui.dynamicAvailabilityBadge}
             </span>
           )}
           {command.has_names_override && (
-            <span className="rounded-full border border-[color-mix(in_srgb,var(--color-critical)_28%,transparent)] bg-[var(--color-critical-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-critical)]">
+            <span className="rounded-full border border-[color-mix(in_srgb,var(--color-critical)_28%,transparent)] bg-[var(--color-critical-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--color-critical)]">
               {ui.renamedBadge}
             </span>
           )}
           {command.ignore_case && (
-            <span className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 text-[11px] text-[var(--color-ink-muted)]">
+            <span className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 text-xs text-[var(--color-ink-muted)]">
               {ui.commandIgnoreCase}
             </span>
           )}
           {triggers.slice(1).map((trigger, index) => (
             <span
               key={index}
-              className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[11px] break-all whitespace-pre-wrap text-[var(--color-ink-muted)]"
+              className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-xs break-all whitespace-pre-wrap text-[var(--color-ink-muted)]"
             >
               {trigger}
             </span>
           ))}
           {showRouteID && (
-            <span className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--color-ink-muted)]">
+            <span className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-xs text-[var(--color-ink-muted)]">
               {command.route_id}
             </span>
           )}
@@ -181,7 +181,7 @@ export function CommandPolicyCard({
             <span
               key={index}
               title={`${shadow.path.join(' ')}: ${ui.shadowWinner} ${shadow.winner.plugin_id}/${shadow.winner.route_id}; ${ui.commandShadowed} ${shadow.shadowed.map(entry => `${entry.plugin_id}/${entry.route_id}`).join(', ')}`}
-              className="rounded-full border border-[color-mix(in_srgb,var(--color-warning)_32%,transparent)] bg-[var(--color-warning-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-warning-ink)]"
+              className="rounded-full border border-[color-mix(in_srgb,var(--color-warning)_32%,transparent)] bg-[var(--color-warning-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--color-warning-ink)]"
             >
               {shadow.winner.plugin_id === pluginID && shadow.winner.route_id === command.route_id
                 ? ui.shadowWinner
@@ -189,7 +189,7 @@ export function CommandPolicyCard({
             </span>
           ))}
           {command.invalid_names.length > 0 && (
-            <span className="rounded-full border border-[color-mix(in_srgb,var(--color-danger)_28%,transparent)] bg-[var(--color-danger-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-danger)]">
+            <span className="rounded-full border border-[color-mix(in_srgb,var(--color-danger)_28%,transparent)] bg-[var(--color-danger-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--color-danger)]">
               {ui.invalidNamesBadge}
             </span>
           )}
@@ -295,11 +295,11 @@ export function CommandPolicyCard({
             <span className="truncate text-sm font-semibold text-[var(--color-ink)]">
               {name}
             </span>
-            <span className="tabular-nums shrink-0 rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
+            <span className="tabular-nums shrink-0 rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-xs font-medium text-[var(--color-ink-muted)]">
               {policy.commands.length} {ui.commandsCount}
             </span>
             {conflicts > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--color-warning)_16%,transparent)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-warning-ink)]">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--color-warning)_16%,transparent)] px-2 py-0.5 text-xs font-semibold text-[var(--color-warning-ink)]">
                 <AlertTriangle size={11} aria-hidden="true" />
                 {conflicts} {ui.conflictWarning}
               </span>
@@ -345,7 +345,7 @@ export function CommandPolicyCard({
                     <code className="font-mono text-xs text-[var(--color-ink)]">
                       {entry.scope.kind === 'route' ? entry.scope.route_id : ''}
                     </code>
-                    <span className="rounded-full bg-[color-mix(in_srgb,var(--color-danger)_14%,transparent)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-danger)]">
+                    <span className="rounded-full bg-[color-mix(in_srgb,var(--color-danger)_14%,transparent)] px-2 py-0.5 text-xs font-semibold text-[var(--color-danger)]">
                       {ui.invalidNameUnregistered}
                     </span>
                   </div>

@@ -24,6 +24,7 @@
   "permissionOr": "或",
   "permEveryone": "所有人",
   "permGroupAdmin": "群管理员",
+  "permAdmin": "Core 管理员",
   "permAdminOnly": "仅管理员",
   "searchToolPlaceholder": "按工具名筛选",
   "declaredPrompt": "开发者声明：",

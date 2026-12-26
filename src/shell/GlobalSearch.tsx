@@ -118,7 +118,7 @@ export function GlobalSearch({
       >
         <Search size={14} className="text-[var(--color-accent)] transition-transform group-hover:scale-110" aria-hidden="true" />
         <span className="hidden sm:inline">{ui.commandPaletteTrigger}</span>
-        <kbd className="hidden rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--color-ink-muted)] sm:inline">
+        <kbd className="hidden rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-xs font-semibold text-[var(--color-ink-muted)] sm:inline">
           {isMac ? '⌘K' : 'Ctrl K'}
         </kbd>
       </button>
@@ -162,7 +162,7 @@ export function GlobalSearch({
                         onKeyDown={onKeyDown}
                         className="w-full bg-transparent text-sm text-[var(--color-ink)] outline-none placeholder:text-[var(--color-ink-muted)]"
                       />
-                      <kbd className="shrink-0 rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--color-ink-muted)]">
+                      <kbd className="shrink-0 rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-xs text-[var(--color-ink-muted)]">
                         Esc
                       </kbd>
                     </div>
@@ -173,7 +173,7 @@ export function GlobalSearch({
                       ) : (
                         groups.map(group => (
                           <div key={group.section} role="group" aria-label={group.section} className="mb-2 last:mb-0">
-                            <div className="px-2.5 py-1.5 text-[10px] font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
+                            <div className="px-2.5 py-1.5 text-xs font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
                               {group.section}
                             </div>
                             {group.rows.map(({ item, index }) => {
@@ -199,7 +199,7 @@ export function GlobalSearch({
                                   <span className="min-w-0 flex-1 truncate font-medium">{item.title}</span>
                                   {item.context && <span className="shrink-0 text-xs text-[var(--color-ink-muted)]">{item.context}</span>}
                                   {item.value && (
-                                    <span className="shrink-0 rounded-md bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--color-ink-muted)]">
+                                    <span className="shrink-0 rounded-md bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-xs text-[var(--color-ink-muted)]">
                                       {item.value}
                                     </span>
                                   )}
@@ -216,7 +216,7 @@ export function GlobalSearch({
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between border-t border-[var(--color-line)]/70 bg-[color-mix(in_srgb,var(--color-surface-2)_55%,transparent)] px-4 py-2 text-[11px] text-[var(--color-ink-muted)]" aria-hidden="true">
+                    <div className="flex items-center justify-between border-t border-[var(--color-line)]/70 bg-[color-mix(in_srgb,var(--color-surface-2)_55%,transparent)] px-4 py-2 text-xs text-[var(--color-ink-muted)]" aria-hidden="true">
                       <div className="flex items-center gap-3">
                         <span className="inline-flex items-center gap-1">
                           <kbd className="rounded border border-[var(--color-line)] bg-[var(--color-surface)] px-1 font-mono">↑</kbd>
@@ -230,7 +230,7 @@ export function GlobalSearch({
                           {ui.searchOpen}
                         </span>
                       </div>
-                      <span className="font-mono text-[10px]">AlonaBot Command</span>
+                      <span className="font-mono text-xs">AlonaBot Command</span>
                     </div>
                   </motion.div>
                 </RadixDialog.Content>
