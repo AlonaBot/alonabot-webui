@@ -1,10 +1,10 @@
-# 0.6.0 - 2026-12-24
+# 0.6.0 - 2026-12-26
 
 ## Added
 
 - Sign-in supports two-factor authentication, set up by scanning a code in System settings. Recovery codes let you bind a new authenticator. It protects only the WebUI; the management API still authenticates with the admin token. ([#79](https://github.com/AlonaBot/alonabot-webui/pull/79))
 - The Logs page has a call view that shows each call's steps, request and response, related logs, usage, and duration. You can cancel running tasks and approve or reject tool confirmations. ([#60](https://github.com/AlonaBot/alonabot-webui/pull/60), [#69](https://github.com/AlonaBot/alonabot-webui/pull/69), [#71](https://github.com/AlonaBot/alonabot-webui/pull/71), [#78](https://github.com/AlonaBot/alonabot-webui/pull/78))
-- Model usage statistics show token trends and rankings by time, provider, and model. ([#70](https://github.com/AlonaBot/alonabot-webui/pull/70), [#78](https://github.com/AlonaBot/alonabot-webui/pull/78))
+- A dedicated Usage page shows token trends, rankings, and drill-down breakdowns filtered by time range, provider, model, user, and session, even when the Agent is not installed. ([#70](https://github.com/AlonaBot/alonabot-webui/pull/70), [#78](https://github.com/AlonaBot/alonabot-webui/pull/78), [#109](https://github.com/AlonaBot/alonabot-webui/pull/109))
 - The Models page manages connections and models by provider, with multiple keys that can be tested separately, timeouts, proxies, and custom headers. It covers six model types, including chat, speech, embedding, reranking, and decision models. Fallback models can be reordered. ([#55](https://github.com/AlonaBot/alonabot-webui/pull/55), [#59](https://github.com/AlonaBot/alonabot-webui/pull/59), [#61](https://github.com/AlonaBot/alonabot-webui/pull/61), [#64](https://github.com/AlonaBot/alonabot-webui/pull/64), [#76](https://github.com/AlonaBot/alonabot-webui/pull/76))
 - The Profiles page can configure web search, enable skills one by one or in bulk, and allow, confirm, or deny platform actions. ([#52](https://github.com/AlonaBot/alonabot-webui/pull/52), [#65](https://github.com/AlonaBot/alonabot-webui/pull/65), [#94](https://github.com/AlonaBot/alonabot-webui/pull/94))
 - Profiles can set the tool call limit per turn and the command timeout. ([#100](https://github.com/AlonaBot/alonabot-webui/pull/100))
@@ -16,7 +16,7 @@
 - System settings accept a GitHub token under Network and downloads, raising the hourly limit from 60 to 5,000 requests. Failed update checks now show the reason. ([#107](https://github.com/AlonaBot/alonabot-webui/pull/107))
 - ⌘K can search individual system settings. ([#90](https://github.com/AlonaBot/alonabot-webui/pull/90))
 - Plugin settings support range sliders and date and time pickers. Extension pages can use dropdown, Markdown preview, and Markdown editor controls. ([#62](https://github.com/AlonaBot/alonabot-webui/pull/62), [#93](https://github.com/AlonaBot/alonabot-webui/pull/93))
-- The command list marks commands whose availability depends on the user and chat. Profiles have an option to reply when a command is denied. ([#58](https://github.com/AlonaBot/alonabot-webui/pull/58), [#91](https://github.com/AlonaBot/alonabot-webui/pull/91))
+- The command list marks commands whose availability depends on the user and chat and supports bulk permission and toggle changes; the tool list supports setting global user permissions individually or in bulk. Profiles have an option to reply when a command is denied. ([#58](https://github.com/AlonaBot/alonabot-webui/pull/58), [#91](https://github.com/AlonaBot/alonabot-webui/pull/91), [#109](https://github.com/AlonaBot/alonabot-webui/pull/109))
 
 ## Changed
 
@@ -27,7 +27,8 @@
 - Settings pages, dialogs, and forms share one layout, and the light and dark themes are updated. ([#57](https://github.com/AlonaBot/alonabot-webui/pull/57), [#66](https://github.com/AlonaBot/alonabot-webui/pull/66), [#76](https://github.com/AlonaBot/alonabot-webui/pull/76), [#94](https://github.com/AlonaBot/alonabot-webui/pull/94))
 - Account settings open in a dialog. ([#80](https://github.com/AlonaBot/alonabot-webui/pull/80))
 - Changes in System settings that need saving are submitted from one bar at the bottom, and you are asked about unsaved changes before leaving. ([#105](https://github.com/AlonaBot/alonabot-webui/pull/105))
-- Tool and skill lists on the Permissions, Profiles, and component detail pages are collapsed by default and expand when you search or filter. Select all and batch actions apply only to expanded rows. ([#102](https://github.com/AlonaBot/alonabot-webui/pull/102))
+- Tool and skill lists on the Permissions and Profiles pages are collapsed by default and expand when you search or filter. Select all and batch actions apply only to expanded rows. Permission and impact badges now use color-coded value tags. ([#102](https://github.com/AlonaBot/alonabot-webui/pull/102), [#109](https://github.com/AlonaBot/alonabot-webui/pull/109))
+- Sidebar outlines in System settings and plugin configuration highlight the active section as you scroll, the Models page shows a quick-start provider card when none are configured, plugin card state transitions and auto-dismissing toast notices are refined, and the sidebar memory entry and clear-notes option in the delete-session dialog are temporarily hidden. ([#109](https://github.com/AlonaBot/alonabot-webui/pull/109))
 - Page scripts and interface text load on demand, so opening a page downloads only what that page and the current language need. ([#103](https://github.com/AlonaBot/alonabot-webui/pull/103), [#108](https://github.com/AlonaBot/alonabot-webui/pull/108))
 - The Permissions, Components, and Accounts pages fetch their data in batches. Returning to a page shows the previous content first, then updates it in the background. Update checks no longer query GitHub once per component. ([#104](https://github.com/AlonaBot/alonabot-webui/pull/104))
 - Built with Go 1.27.5, which includes upstream security fixes in the standard library.
