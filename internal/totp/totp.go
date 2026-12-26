@@ -1,4 +1,7 @@
-package admin
+// Package totp 管理官方 WebUI 的 TOTP 双重验证绑定、恢复码与登录校验路由。
+//
+// 绑定文件保存在组件数据目录的 auth 子目录下；除只读的 /totp/status 外，其余路由要求有效管理会话。
+package totp
 
 import (
 	"crypto/hmac"
@@ -18,6 +21,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/component"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/request"
 )
 
 const (
@@ -27,6 +34,23 @@ const (
 	recoveryCount = 8
 	setupLifetime = 5 * time.Minute
 )
+
+// Register 登记双重验证公开状态与管理操作路由，首次请求时定位组件数据目录。
+func Register(p *sdk.Plugin) {
+	factor := &secondFactor{sessions: make(map[string]int64), pending: make(map[string]pendingBinding)}
+	var initialize sync.Once
+	initFactor := func(r *http.Request) {
+		initialize.Do(func() { factor.dir = filepath.Join(component.DataDir(r.Context()), "auth") })
+	}
+	p.HTTP(http.MethodGet, "/totp/status").Permission(request.Anyone).Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		initFactor(r)
+		factor.serveStatus(w)
+	}))
+	p.HTTP(http.MethodPost, "/totp").Permission(request.WebUI).Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		initFactor(r)
+		factor.serve(w, r)
+	}))
+}
 
 type binding struct {
 	Secret string
@@ -179,10 +203,10 @@ func (s *secondFactor) serveStatus(w http.ResponseWriter) {
 	enabled, err := s.enabledStatus()
 	if err != nil {
 		slog.Error("WebUI could not read authentication state", "error", err)
-		http.Error(w, "authentication storage unavailable", 500)
+		http.Error(w, "authentication storage unavailable", http.StatusInternalServerError)
 		return
 	}
-	respond(w, factorStatusReply{Enabled: enabled}, nil)
+	writeJSON(w, factorStatusReply{Enabled: enabled})
 }
 
 // enabledStatus 只读检查当前是否启用了双重验证，未初始化目录时不产生磁盘写入。
@@ -206,20 +230,20 @@ func (s *secondFactor) serve(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	var in factorRequest
 	if json.NewDecoder(r.Body).Decode(&in) != nil {
-		http.Error(w, "invalid request", 400)
+		http.Error(w, "invalid request", http.StatusBadRequest)
 		return
 	}
 	out, status, err := s.apply(in, time.Now())
 	if err != nil {
 		slog.Error("WebUI could not persist or read authentication state", "error", err)
-		http.Error(w, "authentication storage unavailable", 500)
+		http.Error(w, "authentication storage unavailable", http.StatusInternalServerError)
 		return
 	}
 	if status != 0 {
 		http.Error(w, http.StatusText(status), status)
 		return
 	}
-	respond(w, out, nil)
+	writeJSON(w, out)
 }
 
 // apply 串行校验和提交，避免并发使用同一时间步或同一组恢复码。
@@ -227,8 +251,9 @@ func (s *secondFactor) apply(in factorRequest, now time.Time) (factorReply, int,
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out factorReply
+
 	// 1. 首次创建时显式记录关闭状态。已有目录缺少版本指针时拒绝放行。
-	if err := os.Mkdir(s.dir, 0700); err == nil {
+	if err := os.Mkdir(s.dir, 0o700); err == nil {
 		if err = replacePrivate(filepath.Join(s.dir, "active"), []byte("off")); err != nil {
 			return out, 0, errors.Join(err, os.Remove(s.dir))
 		}
@@ -258,7 +283,7 @@ func (s *secondFactor) apply(in factorRequest, now time.Time) (factorReply, int,
 		return out, http.StatusConflict, nil
 	}
 	if now.Before(s.retry) {
-		return out, 429, nil
+		return out, http.StatusTooManyRequests, nil
 	}
 	invalid := func() (factorReply, int, error) {
 		s.failures++
@@ -266,13 +291,14 @@ func (s *secondFactor) apply(in factorRequest, now time.Time) (factorReply, int,
 			s.retry = now.Add(time.Minute)
 			s.failures = 0
 		}
-		return out, 403, nil
+		return out, http.StatusForbidden, nil
 	}
+
 	// 2. 恢复码只签发换绑票据，完成换绑前保留原绑定。
 	switch in.Action {
 	case "setup", "recover":
 		if out.Enabled != (in.Action == "recover") {
-			return out, 409, nil
+			return out, http.StatusConflict, nil
 		}
 		if out.Enabled {
 			data, err := os.ReadFile(filepath.Join(dir, "recovery.txt"))
@@ -298,7 +324,7 @@ func (s *secondFactor) apply(in factorRequest, now time.Time) (factorReply, int,
 	case "confirm":
 		p, ok := s.pending[in.Ticket]
 		if !ok || out.Enabled != p.recovering {
-			return out, 409, nil
+			return out, http.StatusConflict, nil
 		}
 		next := binding{Secret: p.secret}
 		if !next.verify(in.Code, now) {
@@ -311,7 +337,7 @@ func (s *secondFactor) apply(in factorRequest, now time.Time) (factorReply, int,
 		out.Enabled = true
 	case "verify", "disable":
 		if !out.Enabled || (in.Action == "disable" && !out.Verified) {
-			return out, 409, nil
+			return out, http.StatusConflict, nil
 		}
 		if !b.verify(in.Code, now) {
 			return invalid()
@@ -326,8 +352,9 @@ func (s *secondFactor) apply(in factorRequest, now time.Time) (factorReply, int,
 			return out, 0, err
 		}
 	default:
-		return out, 400, nil
+		return out, http.StatusBadRequest, nil
 	}
+
 	// 3. 绑定变化使所有旧凭据失效。换绑后回到动态码登录步骤。
 	s.failures = 0
 	if in.Action != "verify" {
@@ -345,4 +372,11 @@ func (s *secondFactor) apply(in factorRequest, now time.Time) (factorReply, int,
 	s.sessions[out.Proof] = in.Expires
 	out.Verified = true
 	return out, 0, nil
+}
+
+func writeJSON(w http.ResponseWriter, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(value); err != nil {
+		slog.Error("write WebUI response failed", "error", err)
+	}
 }

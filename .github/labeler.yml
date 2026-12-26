@@ -13,4 +13,4 @@
       - any-glob-to-any-file: ["src/**", "package.json", "package-lock.json", "index.html", "vite.config.ts", "tsconfig.json", "i18n/**"]
 "area: webui":
   - changed-files:
-      - any-glob-to-any-file: ["admin.go", "internal/admin/**", "plugin.yaml", "go.mod", "go.sum"]
+      - any-glob-to-any-file: ["webui.go", "internal/**", "plugin.yaml", "go.mod", "go.sum"]
