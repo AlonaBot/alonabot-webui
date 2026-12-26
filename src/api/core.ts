@@ -173,8 +173,8 @@ export async function setDownloadSettings(value: Partial<DownloadSettings>): Pro
   await request<void>('/api/v1/core/downloads', jsonBody(value, 'PUT'));
 }
 
-/** 源码构建按需下载的 Go 工具链与构建缓存占用。 */
-export type BuildEnvironment = { go_version: string; toolchain_bytes: number; cache_bytes: number };
+/** 源码构建使用的 Go，以及 Core 数据目录下工具链与缓存的占用。v0.7.0 及更早的 Core 不返回 go_source。 */
+export type BuildEnvironment = { go_source?: 'host' | 'downloaded' | ''; go_version: string; toolchain_bytes: number; cache_bytes: number };
 
 export function getBuildEnvironment(): Promise<BuildEnvironment> {
   return request<BuildEnvironment>('/api/v1/core/build-environment');

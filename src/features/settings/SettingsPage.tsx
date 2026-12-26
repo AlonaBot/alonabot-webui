@@ -626,7 +626,7 @@ export function SettingsPage(): JSX.Element {
                     description={
                       build.data
                         ? build.data.go_version
-                          ? ui.buildEnvironmentUsage
+                          ? (build.data.go_source === 'host' ? ui.buildEnvironmentHost : ui.buildEnvironmentUsage)
                               .replace('{version}', build.data.go_version.replace(/^go/, ''))
                               .replace('{size}', formatBytes(build.data.toolchain_bytes + build.data.cache_bytes))
                           : ui.buildEnvironmentEmpty
