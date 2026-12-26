@@ -271,6 +271,11 @@ export async function suspendPlugin(id: string): Promise<void> {
   await request(`${pluginPath(id)}/suspend`, { method: 'POST' });
 }
 
+/** wakePlugin 立即唤醒处于休眠态的插件或 Agent；已激活时同样成功。 */
+export async function wakePlugin(id: string): Promise<void> {
+  await request(`${pluginPath(id)}/wake`, { method: 'POST' });
+}
+
 /** getPluginRuntime 只读运行状态与实际事件时间。 */
 export function getPluginRuntime(id: string): Promise<PluginRuntime> {
   return request<PluginRuntime>(`${pluginPath(id)}/runtime`);

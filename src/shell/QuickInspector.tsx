@@ -14,7 +14,7 @@ import { hasVisibleConfig } from '@/features/plugins/pluginConfig';
 import { PluginConfigPanel } from '@/features/plugins/PluginConfigPanel';
 import { UpdateDialog } from '@/features/plugins/PluginDialogs';
 import { SourceLink } from '@/features/plugins/SourceLink';
-import { canSuspend, SuspendButton } from '@/features/plugins/SuspendAction';
+import { canSuspend, canWake, SuspendButton, WakeButton } from '@/features/plugins/SuspendAction';
 import { packageName, usePackageActions } from '@/features/plugins/usePackageActions';
 import { installed, usePackages } from '@/queries/packages';
 import { useCoreTelemetry, useLatestReleases, useStatistics } from '@/queries/plugins';
@@ -89,6 +89,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
   );
 
   const busy = pkg !== null && actions.busy.has(pkg.ID);
+  const pendingAction = pkg !== null ? actions.pendingActions.get(pkg.ID) : undefined;
   const latest = useLatestReleases(pkg ? [pkg] : []);
   const updatable = pkg && updateVersion(pkg, latest(pkg)?.version);
 
@@ -183,10 +184,20 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                 />
               )}
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${inspectorToneBadge[tone]}`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${inspectorToneBadge[pendingAction === 'restart' ? 'waking' : pendingAction === 'reload' ? 'idle' : tone]}`}
               >
-                <PulseDot tone={tone} size="sm" />
-                {status?.text}
+                {pendingAction === 'restart' ? (
+                  <RefreshCw size={12} className="animate-spin" aria-hidden="true" />
+                ) : pendingAction === 'reload' ? (
+                  <RotateCw size={12} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <PulseDot tone={tone} size="sm" />
+                )}
+                {pendingAction === 'restart'
+                  ? ui.statusRestarting
+                  : pendingAction === 'reload'
+                    ? ui.statusReloading
+                    : status?.text}
               </span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -195,11 +206,15 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                   {ui.actionUpdate}
                 </Button>
               )}
+              {!self && canWake(pkg) && (
+                <WakeButton busy={busy} loading={pendingAction === 'wake'} onWake={() => void actions.wake(pkg)} />
+              )}
               {!self && pkg.Enabled && pkg.Active && (
                 <Button
                   size="sm"
                   variant="secondary"
-                  loading={busy}
+                  loading={pendingAction === 'restart'}
+                  disabled={busy}
                   icon={<RefreshCw size={13} />}
                   onClick={() => void actions.restart(pkg)}
                 >
@@ -210,7 +225,8 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                 <Button
                   size="sm"
                   variant="secondary"
-                  loading={busy}
+                  loading={pendingAction === 'reload'}
+                  disabled={busy}
                   icon={<RotateCw size={13} />}
                   onClick={() => void actions.reload(pkg)}
                 >
@@ -218,7 +234,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                 </Button>
               )}
               {canSuspend(pkg) && (
-                <SuspendButton pkg={pkg} busy={busy} onSuspend={warnings => void actions.suspend(pkg, warnings)} />
+                <SuspendButton pkg={pkg} busy={pendingAction === 'suspend'} onSuspend={warnings => void actions.suspend(pkg, warnings)} />
               )}
             </div>
           </div>

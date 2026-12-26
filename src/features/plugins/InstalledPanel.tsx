@@ -182,10 +182,13 @@ export function InstalledPanel({
               activity={activity(pkg, statistics.data?.buckets ?? [], instancesOf)}
               metrics={metricsByID.get(pkg.ID)}
               busy={actions.busy.has(pkg.ID)}
+              pendingAction={actions.pendingActions.get(pkg.ID)}
+              effect={actions.lastEffects.get(pkg.ID)}
               onToggle={() => void actions.toggle(pkg)}
               onRestart={() => void actions.restart(pkg)}
               onReload={() => void actions.reload(pkg)}
               onSuspend={warnings => void actions.suspend(pkg, warnings)}
+              onWake={() => void actions.wake(pkg)}
               onUpdate={() => setUpdating(pkg)}
               onUninstall={() => setRemoving(pkg)}
               onReason={() => setInspecting(pkg)}

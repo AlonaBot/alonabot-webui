@@ -42,7 +42,10 @@ export function PluginSleepPanel({
   const mode = value === null ? 'auto' : value === 'never' ? 'never' : 'duration';
   const locked =
     policy !== null &&
-    (!policy.sleep_capable || policy.reason === 'manifest_requires_resident' || policy.reason === 'in_process');
+    (!policy.sleep_capable ||
+      policy.reason === 'manifest_requires_resident' ||
+      policy.reason === 'development' ||
+      policy.reason === 'in_process');
   const policyText = (next: string | null): string =>
     next === null ? ui.sleepFollowGlobal : next === 'never' ? ui.sleepNever : formatDuration(next, locale);
 

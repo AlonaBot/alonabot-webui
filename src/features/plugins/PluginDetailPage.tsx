@@ -38,6 +38,7 @@ import {
   packageIconURL,
   rollbackPackage,
   setPluginSleepPolicy,
+  wakePlugin,
   type Generation,
   type PluginRuntime,
   type SleepPolicy,
@@ -87,6 +88,7 @@ import { SourceLink } from './SourceLink';
 import { PluginJobsPanel } from './PluginJobsPanel';
 import { PluginSleepPanel } from './PluginSleepPanel';
 import { StoragePanel } from './StoragePanel';
+import { canWake, WakeButton, WakeMenuItem } from './SuspendAction';
 
 interface PluginDetailPageProps {
   readonly id: string;
@@ -161,6 +163,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
   const [sleepWriteError, setSleepWriteError] = useState<string | null>(null);
   const [sleepLoading, setSleepLoading] = useState(true);
   const [savingSleep, setSavingSleep] = useState(false);
+  const [actionBusy, setActionBusy] = useState<'restart' | 'reload' | 'wake' | null>(null);
   const sleepRead = useRef(0);
 
   const [rollbackModalOpen, setRollbackModalOpen] = useState(false);
@@ -319,24 +322,47 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
   };
 
   const handleRestart = async (): Promise<void> => {
-    if (!pkg) return;
+    if (!pkg || actionBusy) return;
+    setActionBusy('restart');
     try {
       await changePackage('restart', pkg.ID);
+      toast.success(ui.packageRestarted.replace('{name}', pkg.Name || pkg.ID));
       await loadData();
     } catch (err: unknown) {
       toast.error(err);
       await loadData();
+    } finally {
+      setActionBusy(null);
     }
   };
 
   const handleReload = async (): Promise<void> => {
-    if (!pkg) return;
+    if (!pkg || actionBusy) return;
+    setActionBusy('reload');
     try {
       await changePackage('reload', pkg.ID);
+      toast.success(ui.packageReloaded.replace('{name}', pkg.Name || pkg.ID));
       await loadData();
     } catch (err: unknown) {
       toast.error(err);
       await loadData();
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const handleWake = async (): Promise<void> => {
+    if (!pkg || actionBusy) return;
+    setActionBusy('wake');
+    try {
+      await wakePlugin(pkg.ID);
+      toast.success(ui.packageWoken.replace('{name}', pkg.Name || pkg.ID));
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(err);
+      await loadData();
+    } finally {
+      setActionBusy(null);
     }
   };
 
@@ -669,12 +695,16 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {!isWebUI && pkg && canWake(pkg) && (
+              <WakeButton busy={loading || actionBusy !== null} loading={actionBusy === 'wake'} onWake={() => void handleWake()} />
+            )}
             {!isWebUI && pkg?.State === 'Activated' && (
               <Button
                 size="sm"
                 variant="secondary"
                 iconOnly
-                disabled={loading}
+                loading={actionBusy === 'reload'}
+                disabled={loading || actionBusy !== null}
                 title={ui.actionReload}
                 aria-label={ui.actionReload}
                 onClick={() => void handleReload()}
@@ -696,8 +726,11 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                   {pkg.Enabled ? ui.actionDisable : ui.actionEnable}
                 </MenuItem>
               )}
+              {!isWebUI && pkg && canWake(pkg) && (
+                <WakeMenuItem busy={loading || actionBusy !== null} onWake={() => void handleWake()} />
+              )}
               {!isWebUI && pkg?.Enabled && pkg.Active && (
-                <MenuItem icon={<RefreshCw size={15} />} onSelect={() => void handleRestart()}>
+                <MenuItem icon={<RefreshCw size={15} />} disabled={loading || actionBusy !== null} onSelect={() => void handleRestart()}>
                   {ui.actionRestart}
                 </MenuItem>
               )}
