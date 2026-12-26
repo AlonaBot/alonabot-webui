@@ -1,10 +1,10 @@
-# 0.6.0 - 2026-12-24
+# 0.6.0 - 2026-12-26
 
 ## 新增
 
 - 登录支持双重验证，可在「系统设置」中扫码绑定。丢失验证器时可用恢复码换绑。它只保护 WebUI 界面，管理接口仍按管理令牌认证。 ([#79](https://github.com/AlonaBot/alonabot-webui/pull/79))
 - 日志页新增调用视图：按每次调用查看步骤、请求与响应、相关日志、用量和耗时。可以取消进行中的任务，批准或拒绝工具确认。 ([#60](https://github.com/AlonaBot/alonabot-webui/pull/60), [#69](https://github.com/AlonaBot/alonabot-webui/pull/69), [#71](https://github.com/AlonaBot/alonabot-webui/pull/71), [#78](https://github.com/AlonaBot/alonabot-webui/pull/78))
-- 新增模型用量统计，可按时间、供应商和模型查看 Token 的趋势与排行。 ([#70](https://github.com/AlonaBot/alonabot-webui/pull/70), [#78](https://github.com/AlonaBot/alonabot-webui/pull/78))
+- 新增独立的「用量」页面，无需安装 Agent 也可按时间范围、供应商、模型、用户和会话筛选查看 Token 趋势、排行与明细。 ([#70](https://github.com/AlonaBot/alonabot-webui/pull/70), [#78](https://github.com/AlonaBot/alonabot-webui/pull/78), [#109](https://github.com/AlonaBot/alonabot-webui/pull/109))
 - 模型页按供应商管理连接和模型，支持多个 Key 及单独测试、超时、代理、自定义请求头，以及对话、语音、向量、重排和决策六类模型。回退模型可以排序。 ([#55](https://github.com/AlonaBot/alonabot-webui/pull/55), [#59](https://github.com/AlonaBot/alonabot-webui/pull/59), [#61](https://github.com/AlonaBot/alonabot-webui/pull/61), [#64](https://github.com/AlonaBot/alonabot-webui/pull/64), [#76](https://github.com/AlonaBot/alonabot-webui/pull/76))
 - 配置文件页可以设置网页搜索、逐个或批量启用技能，并为平台动作设置允许、确认或拒绝。 ([#52](https://github.com/AlonaBot/alonabot-webui/pull/52), [#65](https://github.com/AlonaBot/alonabot-webui/pull/65), [#94](https://github.com/AlonaBot/alonabot-webui/pull/94))
 - 配置文件页可以设置每轮工具调用上限和命令超时。 ([#100](https://github.com/AlonaBot/alonabot-webui/pull/100))
@@ -16,7 +16,7 @@
 - 「系统设置 → 网络与下载」可以设置 GitHub 令牌，把每小时的查询次数从 60 次提高到 5000 次。检查更新失败时会说明原因。 ([#107](https://github.com/AlonaBot/alonabot-webui/pull/107))
 - ⌘K 可以搜索系统设置中的各项。 ([#90](https://github.com/AlonaBot/alonabot-webui/pull/90))
 - 插件配置支持范围滑块和日期、时间选择。扩展页面可以使用下拉框、Markdown 预览和编辑控件。 ([#62](https://github.com/AlonaBot/alonabot-webui/pull/62), [#93](https://github.com/AlonaBot/alonabot-webui/pull/93))
-- 命令列表标出按用户和会话决定是否可用的命令。配置文件可以开启「命令被拒绝时提示」。 ([#58](https://github.com/AlonaBot/alonabot-webui/pull/58), [#91](https://github.com/AlonaBot/alonabot-webui/pull/91))
+- 命令列表标出按用户和会话决定是否可用的命令，并支持批量修改命令权限与启停；工具列表支持单条和批量设置全局用户权限。配置文件可以开启「命令被拒绝时提示」。 ([#58](https://github.com/AlonaBot/alonabot-webui/pull/58), [#91](https://github.com/AlonaBot/alonabot-webui/pull/91), [#109](https://github.com/AlonaBot/alonabot-webui/pull/109))
 
 ## 变更
 
@@ -27,7 +27,8 @@
 - 配置页、弹窗和表单统一布局，更新了明暗主题。 ([#57](https://github.com/AlonaBot/alonabot-webui/pull/57), [#66](https://github.com/AlonaBot/alonabot-webui/pull/66), [#76](https://github.com/AlonaBot/alonabot-webui/pull/76), [#94](https://github.com/AlonaBot/alonabot-webui/pull/94))
 - 账号设置改为弹窗。 ([#80](https://github.com/AlonaBot/alonabot-webui/pull/80))
 - 系统设置中需要手动保存的修改统一用底部保存栏提交，离开前会提醒未保存的修改。 ([#105](https://github.com/AlonaBot/alonabot-webui/pull/105))
-- 权限页、配置文件页和组件详情页的工具与技能列表默认收起，搜索或筛选时自动展开。「全选」和批量操作只作用于已展开的行。 ([#102](https://github.com/AlonaBot/alonabot-webui/pull/102))
+- 权限页和配置文件页的工具与技能列表默认收起，搜索或筛选时自动展开。「全选」和批量操作只作用于已展开的行。权限与影响级别改用彩色标签展示。 ([#102](https://github.com/AlonaBot/alonabot-webui/pull/102), [#109](https://github.com/AlonaBot/alonabot-webui/pull/109))
+- 系统设置与插件配置侧栏目录随滚动自动高亮当前分区；模型页在未配置供应商时展示快捷接入卡片；优化插件卡片状态过渡与提示框自动消失体验；暂时隐藏侧栏记忆入口与删除会话弹窗中的清除笔记选项。 ([#109](https://github.com/AlonaBot/alonabot-webui/pull/109))
 - 页面脚本和界面文案按需加载，打开页面时只下载当前页面和当前语言需要的部分。 ([#103](https://github.com/AlonaBot/alonabot-webui/pull/103), [#108](https://github.com/AlonaBot/alonabot-webui/pull/108))
 - 权限、组件和账号页一次读取所需数据，切回页面时先显示上次的内容，再在后台更新。检查组件更新时不再逐个请求 GitHub。 ([#104](https://github.com/AlonaBot/alonabot-webui/pull/104))
 - 使用 Go 1.27.5 构建，包含上游对标准库的安全修复。
