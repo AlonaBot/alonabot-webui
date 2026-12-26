@@ -1,9 +1,10 @@
-import { useEffect, useState, type JSX } from 'react';
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import * as Toast from '@radix-ui/react-toast';
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react';
 import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
 import { dismissToast, subscribeToasts, type ToastItem } from './toast';
+import styles from './Toaster.module.css';
 
 const icons = { success: CircleCheck, error: CircleAlert, info: Info };
 const kindAccent: Record<ToastItem['kind'], string> = {
@@ -31,21 +32,40 @@ function ToastCard({ item }: { item: ToastItem }): JSX.Element {
   const ui = useUI();
   const [open, setOpen] = useState(true);
   const [expanded, setExpanded] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const dismissedRef = useRef(false);
   const Icon = icons[item.kind];
+
+  const handleOpenChange = useCallback(
+    (next: boolean) => {
+      setOpen(next);
+      if (!next && !dismissedRef.current) {
+        dismissedRef.current = true;
+        window.setTimeout(() => dismissToast(item.id), 240);
+      }
+    },
+    [item.id],
+  );
+
+  // 由本组件接管自动关闭计时，避免 Radix 在切换为 Infinity 时残留已有定时器；
+  // 一旦用户悬浮鼠标或展开详情，即永久取消自动消失，等待用户手动关闭。
+  useEffect(() => {
+    if (!open || pinned) return;
+    const delay = item.kind === 'error' ? 5000 : 4000;
+    const timer = window.setTimeout(() => handleOpenChange(false), delay);
+    return () => window.clearTimeout(timer);
+  }, [open, pinned, item.kind, handleOpenChange]);
 
   return (
     <Toast.Root
       data-kind={item.kind}
       type={item.kind === 'error' ? 'foreground' : 'background'}
-      duration={item.kind === 'error' ? Infinity : 4000}
+      duration={Number.POSITIVE_INFINITY}
       open={open}
-      onOpenChange={next => {
-        setOpen(next);
-        if (!next) {
-          window.setTimeout(() => dismissToast(item.id), 200);
-        }
-      }}
+      onOpenChange={handleOpenChange}
+      onMouseEnter={() => setPinned(true)}
       className={cn(
+        styles.toast,
         'alona-glass-elevated flex items-start gap-3 rounded-[14px] border-l-[3px] p-3.5 text-sm shadow-[var(--shadow-popover)]',
         kindAccent[item.kind],
       )}
@@ -62,7 +82,11 @@ function ToastCard({ item }: { item: ToastItem }): JSX.Element {
               type="button"
               className="mt-1.5 text-xs font-medium text-[var(--color-accent)] hover:underline cursor-pointer"
               aria-expanded={expanded}
-              onClick={() => setExpanded(value => !value)}
+              onClick={() => {
+                const next = !expanded;
+                setExpanded(next);
+                if (next) setPinned(true);
+              }}
             >
               {ui.actionDetails}
             </button>

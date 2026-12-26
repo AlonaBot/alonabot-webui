@@ -124,6 +124,8 @@ export interface ProviderDialogProps {
   readonly messages: Record<string, unknown>;
   /** 页面当前的类型标签；新建时只列能支持该类型的预设与协议。 */
   readonly modelType: ModelType | 'all';
+  /** 新建时预选的模板键（来自空状态快捷提供商卡片）。 */
+  readonly initialTemplateKey?: string;
   /** 有值时编辑这个提供商的连接，否则新建。 */
   readonly provider?: ConfiguredProvider;
   /** 打开时直接进入删除确认。 */
@@ -151,6 +153,7 @@ function ProviderForm({
   pluginConfig,
   messages,
   modelType,
+  initialTemplateKey,
   provider,
   deleting = false,
   busy,
@@ -165,8 +168,9 @@ function ProviderForm({
   const templates = allTemplates.filter(entry => entry.key === TYPESAFE_TEMPLATE ? modelType === 'decision' || modelType === 'all' : supportsTab(providerDefaults(entry).protocol));
   const customTemplate = templates.find(entry => entry.key === CUSTOM_TEMPLATE);
   const useCustomTypeSafe = (modelType === 'decision' || modelType === 'all') && customTemplate && !templates.some(entry => entry.key === TYPESAFE_TEMPLATE);
-  // 从类型标签进入时多半是接自建服务，默认选可填任意地址的 OpenAI 兼容预设。
-  const initialTemplate = (modelType !== 'all' && templates.find(entry => entry.key === CUSTOM_TEMPLATE)) || templates[0];
+  // 优先使用外部选定的快捷模板；从类型标签进入时默认选可填任意地址的 OpenAI 兼容预设。
+  const requestedTemplate = initialTemplateKey ? templates.find(entry => entry.key === initialTemplateKey) : undefined;
+  const initialTemplate = requestedTemplate ?? ((modelType !== 'all' && templates.find(entry => entry.key === CUSTOM_TEMPLATE)) || templates[0]);
   const config = editingConfig(pluginConfig);
   const rows = providerRows(config);
   const editIndex = provider ? rows.findIndex(row => row && Object.values(row)[0].name === provider.name) : rows.length;

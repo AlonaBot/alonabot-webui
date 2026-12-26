@@ -88,8 +88,8 @@ export function InstalledPanel({
     );
     return order === 'name'
       ? [...list].sort((a, b) => packageName(a).localeCompare(packageName(b)))
-      : [...list].sort((a, b) => Number(hasPackageProblem(b)) - Number(hasPackageProblem(a)));
-  }, [packages, role, query, order]);
+      : [...list].sort((a, b) => Number(!actions.busy.has(b.ID) && hasPackageProblem(b)) - Number(!actions.busy.has(a.ID) && hasPackageProblem(a)));
+  }, [packages, role, query, order, actions.busy]);
 
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   const current = Math.min(page, pages);

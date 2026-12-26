@@ -57,5 +57,16 @@
   "commandReadbackFailed": "Refresh command policies before editing this component again.",
   "toolStatusDefault": "Default",
   "toolStatusInherited": "Inherited",
-  "toolStatusUndeclared": "Undeclared"
+  "toolStatusUndeclared": "Undeclared",
+  "toolPermissionDefault": "Default (no limit)",
+  "toolPermissionDefaultValue": "Default ({value})",
+  "toolPermissionLabel": "User permission",
+  "toolPermissionsInputHint": "Enter comma-separated permission identifiers. Any one is sufficient (only tightens component declarations). Leave empty to reset to default.",
+  "customPermissionsExamplesTitle": "Examples (comma-separated, matching any one allows access)",
+  "customPermissionsExampleBuiltin": "Built-in: admin (Core admin), chat_admin (group admin), user (regular user)",
+  "customPermissionsExampleOneBot": "OneBot 11: onebot11.group_owner, onebot11.group_admin, onebot11.private_friend",
+  "customPermissionsExampleTelegram": "Telegram: telegram.chat_owner, telegram.chat_admin",
+  "batchSetPermission": "Set permissions",
+  "commandDisabled": "Disabled",
+  "batchEnableAction": "Enabled state"
 }

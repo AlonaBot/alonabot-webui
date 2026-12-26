@@ -1,5 +1,5 @@
 import { FactorSettings } from '@/features/auth/FactorForm';
-import { useEffect, useState, type FormEvent, type JSX } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { HardDrive, KeyRound, Laptop, LogOut, Moon, Sun, Trash2 } from 'lucide-react';
 import { rotateAdminToken } from '@/api/auth';
@@ -35,7 +35,9 @@ import { SecretInput } from '@/components/SecretInput';
 import { ReauthDialog, useSecretReveal } from '@/components/SecretReveal';
 import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraft, useDraftScope } from '@/components/UnsavedChanges';
 import { useUI } from '@i18n/UI';
+import { cn } from '@/lib/cn';
 import { isPositiveDuration } from '@/lib/duration';
+import { useScrollSpy } from '@/lib/useScrollSpy';
 import { isSecretSet } from '@/schema/patch';
 import { Link } from '@/shell/router';
 import { useUISettings } from '@/shell/settings';
@@ -322,6 +324,27 @@ export function SettingsPage(): JSX.Element {
 
   const [buildOpen, setBuildOpen] = useState(window.location.hash === '#sourceBuildSettings');
   const [settled, setSettled] = useState(false);
+  const contentContainerRef = useRef<HTMLDivElement>(null);
+  const sectionIDs = useMemo(() => settingsSections.map(section => section.id), []);
+
+  const sectionForAnchor = (anchor: string): string | null => {
+    if (!anchor) return null;
+    const direct = settingsSections.find(section => section.id === anchor);
+    if (direct) return direct.id;
+    if (anchor === 'render-service') return 'system';
+    const byField = settingsSections.find(section => (section.fields as readonly string[]).includes(anchor));
+    return byField?.id ?? null;
+  };
+
+  const { activeId: activeSection, setActiveId: setActiveSection, jumpTo: jumpToSection } = useScrollSpy({
+    ids: sectionIDs,
+    containerRef: contentContainerRef,
+    offsetTop: 104,
+    scrollOffset: 20,
+    enabled: settled,
+    initialActiveId: sectionForAnchor(window.location.hash.slice(1)),
+  });
+
   useEffect(() => {
     if (!settled) return;
     let frameId: number | null = null;
@@ -330,6 +353,8 @@ export function SettingsPage(): JSX.Element {
       if (window.location.pathname !== '/settings') return;
       const anchor = window.location.hash.slice(1);
       if (!anchor) return;
+      const mapped = sectionForAnchor(anchor);
+      if (mapped) setActiveSection(mapped);
       if (anchor === 'sourceBuildSettings') {
         setBuildOpen(true);
         if (frameId !== null) window.cancelAnimationFrame(frameId);
@@ -347,7 +372,7 @@ export function SettingsPage(): JSX.Element {
       if (frameId !== null) window.cancelAnimationFrame(frameId);
       window.removeEventListener('popstate', locate);
     };
-  }, [settled]);
+  }, [settled, setActiveSection]);
 
   const initialPending =
     core.isPending ||
@@ -363,22 +388,43 @@ export function SettingsPage(): JSX.Element {
       <SettingsDraftBinding dirty={sleepDirty} onSave={saveSleep} onDiscard={() => setSleepDraft(null)} />
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
       {/* 桌面端左侧锚点导航 */}
-      <aside className="hidden w-52 shrink-0 lg:sticky lg:top-20 lg:block">
+      <aside className="hidden w-52 shrink-0 lg:sticky lg:top-20 lg:block" data-scrollspy-nav>
         <nav aria-label={ui.settings} className="alona-glass flex flex-col gap-1 rounded-[18px] p-2">
-          {settingsSections.map(anchor => (
-            <a
-              key={anchor.id}
-              href={`#${anchor.id}`}
-              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent-strong)]"
-            >
-              <anchor.icon size={15} aria-hidden="true" />
-              <span>{ui[anchor.label]}</span>
-            </a>
-          ))}
+          {settingsSections.map(anchor => {
+            const active = (activeSection ?? sectionIDs[0]) === anchor.id;
+            return (
+              <a
+                key={anchor.id}
+                href={`#${anchor.id}`}
+                aria-current={active ? 'location' : undefined}
+                onClick={event => {
+                  event.preventDefault();
+                  jumpToSection(anchor.id);
+                  const nextURL = `${window.location.pathname}${window.location.search}#${anchor.id}`;
+                  window.history.replaceState(window.history.state, '', nextURL);
+                }}
+                className={cn(
+                  'relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs transition-colors',
+                  active
+                    ? 'bg-[var(--color-accent-soft)]/80 font-semibold text-[var(--color-accent-strong)]'
+                    : 'font-medium text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-2)]/75 hover:text-[var(--color-ink)]',
+                )}
+              >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-2 bottom-2 left-0 w-[2.5px] rounded-r-full bg-[var(--color-accent-bright)]"
+                  />
+                )}
+                <anchor.icon size={15} aria-hidden="true" />
+                <span>{ui[anchor.label]}</span>
+              </a>
+            );
+          })}
         </nav>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-5">
+      <div ref={contentContainerRef} className="flex min-w-0 flex-1 flex-col gap-5">
         <ContentSwap
           id="settings"
           className="flex flex-col gap-5"

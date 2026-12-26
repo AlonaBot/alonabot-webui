@@ -1,0 +1,233 @@
+/* 插件卡片持久态视觉分层与状态跃迁的纯 CSS 物理质感微动效（仅使用合成层属性，零重排）。 */
+.card {
+  contain: layout style;
+  transition:
+    border-color 260ms var(--ease-out),
+    box-shadow 260ms var(--ease-out),
+    background-color 260ms var(--ease-out),
+    opacity 260ms var(--ease-out),
+    filter 280ms var(--ease-out);
+}
+
+.card::before,
+.card::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: 20;
+}
+
+/* 顶部状态细光带 */
+.card::after {
+  top: 0;
+  right: 16px;
+  left: 16px;
+  height: 2px;
+  border-radius: 999px;
+  opacity: 0;
+  transition: opacity 260ms var(--ease-out);
+}
+
+/* 持久态：休眠（静谧月光感） */
+.card[data-state='idle'] {
+  border-color: color-mix(in srgb, var(--color-accent-bright) 24%, var(--color-line));
+  background: color-mix(in srgb, var(--color-accent-soft) 24%, var(--color-glass-surface));
+}
+
+.card[data-state='idle']::after {
+  opacity: 0.72;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--color-accent-bright) 65%, transparent),
+    transparent
+  );
+}
+
+/* 持久态：唤醒/启动中（顶部流动微光条） */
+.card[data-state='waking']::after {
+  opacity: 1;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-warning) 50%,
+    transparent 100%
+  ) no-repeat -60% 0 / 48% 100%;
+  animation: alona-card-waking-bar 1.3s ease-in-out infinite;
+}
+
+/* 持久态：已停用（克制低饱和收暗） */
+.card[data-state='off'] {
+  background: color-mix(in srgb, var(--color-surface-2) 62%, var(--color-glass-surface));
+}
+
+.card[data-state='off'] .cardBody {
+  opacity: 0.76;
+  filter: saturate(0.45);
+  transition: opacity 280ms var(--ease-out), filter 280ms var(--ease-out);
+}
+
+.cardBody {
+  transition: opacity 280ms var(--ease-out), filter 280ms var(--ease-out);
+}
+
+.card[data-state='idle'] .iconFrame {
+  opacity: 0.86;
+  transition: opacity 260ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+.iconFrame {
+  transition: opacity 260ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+/* 持久态：异常 */
+.card[data-state='danger'] {
+  border-color: color-mix(in srgb, var(--color-danger) 38%, var(--color-line));
+}
+
+/* --------------------------------------------------------------------------
+ * 瞬时跃迁特效（仅在状态真实切换时挂载，播放完毕自动移除）
+ * -------------------------------------------------------------------------- */
+
+/* 进入休眠：柔和微沉 + 青蓝月光幕帘掠过 */
+.card[data-transition='to-idle'] {
+  animation: alona-card-sleep 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.card[data-transition='to-idle']::before {
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-accent-bright) 20%, transparent) 0%,
+    color-mix(in srgb, var(--color-chart-2) 10%, transparent) 48%,
+    transparent 100%
+  );
+  animation: alona-card-moon-veil 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 启动 / 唤醒：轻弹浮起 + 主题色能量扫光 */
+.card[data-transition='to-running'],
+.card[data-transition='to-waking'] {
+  animation: alona-card-wake 640ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.card[data-transition='to-running']::before,
+.card[data-transition='to-waking']::before {
+  inset: -15% -40%;
+  background: linear-gradient(
+    112deg,
+    transparent 28%,
+    color-mix(in srgb, var(--color-accent-bright) 24%, transparent) 46%,
+    color-mix(in srgb, var(--color-success) 18%, transparent) 54%,
+    transparent 70%
+  );
+  animation: alona-card-wake-sweep 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 停用：轻缓内收褪色 */
+.card[data-transition='to-off'] {
+  animation: alona-card-poweroff 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 故障：柔和红晕边框呼吸脉冲 */
+.card[data-transition='to-danger'] {
+  animation: alona-card-alert 680ms ease-out both;
+}
+
+@keyframes alona-card-sleep {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  38% {
+    transform: translateY(1.5px) scale(0.996);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent-bright) 34%, transparent),
+      0 8px 22px -12px color-mix(in srgb, var(--color-accent-bright) 32%, transparent);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes alona-card-moon-veil {
+  0% {
+    opacity: 0;
+    transform: translateY(-28%);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(24%);
+  }
+}
+
+@keyframes alona-card-wake {
+  0% {
+    transform: translateY(0) scale(0.996);
+  }
+  42% {
+    transform: translateY(-1.5px) scale(1.004);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-success) 38%, transparent),
+      0 14px 28px -12px color-mix(in srgb, var(--color-accent-bright) 38%, transparent);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes alona-card-wake-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-65%);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(65%);
+  }
+}
+
+@keyframes alona-card-poweroff {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(0.991);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes alona-card-alert {
+  0%,
+  100% {
+    box-shadow: var(--shadow-card);
+  }
+  30%,
+  70% {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-danger) 42%, transparent),
+      0 10px 24px -12px color-mix(in srgb, var(--color-danger) 35%, transparent);
+  }
+}
+
+@keyframes alona-card-waking-bar {
+  from {
+    background-position: -60% 0;
+  }
+  to {
+    background-position: 160% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .card::before,
+  .card::after {
+    animation: none !important;
+    transition-duration: 1ms !important;
+  }
+}

@@ -33,7 +33,6 @@ export function SessionAccessCard({ profileID }: { profileID: string }): JSX.Ele
     try {
       await putSessionAccess(profileID, next);
       client.setQueryData(['session-access', profileID], next);
-      toast.success(ui.saveSuccess);
       return true;
     } catch (error) {
       toast.error(error);

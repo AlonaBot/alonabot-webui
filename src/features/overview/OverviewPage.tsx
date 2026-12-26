@@ -661,8 +661,8 @@ export function OverviewPage(): JSX.Element {
               )}
             </div>
             <p className="mt-2 text-xs text-[var(--color-ink-muted)]">
-              <Link to={agent ? '/models' : '/logs'} className="alona-link inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline">
-                {agent ? ui.models : ui.viewLogs} <ArrowRight size={12} />
+              <Link to={agent ? '/usage' : '/logs'} className="alona-link inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline">
+                {agent ? ui.modelUsageNav : ui.viewLogs} <ArrowRight size={12} />
               </Link>
             </p>
           </SpotlightCard>

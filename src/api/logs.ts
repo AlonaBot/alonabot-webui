@@ -797,7 +797,7 @@ export interface UsageStatisticsResponse {
 export interface UsageQueryParams {
   from: number;
   to: number;
-  bucket: 'hour' | 'day';
+  bucket: 'hour' | 'day' | 'month';
   timezone?: string;
   instance?: string;
   user?: string;

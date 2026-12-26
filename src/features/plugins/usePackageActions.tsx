@@ -88,13 +88,18 @@ export function usePackageActions(): {
 
   async function toggle(pkg: Package) {
     const enable = !pkg.Enabled;
-    const flip = (value: boolean) => client.setQueryData<Package[]>(packagesKey, list => list?.map(item => item.ID === pkg.ID ? { ...item, Enabled: value } : item));
-    flip(enable);
+    const snapshot = { Enabled: pkg.Enabled, State: pkg.State, RuntimeState: pkg.RuntimeState };
+    const patch = (next: Partial<Package>) =>
+      client.setQueryData<Package[]>(packagesKey, list => list?.map(item => (item.ID === pkg.ID ? { ...item, ...next } : item)));
+    // 乐观启用时同步进入 WAKING 过渡态，避免原 Stopped 状态瞬时触发故障排序跳位与异常红框。
+    const optimistic: Partial<Package> = enable
+      ? { Enabled: true, State: pkg.State === 'Stopped' ? 'Installed' : pkg.State, RuntimeState: 'WAKING' }
+      : { Enabled: false, State: 'Stopped', RuntimeState: 'STOPPED' };
+    patch(optimistic);
     await withConfirm(pkg.ID, async confirm => {
-      flip(enable);
+      patch(optimistic);
       await changePackage(enable ? 'enable' : 'disable', pkg.ID, confirm);
-      toast.success((enable ? ui.packageEnabled : ui.packageDisabled).replace('{name}', packageName(pkg)));
-    }, { onFailure: () => flip(pkg.Enabled) });
+    }, { onFailure: () => patch(snapshot) });
   }
 
   async function restart(pkg: Package) {
@@ -114,7 +119,6 @@ export function usePackageActions(): {
   async function suspend(pkg: Package, warnings: readonly string[]) {
     const run = () => withConfirm(pkg.ID, async () => {
       await suspendPlugin(pkg.ID);
-      toast.success(ui.packageSuspended.replace('{name}', packageName(pkg)));
       void client.invalidateQueries({ queryKey: packagesKey });
       void client.invalidateQueries({ queryKey: ['core-telemetry'] });
       void client.invalidateQueries({ queryKey: ['sleep-policy', pkg.ID] });

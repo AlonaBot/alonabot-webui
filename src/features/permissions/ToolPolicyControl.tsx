@@ -53,13 +53,6 @@ export function ToolPolicyControl({
   const ui = useUI();
   const overridden = override !== 'inherit';
   const resetLabel = scope === 'global' ? ui.toolActionResetDefault : ui.toolActionInheritGlobal;
-  const statusLabel = overridden
-    ? ui.toolStatusOverridden
-    : effective === null
-      ? ui.toolStatusUndeclared
-      : scope === 'global'
-        ? ui.toolStatusDefault
-        : ui.toolStatusInherited;
 
   const optionLabels: Record<EffectiveToolPolicy, string> = {
     allow: ui.policyAllow,
@@ -68,38 +61,23 @@ export function ToolPolicyControl({
   };
 
   return (
-    <div className="inline-flex shrink-0 flex-wrap items-center justify-end gap-2 self-end sm:self-center">
-      <div className="inline-flex items-center gap-1.5">
-        <span
-          className={cn(
-            'inline-flex h-6 items-center rounded-full px-2 text-[11px] font-medium whitespace-nowrap',
-            overridden
-              ? 'border border-[color-mix(in_srgb,var(--color-accent)_32%,transparent)] bg-[var(--color-accent-soft)] text-[var(--color-accent-strong)]'
-              : effective === null
-                ? 'border border-dashed border-[var(--color-line)] bg-[var(--color-surface-2)]/70 text-[var(--color-ink-muted)]'
-                : 'border border-[var(--color-line)]/80 bg-[var(--color-surface-2)]/70 text-[var(--color-ink-muted)]',
-          )}
+    <div className="inline-flex shrink-0 items-center justify-end gap-1.5 self-end sm:self-center">
+      {overridden && (
+        <button
+          type="button"
+          disabled={disabled}
+          aria-disabled={busy || undefined}
+          aria-label={resetLabel}
+          title={resetLabel}
+          onClick={event => {
+            if (busy) return;
+            onChange('inherit', event.currentTarget);
+          }}
+          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] transition-colors hover:border-[color-mix(in_srgb,var(--color-accent)_55%,var(--color-line))] hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent-strong)] disabled:opacity-45 aria-disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
         >
-          {statusLabel}
-        </span>
-
-        {overridden && (
-          <button
-            type="button"
-            disabled={disabled}
-            aria-disabled={busy || undefined}
-            aria-label={resetLabel}
-            title={resetLabel}
-            onClick={event => {
-              if (busy) return;
-              onChange('inherit', event.currentTarget);
-            }}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] transition-colors hover:border-[color-mix(in_srgb,var(--color-accent)_55%,var(--color-line))] hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent-strong)] disabled:opacity-45 aria-disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
-          >
-            <RotateCcw size={13} aria-hidden="true" />
-          </button>
-        )}
-      </div>
+          <RotateCcw size={13} aria-hidden="true" />
+        </button>
+      )}
 
       <div
         className="inline-flex shrink-0 items-center rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] p-0.5"

@@ -57,7 +57,7 @@ function errorDetail(error: unknown): string | undefined {
   return undefined;
 }
 
-/** 操作结果提示。成功与普通提示自动消失；错误保留到用户关闭。 */
+/** 操作结果提示。默认自动消失；悬浮或展开详情后保留至用户手动关闭。 */
 export const toast = {
   success: (title: string, description?: string) => push({ kind: 'success', title, description }),
   info: (title: string, description?: string) => push({ kind: 'info', title, description }),
