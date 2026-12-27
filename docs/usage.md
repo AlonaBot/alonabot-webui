@@ -14,7 +14,7 @@ Read the directory name in **auth/active** under the component data directory an
 
 The sidebar opens overview, plugins, accounts, models, profiles, conversations, logs, permissions, and system settings. Install components from the plugin store, configure adapter instances under accounts, manage providers and models under models, and use profiles to select conversation settings and tool policies.
 
-To pause the Agent in every chat using a profile, turn off **Enable the Agent** in **Profiles → AI**. The change takes effect immediately and also appears in **Plugins**. To keep commands such as `/ask` available while stopping automatic replies, leave the Agent on and clear **Trigger modes**. In **Chat**, you can also manage access to `/usage` and `/busy` and choose a default busy policy. Each member’s preference for that chat takes precedence.
+To pause the Agent in every chat using a profile, turn off **Enable the Agent** in **Profiles → AI**. The change takes effect immediately and also appears in **Plugins**. To keep commands such as `/ask` available while stopping automatic replies, leave the Agent on and clear **Trigger modes**. Choose a default busy policy in **Chat**. Each member’s preference for that chat takes precedence.
 
 In **Profiles → AI → Tools**, toggle tool search or select **Follow default** to restore inheritance. Agents declaring this field enable it by default. When enabled, the Agent searches keywords in tool names and descriptions and loads matching tools page by page. Turning it off provides every tool definition to the model at once. You can also set the tool call limit and command timeout here; 0 means no limit. Each Profile can choose its own setting; tool permissions retain their separate save actions in the same section.
 

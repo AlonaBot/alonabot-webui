@@ -26,7 +26,7 @@ import { ProfileToolsPanel } from './ProfileToolsPanel';
 import { WebSearchPanel, webSearchPluginID } from './WebSearchPanel';
 
 const TOOL_FIELD_NAMES = ['tool_search', 'tool_call_limit', 'command_timeout_seconds'];
-const AI_FIELD_NAMES = ['chat_model', 'image_caption_model', 'default_persona', 'triggers', 'wake_words', 'member_sessions', 'usage_enabled', 'advanced_controls', 'busy_policy', 'compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt', ...TOOL_FIELD_NAMES];
+const AI_FIELD_NAMES = ['chat_model', 'image_caption_model', 'default_persona', 'triggers', 'wake_words', 'member_sessions', 'busy_policy', 'compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt', ...TOOL_FIELD_NAMES];
 
 export function ProfileAISection({
   profileID,
@@ -63,7 +63,7 @@ export function ProfileAISection({
       <SpotlightCard className="p-5" contentClassName="flex items-center justify-between gap-4">
         <div className="space-y-1">
           <h3 className="text-base font-semibold text-[var(--color-ink)]">{ui.enableAgent}</h3>
-          <p className="text-xs text-[var(--color-ink-muted)]">{agent.Enabled ? ui.profileAgentScope : ui.agentDisabledTitle}</p>
+          {!agent.Enabled && <p className="text-xs text-[var(--color-ink-muted)]">{ui.agentDisabledTitle}</p>}
         </div>
         <Switch aria-label={ui.enableAgent} checked={plugin.enabled} pending={switching} disabled={!agent.Enabled}
           onCheckedChange={checked => void setEnabled(checked)} />
@@ -191,8 +191,6 @@ function AIForm({
     triggers: ui.triggerModes,
     wake_words: ui.wakeWords,
     member_sessions: ui.memberSessions,
-    usage_enabled: ui.profileUsage,
-    advanced_controls: ui.profileBusyControls,
     busy_policy: ui.profileBusyPolicy,
     tool_search: ui.toolSearch,
     tool_call_limit: ui.toolCallLimit,
@@ -217,7 +215,7 @@ function AIForm({
   };
   const groups = [
     { key: 'model', title: ui.sectionModel, icon: Bot, keys: ['chat_model', 'image_caption_model'] },
-    { key: 'chat', title: ui.sectionChat, icon: MessageCircle, keys: ['default_persona', 'triggers', 'wake_words', 'member_sessions', 'usage_enabled', 'advanced_controls', 'busy_policy'] },
+    { key: 'chat', title: ui.sectionChat, icon: MessageCircle, keys: ['default_persona', 'triggers', 'wake_words', 'member_sessions', 'busy_policy'] },
     { key: 'compression', title: ui.sectionCompression, icon: Sparkles, keys: ['compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt'] },
     { key: 'skills', title: ui.sectionSkills, icon: BookOpen, keys: [] },
     { key: 'tools', title: ui.sectionTools, icon: Wrench, keys: TOOL_FIELD_NAMES },
