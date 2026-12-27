@@ -2,7 +2,7 @@ import { applyPluginConfig, ConfigApplyError, getPluginConfig, patchPluginConfig
 import type { PluginConfig, PendingConfig } from '@/api/config';
 import { getProfilePlugins, listProfiles } from '@/api/profiles';
 import { equalConfigValue } from '@/schema/patch';
-import { editingConfig, parseModels } from './modelConfig';
+import { editingConfig, parseModels, type ConfiguredModel } from './modelConfig';
 
 /** invalidatedProfileModelReferences 列出本次模型修改会导致失效的 Profile 显式模型引用。 */
 export async function invalidatedProfileModelReferences(id: string, pluginConfig: PluginConfig, patch: Record<string, unknown>): Promise<string[]> {
@@ -10,9 +10,11 @@ export async function invalidatedProfileModelReferences(id: string, pluginConfig
   const before = parseModels(editingConfig(pluginConfig)).filter(model => model.type === 'chat');
   const next = parseModels({ models: patch.models }).filter(model => model.type === 'chat');
   const chatModels = new Set(next.map(model => model.name));
-  const imageModels = new Set(next.filter(model => model.input_modalities?.includes('image')).map(model => model.name));
+  // 未指定输入类型时由 Agent 同步能力，只有显式排除图片才会让配置失效。
+  const acceptsImage = (model: ConfiguredModel) => !model.input_modalities?.length || model.input_modalities.includes('image');
+  const imageModels = new Set(next.filter(acceptsImage).map(model => model.name));
   const removed = new Set(before.filter(model => !chatModels.has(model.name)).map(model => model.name));
-  const lostImage = new Set(before.filter(model => model.input_modalities?.includes('image') && !imageModels.has(model.name)).map(model => model.name));
+  const lostImage = new Set(before.filter(model => acceptsImage(model) && !imageModels.has(model.name)).map(model => model.name));
   if (removed.size === 0 && lostImage.size === 0) return [];
   const profiles = (await listProfiles()).filter(profile => profile.id !== 'default');
   const references = await Promise.all(profiles.map(async profile => {

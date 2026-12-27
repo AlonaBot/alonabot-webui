@@ -1,13 +1,15 @@
 import type { ModelCapability } from '@/api/agent';
-import { useState, type FormEvent, type JSX } from 'react';
+import { useRef, useState, type FormEvent, type JSX } from 'react';
 import type { PluginConfig } from '@/api/config';
-import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope } from '@/components/UnsavedChanges';
+import { ConfigFields } from '@/components/ConfigForm';
+import { fieldsFromSchema } from '@/schema/model';
+import { equalConfigValue } from '@/schema/patch';
+import { DraftScopeProvider, PendingEditsProvider, usePendingEdits, useCurrentDraftScope, useDraft, useDraftScope } from '@/components/UnsavedChanges';
 import { useUI } from '@i18n/UI';
 import {
   buildUpdateModelPatch,
   editingConfig,
   INPUT_MODALITIES,
-  modelFieldKeys,
   modelSchema,
   parseModels,
   parseProviders,
@@ -22,6 +24,7 @@ import { NumberInput } from '@/ui/NumberInput';
 import { Select } from '@/ui/Select';
 
 export interface ModelDialogProps {
+  readonly messages: Record<string, unknown>;
   readonly model: ConfiguredModel;
   readonly capability?: ModelCapability;
   readonly typeLabel: string;
@@ -42,7 +45,7 @@ export function ModelDialog(props: ModelDialogProps): JSX.Element {
   return <DraftScopeProvider scope={drafts}><ModelForm {...props} /></DraftScopeProvider>;
 }
 
-function ModelForm({ model, capability, typeLabel, pluginConfig, busy, error, onClose, onSave }: ModelDialogProps): JSX.Element {
+function ModelForm({ model, messages, capability, typeLabel, pluginConfig, busy, error, onClose, onSave }: ModelDialogProps): JSX.Element {
   const ui = useUI();
   const drafts = useCurrentDraftScope();
   const [name, setName] = useState(model.name);
@@ -57,7 +60,26 @@ function ModelForm({ model, capability, typeLabel, pluginConfig, busy, error, on
 
   const isChat = model.type === 'chat';
   const config = editingConfig(pluginConfig);
-  const fields = modelFieldKeys(modelSchema(pluginConfig.schema));
+  const modelFields = fieldsFromSchema(modelSchema(pluginConfig.schema)).find(field => field.key === 'models')?.children ?? [];
+  const fields = new Set(modelFields.map(field => field.key));
+  const pending = usePendingEdits();
+  const original: Record<string, unknown> = { ...model };
+  const [advanced, setAdvanced] = useState(original);
+  const latest = useRef(advanced);
+  const protocol = parseProviders(config).find(entry => entry.name === provider)?.protocol;
+  const extra = modelFields.filter(field => {
+    switch (field.key) {
+      case 'reasoning_levels':
+      case 'reasoning_default': return isChat && protocol !== 'ollama-chat';
+      case 'image_max_edge': return isChat;
+      case 'image_format': return isChat && Number(advanced.image_max_edge) > 0;
+      case 'image_quality': return isChat && Number(advanced.image_max_edge) > 0 && advanced.image_format !== 'png';
+      default: return ['catalog_entry', 'tool_call', 'structured_output'].includes(field.key);
+    }
+  });
+  const advancedPatch = (values: Record<string, unknown>) => Object.fromEntries(extra
+    .filter(field => !equalConfigValue(values[field.key], original[field.key]))
+    .map(field => [field.key, values[field.key]]));
   const supportsContextWindow = fields.has('context_window');
   const showDimensions = model.type === 'embedding' && fields.has('dimensions');
   const showVoice = model.type === 'text_to_speech' && fields.has('voice');
@@ -68,6 +90,7 @@ function ModelForm({ model, capability, typeLabel, pluginConfig, busy, error, on
   };
 
   const save = async (): Promise<boolean> => {
+    if (!pending.commit()) return false;
     setLocalError(null);
     if (!name.trim() || parseModels(config).some(entry => entry.name !== model.name && entry.name === name.trim())) {
       setLocalError(ui.duplicateModelName);
@@ -88,6 +111,7 @@ function ModelForm({ model, capability, typeLabel, pluginConfig, busy, error, on
     try {
       return await onSave(
         buildUpdateModelPatch(pluginConfig, model.name, {
+          ...advancedPatch(latest.current),
           name: name.trim(),
           model: remote.trim(),
           provider,
@@ -107,7 +131,8 @@ function ModelForm({ model, capability, typeLabel, pluginConfig, busy, error, on
   };
 
   const savedModalities = model.input_modalities ?? [];
-  const dirty = name !== model.name || remote !== model.model || provider !== model.provider
+  const dirty = pending.active || Object.keys(advancedPatch(advanced)).length > 0
+    || name !== model.name || remote !== model.model || provider !== model.provider
     || maxTokens !== (model.max_output_tokens ?? 0) || contextWindow !== (model.context_window ?? 0)
     || dimensions !== (model.dimensions ?? 0) || voice !== (model.voice ?? '')
     || modalities.length !== savedModalities.length || modalities.some(mode => !savedModalities.includes(mode));
@@ -195,36 +220,49 @@ function ModelForm({ model, capability, typeLabel, pluginConfig, busy, error, on
               <span className="text-xs text-[var(--color-ink-muted)]">{ui.voiceHint}</span>
             </label>
           )}
-          {isChat && (
-            <>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.maxOutputTokens}</span>
-                <NumberInput
-                  inputClassName={`${fieldInputClass} font-mono text-sm`}
-                  min={0} step={1} required value={maxTokens}
-                  onChange={event => setMaxTokens(Number(event.target.value))}
-                />
-                <span className="text-xs text-[var(--color-ink-muted)]">{tokenHint(maxTokens, model.max_output_tokens, capability?.max_output_tokens.value)}</span>
-              </label>
-              {supportsContextWindow && (
+          {(isChat || extra.length > 0) && <details className="border-t border-[var(--color-line)] pt-3">
+            <summary className="cursor-pointer text-sm font-semibold">{ui.advancedSettings}</summary>
+            <div className="mt-3 flex flex-col gap-4">
+              {isChat && <>
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.contextWindow}</span>
-                  <NumberInput inputClassName={`${fieldInputClass} font-mono text-sm`} min={0} step={1} required value={contextWindow}
-                    onChange={event => setContextWindow(Number(event.target.value))} />
-                  <span className="text-xs text-[var(--color-ink-muted)]">{tokenHint(contextWindow, model.context_window, capability?.context_window.value)}</span>
+                  <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.maxOutputTokens}</span>
+                  <NumberInput
+                    inputClassName={`${fieldInputClass} font-mono text-sm`}
+                    min={0} step={1} required value={maxTokens}
+                    onChange={event => setMaxTokens(Number(event.target.value))}
+                  />
+                  <span className="text-xs text-[var(--color-ink-muted)]">{tokenHint(maxTokens, model.max_output_tokens, capability?.max_output_tokens.value)}</span>
                 </label>
-              )}
-              <fieldset>
-                <legend className="mb-1.5 text-xs font-semibold text-[var(--color-ink)]">{ui.inputModalities}</legend>
-                <div className="flex flex-wrap gap-x-5 gap-y-2">
-                  {INPUT_MODALITIES.map(mode => (
-                    <Checkbox key={mode} label={ui[mode]} checked={modalities.includes(mode)}
-                      onCheckedChange={checked => setModalities(current => checked ? [...current, mode] : current.filter(value => value !== mode))} />
-                  ))}
-                </div>
-              </fieldset>
-            </>
-          )}
+                {supportsContextWindow && (
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.contextWindow}</span>
+                    <NumberInput inputClassName={`${fieldInputClass} font-mono text-sm`} min={0} step={1} required value={contextWindow}
+                      onChange={event => setContextWindow(Number(event.target.value))} />
+                    <span className="text-xs text-[var(--color-ink-muted)]">{tokenHint(contextWindow, model.context_window, capability?.context_window.value)}</span>
+                  </label>
+                )}
+                <fieldset>
+                  <legend className="mb-1.5 text-xs font-semibold text-[var(--color-ink)]">{ui.inputModalities}</legend>
+                  <div className="flex flex-wrap gap-x-5 gap-y-2">
+                    <Checkbox label={ui.onlyTextInput} checked={modalities.length === 1 && modalities[0] === 'text'}
+                      onCheckedChange={checked => setModalities(checked ? ['text'] : [])} />
+                    {INPUT_MODALITIES.map(mode => (
+                      <Checkbox key={mode} label={ui[mode]} checked={modalities.includes(mode)}
+                        onCheckedChange={checked => setModalities(current => checked ? [...current.filter(value => value !== 'text'), mode] : current.filter(value => value !== mode))} />
+                    ))}
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--color-ink-muted)]">{ui.autoInputHint}</p>
+                </fieldset>
+              </>}
+              <PendingEditsProvider value={pending}>
+                <ConfigFields fields={extra} value={advanced} original={original} path={['models']} messages={messages} missing={[]}
+                  onChange={next => {
+                    latest.current = next as Record<string, unknown>;
+                    setAdvanced(latest.current);
+                  }} />
+              </PendingEditsProvider>
+            </div>
+          </details>}
         </fieldset>
       </form>
     </Dialog>

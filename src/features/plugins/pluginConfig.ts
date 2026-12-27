@@ -3,6 +3,9 @@ import type { PluginConfig } from '@/api/config';
 import { fieldsFromSchema, type Field } from '@/schema/model';
 import { equalConfigValue } from '@/schema/patch';
 
+/** officialAgentID 标识使用专用配置页面的官方 Agent。 */
+export const officialAgentID = 'alonabot-agent-official';
+
 /** 读取原始 schema 而不解析：格式有误的 schema 仍算有配置，由配置表单显示错误。 */
 function hasVisibleField(schema: unknown): boolean {
   if (schema === null || typeof schema !== 'object') return false;

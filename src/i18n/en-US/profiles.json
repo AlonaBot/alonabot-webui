@@ -1,4 +1,6 @@
 {
+  "agentSchemaForm": "Configuration form",
+  "globalSetting": "Global",
   "newProfile": "New profile",
   "createProfile": "Create profile",
   "profileName": "Profile name",
@@ -20,6 +22,7 @@
   "tabPlugins": "Plugins",
   "chatModel": "Chat model",
   "imageCaptionModel": "Image captioning",
+  "agentMessages": "Message handling",
   "sectionChat": "Chat",
   "persona": "Persona",
   "busyAuto": "Automatic",
@@ -114,7 +117,7 @@
   "compressionThreshold": "Compression threshold",
   "compressionThresholdDesc": "Compress when the conversation reaches this share of the model’s available context.",
   "compressionPrompt": "Compression summary prompt",
-  "compressionPromptDesc": "Added after the default prompt to say what the summary should keep.",
+  "compressionPromptDesc": "Leave blank to use the built-in prompt, or enter a replacement.",
   "compressionTruncate": "Trim old turns",
   "compressionSummary": "Rolling summary",
   "followChatModel": "Use current chat model",

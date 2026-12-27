@@ -741,7 +741,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
             preserveOriginal={preserveOriginalIdentity}
             hasMissingInRow={index => missing.some(entry => entry.startsWith(valuePath([...path, String(index)]) + '/'))}
             renderTemplateFields={({ template, value: innerValue, original: innerOriginal, path: innerPath, onChange: innerChange }) => (
-              <Fields
+              <ConfigFields
                 key={template.key}
                 fields={template.children}
                 value={innerValue ?? {}}
@@ -818,7 +818,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
               preserveOriginal={preserveOriginalIdentity}
               hasMissingInRow={index => missing.some(entry => entry.startsWith(valuePath([...path, String(index)]) + '/'))}
               renderRowFields={({ fields: rowFields, value: rowValue, original: rowOriginal, path: rowPath, onChange: rowChange }) => (
-                <Fields
+                <ConfigFields
                   fields={rowFields}
                   value={rowValue}
                   original={rowOriginal}
@@ -859,7 +859,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
       case 'object':
         control = (
           <div className="alona-config-nested-fields">
-            <Fields
+            <ConfigFields
               fields={field.children ?? []}
               value={value as Record<string, unknown>}
               original={original as Record<string, unknown>}
@@ -1172,7 +1172,8 @@ export function ConfigFieldRow({ label, hint, required, htmlFor, children }: {
   );
 }
 
-function Fields({
+/** ConfigFields 在已有表单内编辑一组同级字段，使用调用方的草稿。 */
+export function ConfigFields({
   fields,
   value = {},
   original,
@@ -1481,7 +1482,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
 
             {props.collapseOptional ? (
               <>
-                <Fields
+                <ConfigFields
                   key={resetVersion}
                   fields={fields.filter(field => field.required)}
                   value={edited}
@@ -1495,7 +1496,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
                 {fields.some(field => !field.required && !field.invisible) && (
                   <div className="mt-3">
                     <Disclosure summary={ui.advancedSettings}>
-                      <Fields
+                      <ConfigFields
                         key={resetVersion}
                         fields={fields.filter(field => !field.required)}
                         value={edited}
@@ -1527,7 +1528,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
                 }
               />
             ) : (
-              <Fields
+              <ConfigFields
                 key={resetVersion}
                 fields={filteringActive ? filteredTopFields : fields}
                 value={edited}
@@ -1637,7 +1638,7 @@ function SingleTemplateControl(props: FieldProps & { id: string }): JSX.Element 
       {text?.hint && <p className="alona-field-hint m-0">{text.hint}</p>}
       {chosen && (
         <div className="rounded-xl border border-[var(--color-line)] bg-[color-mix(in_srgb,var(--color-surface-2)_38%,var(--color-surface))] px-3.5 py-2.5">
-          <Fields
+          <ConfigFields
             key={chosen.key}
             fields={chosen.children}
             value={value?.[chosen.key] as Record<string, unknown>}

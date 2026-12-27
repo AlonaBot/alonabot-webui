@@ -29,6 +29,7 @@ import { Select } from '@/ui/Select';
 import { SpotlightCard } from '@/ui/SpotlightCard';
 import { errorMessage } from '@/ui/toast';
 import { describeToolPolicy, matchesToolPolicy, resolveToolEffectivePermission } from '@/features/profiles/profileTools';
+import { AgentAccess } from './AgentAccess';
 import { CommandPolicyCard } from './CommandPolicyCard';
 import { permissionRuleKind } from './PermissionBadges';
 import { CustomPermissionsDialog } from './PermissionSelect';
@@ -63,12 +64,12 @@ function PermissionsSkeleton(): JSX.Element {
 }
 
 /** PermissionsPage 管理命令权限树与全局工具策略，切换子标签时在 ContentSwap 内保留旧内容。 */
-export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tools' }): JSX.Element {
+export function PermissionsPage({ tab = 'commands' }: { tab?: 'commands' | 'tools' | 'agent' }): JSX.Element {
   return (
     <div className="space-y-4">
       <PermissionsTabs active={tab} />
       <ContentSwap id={tab} placeholder={<PermissionsSkeleton />}>
-        {tab === 'commands' ? <CommandsTabPanel /> : <ToolsTabPanel />}
+        {tab === 'commands' ? <CommandsTabPanel /> : tab === 'agent' ? <AgentAccess /> : <ToolsTabPanel />}
       </ContentSwap>
     </div>
   );

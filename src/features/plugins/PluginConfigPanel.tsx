@@ -33,10 +33,12 @@ import { useUI } from '@i18n/UI';
 import { usePluginConfig, usePluginTranslation } from '@/queries/resources';
 import { cn } from '@/lib/cn';
 import { equalConfigValue } from '@/schema/patch';
-import { navigate } from '@/shell/router';
+import { fieldsFromSchema } from '@/schema/model';
+import { Link, navigate } from '@/shell/router';
 import { useUISettings } from '@/shell/settings';
 import { Button } from '@/ui/Button';
 import { Dialog as SharedDialog } from '@/ui/Dialog';
+import { Disclosure } from '@/ui/Disclosure';
 import { EmptyState, LoadingRows } from '@/ui/EmptyState';
 import { Select } from '@/ui/Select';
 import { toast } from '@/ui/toast';
@@ -47,6 +49,7 @@ import {
   applyProfileOverrides,
   editableProfilePaths,
   extractProfileOverrides,
+  officialAgentID,
 } from './pluginConfig';
 
 class PendingConflict extends Error {
@@ -58,9 +61,11 @@ class PendingConflict extends Error {
 export function PluginConfigPanel({
   id,
   layout = 'compact',
-  renderDefaultForm,
+  configObserved = true,
+  renderForm,
 }: {
-  renderDefaultForm?: ProfileConfigEditorProps['renderForm'];
+  renderForm?: ProfileConfigEditorProps['renderForm'];
+  configObserved?: boolean;
   id: string;
   layout?: ConfigFormLayout;
 }): JSX.Element {
@@ -113,10 +118,23 @@ export function PluginConfigPanel({
       <ProfileConfigEditor
         id={id}
         profileID={profileID}
-        configObserved
+        configObserved={configObserved}
         layout={layout}
         toolbarLeft={profileSelector}
-        renderForm={renderDefaultForm && ((form, config) => (form.profile ? <ConfigForm {...form} /> : renderDefaultForm(form, config)))}
+        renderForm={renderForm ?? (id === officialAgentID ? form => (
+          <div className="min-h-0 space-y-4 overflow-y-auto">
+            <nav className="flex flex-wrap gap-4 text-sm">
+              <Link className="alona-link" to={`/profiles?profile=${encodeURIComponent(profileID)}`}>{ui.profiles} · {ui.tabAI}</Link>
+              <Link className="alona-link" to="/models">{ui.models}</Link>
+              <Link className="alona-link" to="/permissions/agent">{ui.agentAccess}</Link>
+            </nav>
+            <Disclosure summary={ui.agentSchemaForm}>
+              <ConfigForm {...form} layout="compact" fields={fieldsFromSchema(form.schema).filter(field => ![
+                'usage_enabled', 'advanced_controls', 'llm_service_allowed_plugins', 'hook_allowed_plugins', 'turn_result_retention_seconds',
+              ].includes(field.key))} />
+            </Disclosure>
+          </div>
+        ) : undefined)}
       />
     </div>
   );
