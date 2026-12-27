@@ -4,7 +4,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { BookOpen, Bot, ChevronDown, MessageCircle, Plus, RotateCcw, Sparkles, Wrench, X } from 'lucide-react';
 import type { PluginConfig } from '@/api/config';
 import type { Package } from '@/api/packages';
-import type { ProfilePlugin } from '@/api/profiles';
+import { patchProfilePlugin, type ProfilePlugin } from '@/api/profiles';
 import { OptionsFromControl } from '@/components/ConfigForm';
 import { useFormDraft } from '@/components/UnsavedChanges';
 import { useUI } from '@i18n/UI';
@@ -15,6 +15,7 @@ import { NumberInput } from '@/ui/NumberInput';
 import { Select } from '@/ui/Select';
 import { Slider } from '@/ui/Slider';
 import { SpotlightCard } from '@/ui/SpotlightCard';
+import { toast } from '@/ui/toast';
 import { Switch } from '@/ui/Switch';
 import { buildChatModelPatch, normalizeFallbackModels, parseModels } from '@/features/models/modelConfig';
 import { FallbackModelsEditor } from '@/features/models/FallbackModelsEditor';
@@ -25,7 +26,7 @@ import { ProfileToolsPanel } from './ProfileToolsPanel';
 import { WebSearchPanel, webSearchPluginID } from './WebSearchPanel';
 
 const TOOL_FIELD_NAMES = ['tool_search', 'tool_call_limit', 'command_timeout_seconds'];
-const AI_FIELD_NAMES = ['chat_model', 'image_caption_model', 'default_persona', 'triggers', 'wake_words', 'member_sessions', 'compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt', ...TOOL_FIELD_NAMES];
+const AI_FIELD_NAMES = ['chat_model', 'image_caption_model', 'default_persona', 'triggers', 'wake_words', 'member_sessions', 'usage_enabled', 'advanced_controls', 'busy_policy', 'compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt', ...TOOL_FIELD_NAMES];
 
 export function ProfileAISection({
   profileID,
@@ -40,11 +41,33 @@ export function ProfileAISection({
   plugin: ProfilePlugin;
   packages: readonly Package[];
   plugins: readonly ProfilePlugin[];
-  onChanged: () => void;
+  onChanged: () => Promise<void>;
 }): JSX.Element {
+  const ui = useUI();
+  const [switching, setSwitching] = useState(false);
+  async function setEnabled(enabled: boolean): Promise<void> {
+    setSwitching(true);
+    try {
+      await patchProfilePlugin(profileID, plugin.plugin_id, { enabled });
+    } catch (error) {
+      toast.error(error);
+    } finally {
+      await onChanged();
+      setSwitching(false);
+    }
+  }
+
   const [trailingSlot, setTrailingSlot] = useState<HTMLDivElement | null>(null);
   return (
     <div className="space-y-5">
+      <SpotlightCard className="p-5" contentClassName="flex items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h3 className="text-base font-semibold text-[var(--color-ink)]">{ui.enableAgent}</h3>
+          <p className="text-xs text-[var(--color-ink-muted)]">{agent.Enabled ? ui.profileAgentScope : ui.agentDisabledTitle}</p>
+        </div>
+        <Switch aria-label={ui.enableAgent} checked={plugin.enabled} pending={switching} disabled={!agent.Enabled}
+          onCheckedChange={checked => void setEnabled(checked)} />
+      </SpotlightCard>
       <ProfileConfigEditor
         id={agent.ID}
         profilePlugin={plugin}
@@ -168,6 +191,9 @@ function AIForm({
     triggers: ui.triggerModes,
     wake_words: ui.wakeWords,
     member_sessions: ui.memberSessions,
+    usage_enabled: ui.profileUsage,
+    advanced_controls: ui.profileBusyControls,
+    busy_policy: ui.profileBusyPolicy,
     tool_search: ui.toolSearch,
     tool_call_limit: ui.toolCallLimit,
     command_timeout_seconds: ui.commandTimeoutSeconds,
@@ -178,6 +204,7 @@ function AIForm({
   };
   const descriptionByKey: Record<string, string | undefined> = {
     member_sessions: ui.memberSessionsDesc,
+    busy_policy: ui.profileBusyPolicyDesc,
     tool_search: ui.toolSearchDesc,
     tool_call_limit: ui.toolCallLimitDesc,
     command_timeout_seconds: ui.commandTimeoutSecondsDesc,
@@ -185,9 +212,12 @@ function AIForm({
     compression_prompt: ui.compressionPromptDesc,
   };
 
+  const busyLabels: Record<string, string> = {
+    auto: ui.busyAuto, queue: ui.busyQueue, steer: ui.busySteer, interrupt: ui.busyInterrupt,
+  };
   const groups = [
     { key: 'model', title: ui.sectionModel, icon: Bot, keys: ['chat_model', 'image_caption_model'] },
-    { key: 'chat', title: ui.sectionChat, icon: MessageCircle, keys: ['default_persona', 'triggers', 'wake_words', 'member_sessions'] },
+    { key: 'chat', title: ui.sectionChat, icon: MessageCircle, keys: ['default_persona', 'triggers', 'wake_words', 'member_sessions', 'usage_enabled', 'advanced_controls', 'busy_policy'] },
     { key: 'compression', title: ui.sectionCompression, icon: Sparkles, keys: ['compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt'] },
     { key: 'skills', title: ui.sectionSkills, icon: BookOpen, keys: [] },
     { key: 'tools', title: ui.sectionTools, icon: Wrench, keys: TOOL_FIELD_NAMES },
@@ -210,7 +240,7 @@ function AIForm({
 
   const renderGroup = (group: (typeof groups)[number]): JSX.Element | null => {
     const GroupIcon = group.icon;
-    const visibleFields = (group.key === 'tools'
+    const visibleFields = (group.key === 'tools' || group.key === 'chat'
       ? group.keys.flatMap(key => fields.filter(field => field.key === key))
       : fields.filter(field => (group.keys as readonly string[]).includes(field.key)))
       .filter(field => field.key !== 'wake_words' || triggerValues.includes('wake_word'))
@@ -286,6 +316,11 @@ function AIForm({
                       value={String(value(field.key) ?? '')}
                       onChange={event => change(field.key, event.currentTarget.value === '' ? '' : event.currentTarget.valueAsNumber)}
                     />
+                  ) : field.key === 'busy_policy' ? (
+                    <Select variant="filled" className="w-full min-w-[200px] sm:w-[240px]" aria-label={ui.profileBusyPolicy}
+                      value={String(value(field.key) ?? field.defaultValue)}
+                      options={(field.options ?? []).map(value => ({ value, label: busyLabels[value] ?? value }))}
+                      onValueChange={next => change(field.key, next)} />
                   ) : field.key === 'compression_mode' ? (
                     <Select variant="filled" className="w-full min-w-[200px] sm:w-[240px]" aria-label={ui.compressionMode}
                       value={String(value(field.key) ?? '')}
