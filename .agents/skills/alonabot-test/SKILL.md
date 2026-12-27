@@ -12,13 +12,14 @@ description: 为 WebUI 官方组件的变更选择检查、决定哪些测试提
 先读 diff、负责的代码和已有测试，想清楚哪个输入、结果或失败路径还没被证明。修 Bug 时尽量先复现出行为上的失败；工具缺失或编译失败不算复现。
 
 - 文档和普通注释只检查内容、链接和格式，不为凑数运行产品测试。
-- Go、依赖或 CI 改动按开发指南运行 gofmt、`go vet ./...`、`go test -race ./...` 与五平台 pure-Go 构建；组件资源或 `plugin.yaml` 改动另运行 `alonabot check .`。
-- 前端改动运行 `npm run typecheck` 与 `npm run build`；CI 不跑前端测试，纯函数测试写在 `*.local.test.ts`、`*.local.test.tsx`，不提交。
+- Go 改动检查格式、受影响包的普通测试和构建。依赖或公共入口变化时扩大到全部受影响的包，按开发指南补充 vet 和 lint。并发路径加 `-race`，平台相关改动验证对应目标。CI 改动核对触发条件、执行脚本和实际运行结果。
+- 组件资源或 `plugin.yaml` 改动运行 `alonabot check .`，涉及加载或注册时用配套 CLI 执行 `alonabot test .`。
+- 前端改动按影响运行 `npm run typecheck`、`npm run lint`、`npm test` 和 `npm run build`。组件校验前先构建并检查 `dist/index.html`。
 - 测试通过后，没有新的改动、失败或未解决的问题，就不再重跑或扩大范围。
 
 ## 哪些测试提交
 
-- **提交**：覆盖真实入口的集成测试。本仓：目前没有提交的 Go 测试；前端纯函数测试写在 `*.local.test.ts(x)`，不提交。
+- **提交**：覆盖真实入口的集成测试。前端临时纯函数测试写在 `*.local.test.ts(x)`，不提交。
 - **数量**：一个 PR 默认只提交一个覆盖主路径的集成测试；多列时在 PR 正文写明理由。
 - **不提交**：单元测试、边界穷举、回归复现、临时测试和 SDK 边界检查，写在包目录下的 `*_local_test.go` 中（已被 `.gitignore` 忽略）。不属于任何 Go 包的一次性脚本放在 `tmp/test/`。
 - 同类情况合并成表驱动测试；不为 getter、构造函数或显而易见的分支写测试，不为测试导出私有符号。
