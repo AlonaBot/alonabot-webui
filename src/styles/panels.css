@@ -58,7 +58,7 @@
   }
 
   .alona-required-mark {
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--color-warning-ink);
   }
@@ -66,7 +66,7 @@
   .alona-field-hint,
   .alona-editor-language {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--text-xs);
     color: var(--color-ink-muted);
     line-height: 1.5;
   }
@@ -78,12 +78,12 @@
     border-radius: 8px;
     background: color-mix(in srgb, var(--color-warning) 10%, var(--color-surface));
     color: var(--color-warning-ink);
-    font-size: 12px;
+    font-size: var(--text-xs);
   }
 
   .alona-code-editor {
     font-family: var(--font-mono);
-    font-size: 12.5px;
+    font-size: var(--text-xs);
   }
 
   .alona-secret-control {
@@ -127,7 +127,7 @@
 
   .alona-form-error-inline {
     margin: 4px 0 0;
-    font-size: 12px;
+    font-size: var(--text-xs);
     color: var(--color-danger);
   }
 
@@ -142,7 +142,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    font-size: 12.5px;
+    font-size: var(--text-xs);
     color: var(--color-ink);
   }
 
@@ -157,7 +157,7 @@
     justify-content: center;
     margin: 0;
     padding: 12px;
-    font-size: 12px;
+    font-size: var(--text-xs);
     color: var(--color-ink-muted);
   }
 
@@ -188,7 +188,7 @@
     padding: 6px 12px;
     border-bottom: 1px solid color-mix(in srgb, var(--color-line) 68%, transparent);
     background: var(--example-header-bg);
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--color-ink-muted);
     letter-spacing: 0.02em;
@@ -240,7 +240,7 @@
     background: var(--color-accent-soft);
     color: var(--color-accent-strong);
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-xs);
     font-weight: 500;
     line-height: 1.45;
     overflow-wrap: anywhere;
@@ -265,7 +265,7 @@
     background: var(--example-reply-bg);
     box-shadow: var(--example-reply-shadow);
     color: var(--color-ink);
-    font-size: 12.5px;
+    font-size: var(--text-xs);
   }
 
   .alona-example-showcase {
@@ -279,7 +279,7 @@
     background: var(--example-reply-bg);
     box-shadow: var(--example-reply-shadow);
     color: var(--color-ink);
-    font-size: 12.5px;
+    font-size: var(--text-xs);
   }
 
   .alona-example-segments {
@@ -362,7 +362,7 @@
     border: 1px dashed var(--color-line);
     background: color-mix(in srgb, var(--color-surface-2) 60%, transparent);
     color: var(--color-ink-muted);
-    font-size: 12px;
+    font-size: var(--text-xs);
     overflow-wrap: anywhere;
   }
 
@@ -392,7 +392,7 @@
     border: 1px solid var(--color-line);
     border-radius: var(--radius-sm);
     background: var(--color-surface-2);
-    font-size: 12.5px;
+    font-size: var(--text-xs);
   }
 
   .alona-save-button {
@@ -401,13 +401,13 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    height: 38px;
+    height: 2.7143rem;
     padding: 0 18px;
     border: 0;
     border-radius: var(--radius-sm);
     background: var(--color-accent);
     color: var(--color-on-accent);
-    font-size: 13px;
+    font-size: var(--text-sm);
     font-weight: 600;
     box-shadow: var(--shadow-glow-accent);
     transition: background-color var(--dur-fast), transform var(--dur-fast);
@@ -441,7 +441,7 @@
     border-radius: 999px;
     background: var(--color-accent-soft);
     color: var(--color-accent-strong);
-    font-size: 12px;
+    font-size: var(--text-xs);
     font-weight: 500;
   }
 
@@ -462,7 +462,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 36px;
+    min-height: 2.5714rem;
     padding: 0 10px;
     border: 1px solid var(--color-control-line);
     border-radius: var(--radius-sm);
@@ -484,7 +484,7 @@
   .alona-options-search-input {
     width: 100%;
     min-width: 0;
-    height: 34px;
+    height: 2.4286rem;
     border: 0;
     background: transparent;
     color: var(--color-ink);
@@ -523,7 +523,7 @@
     background: transparent;
     color: var(--color-ink);
     text-align: left;
-    font-size: 13px;
+    font-size: var(--text-sm);
   }
 
   .alona-option-item:hover,
@@ -557,10 +557,12 @@
   }
 
   .alona-plugin-page-frame {
+    /* 扩展页的字号由组件自己决定，这里整体缩放；百分比宽度不受 zoom 影响，高度要反算才能保持显示区域不变 */
     display: block;
+    zoom: var(--font-scale, 1);
     width: 100%;
-    height: calc(100dvh - 120px);
-    min-height: 480px;
+    height: calc((100dvh - 120px) / var(--font-scale, 1));
+    min-height: calc(480px / var(--font-scale, 1));
     border: 0;
     background: transparent;
   }
@@ -583,7 +585,7 @@
     gap: 8px;
     padding: 8px 10px;
     border-radius: 9px;
-    font-size: 13px;
+    font-size: var(--text-sm);
     color: var(--color-ink);
     cursor: pointer;
     outline: none;
@@ -651,7 +653,7 @@
   .alona-logs-status-text {
     flex: 1;
     min-width: 0;
-    font-size: 12px;
+    font-size: var(--text-xs);
     line-height: 1.45;
   }
 
@@ -666,13 +668,13 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 30px;
+    height: 2.1429rem;
     padding: 0 10px;
     border-radius: 999px;
     border: 1px solid var(--color-line);
     background: var(--color-surface);
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--color-ink-muted);
     transition: all var(--dur-fast);
@@ -691,7 +693,7 @@
     padding: 1px 6px;
     border-radius: 999px;
     background: var(--color-surface-2);
-    font-size: 10.5px;
+    font-size: var(--text-xs);
   }
 
   .alona-logs-search-wrapper {
@@ -699,7 +701,7 @@
     display: flex;
     align-items: center;
     min-width: 200px;
-    height: 34px;
+    height: 2.4286rem;
     padding: 0 12px;
     border-radius: 999px;
     border: 1px solid var(--color-control-line);
@@ -723,7 +725,7 @@
     outline: none !important;
     min-height: 0 !important;
     padding: 0 !important;
-    font-size: 12.5px !important;
+    font-size: var(--text-xs) !important;
   }
 
   .alona-logs-icon-button,
@@ -733,13 +735,13 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 34px;
+    height: 2.4286rem;
     padding: 0 12px;
     border-radius: 999px;
     border: 1px solid var(--color-line);
     background: var(--color-surface);
     color: var(--color-ink);
-    font-size: 12.5px;
+    font-size: var(--text-xs);
     font-weight: 500;
     transition: all var(--dur-fast);
   }
@@ -765,7 +767,7 @@
     background: var(--color-console-bg);
     color: var(--color-console-text);
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-xs);
     padding: 8px 10px;
     box-shadow: var(--shadow-dialog);
   }
@@ -790,7 +792,7 @@
     display: flex;
     align-items: baseline;
     gap: 8px;
-    min-height: 22px;
+    min-height: 1.5714rem;
   }
 
   .alona-log-expand-btn {
@@ -820,7 +822,7 @@
     color: var(--color-console-dim);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-    font-size: 11.5px;
+    font-size: var(--text-xs);
   }
 
   .alona-log-col-source {
@@ -836,7 +838,7 @@
     flex: none;
     font-weight: 700;
     white-space: nowrap;
-    font-size: 11.5px;
+    font-size: var(--text-xs);
   }
 
   .alona-log-row.alona-level-debug .alona-log-col-level,
@@ -858,7 +860,7 @@
     background: none;
     padding: 0;
     color: var(--color-console-dim);
-    font-size: 11px;
+    font-size: var(--text-xs);
     text-align: left;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -888,7 +890,7 @@
     border: 1px solid var(--color-console-line);
     background: color-mix(in srgb, var(--color-console-bg) 92%, transparent);
     color: var(--color-console-text);
-    font-size: 11.5px;
+    font-size: var(--text-xs);
     line-height: 1.45;
     overflow: auto;
   }
@@ -902,7 +904,7 @@
     background: var(--color-console-bg);
     color: var(--color-console-text);
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: var(--text-xs);
     line-height: 1.45;
     box-shadow: var(--shadow-popover);
   }
@@ -950,7 +952,7 @@
     border: 1px solid currentColor;
     background: transparent;
     color: inherit;
-    font-size: 12px;
+    font-size: var(--text-xs);
     font-weight: 600;
   }
 
@@ -997,13 +999,13 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 28px;
+    height: 2rem;
     padding: 0 11px;
     border-radius: 9px;
     border: 1px solid transparent;
     background: transparent;
     color: var(--color-ink-muted);
-    font-size: 12.5px;
+    font-size: var(--text-xs);
     font-weight: 500;
     cursor: pointer;
     transition: all var(--dur-fast);
@@ -1030,13 +1032,13 @@
     align-items: center;
     justify-content: center;
     min-width: 17px;
-    height: 17px;
+    height: 1.2143rem;
     padding: 0 5px;
     border-radius: 999px;
     background: var(--color-accent);
     color: var(--color-on-accent);
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: var(--text-xs);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
@@ -1046,13 +1048,13 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 34px;
+    height: 2.4286rem;
     padding: 0 12px;
     border-radius: 999px;
     border: 1px solid var(--color-line);
     background: var(--color-surface);
     color: var(--color-ink-muted);
-    font-size: 12px;
+    font-size: var(--text-xs);
     font-weight: 600;
     transition: all var(--dur-fast);
   }
@@ -1194,7 +1196,7 @@
   .alona-trace-meta-mono {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    font-size: 11.5px;
+    font-size: var(--text-xs);
     color: var(--color-ink);
   }
 
@@ -1218,17 +1220,17 @@
     border-radius: 10px;
     background: var(--color-accent-soft);
     color: var(--color-ink);
-    font-size: 12.5px;
+    font-size: var(--text-xs);
   }
 
   .alona-trace-wf-header {
-    height: 32px;
+    height: 2.2857rem;
     flex: none;
     display: flex;
     align-items: center;
     background: color-mix(in srgb, var(--color-surface-2) 52%, var(--color-surface));
     border-bottom: 1px solid var(--color-line);
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--color-ink-muted);
   }
@@ -1249,7 +1251,7 @@
     justify-content: space-between;
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    font-size: 10.5px;
+    font-size: var(--text-xs);
   }
 
   .alona-trace-wf-rows {
@@ -1258,7 +1260,7 @@
   }
 
   .alona-trace-wf-row {
-    height: 40px;
+    height: 2.8571rem;
     display: flex;
     align-items: center;
     border-bottom: 1px solid color-mix(in srgb, var(--color-line) 55%, transparent);
@@ -1351,14 +1353,14 @@
 
   .alona-trace-span-op {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--color-ink);
     white-space: nowrap;
   }
 
   .alona-trace-span-src {
-    font-size: 11.5px;
+    font-size: var(--text-xs);
     color: var(--color-ink-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -1373,7 +1375,7 @@
     gap: 3px;
     padding: 1px 6px;
     border-radius: 5px;
-    font-size: 10.5px;
+    font-size: var(--text-xs);
     font-weight: 600;
     flex: none;
   }
@@ -1442,7 +1444,7 @@
     position: absolute;
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--color-ink-muted);
     white-space: nowrap;
@@ -1451,7 +1453,7 @@
   .alona-trace-wf-bar-label.alona-is-inside {
     right: 6px;
     color: #0F0F10;
-    font-size: 10.5px;
+    font-size: var(--text-xs);
   }
 
   :root[data-theme="dark"] .alona-trace-wf-bar-label.alona-is-inside {
@@ -1472,7 +1474,7 @@
     border: 0;
     background: transparent;
     color: var(--color-accent-strong);
-    font-size: 11.5px;
+    font-size: var(--text-xs);
     font-weight: 600;
     cursor: pointer;
   }
@@ -1487,13 +1489,13 @@
   }
 
   .alona-trace-scope-btn {
-    height: 22px;
+    height: 1.5714rem;
     padding: 0 8px;
     border: 0;
     border-radius: 6px;
     background: transparent;
     color: var(--color-ink-muted);
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
@@ -1513,7 +1515,7 @@
     gap: 8px;
     padding: 28px 16px;
     color: var(--color-ink-muted);
-    font-size: 12px;
+    font-size: var(--text-xs);
   }
 
   .alona-trace-step-log-list {
@@ -1536,7 +1538,7 @@
     gap: 8px;
     padding: 8px 4px;
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: var(--text-xs);
     line-height: 1.5;
   }
 
@@ -1569,11 +1571,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 20px;
+    height: 1.4286rem;
     padding: 0 6px;
     border-radius: 5px;
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: var(--text-xs);
     font-weight: 700;
     width: fit-content;
   }
@@ -1597,7 +1599,7 @@
     padding: 1px 4px;
     color: var(--color-ink-muted);
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: var(--text-xs);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1635,7 +1637,7 @@
     border-radius: 10px;
     border: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent);
     background: color-mix(in srgb, var(--color-surface-2) 32%, var(--color-surface));
-    font-size: 11.5px;
+    font-size: var(--text-xs);
     color: var(--color-ink-muted);
   }
 
@@ -1660,7 +1662,7 @@
     border-radius: 8px;
     background: var(--color-warning-soft);
     color: var(--color-warning-ink);
-    font-size: 11.5px;
+    font-size: var(--text-xs);
   }
 
   @media (max-width: 860px) {
@@ -1725,7 +1727,7 @@
 
   /* Markdown 内容排版（供 Markdown.tsx 使用） */
   .alona-markdown-content {
-    font-size: 13.5px;
+    font-size: var(--text-sm);
     line-height: 1.65;
     color: var(--color-ink);
   }
@@ -1740,7 +1742,7 @@
 
   .alona-markdown-heading {
     margin: 14px 0 6px;
-    font-size: 13.5px;
+    font-size: var(--text-sm);
     font-weight: 700;
     color: var(--color-ink);
   }
@@ -1778,7 +1780,7 @@
     border-radius: 6px;
     background: var(--color-surface-2);
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-xs);
   }
 
   .alona-markdown-block {
@@ -1792,13 +1794,13 @@
 
   .alona-markdown-block-code {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-xs);
   }
 
   @media (max-width: 860px) {
     .alona-logs-mode-btn {
       height: auto;
-      min-height: 28px;
+      min-height: 2rem;
       padding: 3px 6px;
     }
 
@@ -1841,7 +1843,7 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 6px;
-      font-size: 11px;
+      font-size: var(--text-xs);
       color: var(--color-console-dim);
     }
 
@@ -1865,13 +1867,13 @@
       background: transparent;
       padding: 0;
       color: var(--color-console-dim);
-      font-size: 10.5px;
+      font-size: var(--text-xs);
       text-align: left;
     }
 
     .alona-log-mobile-message {
       padding-left: 24px;
-      font-size: 12px;
+      font-size: var(--text-xs);
       line-height: 1.45;
       color: var(--color-console-text);
       word-break: break-word;

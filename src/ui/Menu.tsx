@@ -69,7 +69,7 @@ export function MenuItem({
       {icon && <span className="inline-flex shrink-0 items-center opacity-85">{icon}</span>}
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {shortcut && (
-        <kbd className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--color-ink-muted)]">
+        <kbd className="rounded-md border border-[var(--color-line)] bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-xs text-[var(--color-ink-muted)]">
           {shortcut}
         </kbd>
       )}
@@ -83,7 +83,7 @@ export function MenuSeparator(): JSX.Element {
 
 export function MenuLabel({ children }: { children: ReactNode }): JSX.Element {
   return (
-    <DropdownMenu.Label className="px-2.5 py-1.5 text-[11px] font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
+    <DropdownMenu.Label className="px-2.5 py-1.5 text-xs font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
       {children}
     </DropdownMenu.Label>
   );

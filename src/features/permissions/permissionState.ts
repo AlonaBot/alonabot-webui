@@ -45,6 +45,7 @@ interface PermissionLabels {
   permEveryone: string;
   permUser: string;
   permGroupAdmin: string;
+  permAdmin: string;
   permAdminOnly: string;
   permissionAnd: string;
   permissionOr: string;
@@ -54,7 +55,7 @@ interface PermissionLabels {
 export function permissionText(rule: CommandPermission, labels: PermissionLabels, nested = false): string {
   if ('anyone' in rule) return labels.permEveryone;
   if ('user' in rule) {
-    const names: Record<string, string> = { user: labels.permUser, chat_admin: labels.permGroupAdmin, admin: labels.permAdminOnly };
+    const names: Record<string, string> = { user: labels.permUser, chat_admin: labels.permGroupAdmin, admin: nested ? labels.permAdmin : labels.permAdminOnly };
     return names[rule.user] ?? rule.user;
   }
   const { children } = 'all' in rule ? rule.all : rule.any;

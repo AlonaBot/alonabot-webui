@@ -42,7 +42,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
 function Fallback({ error, onRetry }: { error: Error; onRetry: () => void }): JSX.Element {
   const ui = useUI();
   return <EmptyState tone="error" icon={<TriangleAlert size={22} />} title={ui.pageCrashed}
-    description={<Disclosure summary={error.message}><pre style={{ textAlign: 'left', fontSize: 12 }}>{error.stack}</pre></Disclosure>}
+    description={<Disclosure summary={error.message}><pre className="text-left text-xs">{error.stack}</pre></Disclosure>}
     action={componentLoadErrors.has(error)
       ? <Button variant="primary" onClick={() => window.location.reload()}>{ui.refresh}</Button>
       : <Button variant="primary" onClick={onRetry}>{ui.retry}</Button>} />;

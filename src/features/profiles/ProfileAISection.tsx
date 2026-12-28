@@ -249,14 +249,14 @@ function AIForm({
                     <span className="text-sm font-medium text-[var(--color-ink)]">{titleByKey[field.key]}</span>
                     {profileID !== 'default' &&
                       (isInherited ? (
-                        <span className="rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
+                        <span className="rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-xs font-medium text-[var(--color-ink-muted)]">
                           {ui.followDefault}
                         </span>
                       ) : (
                         <button
                           type="button"
                           onClick={() => change(field.key, null)}
-                          className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--color-accent)_35%,transparent)] bg-[var(--color-accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-accent-strong)] transition-colors hover:brightness-105 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--color-accent)_35%,transparent)] bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--color-accent-strong)] transition-colors hover:brightness-105 cursor-pointer"
                         >
                           <RotateCcw size={11} aria-hidden="true" />
                           {ui.followDefault}

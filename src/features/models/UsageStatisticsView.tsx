@@ -49,7 +49,7 @@ export function Tokens({ metrics, field, compact = false }: {
     <span title={value !== null && compact ? exact : undefined}>
       {shown}
       {partial && (
-        <span className="block text-[11px] font-normal text-[var(--color-ink-muted)]">
+        <span className="block text-xs font-normal text-[var(--color-ink-muted)]">
           {ui.usageCoverage.replace('{count}', String(reported)).replace('{total}', String(metrics.requests))}
         </span>
       )}
@@ -94,7 +94,7 @@ function HeroCards({ totals, models }: UsageStatisticsResponse): JSX.Element {
             </div>
           </div>
           {hitRate && (
-            <span className="inline-flex items-center rounded-full border border-[color-mix(in_srgb,var(--color-success)_30%,transparent)] bg-[color-mix(in_srgb,var(--color-success)_10%,transparent)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--color-success)]">
+            <span className="inline-flex items-center rounded-full border border-[color-mix(in_srgb,var(--color-success)_30%,transparent)] bg-[color-mix(in_srgb,var(--color-success)_10%,transparent)] px-2.5 py-0.5 font-mono text-xs font-medium text-[var(--color-success)]">
               {ui.cacheHitRate} {hitRate}
             </span>
           )}
@@ -150,7 +150,7 @@ function HeroCards({ totals, models }: UsageStatisticsResponse): JSX.Element {
               {totals.requests.toLocaleString()}
             </div>
           </div>
-          <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium', successBadgeClass)}>
+          <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium', successBadgeClass)}>
             {ui.usageSuccess} {rate(totals.succeeded, totals.requests)}
           </span>
         </div>
@@ -181,7 +181,7 @@ function HeroCards({ totals, models }: UsageStatisticsResponse): JSX.Element {
         </div>
         <dl className="grid grid-cols-2 gap-2.5 @lg:grid-cols-1">
           <div className="rounded-xl bg-[var(--color-surface-2)]/65 px-3 py-2">
-            <dt className="flex items-center gap-1 text-[11px] text-[var(--color-ink-muted)]">
+            <dt className="flex items-center gap-1 text-xs text-[var(--color-ink-muted)]">
               <Zap size={11} className="text-[var(--color-accent)]" aria-hidden="true" />
               {ui.usageFirst}
             </dt>
@@ -190,7 +190,7 @@ function HeroCards({ totals, models }: UsageStatisticsResponse): JSX.Element {
             </dd>
           </div>
           <div className="rounded-xl bg-[var(--color-surface-2)]/65 px-3 py-2">
-            <dt className="text-[11px] text-[var(--color-ink-muted)]">{ui.usageDuration}</dt>
+            <dt className="text-xs text-[var(--color-ink-muted)]">{ui.usageDuration}</dt>
             <dd className="mt-0.5 font-mono text-lg font-semibold text-[var(--color-ink)]">
               {totals.duration_ms === null ? ui.usageNoSamples : latency(totals.duration_ms)}
             </dd>
@@ -270,7 +270,7 @@ function MetricsTable({
                       ) : (
                         <span className="truncate font-medium text-[var(--color-ink)]">{label}</span>
                       )}
-                      {sublabel && <span className="truncate font-mono text-[11px] font-normal text-[var(--color-ink-muted)]">{sublabel}</span>}
+                      {sublabel && <span className="truncate font-mono text-xs font-normal text-[var(--color-ink-muted)]">{sublabel}</span>}
                     </div>
                     <div className="h-1 w-full max-w-[180px] overflow-hidden rounded-full bg-[var(--color-surface-2)]">
                       <div className="h-full rounded-full bg-[var(--color-accent)]/70" style={{ width: `${Math.max(share, 2)}%` }} />
@@ -288,7 +288,7 @@ function MetricsTable({
                   ...(models ? [cacheHitRate([m]) ?? ui.cacheUnreported] : []),
                 ].map((value, i) => (
                   <td key={columns[i + 1]} className="@2xl:px-2.5 @2xl:py-2.5 @2xl:text-right">
-                    <span className="block text-[11px] text-[var(--color-ink-muted)] @2xl:hidden">{columns[i + 1]}</span>
+                    <span className="block text-xs text-[var(--color-ink-muted)] @2xl:hidden">{columns[i + 1]}</span>
                     {value}
                   </td>
                 ))}

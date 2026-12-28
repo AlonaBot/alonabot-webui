@@ -252,12 +252,12 @@ export function OverviewPage(): JSX.Element {
 
   if (initialLoading) {
     return (
-      <div className="flex flex-col gap-5" role="status" aria-label={ui.loading}>
+      <div className="@container flex flex-col gap-5" role="status" aria-label={ui.loading}>
         <PageHeader />
         <SpotlightCard className="px-5 py-4">
           <Skeleton height={40} radius={12} />
         </SpotlightCard>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 @min-[62rem]:grid-cols-4">
           <SpotlightCard className="p-5"><Skeleton height={132} radius={12} /></SpotlightCard>
           <SpotlightCard className="p-5"><Skeleton height={132} radius={12} /></SpotlightCard>
           <SpotlightCard className="p-5"><Skeleton height={132} radius={12} /></SpotlightCard>
@@ -272,7 +272,7 @@ export function OverviewPage(): JSX.Element {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="@container flex flex-col gap-5">
       <PageHeader
         left={
           problems.length > 0 ? (
@@ -361,7 +361,7 @@ export function OverviewPage(): JSX.Element {
       {/* 第一排 Bento：遥测可用时展示 4 张资源与脉搏卡 + 多序列历史趋势图，否则展示 4 张实时业务 KPI 卡片 */}
       {telemetry ? (
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 @min-[62rem]:grid-cols-4">
             {/* 卡 1：全局总开销 + 角色占比堆叠条 */}
             <SpotlightCard className="flex flex-col p-5">
               <div className="flex items-center justify-between text-xs font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
@@ -378,7 +378,7 @@ export function OverviewPage(): JSX.Element {
                   {formatMemoryBytes(telemetry.total.rss_bytes)}
                 </span>
               </div>
-              <div className="tabular-nums mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-[var(--color-ink-muted)]">
+              <div className="tabular-nums mt-1 flex flex-wrap items-center gap-x-2 text-xs text-[var(--color-ink-muted)]">
                 <span>{ui.telemetryProcesses.replace('{count}', String(telemetry.total.process_count))}</span>
                 {hostRamShare && <span>· {ui.telemetryHostRamShare.replace('{pct}', hostRamShare)}</span>}
               </div>
@@ -401,7 +401,7 @@ export function OverviewPage(): JSX.Element {
                     />
                   ))}
                 </div>
-                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--color-ink-muted)]">
+                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--color-ink-muted)]">
                   {roleShares.map(share => (
                     <span key={share.role} className="inline-flex items-center gap-1">
                       <i className="h-2 w-2 rounded-full" style={{ background: roleColors[share.role] }} aria-hidden="true" />
@@ -429,7 +429,7 @@ export function OverviewPage(): JSX.Element {
                   {telemetry.core.cpu_percent.toFixed(1)}% CPU
                 </span>
               </div>
-              <div className="tabular-nums mt-2 flex flex-wrap items-center gap-2 font-mono text-[11px] text-[var(--color-ink-muted)]">
+              <div className="tabular-nums mt-2 flex flex-wrap items-center gap-2 font-mono text-xs text-[var(--color-ink-muted)]">
                 {liveCoreUptime !== null && (
                   <span className="inline-flex items-center gap-1 rounded-md bg-[var(--color-surface-2)] px-1.5 py-0.5 text-[var(--color-ink)]">
                     <Timer size={11} aria-hidden="true" /> UP {formatUptime(liveCoreUptime)}
@@ -445,7 +445,7 @@ export function OverviewPage(): JSX.Element {
                   tone="secondary"
                   height={28}
                 />
-                <div className="tabular-nums mt-1.5 flex items-center justify-between font-mono text-[10px] text-[var(--color-ink-muted)]">
+                <div className="tabular-nums mt-1.5 flex items-center justify-between font-mono text-xs text-[var(--color-ink-muted)]">
                   <span>{telemetry.host.platform}</span>
                   <span>
                     {telemetry.host.cpu_cores}C · {formatMemoryBytes(telemetry.host.memory_total_bytes)}
@@ -488,7 +488,7 @@ export function OverviewPage(): JSX.Element {
                             {pkg ? packageName(pkg) : item.id}
                           </span>
                         </span>
-                        <span className="tabular-nums shrink-0 font-mono text-[11px] text-[var(--color-ink-muted)]">
+                        <span className="tabular-nums shrink-0 font-mono text-xs text-[var(--color-ink-muted)]">
                           {sleeping ? (
                             <span className="inline-flex items-center gap-1 text-[var(--color-success)]">
                               <Moon size={11} aria-hidden="true" /> 0 MB
@@ -592,9 +592,9 @@ export function OverviewPage(): JSX.Element {
           </SpotlightCard>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 @min-[62rem]:grid-cols-4">
           <SpotlightCard className="p-5" glowTone="success">
-            <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
+            <div className="flex items-center justify-between text-xs font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
               <span>{ui.kpiActiveComponents}</span>
               <Puzzle size={15} className="text-[var(--color-success)]" />
             </div>
@@ -608,7 +608,7 @@ export function OverviewPage(): JSX.Element {
           </SpotlightCard>
 
           <SpotlightCard className="p-5" glowTone="accent">
-            <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
+            <div className="flex items-center justify-between text-xs font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
               <span>{ui.chartMessageVolume}</span>
               <MessageSquare size={15} className="text-[var(--color-accent)]" />
             </div>
@@ -622,7 +622,7 @@ export function OverviewPage(): JSX.Element {
           </SpotlightCard>
 
           <SpotlightCard className="p-5" glowTone="indigo">
-            <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
+            <div className="flex items-center justify-between text-xs font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
               <span>{ui.commandTriggers}</span>
               <Terminal size={15} className="text-[var(--color-chart-2)]" />
             </div>
@@ -641,7 +641,7 @@ export function OverviewPage(): JSX.Element {
           </SpotlightCard>
 
           <SpotlightCard className="p-5" glowTone={errorTotal > 0 ? 'danger' : 'accent'}>
-            <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
+            <div className="flex items-center justify-between text-xs font-semibold tracking-wider text-[var(--color-ink-muted)] uppercase">
               <span>{agent ? ui.chartAgentUsage : ui.chartErrorsWarnings}</span>
               <Sparkles size={15} className={errorTotal > 0 ? 'text-[var(--color-danger)]' : 'text-[var(--color-accent)]'} />
             </div>

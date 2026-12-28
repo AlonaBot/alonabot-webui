@@ -92,7 +92,7 @@ export function Dialog({
                 >
                   <header className="flex items-start justify-between gap-3 px-6 pt-5 pb-3">
                     <div className="min-w-0 flex-1">
-                      <RadixDialog.Title className="text-[17px] font-semibold tracking-tight text-[var(--color-ink)]">
+                      <RadixDialog.Title className="text-lg font-semibold tracking-tight text-[var(--color-ink)]">
                         {title}
                       </RadixDialog.Title>
                       {description ? (

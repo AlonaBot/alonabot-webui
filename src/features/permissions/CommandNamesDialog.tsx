@@ -115,7 +115,7 @@ export function CommandNamesDialog({
             />
 
             {index === 0 && (
-              <span className="shrink-0 rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-accent-strong)]">
+              <span className="shrink-0 rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--color-accent-strong)]">
                 {ui.primaryName}
               </span>
             )}

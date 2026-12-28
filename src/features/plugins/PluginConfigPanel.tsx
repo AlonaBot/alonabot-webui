@@ -624,7 +624,7 @@ function TargetConfigEditor({
                   <li key={index}>
                     <code className="font-mono">{entry.path}</code>: {ui[entry.reason]}
                     {Object.hasOwn(entry, 'original') && (
-                      <pre className="mt-1 overflow-auto rounded-lg bg-[var(--color-surface)]/80 p-2 font-mono text-[11px]">
+                      <pre className="mt-1 overflow-auto rounded-lg bg-[var(--color-surface)]/80 p-2 font-mono text-xs">
                         {JSON.stringify(entry.original)}
                       </pre>
                     )}

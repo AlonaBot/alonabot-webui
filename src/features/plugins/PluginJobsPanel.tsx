@@ -161,7 +161,7 @@ export function PluginJobsPanel({ id, directory }: { id: string; directory: UseQ
                     <td className="whitespace-nowrap px-4 py-3 text-right font-sans">
                       <div className="inline-flex items-center gap-2">
                         {job.paused && (
-                          <span className="rounded-full bg-[color-mix(in_srgb,var(--color-warning)_16%,transparent)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-warning-ink)]">
+                          <span className="rounded-full bg-[color-mix(in_srgb,var(--color-warning)_16%,transparent)] px-2 py-0.5 text-xs font-semibold text-[var(--color-warning-ink)]">
                             {ui.paused}
                           </span>
                         )}

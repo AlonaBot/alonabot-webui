@@ -152,7 +152,7 @@ function BuildLog({ text }: { text: string }): JSX.Element {
         if (node) node.scrollTop = node.scrollHeight;
       }}
       aria-live="polite"
-      className="max-h-56 overflow-auto rounded-xl border border-[var(--color-console-line)] bg-[var(--color-console-bg)] p-3 font-mono text-[11px] whitespace-pre-wrap text-[var(--color-console-text)]"
+      className="max-h-56 overflow-auto rounded-xl border border-[var(--color-console-line)] bg-[var(--color-console-bg)] p-3 font-mono text-xs whitespace-pre-wrap text-[var(--color-console-text)]"
     >
       {text}
     </pre>

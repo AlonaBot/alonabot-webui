@@ -81,11 +81,12 @@
   --shadow-dialog: 0 24px 56px -14px rgba(15, 23, 42, 0.24), 0 4px 12px rgba(15, 23, 42, 0.06);
   --shadow-glow-accent: 0 2px 6px -2px color-mix(in srgb, var(--color-accent) 26%, transparent);
 
-  --text-xs: 12px;
-  --text-sm: 13px;
-  --text-md: 15px;
-  --text-lg: 18px;
-  --text-xl: 22px;
+  /* 字号随根字号缩放；标准根字号 14px 下依次为 12、13、15、18、22px */
+  --text-xs: calc(12rem / 14);
+  --text-sm: calc(13rem / 14);
+  --text-md: calc(15rem / 14);
+  --text-lg: calc(18rem / 14);
+  --text-xl: calc(22rem / 14);
 
   --font-sans: 'Plus Jakarta Sans', 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;

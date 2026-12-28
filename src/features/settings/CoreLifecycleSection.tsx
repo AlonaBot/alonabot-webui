@@ -483,7 +483,7 @@ export function CoreLifecycleSection({
             <h2 className="text-base font-bold tracking-tight text-[var(--color-ink)]">{ui.coreLifecycleSection}</h2>
             <PulseDot tone={dotTone} size="sm" />
             {envInfo && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-2)] px-2.5 py-0.5 text-xs font-medium text-[var(--color-ink-muted)]">
                 <EnvIcon size={12} aria-hidden="true" />
                 <span>{envInfo.label}</span>
               </span>
@@ -673,18 +673,18 @@ export function CoreLifecycleSection({
               description={lifecycle.unavailable_reason || ui.coreSelfUpdateDisabledDesc}
             />
             <div className="flex flex-col gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-console-bg)] px-3.5 py-3 text-[var(--color-console-text)]">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-console-dim)]">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--color-console-dim)]">
                 <Terminal size={12} aria-hidden="true" />
                 <span>{ui.coreHostUpgradeCommand}</span>
               </div>
               {hostUpgradeCommands.map(item => (
                 <div key={item.id} className="flex flex-col gap-1 border-t border-white/10 pt-2 first:border-t-0 first:pt-0">
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--color-console-dim)]">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-console-dim)]">
                     <span>{hostUpgradeLabel(item.id)}</span>
                     <button
                       type="button"
                       onClick={() => void handleCopyCommand(item)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-[var(--color-console-text)] transition-colors hover:bg-white/10"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-[var(--color-console-text)] transition-colors hover:bg-white/10"
                     >
                       {copiedCommandId === item.id ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
                       <span>{copiedCommandId === item.id ? ui.copied : ui.copyCommand}</span>
@@ -703,7 +703,7 @@ export function CoreLifecycleSection({
           description={
             lifecycle ? (
               lifecycle.executable_path ? (
-                <span className="font-mono text-[11px] break-all">{lifecycle.executable_path}</span>
+                <span className="font-mono text-xs break-all">{lifecycle.executable_path}</span>
               ) : (
                 `${ui.coreEnvironmentLabel}: ${envInfo?.label ?? lifecycle.environment}`
               )
