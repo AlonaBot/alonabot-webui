@@ -8,7 +8,7 @@ import type { NavEntry } from './Sidebar';
 
 const pinned = ['overview', 'plugins', 'logs'];
 
-/** 移动端悬浮磨砂玻璃 Tab Dock：固定总览、组件、日志、⌘K 命令面板与「更多」抽屉菜单。 */
+/** 移动端悬浮磨砂玻璃 Tab Dock：固定总览、组件、日志、搜索与「更多」抽屉菜单。 */
 export function MobileTabBar({
   entries,
   onOpenSearch,
@@ -52,7 +52,7 @@ export function MobileTabBar({
           className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-accent)] cursor-pointer"
         >
           <Search size={19} aria-hidden="true" />
-          <span className="truncate">⌘K</span>
+          <span className="truncate">{ui.search}</span>
         </button>
 
         {more.length > 0 && (

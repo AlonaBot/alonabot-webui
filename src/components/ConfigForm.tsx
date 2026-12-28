@@ -696,7 +696,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
             required={field.required && !stored}
             value={secretText}
             placeholder={stored ? ui.secretKeepPlaceholder : undefined}
-            className="pr-10"
+            className="alona-own-reveal pr-10"
             onChange={(event: ChangeEvent<HTMLInputElement>) => {
               const next = event.currentTarget.value;
               setRevealed(undefined);

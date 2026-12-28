@@ -672,7 +672,7 @@ export function CoreLifecycleSection({
               title={ui.coreSelfUpdateDisabledTitle}
               description={lifecycle.unavailable_reason || ui.coreSelfUpdateDisabledDesc}
             />
-            <div className="flex flex-col gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-console-bg)] px-3.5 py-3 text-[var(--color-console-text)]">
+            <div className="alona-console-scroll flex flex-col gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-console-bg)] px-3.5 py-3 text-[var(--color-console-text)]">
               <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--color-console-dim)]">
                 <Terminal size={12} aria-hidden="true" />
                 <span>{ui.coreHostUpgradeCommand}</span>

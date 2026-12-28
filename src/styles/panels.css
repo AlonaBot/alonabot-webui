@@ -759,6 +759,8 @@
   }
 
   .alona-logs-terminal-viewport {
+    --color-scrollbar-thumb: color-mix(in srgb, var(--color-console-dim) 36%, transparent);
+    --color-scrollbar-thumb-hover: color-mix(in srgb, var(--color-console-dim) 62%, transparent);
     flex: 1;
     min-height: 0;
     overflow: auto;
@@ -884,6 +886,8 @@
   }
 
   .alona-log-details-pre {
+    --color-scrollbar-thumb: color-mix(in srgb, var(--color-console-dim) 36%, transparent);
+    --color-scrollbar-thumb-hover: color-mix(in srgb, var(--color-console-dim) 62%, transparent);
     margin: 4px 0 4px 26px;
     padding: 8px 10px;
     border-radius: 8px;
@@ -896,6 +900,8 @@
   }
 
   .alona-logs-tooltip-content {
+    --color-scrollbar-thumb: color-mix(in srgb, var(--color-console-dim) 36%, transparent);
+    --color-scrollbar-thumb-hover: color-mix(in srgb, var(--color-console-dim) 62%, transparent);
     z-index: var(--z-popover);
     max-width: 360px;
     padding: 8px 10px;
@@ -1784,6 +1790,8 @@
   }
 
   .alona-markdown-block {
+    --color-scrollbar-thumb: color-mix(in srgb, var(--color-console-dim) 36%, transparent);
+    --color-scrollbar-thumb-hover: color-mix(in srgb, var(--color-console-dim) 62%, transparent);
     margin: 8px 0;
     padding: 12px;
     border-radius: 10px;

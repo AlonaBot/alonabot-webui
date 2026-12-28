@@ -1,7 +1,7 @@
-import { Suspense, useEffect, useState, type JSX } from 'react';
+import { Suspense, useEffect, useMemo, useState, type JSX } from 'react';
 import { defaultFontSize } from '@/theme/fontSize';
 import { loadComponent } from '@/ui/loadComponent';
-import type { EChartProps } from './ChartCanvas';
+import type { EChartOption, EChartProps } from './ChartCanvas';
 
 export type { EChartOption, EChartProps } from './ChartCanvas';
 
@@ -27,6 +27,7 @@ export function readThemeColors(): {
   readonly accent: string;
   readonly series: readonly string[];
   readonly danger: string;
+  readonly fontSans: string;
   readonly fontMono: string;
   readonly fontSize: number;
 } {
@@ -40,16 +41,31 @@ export function readThemeColors(): {
     accent: pick('--color-accent'),
     series: [1, 2, 3, 4, 5].map(slot => pick(`--color-chart-${slot}`)),
     danger: pick('--color-danger'),
+    fontSans: pick('--font-sans'),
     fontMono: pick('--font-mono'),
     fontSize: Number.parseFloat(style.fontSize) * 12 / defaultFontSize,
   };
 }
 
-/** EChart 按图表实际高度占位，加载画布期间允许外层 ContentSwap 展示其余内容。 */
-export function EChart({ height = 220, ...props }: EChartProps): JSX.Element {
+/** EChart 按图表实际高度占位，加载画布期间允许外层 ContentSwap 展示其余内容；为画布注入全局界面字体。 */
+export function EChart({ height = 220, option, ...props }: EChartProps): JSX.Element {
+  const chartOption = useMemo<EChartOption>(() => {
+    const fontFamily = getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim();
+    if (!fontFamily) return option;
+    const baseTextStyle =
+      typeof option.textStyle === 'object' && option.textStyle !== null ? option.textStyle : undefined;
+    return {
+      ...option,
+      textStyle: {
+        fontFamily,
+        ...baseTextStyle,
+      },
+    };
+  }, [option]);
+
   return (
     <Suspense fallback={<div className="alona-skeleton w-full" style={{ height }} aria-hidden="true" />}>
-      <ChartCanvas {...props} height={height} />
+      <ChartCanvas {...props} option={chartOption} height={height} />
     </Suspense>
   );
 }
