@@ -1,6 +1,6 @@
 # WebUI 官方组件 开发约定
 
-本仓维护 AlonaBot 的 WebUI 官方组件，公开入口是 `admin.go`，实现位于 `internal/admin/`。SDK、协议与 Core 在 [Core 仓库](https://github.com/AlonaBot/AlonaBot)维护，安装与通用使用文档在[文档站](https://github.com/AlonaBot/alonabot.github.io)。
+本仓维护 AlonaBot 的 WebUI 官方组件，公开入口是 `webui.go`（`package webui`），后台按领域平铺在 `internal/store/`、`internal/stats/`、`internal/catalog/` 与 `internal/totp/`。SDK、协议与 Core 在 [Core 仓库](https://github.com/AlonaBot/AlonaBot)维护，安装与通用使用文档在[文档站](https://github.com/AlonaBot/alonabot.github.io)。
 
 ## 项目背景
 

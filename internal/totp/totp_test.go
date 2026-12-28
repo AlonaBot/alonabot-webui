@@ -1,4 +1,4 @@
-package admin
+package totp
 
 import (
 	"bytes"

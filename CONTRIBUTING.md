@@ -22,7 +22,7 @@ Run `git config --local core.hooksPath scripts/hooks` at the repository root to 
 
 ## Component differences
 
-The public entry is `admin.go`; implementation lives in `internal/admin/`. Preserve public import paths and update the generator source before regenerating resources.
+The public entry is `webui.go` (`package webui`); backend packages live directly under `internal/` (`store`, `stats`, `catalog`, `totp`). Preserve public import paths and update the generator source before regenerating resources.
 
 The SDK version is pinned in `go.mod`; Dependabot checks daily and opens `build(deps): 升级 AlonaBot SDK` PRs to upgrade it.
 

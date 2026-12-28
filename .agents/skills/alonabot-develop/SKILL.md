@@ -9,7 +9,7 @@ description: 实现、诊断、重构或设计 WebUI 官方组件的代码时使
 
 ## 确定责任和完成条件
 
-读取需求、受影响实现、调用者、已有测试与当前 diff，确认分支和基线；Git 写操作使用独立 worktree。公开入口是 `admin.go`，实现位于 `internal/admin/`；`src/` 是 React 前端（路由在 `src/routes.tsx`，外壳与主题在 `src/shell/`、`src/theme/`）；界面文案在 `src/i18n/`，`i18n/` 只放组件元数据翻译；`internal/admin/schema.sql` 是后台受管 SQLite 的表结构。
+读取需求、受影响实现、调用者、已有测试与当前 diff，确认分支和基线；Git 写操作使用独立 worktree。公开入口是 `webui.go`（`package webui`），后台按领域平铺在 `internal/store/`、`internal/stats/`、`internal/catalog/` 与 `internal/totp/`；`src/` 是 React 前端（路由在 `src/routes.tsx`，外壳与主题在 `src/shell/`、`src/theme/`）；界面文案在 `src/i18n/`，`i18n/` 只放组件元数据翻译；`internal/store/schema.sql` 是后台受管 SQLite 的表结构。
 
 对 Bug 先追踪输入、责任层和可复现失败；对新行为明确使用者、可观察结果和兼容性影响。需要 Core 或 SDK 配合的改动先在 Core 仓库确认方向，不在本仓绕过 SDK 或复制 Core 的逻辑。
 

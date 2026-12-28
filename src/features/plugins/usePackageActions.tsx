@@ -1,7 +1,7 @@
-import { useState, type JSX } from 'react';
+import { useRef, useState, type JSX } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AdminAPIError, isConfirmationError } from '@/api/client';
-import { changePackage, installPackage, suspendPlugin, uninstallPackage, updatePackage, type InstallTarget, type Package } from '@/api/packages';
+import { changePackage, installPackage, suspendPlugin, uninstallPackage, updatePackage, wakePlugin, type InstallTarget, type Package } from '@/api/packages';
 import { ChangelogDialog } from '@/components/ChangelogDialog';
 import { useUI } from '@i18n/UI';
 import { packagesKey, packagesQuery } from '@/queries/packages';
@@ -15,6 +15,13 @@ import { summarizeWarnings } from './sleepText';
 interface AdapterResult { target: InstallTarget; installed: boolean }
 
 export type InstallInput = { Source: string; Replace?: boolean; Build?: boolean; Ref?: string } | { archive: File; replace?: boolean };
+
+export type PackageActionKind = 'toggle' | 'restart' | 'reload' | 'suspend' | 'wake' | 'install' | 'update' | 'uninstall';
+
+export interface PackageEffect {
+  readonly kind: 'restarted' | 'reloaded';
+  readonly seq: number;
+}
 
 type Confirmation = { title: string; description?: string; affected: string[]; run: () => Promise<unknown> };
 /** 排队中的确认：确认后 run 的结果或取消时的 false 交还给最初的调用方。 */
@@ -36,10 +43,14 @@ export function usePackageActions(): {
   reload: (pkg: Package) => Promise<void>;
   /** 立即休眠；warnings 非空时先说明影响并等待确认。 */
   suspend: (pkg: Package, warnings: readonly string[]) => Promise<void>;
+  /** 立即唤醒处于休眠态的组件。 */
+  wake: (pkg: Package) => Promise<void>;
   install: (input: InstallInput, onLog?: (log: string) => void) => Promise<boolean>;
   update: (pkg: Package, archive?: File) => Promise<boolean>;
   uninstall: (pkg: Package, purge: 0 | 1 | 2) => Promise<boolean>;
   busy: ReadonlySet<string>;
+  pendingActions: ReadonlyMap<string, PackageActionKind>;
+  lastEffects: ReadonlyMap<string, PackageEffect>;
   installing: boolean;
   dialogs: JSX.Element;
 } {
@@ -50,25 +61,44 @@ export function usePackageActions(): {
   const [warnings, setWarnings] = useState<string[] | null>(null);
   const [changelog, setChangelog] = useState<{ id: string; name: string; version: string } | null>(null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const [pendingActions, setPendingActions] = useState<ReadonlyMap<string, PackageActionKind>>(new Map());
+  const [lastEffects, setLastEffects] = useState<ReadonlyMap<string, PackageEffect>>(new Map());
+  const effectSeqRef = useRef(0);
 
-  const mark = (id: string, on: boolean) => setBusy(previous => {
-    const next = new Set(previous);
-    if (on) next.add(id); else next.delete(id);
-    return next;
-  });
+  const mark = (id: string, kind: PackageActionKind | null) => {
+    setBusy(previous => {
+      const next = new Set(previous);
+      if (kind !== null) next.add(id); else next.delete(id);
+      return next;
+    });
+    setPendingActions(previous => {
+      const next = new Map(previous);
+      if (kind !== null) next.set(id, kind); else next.delete(id);
+      return next;
+    });
+  };
+
+  const emitEffect = (id: string, kind: PackageEffect['kind']) => {
+    const seq = ++effectSeqRef.current;
+    setLastEffects(previous => {
+      const next = new Map(previous);
+      next.set(id, { kind, seq });
+      return next;
+    });
+  };
 
   /**
    * 执行 attempt(confirm)。需要确认时（409 确认对象，或 onError 给出的替换询问）排队等待用户，
    * 确认后返回确认执行的结果，取消时返回 false；其他错误提示后返回 false。onFailure 在没有完成时调用，用于回滚乐观更新。
    */
-  async function withConfirm(id: string, attempt: (confirm: boolean) => Promise<void>, options: { confirm?: boolean; onFailure?: () => void; onError?: (error: unknown) => Confirmation | null } = {}): Promise<boolean> {
-    mark(id, true);
+  async function withConfirm(id: string, kind: PackageActionKind, attempt: (confirm: boolean) => Promise<void>, options: { confirm?: boolean; onFailure?: () => void; onError?: (error: unknown) => Confirmation | null } = {}): Promise<boolean> {
+    mark(id, kind);
     try {
       await attempt(options.confirm ?? false);
       return true;
     } catch (error) {
       const next = isConfirmationError(error)
-        ? { title: ui.confirmAffectedTitle, affected: error.affected, run: () => withConfirm(id, attempt, { ...options, confirm: true }) }
+        ? { title: ui.confirmAffectedTitle, affected: error.affected, run: () => withConfirm(id, kind, attempt, { ...options, confirm: true }) }
         : options.onError?.(error) ?? null;
       if (!next) {
         toast.error(error);
@@ -82,7 +112,7 @@ export function usePackageActions(): {
         resolve(done);
       } }));
     } finally {
-      mark(id, false);
+      mark(id, null);
     }
   }
 
@@ -96,28 +126,30 @@ export function usePackageActions(): {
       ? { Enabled: true, State: pkg.State === 'Stopped' ? 'Installed' : pkg.State, RuntimeState: 'WAKING' }
       : { Enabled: false, State: 'Stopped', RuntimeState: 'STOPPED' };
     patch(optimistic);
-    await withConfirm(pkg.ID, async confirm => {
+    await withConfirm(pkg.ID, 'toggle', async confirm => {
       patch(optimistic);
       await changePackage(enable ? 'enable' : 'disable', pkg.ID, confirm);
     }, { onFailure: () => patch(snapshot) });
   }
 
   async function restart(pkg: Package) {
-    await withConfirm(pkg.ID, async () => {
+    await withConfirm(pkg.ID, 'restart', async () => {
       await changePackage('restart', pkg.ID);
+      emitEffect(pkg.ID, 'restarted');
       toast.success(ui.packageRestarted.replace('{name}', packageName(pkg)));
     });
   }
 
   async function reload(pkg: Package) {
-    await withConfirm(pkg.ID, async () => {
+    await withConfirm(pkg.ID, 'reload', async () => {
       await changePackage('reload', pkg.ID);
+      emitEffect(pkg.ID, 'reloaded');
       toast.success(ui.packageReloaded.replace('{name}', packageName(pkg)));
     });
   }
 
   async function suspend(pkg: Package, warnings: readonly string[]) {
-    const run = () => withConfirm(pkg.ID, async () => {
+    const run = () => withConfirm(pkg.ID, 'suspend', async () => {
       await suspendPlugin(pkg.ID);
       void client.invalidateQueries({ queryKey: packagesKey });
       void client.invalidateQueries({ queryKey: ['core-telemetry'] });
@@ -136,6 +168,20 @@ export function usePackageActions(): {
     });
   }
 
+  async function wake(pkg: Package) {
+    const snapshot = { RuntimeState: pkg.RuntimeState };
+    const patch = (next: Partial<Package>) =>
+      client.setQueryData<Package[]>(packagesKey, list => list?.map(item => (item.ID === pkg.ID ? { ...item, ...next } : item)));
+    patch({ RuntimeState: 'WAKING' });
+    await withConfirm(pkg.ID, 'wake', async () => {
+      await wakePlugin(pkg.ID);
+      void client.invalidateQueries({ queryKey: packagesKey });
+      void client.invalidateQueries({ queryKey: ['core-telemetry'] });
+      void client.invalidateQueries({ queryKey: ['sleep-policy', pkg.ID] });
+      toast.success(ui.packageWoken.replace('{name}', packageName(pkg)));
+    }, { onFailure: () => patch(snapshot) });
+  }
+
   const [review, setReview] = useState<Review | null>(null);
   const [results, setResults] = useState<AdapterResult[]>([]);
   const [installing, setInstalling] = useState(false);
@@ -143,7 +189,7 @@ export function usePackageActions(): {
   async function install(input: InstallInput, onLog?: (log: string) => void): Promise<boolean> {
     const key = 'archive' in input ? input.archive.name : input.Source;
     setInstalling(true);
-    mark(key, true);
+    mark(key, 'install');
     try {
       let preview: Package;
       if ('archive' in input) {
@@ -172,7 +218,7 @@ export function usePackageActions(): {
       toast.error(error);
       return false;
     } finally {
-      mark(key, false);
+      mark(key, null);
       setInstalling(false);
     }
   }
@@ -189,7 +235,7 @@ export function usePackageActions(): {
   function commit(input: InstallInput, expected: InstallTarget, onLog?: (log: string) => void,
     replace = 'archive' in input ? input.replace === true : input.Replace === true, optional = false): Promise<boolean> {
     const key = 'archive' in input ? input.archive.name : input.Source;
-    return withConfirm(key, async confirm => {
+    return withConfirm(key, 'install', async confirm => {
       let result: Package;
       if ('archive' in input) {
         const form = new FormData();
@@ -213,7 +259,7 @@ export function usePackageActions(): {
   }
 
   async function update(pkg: Package, archive?: File): Promise<boolean> {
-    return withConfirm(pkg.ID, async confirm => {
+    return withConfirm(pkg.ID, 'update', async confirm => {
       let result: { warnings?: string[] };
       if (archive) {
         const form = new FormData();
@@ -231,7 +277,7 @@ export function usePackageActions(): {
   }
 
   async function uninstall(pkg: Package, purge: 0 | 1 | 2): Promise<boolean> {
-    return withConfirm(pkg.ID, async confirm => {
+    return withConfirm(pkg.ID, 'uninstall', async confirm => {
       await uninstallPackage(pkg.ID, purge, confirm);
       toast.success(ui.packageUninstalled.replace('{name}', packageName(pkg)));
     });
@@ -258,5 +304,5 @@ export function usePackageActions(): {
     {changelog && <ChangelogDialog component={changelog.id} name={changelog.name} version={changelog.version} open automatic onClose={() => setChangelog(null)} />}
   </>;
 
-  return { toggle, restart, reload, suspend, install, installing, update, uninstall, busy, dialogs };
+  return { toggle, restart, reload, suspend, wake, install, installing, update, uninstall, busy, pendingActions, lastEffects, dialogs };
 }

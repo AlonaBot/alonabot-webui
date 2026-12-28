@@ -7,6 +7,7 @@ export function reasonText(reason: string, ui: Messages): string {
   const known: Record<string, string> = {
     always_on: ui.sleepReasonAlwaysOn,
     manifest_requires_resident: ui.sleepReasonManifest,
+    development: ui.sleepReasonDevelopment,
     in_process: ui.sleepReasonInProcess,
     policy_never: ui.sleepReasonNever,
     route_requires_resident: ui.sleepReasonRoutes,

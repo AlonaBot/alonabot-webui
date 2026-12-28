@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { Moon } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import type { Package } from '@/api/packages';
 import { useUI } from '@i18n/UI';
 import { useSleepPolicy } from '@/queries/plugins';
@@ -19,6 +19,11 @@ interface SuspendActionProps {
 /** canSuspend 判断是否显示手动休眠入口：仅限正在运行的插件和 Agent。 */
 export function canSuspend(pkg: Package): boolean {
   return (pkg.Role === 'plugin' || pkg.Role === 'agent') && pkg.Enabled && pkg.RuntimeState === 'ACTIVE';
+}
+
+/** canWake 判断是否显示手动唤醒入口：仅限已启用且处于休眠态的插件和 Agent。 */
+export function canWake(pkg: Package): boolean {
+  return (pkg.Role === 'plugin' || pkg.Role === 'agent') && pkg.Enabled && pkg.RuntimeState === 'SUSPENDED';
 }
 
 function useSuspension(id: string): { eligible: boolean; reason?: string; warnings: readonly string[] } {
@@ -66,6 +71,44 @@ export function SuspendMenuItem({ pkg, busy, onSuspend }: SuspendActionProps): J
     <MenuItem icon={<Moon size={15} />} disabled={!eligible || busy} onSelect={() => onSuspend(warnings)}>
       {ui.actionSuspend}
       {reason && <span className="block max-w-[220px] text-xs whitespace-normal">{reason}</span>}
+    </MenuItem>
+  );
+}
+
+/** WakeButton 是休眠组件的手动唤醒按钮，供卡片底栏、快捷弹窗与详情页共用。 */
+export function WakeButton({
+  busy,
+  loading,
+  variant = 'soft',
+  onWake,
+}: {
+  readonly busy: boolean;
+  readonly loading?: boolean;
+  readonly variant?: 'soft' | 'secondary';
+  readonly onWake: () => void;
+}): JSX.Element {
+  const ui = useUI();
+  return (
+    <Button
+      size="sm"
+      variant={variant}
+      loading={loading ?? busy}
+      disabled={busy}
+      icon={<Sun size={13} />}
+      onClick={onWake}
+      className="disabled:pointer-events-auto"
+    >
+      {ui.actionWake}
+    </Button>
+  );
+}
+
+/** WakeMenuItem 是组件菜单中的手动唤醒项。 */
+export function WakeMenuItem({ busy, onWake }: { readonly busy: boolean; readonly onWake: () => void }): JSX.Element {
+  const ui = useUI();
+  return (
+    <MenuItem icon={<Sun size={15} />} disabled={busy} onSelect={onWake}>
+      {ui.actionWake}
     </MenuItem>
   );
 }

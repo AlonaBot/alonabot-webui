@@ -7,7 +7,7 @@ import type {
   ToolPolicyValue,
 } from '@/api/policies';
 import type { Package } from '@/api/packages';
-import type { ProfileToolPolicy } from '@/api/profiles';
+import type { ProfileAssignments, ProfileToolPolicy } from '@/api/profiles';
 
 export type ToolPolicyState = EffectiveToolPolicy | 'unavailable' | 'profile-disabled' | 'operation-default' | null;
 
@@ -190,4 +190,28 @@ export function buildProfileToolRows(
       effectivePermission: resolveToolEffectivePermission(entry),
     };
   });
+}
+
+/** boundProfileAdapters 推导非默认配置文件绑定的平台类型集合；默认或未绑定范围时返回空集合。 */
+export function boundProfileAdapters(
+  profileID: string,
+  assignments: ProfileAssignments | undefined,
+  instances: readonly { readonly instance_id: string; readonly adapter_id: string }[],
+): ReadonlySet<string> {
+  if (profileID === 'default' || !assignments) return new Set();
+  const adapterByInstance = new Map(instances.map(item => [item.instance_id, item.adapter_id]));
+  const adapters = new Set<string>();
+  for (const [instanceID, assigned] of Object.entries(assignments.instances)) {
+    if (assigned !== profileID) continue;
+    const adapterID = adapterByInstance.get(instanceID);
+    if (adapterID) adapters.add(adapterID);
+  }
+  for (const entry of assignments.sessions) {
+    if (entry.profile !== profileID) continue;
+    const colon = entry.session.indexOf(':');
+    if (colon <= 0) continue;
+    const adapterID = adapterByInstance.get(entry.session.slice(0, colon));
+    if (adapterID) adapters.add(adapterID);
+  }
+  return adapters;
 }

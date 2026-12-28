@@ -22,7 +22,7 @@
 
 ## 本仓差异
 
-公开入口为 `admin.go`，实现位于 `internal/admin/`。保留公共导入路径，生成资源先改生成源再重新生成。
+公开入口为 `webui.go`（`package webui`），后台按领域平铺在 `internal/store/`、`internal/stats/`、`internal/catalog/` 与 `internal/totp/`。保留公共导入路径，生成资源先改生成源再重新生成。
 
 SDK 版本固定在 `go.mod`，由 Dependabot 每天检查并开 `build(deps): 升级 AlonaBot SDK` PR 升级。
 

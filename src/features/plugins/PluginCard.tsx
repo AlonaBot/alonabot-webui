@@ -16,8 +16,8 @@ import { Switch } from '@/ui/Switch';
 import { Tooltip } from '@/ui/Tooltip';
 import styles from './PluginCard.module.css';
 import { SourceLink } from './SourceLink';
-import { canSuspend, SuspendMenuItem } from './SuspendAction';
-import { packageName } from './usePackageActions';
+import { canSuspend, canWake, SuspendMenuItem, WakeButton, WakeMenuItem } from './SuspendAction';
+import { packageName, type PackageActionKind, type PackageEffect } from './usePackageActions';
 
 const statusPillTone: Readonly<Record<PulseTone, string>> = {
   running:
@@ -40,10 +40,13 @@ export function PluginCard({
   activity,
   metrics,
   busy,
+  pendingAction,
+  effect,
   onToggle,
   onRestart,
   onReload,
   onSuspend,
+  onWake,
   onUpdate,
   onUninstall,
   onReason,
@@ -54,10 +57,13 @@ export function PluginCard({
   activity: readonly number[];
   metrics?: ComponentTelemetry;
   busy: boolean;
+  pendingAction?: PackageActionKind;
+  effect?: PackageEffect;
   onToggle: () => void;
   onRestart: () => void;
   onReload: () => void;
   onSuspend: (warnings: readonly string[]) => void;
+  onWake: () => void;
   onUpdate: () => void;
   onUninstall: () => void;
   onReason: () => void;
@@ -70,9 +76,10 @@ export function PluginCard({
   const detail = `/components/${encodeURIComponent(pkg.ID)}`;
   const name = packageName(pkg);
 
-  // 仅在状态真实发生变化时挂载整卡跃迁特效（首屏挂载不触发），播完自动清除以便连续切换重播。
+  // 仅在状态真实发生变化或重启/重载完成时挂载整卡跃迁特效，播完自动清除以便连续操作重播。
   const previousToneRef = useRef<PulseTone>(state.tone);
-  const [transition, setTransition] = useState<`to-${PulseTone}` | null>(null);
+  const previousEffectSeqRef = useRef<number>(effect?.seq ?? 0);
+  const [transition, setTransition] = useState<`to-${PulseTone}` | PackageEffect['kind'] | null>(null);
   useEffect(() => {
     const previous = previousToneRef.current;
     previousToneRef.current = state.tone;
@@ -82,10 +89,37 @@ export function PluginCard({
     return () => window.clearTimeout(timer);
   }, [state.tone]);
 
+  useEffect(() => {
+    if (!effect || effect.seq === previousEffectSeqRef.current) return;
+    previousEffectSeqRef.current = effect.seq;
+    // 先清空再于下一帧挂载，确保连续两次重启或重载都能重播 CSS 关键帧。
+    setTransition(null);
+    let timer = 0;
+    const frame = window.requestAnimationFrame(() => {
+      setTransition(effect.kind);
+      timer = window.setTimeout(() => setTransition(null), 760);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [effect]);
+
+  const activeAction = pendingAction === 'restart' ? 'restarting' : pendingAction === 'reload' ? 'reloading' : undefined;
+  const pillTone: PulseTone =
+    activeAction === 'restarting' ? 'waking' : activeAction === 'reloading' ? 'idle' : state.tone;
+  const pillText =
+    activeAction === 'restarting'
+      ? ui.statusRestarting
+      : activeAction === 'reloading'
+        ? ui.statusReloading
+        : state.text;
+
   return (
     <SpotlightCard
       glowTone={state.tone === 'danger' ? 'danger' : state.tone === 'running' ? 'accent' : 'indigo'}
       data-state={state.tone}
+      data-action={activeAction}
       data-transition={transition ?? undefined}
       onAnimationEnd={event => {
         if (event.target === event.currentTarget) setTransition(null);
@@ -198,10 +232,16 @@ export function PluginCard({
 
         <footer className="mt-auto flex min-h-[45px] items-center gap-1.5 border-t border-[var(--color-line)]/65 pt-3">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusPillTone[state.tone]}`}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusPillTone[pillTone]}`}
           >
-            <PulseDot tone={state.tone} size="sm" />
-            {state.text}
+            {activeAction === 'restarting' ? (
+              <RefreshCw size={12} className="animate-spin" aria-hidden="true" />
+            ) : activeAction === 'reloading' ? (
+              <RotateCw size={12} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <PulseDot tone={state.tone} size="sm" />
+            )}
+            {pillText}
           </span>
           {updateError && (
             <Tooltip content={updateError}>
@@ -213,6 +253,9 @@ export function PluginCard({
             <Button size="sm" variant="danger" icon={<Info size={13} />} onClick={onReason}>
               {ui.viewReason}
             </Button>
+          )}
+          {!self && canWake(pkg) && (
+            <WakeButton busy={busy} loading={pendingAction === 'wake'} onWake={onWake} />
           )}
           {latest && state.tone !== 'danger' && (
             // 禁用时仍接住指针，避免点击落到卡片上打开弹窗。
@@ -236,13 +279,14 @@ export function PluginCard({
               <MenuItem icon={<Power size={15} />} onSelect={onToggle}>
                 {pkg.Enabled ? ui.actionDisable : ui.actionEnable}
               </MenuItem>
+              {canWake(pkg) && <WakeMenuItem busy={busy} onWake={onWake} />}
               {pkg.Enabled && pkg.Active && (
-                <MenuItem icon={<RefreshCw size={15} />} onSelect={onRestart}>
+                <MenuItem icon={<RefreshCw size={15} />} disabled={busy} onSelect={onRestart}>
                   {ui.actionRestart}
                 </MenuItem>
               )}
               {pkg.State === 'Activated' && (
-                <MenuItem icon={<RotateCw size={15} />} onSelect={onReload}>
+                <MenuItem icon={<RotateCw size={15} />} disabled={busy} onSelect={onReload}>
                   {ui.actionReload}
                 </MenuItem>
               )}
