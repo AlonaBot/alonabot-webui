@@ -120,12 +120,14 @@ export function parseSourceLocation(attrs?: Record<string, unknown>): SourceLoca
  * 实时组件按包 ID，账号追加实际实例 ID，历史保留原标签。
  */
 export function getRecordSourceTag(record: LogRecord): string {
-  const instance = record.attrs.instance_id;
-  if (record.source !== 'core' && record.attrs.component === 'adapter' && typeof instance === 'string'
-    && instance && !record.source.endsWith(`/${instance}`)) {
-    return `${record.source}/${instance}`;
+  const instance = record.attrs.instance_id ?? record.attrs.adapter_instance_id;
+  const source = record.source === 'core' && record.attrs.component === 'adapter'
+    && typeof record.attrs.adapter_id === 'string' && record.attrs.adapter_id ? record.attrs.adapter_id : record.source;
+  if (source !== 'core' && record.attrs.component === 'adapter' && typeof instance === 'string'
+    && instance && !source.endsWith(`/${instance}`)) {
+    return `${source}/${instance}`;
   }
-  return record.source;
+  return source;
 }
 
 /** 生成用于去重的记录指纹。 */
@@ -212,7 +214,7 @@ export function filterLogs(
 
     // 3. 搜索内容或 trace_id 过滤
     if (query) {
-      const messageMatch = `${log.message} ${JSON.stringify(log.attrs)}`.toLowerCase().includes(query);
+      const messageMatch = `${getRecordSourceTag(log)} ${log.message} ${JSON.stringify(log.attrs)}`.toLowerCase().includes(query);
       const trace = (log.trace_id || '').toLowerCase();
       // 支持 trace 包含，或历史 8 位前缀匹配
       const traceMatch = trace.includes(query) || (filter.date !== 'today' && trace.length > 0 && query.startsWith(trace));
@@ -230,8 +232,13 @@ export function filterLogs(
 export function getLogSourceSelection(
   record: LogRecord, historical: boolean, packages: Package[], instances: AdapterInstance[],
 ): { group: 'core' | 'plugins' | 'accounts' | 'other'; key: string } {
-  if (record.source === 'core') return { group: 'core', key: 'core' };
-  const instance = typeof record.attrs.instance_id === 'string' ? record.attrs.instance_id : '';
+  if (record.source === 'core') {
+    const tag = getRecordSourceTag(record);
+    if (tag === 'core') return { group: 'core', key: 'core' };
+    const match = instances.find(item => item.adapter_id === record.attrs.adapter_id && item.instance_id === (record.attrs.instance_id ?? record.attrs.adapter_instance_id));
+    return match ? { group: 'accounts', key: match.instance_id } : { group: 'other', key: tag };
+  }
+  const instance = record.attrs.instance_id ?? record.attrs.adapter_instance_id;
   const account = instances.find(item =>
     record.source === item.package_id && instance === item.instance_id
     || historical && record.source === `${item.adapter_id}/${item.instance_id}`);
