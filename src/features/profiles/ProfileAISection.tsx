@@ -1,12 +1,14 @@
-import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import * as Popover from '@radix-ui/react-popover';
-import { BookOpen, Bot, ChevronDown, MessageCircle, Plus, RotateCcw, Sparkles, Wrench, X } from 'lucide-react';
+import { BookOpen, Bot, ChevronDown, MessagesSquare, Settings2, MessageCircle, Plus, RotateCcw, Sparkles, Wrench, X } from 'lucide-react';
 import type { PluginConfig } from '@/api/config';
 import type { Package } from '@/api/packages';
-import type { ProfilePlugin } from '@/api/profiles';
+import { patchProfilePlugin, type ProfilePlugin } from '@/api/profiles';
 import { OptionsFromControl } from '@/components/ConfigForm';
 import { useFormDraft } from '@/components/UnsavedChanges';
+import { fieldText } from '@i18n/catalog';
+import { Input } from '@/ui/Input';
 import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
 import { fieldsFromSchema } from '@/schema/model';
@@ -15,8 +17,11 @@ import { NumberInput } from '@/ui/NumberInput';
 import { Select } from '@/ui/Select';
 import { Slider } from '@/ui/Slider';
 import { SpotlightCard } from '@/ui/SpotlightCard';
+import { toast } from '@/ui/toast';
 import { Switch } from '@/ui/Switch';
-import { buildChatModelPatch, normalizeFallbackModels, parseModels } from '@/features/models/modelConfig';
+import { Textarea } from '@/ui/Textarea';
+import { buildChatModelPatch, isMissingModelRoute, normalizeFallbackModels, parseModels } from '@/features/models/modelConfig';
+import { useModelCapabilities } from '@/features/models/useModelCapabilities';
 import { FallbackModelsEditor } from '@/features/models/FallbackModelsEditor';
 import { changedFields } from '@/features/plugins/pluginConfig';
 import { ProfileConfigEditor, type ConfigEditorForm } from '@/features/plugins/PluginConfigPanel';
@@ -24,8 +29,7 @@ import { ProfileSkillsPanel, type SkillStates } from './ProfileSkillsPanel';
 import { ProfileToolsPanel } from './ProfileToolsPanel';
 import { WebSearchPanel, webSearchPluginID } from './WebSearchPanel';
 
-const TOOL_FIELD_NAMES = ['tool_search', 'tool_call_limit', 'command_timeout_seconds'];
-const AI_FIELD_NAMES = ['chat_model', 'image_caption_model', 'default_persona', 'triggers', 'wake_words', 'member_sessions', 'compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt', ...TOOL_FIELD_NAMES];
+const timeZones = ['UTC', ...Intl.supportedValuesOf('timeZone')];
 
 export function ProfileAISection({
   profileID,
@@ -40,11 +44,33 @@ export function ProfileAISection({
   plugin: ProfilePlugin;
   packages: readonly Package[];
   plugins: readonly ProfilePlugin[];
-  onChanged: () => void;
+  onChanged: () => Promise<void>;
 }): JSX.Element {
+  const ui = useUI();
+  const [switching, setSwitching] = useState(false);
+  async function setEnabled(enabled: boolean): Promise<void> {
+    setSwitching(true);
+    try {
+      await patchProfilePlugin(profileID, plugin.plugin_id, { enabled });
+    } catch (error) {
+      toast.error(error);
+    } finally {
+      await onChanged();
+      setSwitching(false);
+    }
+  }
+
   const [trailingSlot, setTrailingSlot] = useState<HTMLDivElement | null>(null);
   return (
     <div className="space-y-5">
+      <SpotlightCard className="p-5" contentClassName="flex items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h3 className="text-base font-semibold text-[var(--color-ink)]">{ui.enableAgent}</h3>
+          {!agent.Enabled && <p className="text-xs text-[var(--color-ink-muted)]">{ui.agentDisabledTitle}</p>}
+        </div>
+        <Switch aria-label={ui.enableAgent} checked={plugin.enabled} pending={switching} disabled={!agent.Enabled}
+          onCheckedChange={checked => void setEnabled(checked)} />
+      </SpotlightCard>
       <ProfileConfigEditor
         id={agent.ID}
         profilePlugin={plugin}
@@ -52,7 +78,7 @@ export function ProfileAISection({
         onChanged={onChanged}
         renderForm={(form, pluginConfig) => (
           <AIForm
-            agentID={agent.ID}
+            agent={agent}
             form={form}
             pluginConfig={pluginConfig}
             profileID={profileID}
@@ -71,17 +97,17 @@ export function ProfileAISection({
 /**
  * AIForm 编辑 Agent 的 AI 设置，全部修改属于同一份草稿。
  *
- * 上下文压缩、技能和工具排在网页搜索之后，而网页搜索有自己的表单，因此这几组单独成表单，经 Portal 放进 trailingSlot。工具列表很长，固定排在最后。
+ * 网页搜索有独立表单，后续分组经 Portal 放进 trailingSlot，与前半段共用草稿。
  */
 function AIForm({
-  agentID,
+  agent,
   form,
   pluginConfig,
   profileID,
   toolPolicies,
   trailingSlot,
 }: {
-  agentID: string;
+  agent: Package;
   form: ConfigEditorForm;
   pluginConfig: PluginConfig;
   profileID: string;
@@ -89,6 +115,8 @@ function AIForm({
   trailingSlot: HTMLElement | null;
 }): JSX.Element {
   const ui = useUI();
+  const agentID = agent.ID;
+  const { capabilities, capabilityFor } = useModelCapabilities(agent.Enabled ? agentID : undefined);
   const element = useRef<HTMLFormElement>(null);
   const trailingElement = useRef<HTMLFormElement>(null);
   const [locked, setLocked] = useState(false);
@@ -99,10 +127,9 @@ function AIForm({
   const [personaOpen, setPersonaOpen] = useState(false);
 
   const schemaFields = useMemo(() => fieldsFromSchema(pluginConfig.schema), [pluginConfig.schema]);
-  const fields = useMemo(
-    () => schemaFields.filter(field => AI_FIELD_NAMES.includes(field.key) && field.profile),
-    [schemaFields],
-  );
+  const timeZoneList = useId();
+  const isDefault = profileID === 'default';
+  const fields = schemaFields.filter(field => !field.invisible && (field.profile || isDefault));
   // 回退模型是全局设置，不支持配置文件覆盖，只在默认配置文件下提供编辑入口。
   const hasFallbackField = useMemo(
     () => schemaFields.some(field => field.key === 'fallback_chat_models' && field.type === 'list'),
@@ -110,9 +137,23 @@ function AIForm({
   );
   const base = form.value as Record<string, unknown>;
   const overrides = form.profile?.overrides ?? {};
-  const patch = changedFields(edits, base, overrides);
+  const changes = changedFields(edits, base, overrides);
   const value = (name: string): unknown =>
-    Object.hasOwn(patch, name) ? (patch[name] === null ? pluginConfig.active[name] : patch[name]) : base[name];
+    (Object.hasOwn(changes, name) ? (changes[name] === null ? pluginConfig.active[name] : changes[name]) : base[name])
+    ?? schemaFields.find(field => field.key === name)?.defaultValue;
+  const triggerValues = (value('triggers') ?? []) as string[];
+  const visible = (key: string): boolean => {
+    switch (key) {
+      case 'wake_words': return triggerValues.includes('wake_word');
+      case 'respond_to_bare_mention': return triggerValues.includes('mention');
+      case 'merge_quiet_seconds':
+      case 'merge_max_seconds': return value('merge_messages') === true;
+      case 'compression_model':
+      case 'compression_prompt': return value('compression_mode') === 'summary';
+      default: return true;
+    }
+  };
+  const patch = Object.fromEntries(Object.entries(changes).filter(([key]) => visible(key)));
   const fallbackModels = (value('fallback_chat_models') as string[] | undefined) ?? [];
   const change = (name: string, next: unknown): void => setEdits(previous => ({ ...previous, [name]: next }));
   // 改选主对话模型时，默认配置文件一并把新主模型移出回退列表；回退列表不支持 Profile 覆盖，其它 Profile 只改主模型。
@@ -123,7 +164,6 @@ function AIForm({
 
   // 旧版 Agent 没有技能启用设置，不显示技能区块。
   const hasSkills = schemaFields.some(field => field.key === 'skills' && field.type === 'dict' && field.profile);
-  const isDefault = profileID === 'default';
   const baseSkills = (base.skills ?? {}) as SkillStates;
   const ownSkills = !isDefault && inherited('skills') ? {} : ((value('skills') ?? {}) as SkillStates);
   const changeSkills = (next: SkillStates): void => {
@@ -139,7 +179,11 @@ function AIForm({
   const models = parseModels(pluginConfig.active).filter(model => model.type === 'chat');
   const modelOptions = (name: string) => {
     const candidates = models
-      .filter(model => name !== 'image_caption_model' || model.input_modalities?.includes('image'))
+      .filter(model => {
+        if (name !== 'image_caption_model') return true;
+        const modes = model.input_modalities?.length ? model.input_modalities : capabilityFor(model)?.input_modalities.value;
+        return !modes || modes.includes('image');
+      })
       .map(model => ({ value: model.name, label: model.name }));
     const stored = String(value(name) ?? '');
     if (stored && !candidates.some(option => option.value === stored)) {
@@ -148,8 +192,6 @@ function AIForm({
     return [{ value: '', label: name === 'compression_model' ? ui.followChatModel : ui.none }, ...candidates];
   };
 
-  // 新装的 Agent 尚未写入 triggers，按空列表处理。
-  const triggerValues = (value('triggers') as string[] | undefined) ?? [];
   const wakeWords = (value('wake_words') as string[] | undefined) ?? [];
   // 没按回车的唤醒词也算未保存修改，保存时一并加入。
   const typedWord = triggerValues.includes('wake_word') && !wakeWords.includes(word.trim()) ? word.trim() : '';
@@ -168,6 +210,7 @@ function AIForm({
     triggers: ui.triggerModes,
     wake_words: ui.wakeWords,
     member_sessions: ui.memberSessions,
+    busy_policy: ui.profileBusyPolicy,
     tool_search: ui.toolSearch,
     tool_call_limit: ui.toolCallLimit,
     command_timeout_seconds: ui.commandTimeoutSeconds,
@@ -178,6 +221,7 @@ function AIForm({
   };
   const descriptionByKey: Record<string, string | undefined> = {
     member_sessions: ui.memberSessionsDesc,
+    busy_policy: ui.profileBusyPolicyDesc,
     tool_search: ui.toolSearchDesc,
     tool_call_limit: ui.toolCallLimitDesc,
     command_timeout_seconds: ui.commandTimeoutSecondsDesc,
@@ -185,12 +229,17 @@ function AIForm({
     compression_prompt: ui.compressionPromptDesc,
   };
 
+  const busyLabels: Record<string, string> = {
+    auto: ui.busyAuto, queue: ui.busyQueue, steer: ui.busySteer, interrupt: ui.busyInterrupt,
+  };
   const groups = [
     { key: 'model', title: ui.sectionModel, icon: Bot, keys: ['chat_model', 'image_caption_model'] },
-    { key: 'chat', title: ui.sectionChat, icon: MessageCircle, keys: ['default_persona', 'triggers', 'wake_words', 'member_sessions'] },
+    { key: 'chat', title: ui.sectionChat, icon: MessageCircle, keys: ['default_persona', 'triggers', 'wake_words', 'respond_to_bare_mention', 'member_sessions', 'busy_policy'] },
+    { key: 'messages', title: ui.agentMessages, icon: MessagesSquare, keys: ['merge_messages', 'merge_quiet_seconds', 'merge_max_seconds', 'follow_up_seconds'] },
     { key: 'compression', title: ui.sectionCompression, icon: Sparkles, keys: ['compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt'] },
     { key: 'skills', title: ui.sectionSkills, icon: BookOpen, keys: [] },
-    { key: 'tools', title: ui.sectionTools, icon: Wrench, keys: TOOL_FIELD_NAMES },
+    { key: 'tools', title: ui.sectionTools, icon: Wrench, keys: ['tool_search'] },
+    { key: 'advanced', title: ui.advancedSettings, icon: Settings2, keys: ['tool_call_limit', 'command_timeout_seconds', 'history_entries', 'show_group_name', 'datetime_prompt', 'timezone', 'image_caption_prompt'] },
   ] as const;
   const trailingStart = groups.findIndex(group => group.key === 'compression');
 
@@ -210,27 +259,27 @@ function AIForm({
 
   const renderGroup = (group: (typeof groups)[number]): JSX.Element | null => {
     const GroupIcon = group.icon;
-    const visibleFields = (group.key === 'tools'
-      ? group.keys.flatMap(key => fields.filter(field => field.key === key))
-      : fields.filter(field => (group.keys as readonly string[]).includes(field.key)))
-      .filter(field => field.key !== 'wake_words' || triggerValues.includes('wake_word'))
-      .filter(field => !['compression_model', 'compression_prompt'].includes(field.key) || value('compression_mode') === 'summary');
+    const visibleFields = group.keys.flatMap(key => fields.filter(field => field.key === key))
+      .filter(field => visible(field.key));
     if (visibleFields.length === 0 && group.key !== 'tools' && !(group.key === 'skills' && hasSkills)) return null;
-    return (
-      <SpotlightCard key={group.key} className="p-5">
-        <div className="mb-4 flex items-center gap-2.5">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-            <GroupIcon size={16} aria-hidden="true" />
-          </span>
-          <h3 className="text-base font-semibold text-[var(--color-ink)]">{group.title}</h3>
-        </div>
+    const heading = (
+      <span className="flex items-center gap-2.5">
+        <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+          <GroupIcon size={16} aria-hidden="true" />
+        </span>
+        {group.title}
+      </span>
+    );
+    const content = (
+      <>
+        {group.key === 'model' && capabilities.error && !isMissingModelRoute(capabilities.error) && <p role="alert" className="text-sm text-[var(--color-danger)]">{capabilities.error.message}</p>}
         {group.key === 'compression' && (
           <div className="mb-4 space-y-2 text-sm text-[var(--color-ink-muted)]">
             <p>{ui.compressionDescription}</p>
-            {models.some(model => model.name === value('chat_model') && !model.context_window) && (
+            {models.some(model => model.name === value('chat_model') && !model.context_window && !capabilityFor(model)?.context_window.value) && (
               <p role="status" className="text-[var(--color-warning-ink)]">{ui.compressionCapacityMissing}</p>
             )}
-            {value('compression_mode') === 'summary' && models.some(model => model.name === value('compression_model') && !model.context_window) && (
+            {value('compression_mode') === 'summary' && models.some(model => model.name === value('compression_model') && !model.context_window && !capabilityFor(model)?.context_window.value) && (
               <p role="status" className="text-[var(--color-warning-ink)]">{ui.compressionModelCapacityMissing}</p>
             )}
           </div>
@@ -239,6 +288,9 @@ function AIForm({
         <div className="divide-y divide-[var(--color-line)]/70">
           {visibleFields.map(field => {
             const isInherited = inherited(field.key);
+            const text = fieldText(form.messages, field);
+            const title = titleByKey[field.key] ?? text.description;
+            const hint = descriptionByKey[field.key] ?? (titleByKey[field.key] ? undefined : text.hint);
             return (
               <div
                 key={field.key}
@@ -246,7 +298,8 @@ function AIForm({
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium text-[var(--color-ink)]">{titleByKey[field.key]}</span>
+                    <span className="text-sm font-medium text-[var(--color-ink)]">{title}</span>
+                    {!field.profile && <span className="text-xs text-[var(--color-ink-muted)]">{ui.globalSetting}</span>}
                     {profileID !== 'default' &&
                       (isInherited ? (
                         <span className="rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-xs font-medium text-[var(--color-ink-muted)]">
@@ -263,8 +316,8 @@ function AIForm({
                         </button>
                       ))}
                   </div>
-                  {descriptionByKey[field.key] && (
-                    <p className="text-xs leading-relaxed text-[var(--color-ink-muted)]">{descriptionByKey[field.key]}</p>
+                  {hint && (
+                    <p className="text-xs leading-relaxed text-[var(--color-ink-muted)]">{hint}</p>
                   )}
                 </div>
 
@@ -274,40 +327,42 @@ function AIForm({
                       variant="filled"
                       className="w-full min-w-[200px] sm:w-[240px]"
                       value={String(value(field.key) ?? '')}
-                      aria-label={titleByKey[field.key]}
+                      aria-label={title}
                       options={modelOptions(field.key)}
                       onValueChange={next => (field.key === 'chat_model' ? changeChatModel(next) : change(field.key, next))}
                     />
-                  ) : field.key === 'tool_call_limit' || field.key === 'command_timeout_seconds' ? (
+                  ) : field.key === 'timezone' ? (
+                    <>
+                      <Input list={timeZoneList} className="sm:w-[240px]" aria-label={title} value={String(value(field.key) ?? '')}
+                        onChange={event => change(field.key, event.currentTarget.value)} />
+                      <datalist id={timeZoneList}>{timeZones.map(zone => <option key={zone} value={zone} />)}</datalist>
+                    </>
+                  ) : field.slider ? (
+                    <Slider min={field.slider.min} max={field.slider.max} step={field.slider.step} className="sm:w-[240px]"
+                      aria-label={title} value={Number(value(field.key) ?? field.defaultValue)}
+                      formatValue={field.key === 'compression_threshold' ? percent => `${percent}%` : undefined}
+                      onChange={next => change(field.key, next)} />
+                  ) : field.type === 'int' || field.type === 'float' ? (
                     <NumberInput
                       className="sm:w-28"
-                      aria-label={titleByKey[field.key]}
-                      required min={0} step={1}
+                      aria-label={title}
+                      required min={0} step={field.type === 'float' ? 'any' : 1}
                       value={String(value(field.key) ?? '')}
                       onChange={event => change(field.key, event.currentTarget.value === '' ? '' : event.currentTarget.valueAsNumber)}
                     />
+                  ) : field.key === 'busy_policy' ? (
+                    <Select variant="filled" className="w-full min-w-[200px] sm:w-[240px]" aria-label={ui.profileBusyPolicy}
+                      value={String(value(field.key) ?? field.defaultValue)}
+                      options={(field.options ?? []).map(value => ({ value, label: busyLabels[value] ?? value }))}
+                      onValueChange={next => change(field.key, next)} />
                   ) : field.key === 'compression_mode' ? (
                     <Select variant="filled" className="w-full min-w-[200px] sm:w-[240px]" aria-label={ui.compressionMode}
                       value={String(value(field.key) ?? '')}
                       options={[{ value: 'truncate', label: ui.compressionTruncate }, { value: 'summary', label: ui.compressionSummary }]}
                       onValueChange={next => change(field.key, next)} />
-                  ) : field.key === 'compression_threshold' ? (
-                    field.slider && (
-                      <Slider
-                        min={field.slider.min}
-                        max={field.slider.max}
-                        step={field.slider.step}
-                        className="sm:w-[240px]"
-                        aria-label={ui.compressionThreshold}
-                        value={value(field.key) as number}
-                        formatValue={percent => `${percent}%`}
-                        onChange={next => change(field.key, next)}
-                      />
-                    )
-                  ) : field.key === 'compression_prompt' ? (
-                    <textarea rows={3} aria-label={ui.compressionPrompt} value={String(value(field.key) ?? '')}
-                      onChange={event => change(field.key, event.target.value)}
-                      className="block w-full min-w-[200px] resize-y overflow-y-auto rounded-xl border border-[var(--color-control-line)] bg-[var(--color-input-bg)] p-3 text-sm leading-relaxed text-[var(--color-ink)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] outline-none transition-colors hover:border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-control-line))] focus:border-[var(--color-accent)] sm:w-[320px]" />
+                  ) : field.type === 'text' ? (
+                    <Textarea aria-label={title} value={String(value(field.key) ?? '')} className="sm:w-[320px]"
+                      onChange={event => change(field.key, event.target.value)} />
                   ) : field.key === 'default_persona' ? (
                     <Popover.Root open={personaOpen} onOpenChange={setPersonaOpen}>
                       <Popover.Trigger asChild>
@@ -442,7 +497,7 @@ function AIForm({
                     </div>
                   ) : (
                     <Switch
-                      aria-label={titleByKey[field.key]}
+                      aria-label={title}
                       checked={value(field.key) === true}
                       onCheckedChange={checked => change(field.key, checked)}
                     />
@@ -468,6 +523,18 @@ function AIForm({
             {toolPolicies}
           </div>
         )}
+      </>
+    );
+    return (
+      <SpotlightCard key={group.key} className="p-5">
+        {group.key === 'advanced' ? (
+          <details className="group">
+            <summary className="flex cursor-pointer items-center justify-between font-semibold">
+              {heading}<ChevronDown size={16} className="group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="mt-4">{content}</div>
+          </details>
+        ) : <><h3 className="mb-4 text-base font-semibold">{heading}</h3>{content}</>}
       </SpotlightCard>
     );
   };

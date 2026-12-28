@@ -1,4 +1,7 @@
 {
+  "modelServiceSettings": "Model service settings",
+  "onlyTextInput": "Text only",
+  "autoInputHint": "Leave all unchecked to detect input types automatically.",
   "usageTitle": "Usage",
   "modelUsageNav": "Model usage",
   "connectProviderTitle": "Connect a model provider",

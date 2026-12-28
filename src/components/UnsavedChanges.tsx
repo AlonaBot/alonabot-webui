@@ -148,6 +148,17 @@ export function useDraft(dirty: boolean, draft: Draft): void {
   );
 }
 
+/** DraftSection 为独立的设置区提供离开确认和保存栏。 */
+export function DraftSection({ children }: { children: ReactNode }): JSX.Element {
+  const scope = useDraftScope();
+  return (
+    <DraftScopeProvider scope={scope}>
+      {children}
+      <SaveBar scope={scope} floating />
+    </DraftScopeProvider>
+  );
+}
+
 /** SaveBar 在有未保存修改时显示提示、放弃与保存；floating 用于随页面滚动仍停在底部的场合。 */
 export function SaveBar({ scope, floating = false }: { scope: DraftScope; floating?: boolean }): JSX.Element | null {
   const ui = useUI();

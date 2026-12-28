@@ -1,3 +1,4 @@
+import { ConfigForm } from '@/components/ConfigForm';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePluginConfig } from '@/queries/resources';
 import { LocalTime } from '@/components/LocalTime';
@@ -799,7 +800,10 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                   className="flex min-h-0 flex-col p-5 md:h-[calc(100dvh-340px)] md:min-h-[420px] md:p-6"
                   contentClassName="flex h-full min-h-0 flex-1 flex-col"
                 >
-                  <PluginConfigPanel key={id} id={id} layout="page" renderDefaultForm={id === webSearchPluginID && connections === '1' ? form => <WebSearchConnections {...form} /> : undefined} />
+                  <PluginConfigPanel key={id} id={id} layout="page"
+                    renderForm={id === webSearchPluginID && connections === '1'
+                      ? form => form.profile ? <ConfigForm {...form} /> : <WebSearchConnections {...form} />
+                      : undefined} />
                 </SpotlightCard>
               )}
 

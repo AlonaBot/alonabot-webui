@@ -1,4 +1,13 @@
 {
+  "agentAccess": "Agent access",
+  "agentPluginAccess": "Plugin access",
+  "agentCommandAccess": "Profile access to /usage and /busy",
+  "agentCommandScope": "These profile restrictions apply after command permissions.",
+  "agentModelAccess": "Model services",
+  "agentModelAccessHint": "Allow plugins to call models or submit conversation input.",
+  "agentHookAccess": "AI hooks and context",
+  "agentHookAccessHint": "Allow plugins to process conversations and read Agent context.",
+  "allAgentPlugins": "All plugins, including future installations",
   "editNames": "Command names",
   "resetNames": "Reset to declared",
   "commandEnabled": "Enabled",

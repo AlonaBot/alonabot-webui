@@ -30,6 +30,7 @@ import { Dialog } from '@/ui/Dialog';
 import { NumberInput } from '@/ui/NumberInput';
 import { Select } from '@/ui/Select';
 import { Switch } from '@/ui/Switch';
+import { Textarea } from '@/ui/Textarea';
 import styles from './Models.module.css';
 import { ProviderLabel } from './ProviderLogo';
 import { TestState } from './TestState';
@@ -590,13 +591,13 @@ function ProviderForm({
                 {testHint && <p className="text-xs text-[var(--color-ink-muted)]">{testHint}</p>}
               </section>
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
+                {filledKeys.length > 1 && <div className="flex flex-col gap-1.5">
                   <span className="text-xs font-semibold">{ui.keyOrder}</span>
                   <Select variant="outline" aria-label={ui.keyOrder} value={String(connection.key_order ?? 'ordered')}
                     options={[{ value: 'ordered', label: ui.keysOrdered }, { value: 'round_robin', label: ui.keysRotating }]}
                     onValueChange={value => update('key_order', value)} />
                   <p className="text-xs text-[var(--color-ink-muted)]">{ui.keyOrderHint}</p>
-                </div>
+                </div>}
                 <label className="flex flex-col gap-1.5">
                   <span className="text-xs font-semibold">{ui.maxAttempts}</span>
                   <NumberInput required min={1} step={1} inputClassName={fieldInputClass} value={String(connection.max_attempts ?? 3)}
@@ -672,7 +673,7 @@ function ProviderForm({
                   </section>
                   <label className="flex flex-col gap-1.5">
                     <span className="text-xs font-semibold">{ui.providerExtraBody}</span>
-                    <textarea rows={4} spellCheck={false} className={`${fieldInputClass} min-h-24 resize-y py-2 font-mono`}
+                    <Textarea rows={4} spellCheck={false} mono className="alona-code-editor min-h-24"
                       value={body} aria-invalid={bodyError} onBlur={() => setBodyTouched(true)}
                       onChange={event => update('extra_body', event.target.value)} />
                     {bodyError && <span role="alert" className="text-xs text-[var(--color-danger)]">{ui.invalidExtraBody}</span>}

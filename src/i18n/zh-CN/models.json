@@ -1,4 +1,7 @@
 {
+  "modelServiceSettings": "模型服务设置",
+  "onlyTextInput": "仅文本",
+  "autoInputHint": "全部留空时自动识别输入类型。",
   "usageTitle": "用量统计",
   "modelUsageNav": "模型用量",
   "connectProviderTitle": "接入模型提供商",

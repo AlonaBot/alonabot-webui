@@ -1,5 +1,7 @@
 import type { JSX } from 'react';
-import { Terminal, Users, Wrench } from 'lucide-react';
+import { usePackages, installed } from '@/queries/packages';
+import { officialAgentID } from '@/features/plugins/pluginConfig';
+import { Bot, Terminal, Users, Wrench } from 'lucide-react';
 import { useUI } from '@i18n/UI';
 import { navigate } from '@/shell/router';
 import { TabBar } from '@/ui/Tabs';
@@ -9,16 +11,18 @@ export function PermissionsTabs({
   active,
   userCount,
 }: {
-  active: 'commands' | 'tools' | 'users';
+  active: 'commands' | 'tools' | 'agent' | 'users';
   userCount?: number | null;
 }): JSX.Element {
   const ui = useUI();
+  const hasAgent = installed(usePackages({ throwOnError: false }).data).some(pkg => pkg.ID === officialAgentID);
   const usersQuery = useUsers({ enabled: userCount === undefined, throwOnError: false });
   const total = userCount === undefined ? (usersQuery.data?.length ?? null) : userCount;
 
   const handleTabChange = (next: string): void => {
     if (next === 'commands') navigate('/permissions');
     else if (next === 'tools') navigate('/permissions/tools');
+    else if (next === 'agent') navigate('/permissions/agent');
     else if (next === 'users') navigate('/permissions/users');
   };
 
@@ -47,6 +51,10 @@ export function PermissionsTabs({
               </span>
             ),
           },
+          ...(hasAgent ? [{
+            value: 'agent',
+            label: <span className="inline-flex items-center gap-1.5"><Bot size={15} aria-hidden="true" />{ui.agentAccess}</span>,
+          }] : []),
           {
             value: 'users',
             label: (

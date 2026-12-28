@@ -28,6 +28,8 @@ import {
   scopeKey,
   type CommandTree,
 } from './permissionState';
+import { Link } from '@/shell/router';
+import { officialAgentID } from '@/features/plugins/pluginConfig';
 import { PolicyPluginIcon } from './PolicyPluginIcon';
 import type { PolicyWrites } from './usePolicyWrites';
 import { EmptyState } from '@/ui/EmptyState';
@@ -316,6 +318,9 @@ export function CommandPolicyCard({
 
         {open && (
           <div className="space-y-2 border-t border-[var(--color-line)]/70 px-3 py-3 sm:px-4">
+            {pluginID === officialAgentID && (
+              <Link to="/permissions/agent?scope=commands" className="alona-link inline-block px-3 py-1 text-sm">{ui.agentCommandAccess}</Link>
+            )}
             {renderGroup(commandTree(commands, policy.overrides))}
             {rawCommands.length > 0 && (
               <details open={Boolean(query.trim() || permission) || undefined}>

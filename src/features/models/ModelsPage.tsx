@@ -1,11 +1,16 @@
 import { todayUsage } from './usageFormat';
 import { useContext, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Bot, Download, MoreVertical, Pencil, Plus, Power, Trash2 } from 'lucide-react';
-import { getAgentModelCapabilities, testAgentModel } from '@/api/agent';
+import { AlertTriangle, Bot, Download, MoreVertical, Pencil, Plus, Power, Settings2, Trash2 } from 'lucide-react';
+import { useModelCapabilities } from './useModelCapabilities';
+import { testAgentModel } from '@/api/agent';
 import { applyPluginConfig, ConfigApplyError, discardPluginConfig } from '@/api/config';
 import type { PluginConfig } from '@/api/config';
 import { useUISettings } from '@/shell/settings';
+import { officialAgentID } from '@/features/plugins/pluginConfig';
+import { ProfileConfigEditor } from '@/features/plugins/PluginConfigPanel';
+import { fieldsFromSchema } from '@/schema/model';
+import { DraftSection } from '@/components/UnsavedChanges';
 import { ConfigForm } from '@/components/ConfigForm';
 import { useUI } from '@i18n/UI';
 import { usePluginConfig, usePluginTranslation } from '@/queries/resources';
@@ -44,6 +49,7 @@ const PROVIDER_ACTIONS_ID = 'model-provider-actions';
 
 /** 当前提供商记在地址里，刷新后仍能恢复。 */
 const PROVIDER_PARAM = 'provider';
+const serviceFields = ['embedding_model', 'proxy_url', 'cooldown_enabled'];
 
 function selectProvider(name: string | undefined, options?: { replace?: boolean }): void {
   const url = new URL(window.location.href);
@@ -77,17 +83,7 @@ export function ModelsPage(): JSX.Element {
   const config = usePluginConfig(ready ? agent?.ID : undefined);
   const translation = usePluginTranslation(ready ? agent?.ID : undefined, locale);
   const usage = useQuery({ queryKey: ['model-usage'], queryFn: ready && agent && config.data ? ({ signal }) => todayUsage(signal) : skipToken, retry: false, throwOnError: false });
-  const capabilities = useQuery({
-    queryKey: ['model-capabilities', agent?.ID],
-    queryFn: ready && agent && config.data ? () => getAgentModelCapabilities(agent.ID) : skipToken,
-    retry: false,
-    throwOnError: false,
-  });
-  const byName = useMemo(() => new Map(capabilities.data?.models.map(entry => [entry.name, entry])), [capabilities.data]);
-  const capabilityFor = (model: ConfiguredModel) => {
-    const entry = byName.get(model.name);
-    return entry?.provider === model.provider && entry.model === model.model ? entry : undefined;
-  };
+  const { capabilities, capabilityFor } = useModelCapabilities(ready && config.data ? agent?.ID : undefined);
   const [formBase, setFormBase] = useState<{ id: string; config: PluginConfig }>();
   const pluginConfig = formBase && formBase.id === agent?.ID ? formBase.config : config.data;
   useEffect(() => {
@@ -107,6 +103,8 @@ export function ModelsPage(): JSX.Element {
   // 本次保存自己产生、正在自动应用的 Pending 不提示，否则横幅一闪会顶动整页。
   const [applyingSave, setApplyingSave] = useState(false);
   const selectedProvider = useQueryParam(PROVIDER_PARAM);
+  const hasSettings = agent?.ID === officialAgentID && Object.keys(pluginConfig?.schema ?? {}).some(key => serviceFields.includes(key));
+  const settings = useQueryParam('settings') === '1' && hasSettings;
   const returnFocus = useRef<(() => HTMLElement | null) | null>(null);
   const mounted = useRef(false);
 
@@ -128,12 +126,12 @@ export function ModelsPage(): JSX.Element {
 
   useEffect(() => {
     const items: SearchItem[] = [];
-    if (pluginConfig && hasRoutes) {
+    if (pluginConfig && hasRoutes && !settings) {
       items.push({ id: 'models-add-provider', title: ui.addProvider, section: ui.searchActions, icon: Plus, run: () => { setTab('all'); setProviderDialog({ config: pluginConfig }); } });
       for (const model of models) items.push({ id: 'models-' + model.name, title: model.name, section: ui.models, context: `${model.provider} · ${labels[model.type]}`, keywords: [model.model, model.provider], run: () => { setTab('all'); selectProvider(model.provider); } });
     }
     return register(items);
-  }, [pluginConfig, models, hasRoutes, ui, register]);
+  }, [pluginConfig, models, hasRoutes, settings, ui, register]);
 
   useEffect(() => {
     mounted.current = true;
@@ -267,8 +265,16 @@ export function ModelsPage(): JSX.Element {
   const showTypeTabs = hasRoutes && ready && providers.length > 0;
   const header = (
     <PageHeader
+      right={ready && hasSettings && (
+        <Button size="sm" icon={<Settings2 size={15} />} disabled={busy} onClick={() => {
+          const url = new URL(window.location.href);
+          if (settings) url.searchParams.delete('settings');
+          else url.searchParams.set('settings', '1');
+          navigate(url.pathname + url.search);
+        }}>{settings ? ui.models : ui.modelServiceSettings}</Button>
+      )}
       left={
-        showTypeTabs ? (
+        settings ? <h2 className="font-semibold">{ui.modelServiceSettings}</h2> : showTypeTabs ? (
           <TabBar
             variant="pill"
             value={tab}
@@ -358,6 +364,14 @@ export function ModelsPage(): JSX.Element {
     </SpotlightCard>
   ) : !pluginConfig || !translation.data ? (
     <Skeleton height={240} />
+  ) : settings ? (
+    <DraftSection>
+      <SpotlightCard className="p-5">
+        <ProfileConfigEditor id={agent.ID} profileID="default" configObserved renderForm={form => (
+          <ConfigForm {...form} fields={fieldsFromSchema(form.schema).filter(field => serviceFields.includes(field.key))} />
+        )} />
+      </SpotlightCard>
+    </DraftSection>
   ) : (
     <>
       {pluginConfig.pending && !applyingSave && (
@@ -440,7 +454,7 @@ export function ModelsPage(): JSX.Element {
 
     {agent && providerDialog && <ProviderDialog agentId={agent.ID} pluginConfig={providerDialog.config} messages={messages} modelType={type} initialTemplateKey={providerDialog.initialTemplateKey} provider={providerDialog.provider} deleting={providerDialog.deleting} busy={busy} onClose={() => setProviderDialog(null)} onSave={saveProvider} />}
     {agent && picking && <ModelPickerDialog agentId={agent.ID} pluginConfig={picking.config} provider={picking.provider} type={picking.type} labels={labels} busy={busy} onClose={() => setPicking(null)} onSave={patch => save(patch, { base: picking.config })} />}
-    {editing && <ModelDialog key={editing.model.name} model={editing.model} capability={capabilityFor(editing.model)} typeLabel={labels[editing.model.type]} pluginConfig={editing.config} busy={busy} error={null} onClose={() => setEditing(null)} onSave={(patch, name, provider) => save(patch, { base: editing.config, provider, focus: modelActionsID(name) })} />}
+    {editing && <ModelDialog messages={messages} key={editing.model.name} model={editing.model} capability={capabilityFor(editing.model)} typeLabel={labels[editing.model.type]} pluginConfig={editing.config} busy={busy} error={null} onClose={() => setEditing(null)} onSave={(patch, name, provider) => save(patch, { base: editing.config, provider, focus: modelActionsID(name) })} />}
     {deleting && <ConfirmDialog open tone="danger" pending={busy} onOpenChange={open => { if (!open) setDeleting(null); }} title={ui.deleteModelConfirmTitle} confirmLabel={ui.deleteModelConfirm}
       onConfirm={() => void save(buildDeleteModelPatch(deleting.config, deleting.model.name), { base: deleting.config, focus: PROVIDER_HEADING_ID })}>
       <p className={styles.mono}>{deleting.model.name} ({deleting.model.model})</p>
