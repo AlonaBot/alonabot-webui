@@ -230,8 +230,15 @@ function submissionFields(
       if (Object.hasOwn(value, field.key)) result[field.key] = submissionValue(value[field.key], field, replacing, previous);
       else delete result[field.key];
     }
-    // Core 按下标回填省略的密钥，替换数组时新行和移位行须显式提交空值。
-    if (replacing && result[field.key] === undefined && !field.required && containsSecret(field)) result[field.key] = null;
+    if (replacing && containsSecret(field)) {
+      // 隐藏字段只提交本行原值，嵌套列表也须按原行身份保留隐藏项。
+      if (!visible) {
+        const previous = result[field.key];
+        result[field.key] = submissionValue(editableValue(previous), field, true, previous);
+      }
+      // Core 按下标回填省略的密钥。缺失路径显式传空，由 Core 按条件校验必填项。
+      if (result[field.key] === undefined) result[field.key] = null;
+    }
   }
   return result;
 }
