@@ -12,15 +12,12 @@ import {
   getDefaultLocale,
   getDownloadSettings,
   getGitHubSettings,
-  getSecretReveal,
   pruneCoreConfig,
   revealGitHubToken,
   setCoreSleep,
   setDefaultLocale,
   setDownloadSettings,
   setGitHubSettings,
-  secretRevealKey,
-  setSecretReveal,
   type CoreSleep,
   type DownloadSettings,
   type GitHubSettings,
@@ -32,7 +29,7 @@ import { useCoreLatestRelease } from '@/queries/plugins';
 import { ChangelogDialog } from '@/components/ChangelogDialog';
 import { DurationInput } from '@/components/DurationInput';
 import { SecretInput } from '@/components/SecretInput';
-import { ReauthDialog, useSecretReveal } from '@/components/SecretReveal';
+import { SecretReadError, useSavedSecrets } from '@/components/SecretReveal';
 import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraft, useDraftScope } from '@/components/UnsavedChanges';
 import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
@@ -162,22 +159,21 @@ function SettingsDraftBinding({
   return null;
 }
 
-function GitHubTokenField({ value, onCommit }: {
+function GitHubTokenField({ value, revision, onCommit }: {
   value: GitHubSettings['github_token'];
+  revision: number;
   onCommit: (token: string | null) => Promise<void>;
 }): JSX.Element {
   const ui = useUI();
   const drafts = useCurrentDraftScope();
-  const secrets = useSecretReveal('github', (_, token) => revealGitHubToken(token));
+  const secrets = useSavedSecrets(value, revealGitHubToken, revision);
   const [draft, setDraft] = useState('');
-  const [revealed, setRevealed] = useState<string>();
   const [pending, setPending] = useState(false);
-  const [revision, setRevision] = useState(0);
+  const [resetVersion, setResetVersion] = useState(0);
 
   const reset = (): void => {
     setDraft('');
-    setRevealed(undefined);
-    setRevision(current => current + 1);
+    setResetVersion(current => current + 1);
   };
   const commit = async (token: string | null): Promise<boolean> => {
     setPending(true);
@@ -201,25 +197,14 @@ function GitHubTokenField({ value, onCommit }: {
         drafts.save();
       }}>
         <SecretInput
-          key={revision}
+          key={resetVersion}
           label={ui.githubToken}
           className="alona-input w-full sm:w-88"
           value={draft || value}
-          revealed={revealed}
+          secrets={secrets}
           placeholder={ui.secretUnset}
           disabled={pending || drafts.busy}
-          onReveal={async () => {
-            setPending(true);
-            try {
-              setRevealed(await secrets.reveal([]));
-            } finally {
-              setPending(false);
-            }
-          }}
-          onChange={next => {
-            setRevealed(undefined);
-            setDraft(next);
-          }}
+          onChange={setDraft}
         />
         {isSecretSet(value) && (
           <Button type="button" size="sm" variant="ghost" aria-label={ui.renderTokenClear} disabled={pending || drafts.busy} onClick={() => void commit(null)}>
@@ -227,7 +212,7 @@ function GitHubTokenField({ value, onCommit }: {
           </Button>
         )}
       </form>
-      {secrets.dialog}
+      <SecretReadError secrets={secrets} />
     </>
   );
 }
@@ -253,15 +238,12 @@ export function SettingsPage(): JSX.Element {
   const diagnostics = useQuery({ queryKey: ['core-diagnostics'], queryFn: getCoreConfigDiagnostics });
   const sleep = useQuery({ queryKey: ['core-sleep'], queryFn: getCoreSleep });
   const downloads = useQuery({ queryKey: ['core-downloads'], queryFn: getDownloadSettings });
-  const secretReveal = useQuery({ queryKey: secretRevealKey, queryFn: getSecretReveal, retry: false });
   const github = useQuery({ queryKey: ['core-github'], queryFn: getGitHubSettings });
   const build = useQuery({ queryKey: ['build-environment'], queryFn: getBuildEnvironment });
 
   const [storeMirror, setStoreMirror] = useState(() => localStorage.getItem(storeMirrorKey) ?? 'auto');
   const [sleepDraft, setSleepDraft] = useState<Pick<CoreSleep, 'mode' | 'idle_timeout'> | null>(null);
   const [rotating, setRotating] = useState(false);
-  const [enablingReveal, setEnablingReveal] = useState(false);
-  const [revealPending, setRevealPending] = useState(false);
   const [pruning, setPruning] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [messageContentPending, setMessageContentPending] = useState(false);
@@ -378,7 +360,6 @@ export function SettingsPage(): JSX.Element {
 
   const initialPending =
     core.isPending ||
-    secretReveal.isPending ||
     github.isPending ||
     logs.isPending ||
     coreLocale.isPending ||
@@ -498,25 +479,6 @@ export function SettingsPage(): JSX.Element {
               {ui.rotateTokenButton}
             </Button>
           </Row>
-          {secretReveal.data && (
-            <Row setting="directSecretReveal" description={ui.directSecretRevealDesc}>
-              <Switch
-                aria-label={ui.directSecretReveal}
-                checked={secretReveal.data.direct}
-                pending={revealPending}
-                onCheckedChange={checked => {
-                  if (checked) {
-                    setEnablingReveal(true);
-                    return;
-                  }
-                  setRevealPending(true);
-                  void write(() => setSecretReveal(false), [secretRevealKey])
-                    .catch(() => undefined)
-                    .finally(() => setRevealPending(false));
-                }}
-              />
-            </Row>
-          )}
           <Row setting="accessControl" description={ui.accessControlDesc}>
             <Link to="/permissions/users" className="alona-link text-sm font-semibold text-[var(--color-accent)] hover:underline">
               {ui.manageUsers}
@@ -579,7 +541,7 @@ export function SettingsPage(): JSX.Element {
                     />
                   </Row>
                   <Row setting="githubToken" hint={ui.githubTokenHint}>
-                    <GitHubTokenField value={github.data.github_token} onCommit={github_token => saveGitHub({ github_token })} />
+                    <GitHubTokenField revision={github.dataUpdatedAt} value={github.data.github_token} onCommit={github_token => saveGitHub({ github_token })} />
                   </Row>
                 </>
               )}
@@ -766,18 +728,6 @@ export function SettingsPage(): JSX.Element {
         <ChangelogDialog component="core" version={core.data.version} open={changelogOpen} onClose={() => setChangelogOpen(false)} />
       )}
       {rotating && <RotateDialog onClose={() => setRotating(false)} onRotated={tokenRotated} />}
-      {enablingReveal && (
-        <ReauthDialog
-          title={ui.directSecretReveal}
-          description={ui.directSecretRevealConfirm}
-          onClose={() => setEnablingReveal(false)}
-          onConfirm={async token => {
-            await setSecretReveal(true, token);
-            client.setQueryData(secretRevealKey, { direct: true });
-            setEnablingReveal(false);
-          }}
-        />
-      )}
       {pruning && (
         <ConfirmDialog
           open

@@ -4,13 +4,14 @@ import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Bot, Download, MoreVertical, Pencil, Plus, Power, Settings2, Trash2 } from 'lucide-react';
 import { useModelCapabilities } from './useModelCapabilities';
 import { testAgentModel } from '@/api/agent';
-import { applyPluginConfig, ConfigApplyError, discardPluginConfig } from '@/api/config';
+import { applyPluginConfig, ConfigApplyError, discardPluginConfig, revealPluginSecret } from '@/api/config';
 import type { PluginConfig } from '@/api/config';
 import { useUISettings } from '@/shell/settings';
 import { officialAgentID } from '@/features/plugins/pluginConfig';
 import { ProfileConfigEditor } from '@/features/plugins/PluginConfigPanel';
 import { fieldsFromSchema } from '@/schema/model';
 import { DraftSection } from '@/components/UnsavedChanges';
+import type { ReadSecret } from '@/components/SecretReveal';
 import { ConfigForm } from '@/components/ConfigForm';
 import { useUI } from '@i18n/UI';
 import { usePluginConfig, usePluginTranslation } from '@/queries/resources';
@@ -111,6 +112,10 @@ export function ModelsPage(): JSX.Element {
   const schema = useMemo(() => modelSchema(pluginConfig?.schema), [pluginConfig?.schema]);
   const supportsContextWindow = useMemo(() => modelFieldKeys(schema).has('context_window'), [schema]);
   const value = useMemo(() => pluginConfig ? editingConfig(pluginConfig) : {}, [pluginConfig]);
+  const agentID = agent?.ID;
+  const readSecret = useMemo<ReadSecret | undefined>(() => agentID
+    ? (signal, path) => revealPluginSecret(agentID, path, signal)
+    : undefined, [agentID]);
   const formValue = useMemo(() => Object.fromEntries(Object.keys(schema).map(key => [key, value[key]])), [schema, value]);
   const messages = { config: translation.data?.config };
   const models = useMemo(() => pluginConfig ? modelsForPluginConfig(pluginConfig) : [], [pluginConfig]);
@@ -315,7 +320,7 @@ export function ModelsPage(): JSX.Element {
   );
 
   const configEditor = <fieldset disabled={busy} className={styles.fieldset}>
-    <ConfigForm schema={schema} value={formValue} messages={messages}
+    <ConfigForm key={agentID} schema={schema} value={formValue} messages={messages} readSecret={readSecret}
       onDirtyChange={dirty => {
         if (dirty && agent && pluginConfig && formBase?.id !== agent.ID) setFormBase({ id: agent.ID, config: pluginConfig });
         if (!dirty && formBase) setFormBase(undefined);

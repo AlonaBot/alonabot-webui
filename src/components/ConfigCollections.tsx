@@ -5,7 +5,9 @@ import { fieldText, templateText } from '@i18n/catalog';
 import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
 import type { Field, Template } from '@/schema/model';
-import { isSecretSet } from '@/schema/patch';
+import { isSecretMask } from '@/schema/patch';
+import { SecretInput } from './SecretInput';
+import type { SavedSecrets } from './SecretReveal';
 import { Button } from '@/ui/Button';
 import { Input } from '@/ui/Input';
 import { OptionSelect } from '@/ui/NativeAdapters';
@@ -612,7 +614,10 @@ export function ObjectListSheetControl({
       .filter(({ info, entry }) => {
         if (!q) return true;
         if (info.title.toLowerCase().includes(q) || info.badge?.toLowerCase().includes(q)) return true;
-        return Object.values(entry.value).some(val => typeof val === 'string' && val.toLowerCase().includes(q));
+        return children.some(child => {
+          const val = entry.value[child.key];
+          return !child.secret && typeof val === 'string' && val.toLowerCase().includes(q);
+        });
       });
   }, [draftRows, children, query, ui.itemLabelFallback]);
 
@@ -1076,12 +1081,14 @@ interface DictRow {
   readonly key: string;
   readonly kind: 'string' | 'number' | 'boolean' | 'json' | 'secret';
   readonly text: string;
-  readonly editingSecret: boolean;
   readonly stored: unknown;
 }
 
-function toDictRow(key: string, value: unknown, id: number): DictRow {
-  const kind: DictRow['kind'] = isSecretSet(value)
+// 字典没有字段 Schema。保留编辑后仍需遮挡的键，重新打开抽屉时沿用。
+const secretKeys = new WeakMap<object, Set<string>>();
+
+function toDictRow(key: string, value: unknown, id: number, secret = false): DictRow {
+  const kind: DictRow['kind'] = secret || isSecretMask(value)
     ? 'secret'
     : typeof value === 'string'
       ? 'string'
@@ -1095,7 +1102,6 @@ function toDictRow(key: string, value: unknown, id: number): DictRow {
     key,
     kind,
     text: kind === 'secret' ? '' : kind === 'string' ? (value as string) : JSON.stringify(value),
-    editingSecret: false,
     stored: value,
   };
 }
@@ -1119,6 +1125,7 @@ function parseDictValue(row: DictRow): unknown {
 }
 
 export interface DictSheetControlProps {
+  readonly secrets?: SavedSecrets;
   readonly id: string;
   readonly field: Field;
   readonly value: Record<string, unknown>;
@@ -1132,6 +1139,7 @@ export interface DictSheetControlProps {
  * 在二级抽屉中支持搜索、折叠行编辑、重复键/类型校验与原子提交。
  */
 export function DictSheetControl({
+  secrets,
   id,
   field,
   value,
@@ -1160,7 +1168,7 @@ export function DictSheetControl({
   const previews = useMemo(() => entries.map(([key]) => key || '(empty)'), [entries]);
 
   const openSheet = (startAdding: boolean): void => {
-    const initial = Object.entries(value ?? {}).map(([key, entry]) => toDictRow(key, entry, serial.current++));
+    const initial = Object.entries(value ?? {}).map(([key, entry]) => toDictRow(key, entry, serial.current++, secretKeys.get(value)?.has(key)));
     const openSet = new Set<number>();
     if (startAdding) {
       let nextKey = '';
@@ -1234,7 +1242,9 @@ export function DictSheetControl({
         return false;
       }
     }
-    onChange(Object.fromEntries(output));
+    const next = Object.fromEntries(output);
+    secretKeys.set(next, new Set(rows.filter(row => row.kind === 'secret').map(row => row.key)));
+    onChange(next);
     setOpen(false);
     return true;
   });
@@ -1417,35 +1427,8 @@ export function DictSheetControl({
                       )}
 
                       {row.kind === 'secret' ? (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs text-[var(--color-ink-muted)]">
-                            {isSecretSet(row.stored) || row.stored !== '' ? ui.secretSet : ui.secretUnset}
-                          </span>
-                          {row.editingSecret ? (
-                            <Input
-                              type="password"
-                              mono
-                              disabled={disabled}
-                              aria-label={ui.value}
-                              autoComplete="new-password"
-                              onChange={event =>
-                                updateRow(row.id, {
-                                  stored: event.currentTarget.value,
-                                  text: event.currentTarget.value,
-                                })
-                              }
-                            />
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              disabled={disabled}
-                              onClick={() => updateRow(row.id, { editingSecret: true })}
-                            >
-                              {ui.modify}
-                            </Button>
-                          )}
-                        </div>
+                        <SecretInput label={ui.value} disabled={disabled} value={row.stored} secrets={secrets}
+                          onChange={stored => updateRow(row.id, { stored })} />
                       ) : (
                         <label className="flex flex-col gap-1 text-xs font-medium text-[var(--color-ink-muted)]">
                           <span>{ui.value}</span>

@@ -25,7 +25,7 @@ import (
 // Register 登记统计观测 Hook 以及 /stats、/users、/changelog/seen 管理路由。
 func Register(p *sdk.Plugin) {
 	// 1. 在等待与命令截断前观察入站事件，并观察命令结果及出站回执；编辑不计入新增发送。
-	p.PreEvent(eventapi.MessageCreated).ID("observe.incoming").Handle(func(c *sdk.PreEventContext, payload *message.CreatedPayload) (*message.CreatedPayload, error) {
+	p.BeforeEvent(eventapi.MessageCreated).ID("observe.incoming").Handle(func(c *sdk.BeforeEventContext, payload *message.CreatedPayload) (*message.CreatedPayload, error) {
 		if err := recordIncoming(c, c.Event(), c.User()); err != nil {
 			slog.Error("record incoming statistics failed", "error", err)
 		}

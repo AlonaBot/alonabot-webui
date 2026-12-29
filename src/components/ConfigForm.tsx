@@ -1,7 +1,7 @@
 import { useCallback, createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, JSX, ReactNode } from 'react';
 import * as Popover from '@radix-ui/react-popover';
-import { Eye, EyeOff, RotateCcw, Search, X } from 'lucide-react';
+import { RotateCcw, Search, X } from 'lucide-react';
 import { AdminAPIError } from '@/api/client';
 import type { ConfigOption, OptionsPage } from '@/api/config';
 import { getValueByDottedPath } from '@/features/plugins/pluginConfig';
@@ -37,6 +37,8 @@ import {
   type ConfigOutlineEntry,
 } from './ConfigOutlineRail';
 import styles from './ConfigForm.module.css';
+import { SecretInput } from './SecretInput';
+import { resolveChangedSecrets, SecretReadError, useSavedSecrets, type ReadSecret, type SavedSecrets } from './SecretReveal';
 import { SecretListControl } from './SecretListControl';
 import { PendingEditsProvider, useFormDraft, usePendingEdits, type FormDraftOwner, type PendingEdits } from './UnsavedChanges';
 
@@ -60,8 +62,7 @@ export type ConfigFormProps = {
   };
   exampleImageURL?: (image: string) => string;
   commandPrefix?: string;
-  onReveal?: (path: string[]) => Promise<string>;
-  onRevealMany?: (paths: string[][]) => Promise<string[]>;
+  readSecret?: ReadSecret;
   secretRevision?: number;
   editablePaths?: readonly string[];
   /** 为真时只直接显示必填项，其余顶层字段收进「高级设置」。用于新建账号这类首次填写的表单。 */
@@ -91,8 +92,7 @@ interface FormContextValue {
   };
   exampleImageURL?: (image: string) => string;
   commandPrefix?: string;
-  onReveal?: (path: string[]) => Promise<string>;
-  onRevealMany?: (paths: string[][]) => Promise<string[]>;
+  secrets: SavedSecrets;
   rootEdited: Record<string, unknown>;
   fields: Field[];
   messages: Record<string, unknown>;
@@ -196,6 +196,8 @@ function replacePlaceholders(
 const originalValues = new WeakMap<object, Record<string, unknown> | undefined>();
 
 function editableValue(value: unknown): unknown {
+  // 掩码只读，保留身份以便删行后仍能定位原值。
+  if (isSecretSet(value)) return value;
   if (Array.isArray(value)) return value.map(editableValue);
   if (value !== null && typeof value === 'object') {
     const copy = Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, editableValue(entry)]));
@@ -626,11 +628,6 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
   const ui = useUI();
   const id = useId();
   const formContext = useContext(FormContext);
-  const [showSecret, setShowSecret] = useState(false);
-  const [revealed, setRevealed] = useState<string>();
-  const [revealing, setRevealing] = useState(false);
-  const [revealError, setRevealError] = useState<string | null>(null);
-
   const isTopLevel = path.length === 1;
   const dottedPath = path.join('.');
   const editable =
@@ -646,24 +643,6 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
   };
   let control: ReactNode;
 
-  const handleRevealInto = async (): Promise<void> => {
-    if (!formContext?.onReveal) return;
-    setRevealing(true);
-    setRevealError(null);
-    try {
-      const plaintext = await formContext.onReveal(path);
-      // 查看已保存的密钥不算修改。
-      setRevealed(plaintext);
-      setShowSecret(true);
-    } catch (err) {
-      if (!(err instanceof DOMException && err.name === 'AbortError')) {
-        setRevealError(err instanceof Error ? err.message : String(err));
-      }
-    } finally {
-      setRevealing(false);
-    }
-  };
-
   if (value === null) {
     control = (
       <div className="alona-default-pending" role="status">
@@ -674,53 +653,12 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
       </div>
     );
   } else if (field.secret) {
-    // 一个密码框加显示开关：留空保持已保存的值，输入即替换。
     const stored = isSecretSet(original) || (typeof original === 'string' && original.length > 0);
-    const secretText = revealed ?? (typeof value === 'string' ? value : '');
-    const toggle = async (): Promise<void> => {
-      if (!showSecret && secretText === '' && stored && formContext?.onReveal) {
-        await handleRevealInto();
-        return;
-      }
-      setRevealed(undefined);
-      setShowSecret(!showSecret);
-    };
     control = (
-      <div className="alona-secret-control w-full">
-        <div className="alona-secret-input">
-          <Input
-            {...attributes}
-            type={showSecret ? 'text' : 'password'}
-            mono
-            autoComplete="new-password"
-            required={field.required && !stored}
-            value={secretText}
-            placeholder={stored ? ui.secretKeepPlaceholder : undefined}
-            className="alona-own-reveal pr-10"
-            onChange={(event: ChangeEvent<HTMLInputElement>) => {
-              const next = event.currentTarget.value;
-              setRevealed(undefined);
-              // 清空输入时恢复为已保存的值，而不是提交空字符串。
-              onChange(next === '' && stored ? original : next);
-            }}
-          />
-          <button
-            type="button"
-            className="alona-secret-toggle"
-            aria-label={showSecret ? ui.hideSecret : ui.showSecret}
-            aria-pressed={showSecret}
-            disabled={revealing}
-            onClick={() => void toggle()}
-          >
-            {showSecret ? <EyeOff size={15} /> : <Eye size={15} />}
-          </button>
-        </div>
-        {revealError && (
-          <p role="alert" className="alona-form-error-inline">
-            {revealError}
-          </p>
-        )}
-      </div>
+      <SecretInput id={id} label={text.description} describedBy={attributes['aria-describedby']}
+        invalid={missingValue} required={field.required && !stored} disabled={!editable}
+        value={value} secrets={formContext?.secrets}
+        onChange={next => onChange(next === '' && stored ? original : next)} />
     );
   } else {
     switch (field.type) {
@@ -789,8 +727,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
         } else if (
           field.children?.length === 1 &&
           field.children[0].secret &&
-          field.children[0].type === 'string' &&
-          formContext?.onRevealMany
+          field.children[0].type === 'string' && editable && formContext
         ) {
           control = (
             <SecretListControl
@@ -798,9 +735,8 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
               description={text.description}
               field={field.children[0]}
               value={(value ?? []) as Record<string, unknown>[]}
-              path={path}
               onChange={onChange}
-              onRevealMany={formContext.onRevealMany}
+              secrets={formContext.secrets}
             />
           );
         } else if (field.children) {
@@ -851,6 +787,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
             field={field}
             value={(value ?? {}) as Record<string, unknown>}
             messages={messages}
+            secrets={formContext?.secrets}
             disabled={!editable}
             onChange={onChange}
           />
@@ -1063,7 +1000,6 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
               disabled={!editable}
               aria-label={resetTooltip}
               onClick={() => {
-                setShowSecret(false);
                 const inherited = formContext?.profile && !Object.hasOwn(formContext.profile.overrides, dottedPath);
                 onChange(inherited ? editableValue(original) : null);
               }}
@@ -1281,8 +1217,14 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
   const fields = useMemo(() => props.fields ?? fieldsFromSchema(props.schema), [props.fields, props.schema]);
   const [edited, setEdited] = useState(() => editableValue(props.value) as Record<string, unknown>);
   const base = props.value;
+  const secretFields = fields.map(field => field.key).join('.');
+  const secretSource = useMemo(() => {
+    const keys = new Set(secretFields.split('.'));
+    return Object.fromEntries(Object.entries(base as Record<string, unknown>).filter(([key]) => keys.has(key)));
+  }, [base, secretFields]);
   const [error, setError] = useState<Error | null>(null);
   const [resetVersion, setResetVersion] = useState(0);
+  const secrets = useSavedSecrets(secretSource, props.readSecret, resetVersion);
   const latestEdited = useRef(edited);
   useLayoutEffect(() => { latestEdited.current = edited; }, [edited]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -1409,8 +1351,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
       options: props.options,
       exampleImageURL: props.exampleImageURL,
       commandPrefix: props.commandPrefix,
-      onReveal: props.onReveal,
-      onRevealMany: props.onRevealMany,
+      secrets,
       rootEdited: edited,
       fields,
       messages: props.messages,
@@ -1424,8 +1365,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
       props.options,
       props.exampleImageURL,
       props.commandPrefix,
-      props.onReveal,
-      props.onRevealMany,
+      secrets,
       edited,
       fields,
       props.messages,
@@ -1442,7 +1382,8 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
   function createPatch(): Record<string, unknown> | null {
     if (!edits.commit() || !element.current?.reportValidity()) return null;
     try {
-      const patch = buildPatch(base, submissionFields(latestEdited.current, fields, false), fields);
+      const submitted = submissionFields(latestEdited.current, fields, false);
+      const patch = buildPatch(base, resolveChangedSecrets(base, submitted, secrets), fields);
       setError(null);
       return props.editablePaths ? editablePatch(patch, props.editablePaths) : patch;
     } catch (caught) {
@@ -1491,6 +1432,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
               }
             }}
           >
+            <SecretReadError secrets={secrets} />
             {showCompactFilter && (
               <ConfigFilterBar
                 searchQuery={searchQuery}

@@ -109,11 +109,9 @@ export function encodeSecretPath(segments: (string | number)[]): string {
   return segments.map(s => String(s).replace(/~/g, '~0').replace(/\./g, '~1')).join('.');
 }
 
-/** 读取组件配置中已保存的密钥；未开启直接查看时须提交管理令牌。 */
-export async function revealPluginSecret(id: string, path: string, token?: string): Promise<{ value: string }> {
-  return request<{ value: string }>(`/api/v1/secrets/${encodeURIComponent(id)}/${encodeURIComponent(path)}/reveal`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
-  });
+/** revealPluginSecret 按可编辑快照中的原始路径读取密钥。 */
+export function revealPluginSecret(id: string, path: string[], signal: AbortSignal): Promise<{ value: string }> {
+  return request(`/api/v1/secrets/${encodeURIComponent(id)}/${encodeURIComponent(encodeSecretPath(path))}/reveal`, { method: 'POST', signal });
 }
 
 // ----------------------------------------------------------------------------

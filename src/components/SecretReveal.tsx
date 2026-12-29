@@ -1,130 +1,99 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type JSX } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState, type JSX } from 'react';
 import { AdminAPIError } from '@/api/client';
-import { getSecretReveal, secretRevealKey } from '@/api/core';
+import { isSecretSet, equalConfigValue } from '@/schema/patch';
 import { useUI } from '@i18n/UI';
 import { Button } from '@/ui/Button';
-import { Dialog } from '@/ui/Dialog';
-import { Input } from '@/ui/Input';
 
-/** ReauthDialog 再次收取管理令牌；onConfirm 失败时保持打开并显示原因。 */
-export function ReauthDialog({ title, description, onConfirm, onClose }: {
-  readonly title: string;
-  readonly description: string;
-  readonly onConfirm: (token: string) => Promise<void>;
-  readonly onClose: () => void;
-}): JSX.Element {
-  const ui = useUI();
-  const formID = useId();
-  const [token, setToken] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+export type ReadSecret = (signal: AbortSignal, path: string[]) => Promise<{ value: string }>;
 
-  const submit = async (event: FormEvent): Promise<void> => {
-    event.preventDefault();
-    setPending(true);
-    setError(null);
-    try {
-      await onConfirm(token);
-    } catch (caught) {
-      if (caught instanceof AdminAPIError && caught.status === 403) setError(ui.tokenInvalid);
-      else setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setPending(false);
-    }
-  };
-
-  return (
-    <Dialog
-      open
-      onOpenChange={open => { if (!open) onClose(); }}
-      size="sm"
-      title={title}
-      description={description}
-      footer={
-        <>
-          <Button onClick={onClose} disabled={pending}>{ui.cancel}</Button>
-          <Button type="submit" form={formID} variant="primary" loading={pending} disabled={!token}>{ui.confirm}</Button>
-        </>
-      }
-    >
-      <form id={formID} className="flex flex-col gap-3" onSubmit={event => void submit(event)}>
-        {error && <p className="alona-form-error mb-0" role="alert">{error}</p>}
-        <Input
-          autoFocus
-          type="password"
-          aria-label={ui.tokenPlaceholder}
-          placeholder={ui.tokenPlaceholder}
-          autoComplete="off"
-          value={token}
-          onChange={event => setToken(event.target.value)}
-        />
-      </form>
-    </Dialog>
-  );
+interface SecretResult {
+  readonly value?: string;
+  readonly error?: string;
+  readonly retry?: () => void;
 }
 
-export interface SecretReveal {
-  readonly reveal: (path: string[]) => Promise<string>;
-  readonly revealMany: (paths: string[][]) => Promise<string[]>;
-  /** 需要令牌时显示的对话框，由调用方放在表单之外渲染。 */
-  readonly dialog: JSX.Element | null;
+export interface SavedSecrets {
+  readonly scope: { readonly paths: ReadonlyMap<unknown, string[]> };
+  readonly results: ReadonlyMap<unknown, SecretResult>;
+  readonly retry: () => void;
 }
 
-/**
- * useSecretReveal 读取已保存的密钥：系统设置开启直接查看时立即读取，否则先收取一次管理令牌。
- * scope 标识密钥的归属，变化或卸载时取消未完成的读取，以 AbortError 结束。
- */
-export function useSecretReveal(scope: string, read: (path: string[], token?: string) => Promise<{ value: string }>): SecretReveal {
-  const ui = useUI();
-  const client = useQueryClient();
-  const setting = useQuery({ queryKey: secretRevealKey, queryFn: getSecretReveal, retry: false });
-  const [asking, setAsking] = useState(false);
-  const pending = useRef<{ paths: string[][]; resolve: (values: string[]) => void; reject: (error: Error) => void } | null>(null);
+// 只在原始快照中解析路径。编辑时掩码对象随行移动，不能再按新下标读取。
+function collectPaths(value: unknown, path: string[], paths: Map<unknown, string[]>): void {
+  if (isSecretSet(value)) paths.set(value, path);
+  else if (value && typeof value === 'object') {
+    for (const [key, child] of Object.entries(value)) collectPaths(child, [...path, key], paths);
+  }
+}
 
-  const cancel = (): void => {
-    pending.current?.reject(new DOMException('cancelled', 'AbortError'));
-    pending.current = null;
-    setAsking(false);
-  };
-  // 只在归属变化或卸载时取消，不随每次渲染重跑。
-  useEffect(() => cancel, [scope]);
+/** useSavedSecrets 将已保存的原值留在当前表单中，切换快照时立即隔离旧结果并取消读取。 */
+export function useSavedSecrets(source: unknown, read?: ReadSecret, revision?: number): SavedSecrets {
+  const scope = useMemo(() => {
+    const paths = new Map<unknown, string[]>();
+    if (read) collectPaths(source, [], paths);
+    return { paths, read, revision };
+  }, [source, read, revision]);
+  const [state, setState] = useState(() => ({ scope, results: new Map<unknown, SecretResult>() }));
+  if (scope !== state.scope) setState({ scope, results: new Map() });
 
-  const readAll = async (paths: string[][], token?: string): Promise<string[]> => {
-    const values: string[] = [];
-    for (const path of paths) values.push((await read(path, token)).value);
-    return values;
-  };
-
-  const revealMany = async (paths: string[][]): Promise<string[]> => {
-    if (setting.data?.direct) {
-      try {
-        return await readAll(paths);
-      } catch (error) {
-        // 开关可能刚在别处关闭，此时改为收取令牌。
-        if (!(error instanceof AdminAPIError) || error.status !== 403) throw error;
-        void client.invalidateQueries({ queryKey: secretRevealKey });
-      }
+  useEffect(() => {
+    const load = scope.read;
+    if (!load) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const update = (marker: unknown, result?: SecretResult): void => {
+      if (signal.aborted) return;
+      setState(previous => {
+        if (previous.scope !== scope) return previous;
+        const results = new Map(previous.results);
+        if (result) results.set(marker, result);
+        else results.delete(marker);
+        return { scope, results };
+      });
+    };
+    for (const [marker, path] of scope.paths) {
+      const readValue = async (): Promise<void> => {
+        try {
+          const { value } = await load(signal, path);
+          if (typeof value !== 'string') throw new Error('invalid secret response');
+          update(marker, { value });
+        } catch (error) {
+          update(marker, {
+            error: error instanceof AdminAPIError ? `HTTP ${error.status}` : '',
+            retry: () => { update(marker); void readValue(); },
+          });
+        }
+      };
+      void readValue();
     }
-    return new Promise((resolve, reject) => {
-      pending.current = { paths, resolve, reject };
-      setAsking(true);
-    });
-  };
+    return () => controller.abort();
+  }, [scope]);
 
-  const confirm = async (token: string): Promise<void> => {
-    const request = pending.current;
-    if (!request) return;
-    const values = await readAll(request.paths, token);
-    if (pending.current !== request) return;
-    pending.current = null;
-    setAsking(false);
-    request.resolve(values);
+  const retry = (): void => {
+    for (const result of state.results.values()) result.retry?.();
   };
+  return { scope, results: state.results, retry };
+}
 
-  return {
-    reveal: async path => (await revealMany([path]))[0],
-    revealMany,
-    dialog: asking ? <ReauthDialog title={ui.reauthTitle} description={ui.reauthPrompt} onConfirm={confirm} onClose={cancel} /> : null,
-  };
+/** SecretReadError 提供独立重试入口，不将服务端响应正文带入页面或通知。 */
+export function SecretReadError({ secrets }: { secrets: SavedSecrets }): JSX.Element | null {
+  const ui = useUI();
+  const failures = [...secrets.results.values()].flatMap(result => result.error === undefined ? [] : [result.error]);
+  if (!failures.length) return null;
+  return <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-[var(--color-danger)]">
+    {ui.secretReadFailed} {[...new Set(failures)].join(', ')}
+    <Button size="sm" variant="ghost" onClick={secrets.retry}>{ui.retry}</Button>
+  </div>;
+}
+
+/** resolveChangedSecrets 只在提交时补齐整体替换的数组和移位的密钥，未读取到的掩码交由 buildPatch 报错。 */
+export function resolveChangedSecrets(original: unknown, edited: unknown, secrets: SavedSecrets): unknown {
+  if (equalConfigValue(original, edited)) return edited;
+  if (isSecretSet(edited)) return secrets.results.get(edited)?.value ?? edited;
+  if (Array.isArray(edited)) return edited.map(entry => resolveChangedSecrets(undefined, entry, secrets));
+  if (edited && typeof edited === 'object') {
+    const before = original as Record<string, unknown> | undefined;
+    return Object.fromEntries(Object.entries(edited).map(([key, value]) => [key, resolveChangedSecrets(before?.[key], value, secrets)]));
+  }
+  return edited;
 }

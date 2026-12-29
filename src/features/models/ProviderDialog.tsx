@@ -1,9 +1,9 @@
-import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2, Zap } from 'lucide-react';
 import { discoverAgentModels, testProviderKeys } from '@/api/agent';
-import { encodeSecretPath, revealPluginSecret, type PluginConfig } from '@/api/config';
+import { revealPluginSecret, type PluginConfig } from '@/api/config';
 import { SecretInput } from '@/components/SecretInput';
-import { useSecretReveal } from '@/components/SecretReveal';
+import { SecretReadError, useSavedSecrets } from '@/components/SecretReveal';
 import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope } from '@/components/UnsavedChanges';
 import { templateText } from '@i18n/catalog';
 import { useUI } from '@i18n/UI';
@@ -147,7 +147,7 @@ const fieldInputClass =
  */
 export function ProviderDialog(props: ProviderDialogProps): JSX.Element {
   const drafts = useDraftScope();
-  return <DraftScopeProvider scope={drafts}><ProviderForm {...props} /></DraftScopeProvider>;
+  return <DraftScopeProvider scope={drafts}><ProviderForm key={JSON.stringify([props.agentId, props.provider?.name])} {...props} /></DraftScopeProvider>;
 }
 
 function ProviderForm({
@@ -195,23 +195,19 @@ function ProviderForm({
   const [bodyTouched, setBodyTouched] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const custom = connection.proxy === 'custom';
-  // 已查看的原值按提供商内的路径保存；只看不改时草稿仍是掩码，不算修改。
-  const [revealed, setRevealed] = useState<Readonly<Record<string, string>>>({});
-  const secrets = useSecretReveal(agentId, (path, token) => revealPluginSecret(agentId, encodeSecretPath(path), token));
-  const revealSecret = async (field: string): Promise<void> => {
-    const [template] = Object.keys(rows[editIndex] ?? {});
-    const value = await secrets.reveal(['providers', String(editIndex), template, ...field.split('.')]);
-    setRevealed(previous => ({ ...previous, [field]: value }));
-  };
-  const withRevealed = (value: unknown, field: string): unknown => (isSecretSet(value) ? revealed[field] ?? value : value);
-  const keyField = (id: number): string => `api_keys.${id}.key`;
+  const readSecret = useCallback((signal: AbortSignal, path: string[]) =>
+    revealPluginSecret(agentId, ['providers', String(editIndex), templateKey, ...path], signal),
+  [agentId, editIndex, templateKey]);
+  const secrets = useSavedSecrets(deleting ? undefined : provider, readSecret);
+  const savedValue = (value: unknown): unknown => secrets.results.get(value)?.value ?? value;
   // 留空的行不提交，沿用旧秘密的下标按实际提交的行计算。
   const filled = ({ key }: KeyRow): boolean => isSecretSet(key) || String(key).trim() !== '';
   const filledRows = keyRows.filter(filled);
   const dirty = !provider || !equalConfigValue(connection, provider) || filledRows.length !== (provider.api_keys?.length ?? 0)
     || filledRows.some(({ id, key }, index) => id !== index || !equalConfigValue(key, provider.api_keys?.[index].key));
-  // 有修改时改用已查看的原值，换位置或换地址后不必重新输入。
-  const keys = dirty ? keyRows.map(({ id, key }) => ({ id, key: withRevealed(key, keyField(id)) })) : keyRows;
+  // 已保存的凭据只能随原服务测试。原位保存时仍交由 Core 沿用，移位时才补回原值。
+  const endpointChanged = provider !== undefined && (connection.protocol !== provider.protocol || connection.base_url !== provider.base_url);
+  const keys = dirty && !endpointChanged ? keyRows.map(({ id, key }) => ({ id, key: savedValue(key) })) : keyRows;
   const filledKeys = keys.filter(filled);
   const proxyError = custom && !isSecretSet(connection.proxy_url) && !validProxy(String(connection.proxy_url ?? ''));
   const headerNames = headers.map(header => header.name.toLowerCase());
@@ -222,13 +218,12 @@ function ProviderForm({
   });
   const advancedSection = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(() => hasConnectionSettings(connection));
-  // 旧秘密按下标沿用：换了位置会补成别的值，协议或地址变了则会发往新的服务方，两种情况都要重新输入。
-  const endpointChanged = provider !== undefined && (connection.protocol !== provider.protocol || connection.base_url !== provider.base_url);
   const mustReenterKey = ({ id, key }: KeyRow): boolean => isSecretSet(key) && (endpointChanged || filledKeys.findIndex(row => row.id === id) !== id);
-  const headerField = (index: number): string => `headers.${headerIds[index]}.value`;
-  const mustReenterHeader = (header: ProviderHeader, index: number): boolean =>
-    isSecretSet(withRevealed(header.value, headerField(index))) && (endpointChanged || headerIds[index] !== index || header.name !== provider?.headers?.[index].name);
-  const mustReenterProxy = custom && isSecretSet(withRevealed(connection.proxy_url, 'proxy_url')) && endpointChanged;
+  const mustReenterHeader = (header: ProviderHeader, index: number): boolean => isSecretSet(header.value) && (
+    endpointChanged || header.name !== provider?.headers?.[headerIds[index]]?.name ||
+    (headerIds[index] !== index && isSecretSet(savedValue(header.value)))
+  );
+  const mustReenterProxy = custom && isSecretSet(connection.proxy_url) && endpointChanged;
   const missingConnection = mustReenterProxy || headers.some(mustReenterHeader);
   const reenterHint = endpointChanged ? ui.reenterForEndpoint : ui.reenterForPosition;
   const bodyError = (submitted || bodyTouched) && !validBody(body);
@@ -242,7 +237,7 @@ function ProviderForm({
     !connection.protocol && ui.providerProtocol,
     !String(connection.base_url ?? '').trim() && ui.providerBaseUrl,
   ].filter(Boolean);
-  // 已保存的 Key 在界面里只有掩码：能对话测试时由 Agent 逐个测，否则只能检查已保存的提供商整体。
+  // 未修改时由 Agent 测试已保存的提供商，保留逐个 Key 的对话测试。
   const chatTest = !dirty && !pluginConfig.pending && ownModels.some(model => model.type === 'chat');
   const savedCheck = !dirty && !pluginConfig.pending && !chatTest;
   const testHint = missingFields.length > 0
@@ -373,6 +368,10 @@ function ProviderForm({
   const save = async (): Promise<boolean> => {
     setError(null);
     setConfirmDelete(false);
+    if (provider && !dirty) {
+      onClose();
+      return true;
+    }
     const name = String(connection.name ?? '').trim();
     try {
       if (!name || missingFields.length) {
@@ -393,8 +392,12 @@ function ProviderForm({
         setError(reenterHint);
         return false;
       }
-      const own = { ...connection, name, api_keys: filledKeys.map(({ key }) => ({ key })), headers: headers.map((header, index) => ({ ...header, value: withRevealed(header.value, headerField(index)) })),
-        proxy_url: custom ? withRevealed(connection.proxy_url, 'proxy_url') : '' } as ConfiguredProvider;
+      const own = {
+        ...connection, name,
+        api_keys: filledRows.map(({ id, key }, index) => ({ key: id === index ? key : savedValue(key) })),
+        headers: headers.map((header, index) => headerIds[index] === index ? header : { ...header, value: savedValue(header.value) }),
+        proxy_url: custom ? connection.proxy_url : '',
+      } as ConfiguredProvider;
       const patch = buildSaveProviderPatch(pluginConfig, editIndex, useCustomTypeSafe && templateKey === TYPESAFE_TEMPLATE ? CUSTOM_TEMPLATE : templateKey, own);
       if (Object.keys(patch).length > 0) return await onSave(patch, name);
       onClose();
@@ -478,6 +481,7 @@ function ProviderForm({
             />
           ) : (
             <>
+              <SecretReadError secrets={secrets} />
               {!provider && templates.length > 0 && (
                 <div className="flex flex-col gap-1.5">
                   <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.providerPreset}</span>
@@ -566,10 +570,10 @@ function ProviderForm({
                     <div key={id}>
                       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
                         <span className="w-6 text-xs tabular-nums">{number}</span>
-                        <SecretInput value={key} label={`${ui.providerApiKey} ${number}`} disabled={busy} className={fieldInputClass}
-                          revealed={revealed[keyField(id)]} onReveal={() => revealSecret(keyField(id))}
+                        <SecretInput value={keyRows[index].key} label={`${ui.providerApiKey} ${number}`} disabled={busy} className={fieldInputClass}
+                          secrets={secrets}
                           describedBy={keyHintID}
-                          required={!isSecretSet(key) && isSecretSet(provider?.api_keys?.[id]?.key)}
+                          required={!isSecretSet(keyRows[index].key) && isSecretSet(provider?.api_keys?.[id]?.key)}
                           onChange={value => changeKeys(keyRows.map(row => row.id === id ? { id, key: value } : row))} />
                         <div className="col-span-2 ml-auto flex items-center gap-1 sm:col-span-1">
                           <Button variant="soft" size="sm" icon={<Zap size={14} />} loading={check?.testing} disabled={!canTestKey(key)}
@@ -633,7 +637,7 @@ function ProviderForm({
                     {custom && <div className="flex flex-col gap-1.5">
                       <span className="text-xs font-semibold">{ui.providerProxyUrl}</span>
                       <SecretInput label={ui.providerProxyUrl} disabled={busy} className={fieldInputClass} value={connection.proxy_url}
-                        revealed={revealed.proxy_url} onReveal={() => revealSecret('proxy_url')} required={!isSecretSet(connection.proxy_url)}
+                        secrets={secrets} required={!isSecretSet(connection.proxy_url)}
                         invalid={submitted && (proxyError || mustReenterProxy)} onChange={value => update('proxy_url', value)} />
                       {submitted && proxyError && <p role="alert" className="text-xs text-[var(--color-danger)]">{ui.proxyUrlHint}</p>}
                     </div>}
@@ -658,7 +662,7 @@ function ProviderForm({
                               placeholder={ui.headerName} value={header.name} aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
                               onChange={event => updateHeader(index, { name: event.target.value })} />
                             <SecretInput label={`${ui.headerValue} ${index + 1}`} placeholder={ui.headerValue} disabled={busy} className={fieldInputClass} value={header.value}
-                              revealed={revealed[headerField(index)]} onReveal={() => revealSecret(headerField(index))}
+                              secrets={secrets}
                               invalid={submitted && mustReenterHeader(header, index)} onChange={value => updateHeader(index, { value })} />
                             <Button variant="ghost" size="sm" iconOnly title={ui.deleteHeader} aria-label={`${ui.deleteHeader} ${index + 1}`}
                               onClick={() => {
@@ -685,7 +689,6 @@ function ProviderForm({
           )}
         </fieldset>
       </form>
-      {secrets.dialog}
     </Dialog>
   );
 }
