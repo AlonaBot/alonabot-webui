@@ -1,10 +1,10 @@
 import { applyPluginConfig, ConfigApplyError, getPluginConfig, patchPluginConfig } from '@/api/config';
 import type { PluginConfig, PendingConfig } from '@/api/config';
-import { getProfilePlugins, listProfiles } from '@/api/profiles';
+import { listPluginPresets } from '@/api/presets';
 import { equalConfigValue } from '@/schema/patch';
 import { editingConfig, parseModels, type ConfiguredModel } from './modelConfig';
 
-/** invalidatedProfileModelReferences 列出本次模型修改会导致失效的 Profile 显式模型引用。 */
+/** invalidatedProfileModelReferences 列出本次模型修改会导致失效的配置方案显式模型引用。 */
 export async function invalidatedProfileModelReferences(id: string, pluginConfig: PluginConfig, patch: Record<string, unknown>): Promise<string[]> {
   if (!Array.isArray(patch.models) || !['chat_model', 'compression_mode', 'image_caption_model'].some(key => Object.hasOwn(pluginConfig.active, key))) return [];
   const before = parseModels(editingConfig(pluginConfig)).filter(model => model.type === 'chat');
@@ -16,19 +16,18 @@ export async function invalidatedProfileModelReferences(id: string, pluginConfig
   const removed = new Set(before.filter(model => !chatModels.has(model.name)).map(model => model.name));
   const lostImage = new Set(before.filter(model => acceptsImage(model) && !imageModels.has(model.name)).map(model => model.name));
   if (removed.size === 0 && lostImage.size === 0) return [];
-  const profiles = (await listProfiles()).filter(profile => profile.id !== 'default');
-  const references = await Promise.all(profiles.map(async profile => {
-    const plugin = (await getProfilePlugins(profile.id)).find(plugin => plugin.plugin_id === id);
-    const chat = plugin?.overrides.chat_model;
-    const compression = plugin?.overrides.compression_model;
-    const caption = plugin?.overrides.image_caption_model;
+  const presets = await listPluginPresets(id);
+  const references = presets.flatMap(preset => {
+    const chat = preset.overrides.chat_model;
+    const compression = preset.overrides.compression_model;
+    const caption = preset.overrides.image_caption_model;
     const matches: string[] = [];
-    if (typeof chat === 'string' && removed.has(chat)) matches.push(profile.name + ': ' + chat + ' (chat_model)');
-    if (typeof compression === 'string' && removed.has(compression)) matches.push(profile.name + ': ' + compression);
-    if (typeof caption === 'string' && lostImage.has(caption)) matches.push(profile.name + ': ' + caption + ' (image_caption_model)');
+    if (typeof chat === 'string' && removed.has(chat)) matches.push(preset.name + ': ' + chat + ' (chat_model)');
+    if (typeof compression === 'string' && removed.has(compression)) matches.push(preset.name + ': ' + compression);
+    if (typeof caption === 'string' && lostImage.has(caption)) matches.push(preset.name + ': ' + caption + ' (image_caption_model)');
     return matches;
-  }));
-  return references.flat();
+  });
+  return references;
 }
 
 /** StaleConfigError 表示打开编辑后，配置已在别处改动。 */

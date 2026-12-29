@@ -807,21 +807,35 @@ export interface UsageQueryParams {
   model?: string;
 }
 
+interface RawUsageStatisticsResponse {
+  totals: UsageBucketMetrics;
+  trend?: UsageTrendPoint[];
+  groups?: {
+    model?: UsageModelItem[];
+    user?: UsageUserItem[];
+    chat?: UsageChatItem[];
+    plugin?: UsagePluginItem[];
+    key?: UsageKeyItem[];
+  };
+}
+
 export async function getUsageStatistics(params: UsageQueryParams, signal?: AbortSignal): Promise<UsageStatisticsResponse> {
   const query = new URLSearchParams();
   for (const [field, value] of Object.entries(params)) {
     if (value !== undefined && value !== '') query.set(field, String(value));
   }
   if (!query.has('timezone')) query.set('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const result = await request<UsageStatisticsResponse>(`/api/v1/usage?${query}`, { signal });
+  query.set('trend', 'true');
+  query.set('group_by', 'model,user,chat,plugin,key');
+  const result = await request<RawUsageStatisticsResponse>(`/api/v1/usage?${query}`, { signal });
   return {
     totals: result.totals,
     trend: result.trend ?? [],
-    models: result.models ?? [],
-    users: result.users ?? [],
-    chats: result.chats ?? [],
-    plugins: result.plugins ?? [],
-    keys: result.keys ?? [],
+    models: result.groups?.model ?? [],
+    users: result.groups?.user ?? [],
+    chats: result.groups?.chat ?? [],
+    plugins: result.groups?.plugin ?? [],
+    keys: result.groups?.key ?? [],
   };
 }
 

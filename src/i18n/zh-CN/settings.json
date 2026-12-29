@@ -171,6 +171,7 @@
   "storageSectionDesc": "查看并在线清理日志、调用追踪库与构建缓存；核心业务数据与已保存密钥不受影响。",
   "storageLoadFailed": "无法获取存储占用信息",
   "storageClearAction": "清理",
+  "storagePartiallyCleared": "清理未完成，已释放 {size}",
   "storageCleared": "已清理并释放 {size}",
   "storageUsageSingle": "当前占用：{size}",
   "storageLogs": "运行日志文件",

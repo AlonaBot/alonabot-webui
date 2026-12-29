@@ -152,5 +152,18 @@
   "commandTimeoutSeconds": "命令超时（秒）",
   "commandTimeoutSecondsDesc": "单条命令最长运行时间，0 为不限。",
   "profileConversationService": "对话服务",
-  "profileConversationServiceDesc": "开启后允许其他插件调用模型服务或向当前会话提交消息。"
+  "profileConversationServiceDesc": "开启后允许用户通过聊天与 Agent 对话，关闭不影响其他插件调用模型服务。",
+  "presetLabel": "配置方案",
+  "aiPresetLabel": "AI 配置方案",
+  "webSearchPresetLabel": "搜索配置方案",
+  "createIndependentPreset": "创建独立方案",
+  "saveAsIndependentPreset": "另存为独立方案",
+  "managePresets": "管理方案",
+  "editPreset": "编辑",
+  "presetSharedNotice": "方案「{preset}」正被 {count} 个配置文件共用（{profiles}），此处修改将同步生效。",
+  "presetDefaultSharedNotice": "当前正在使用「默认」方案，直接修改将同步影响默认配置。如需单独定制，可一键创建独立方案。",
+  "pluginPresetBound": "方案：{preset}",
+  "pluginPresetSharedWith": "与其他 {count} 个配置文件共用",
+  "pluginPresetDefaultOverridable": "默认方案 · {count} 项可按方案覆盖",
+  "pluginPresetCreateOption": "+ 新建方案…"
 }

@@ -7,6 +7,7 @@ export class AdminAPIError extends Error {
   responseBody?: string;
   description?: string;
   committed?: boolean;
+  result?: unknown;
   retryAt?: string;
   reason?: string;
 
@@ -24,6 +25,11 @@ export class AdminAPIError extends Error {
 /** 判断错误是否为服务端返回的需要显式确认的 409 确认对象。 */
 export function isConfirmationError(err: unknown): err is AdminAPIError & { affected: string[] } {
   return err instanceof AdminAPIError && err.status === 409 && Array.isArray(err.affected);
+}
+
+/** 判断错误是否由客户端主动取消（AbortController）触发。 */
+export function isAbortError(err: unknown): boolean {
+  return err instanceof Error && err.name === 'AbortError';
 }
 
 // 内存中维护的 CSRF Token（不存入 localStorage/Cookie，防明文泄露）
@@ -99,6 +105,7 @@ async function parseErrorResponse(response: Response): Promise<AdminAPIError> {
         : (description ?? text);
       const result = new AdminAPIError(response.status, message, code, affected, description, reason);
       result.responseBody = text;
+      result.result = error.result;
       if (typeof error.retry_at === 'string') result.retryAt = error.retry_at;
       if (error.committed === true) result.committed = true;
       return result;

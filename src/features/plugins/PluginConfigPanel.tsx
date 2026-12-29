@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type JSX, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Copy, Edit2, MoreHorizontal, Trash2, Users } from 'lucide-react';
 import { AdminAPIError } from '@/api/client';
 import {
   applyPluginConfig,
@@ -20,12 +20,14 @@ import type { ConfigOperation, PluginConfig } from '@/api/config';
 import { getDefaultPlatform } from '@/api/core';
 import { pluginExampleURL } from '@/api/packages';
 import {
-  getProfilePlugins,
-  listProfiles,
-  patchProfilePlugin,
-  pruneProfilePlugin,
-  type ProfilePlugin,
-} from '@/api/profiles';
+  createPluginPreset,
+  deletePluginPreset,
+  listPluginPresets,
+  prunePluginPreset,
+  updatePluginPreset,
+  type PluginPreset,
+} from '@/api/presets';
+import { getProfilePlugins, listProfiles, type Profile } from '@/api/profiles';
 import { ConfigForm, type ConfigFormLayout, type ConfigFormProps } from '@/components/ConfigForm';
 import { useSecretReveal } from '@/components/SecretReveal';
 import { useCurrentDraftScope, useDraft, type FormDraft, type FormDraftOwner } from '@/components/UnsavedChanges';
@@ -33,14 +35,17 @@ import { useUI } from '@i18n/UI';
 import { usePluginConfig, usePluginTranslation } from '@/queries/resources';
 import { cn } from '@/lib/cn';
 import { equalConfigValue } from '@/schema/patch';
-import { navigate } from '@/shell/router';
+import { navigate, useQueryParam } from '@/shell/router';
 import { useUISettings } from '@/shell/settings';
 import { Button } from '@/ui/Button';
-import { Dialog as SharedDialog } from '@/ui/Dialog';
+import { ConfirmDialog, Dialog as SharedDialog } from '@/ui/Dialog';
 import { EmptyState, LoadingRows } from '@/ui/EmptyState';
+import { Input } from '@/ui/Input';
+import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
 import { Select } from '@/ui/Select';
-import { toast } from '@/ui/toast';
+import { errorMessage, toast } from '@/ui/toast';
 import { invalidatedProfileModelReferences } from '@/features/models/modelSave';
+import { profileColorToken } from '@/features/profiles/profileColors';
 import { profileLabel } from '@/features/profiles/profileLabel';
 import {
   applyMergePatch,
@@ -48,6 +53,7 @@ import {
   editableProfilePaths,
   extractProfileOverrides,
   hasProfileFields,
+  profileFieldPaths,
 } from './pluginConfig';
 
 class PendingConflict extends Error {
@@ -55,6 +61,8 @@ class PendingConflict extends Error {
     super('pending configuration changed');
   }
 }
+
+const createPresetSentinel = '__create_preset__';
 
 export function PluginConfigPanel({
   id,
@@ -68,90 +76,393 @@ export function PluginConfigPanel({
   layout?: ConfigFormLayout;
 }): JSX.Element {
   const ui = useUI();
+  const client = useQueryClient();
   const drafts = useCurrentDraftScope();
   const syncURL = layout === 'page';
-  const profiles = useQuery({ queryKey: ['profiles'], queryFn: listProfiles, refetchOnMount: 'always' });
+  const presetsQuery = useQuery({
+    queryKey: ['plugin-presets', id],
+    queryFn: () => listPluginPresets(id),
+    refetchOnMount: 'always',
+    throwOnError: false,
+  });
+  const profilesQuery = useQuery({
+    queryKey: ['profiles'],
+    queryFn: listProfiles,
+  });
   const config = usePluginConfig(id, !configObserved);
-  const [profileID, setProfileID] = useState(() =>
-    syncURL ? new URLSearchParams(window.location.search).get('profile') || 'default' : 'default',
-  );
+  const [localPresetID, setPresetID] = useState('default');
+  const urlPreset = useQueryParam('preset');
+  const urlProfile = useQueryParam('profile');
+  const legacyProfile = syncURL && !urlPreset ? urlProfile ?? '' : '';
+  const bindings = useQuery({
+    queryKey: ['profile-plugins', legacyProfile],
+    queryFn: () => getProfilePlugins(legacyProfile),
+    enabled: Boolean(legacyProfile),
+    staleTime: 0,
+  });
+  const binding = bindings.data?.find(plugin => plugin.plugin_id === id);
+  const presetID = syncURL ? urlPreset || binding?.preset_id || 'default' : localPresetID;
 
-  useEffect(() => {
-    if (!syncURL) return;
-    const sync = (): void => setProfileID(new URLSearchParams(window.location.search).get('profile') || 'default');
-    window.addEventListener('popstate', sync);
-    return () => window.removeEventListener('popstate', sync);
-  }, [syncURL]);
+  const [dialogMode, setDialogMode] = useState<'create' | 'copy' | 'rename' | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [dialogName, setDialogName] = useState('');
+  const [dialogCopyFrom, setDialogCopyFrom] = useState('');
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const selectProfile = (next: string): void => {
+  const selectPreset = useCallback((next: string): void => {
+    const normalized = next || 'default';
     if (syncURL) {
       const url = new URL(window.location.href);
-      url.searchParams.set('profile', next);
+      url.searchParams.delete('profile');
+      if (normalized === 'default') {
+        url.searchParams.delete('preset');
+      } else {
+        url.searchParams.set('preset', normalized);
+      }
       url.searchParams.set('tab', 'config');
       navigate(url.pathname + url.search);
     } else {
-      drafts.guard(() => setProfileID(next));
+      drafts.guard(() => setPresetID(normalized));
     }
-  };
+  }, [syncURL, drafts]);
+
+  const presets = useMemo(() => presetsQuery.data ?? [], [presetsQuery.data]);
+  const currentPreset = useMemo(
+    () => (presetID === 'default' ? null : presets.find(item => item.id === presetID) ?? null),
+    [presets, presetID],
+  );
+
+  // 旧缓存可能还没有链接中的新方案，只有本次查询成功后才能判定方案已删除。
+  const confirmedMissing = !legacyProfile && presetID !== 'default' && !currentPreset &&
+    presetsQuery.isFetchedAfterMount && presetsQuery.isSuccess && !presetsQuery.isFetching;
+  useEffect(() => {
+    if (confirmedMissing) selectPreset('default');
+  }, [confirmedMissing, selectPreset]);
 
   const configLoaded = config.data !== undefined;
   const hasConfigSchema = config.data?.schema != null;
   const supportsProfiles = useMemo(() => hasProfileFields(config.data?.schema), [config.data?.schema]);
-  const currentProfile = profiles.data?.find(profile => profile.id === profileID);
-  const currentProfileName = currentProfile
-    ? profileLabel(currentProfile, ui.defaultProfile)
-    : profileID === 'default'
-      ? ui.defaultProfile
-      : profileID;
 
-  // 列表返回前先显示当前项，避免这一行晚出现时把表单推下去。
-  const profileSelector = (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <span className="text-xs font-semibold text-[var(--color-ink-muted)]">{ui.profile}</span>
+  const refreshPresets = useCallback(async (): Promise<void> => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['plugin-presets', id] }),
+      client.invalidateQueries({ queryKey: ['all-presets'] }),
+      client.invalidateQueries({ queryKey: ['profile-plugins'] }),
+    ]);
+  }, [client, id]);
+
+  const openCreateDialog = (): void => {
+    drafts.guard(() => {
+      setDialogName('');
+      setDialogCopyFrom('');
+      setDialogError(null);
+      setDialogMode('create');
+    });
+  };
+
+  const openCopyDialog = (): void => {
+    if (!currentPreset) return;
+    drafts.guard(() => {
+      setDialogName(ui.presetCopyName.replace('{name}', currentPreset.name));
+      setDialogCopyFrom(currentPreset.id);
+      setDialogError(null);
+      setDialogMode('copy');
+    });
+  };
+
+  const openRenameDialog = (): void => {
+    if (!currentPreset) return;
+    setDialogName(currentPreset.name);
+    setDialogCopyFrom('');
+    setDialogError(null);
+    setDialogMode('rename');
+  };
+
+  const handleDialogSubmit = async (event: FormEvent): Promise<void> => {
+    event.preventDefault();
+    const trimmed = dialogName.trim();
+    if (!trimmed) return;
+    setSubmitting(true);
+    setDialogError(null);
+    try {
+      if (dialogMode === 'rename' && currentPreset) {
+        await updatePluginPreset(id, currentPreset.id, { name: trimmed });
+        await refreshPresets();
+        toast.success(ui.presetRenamed);
+        setDialogMode(null);
+      } else {
+        const created = await createPluginPreset(id, {
+          name: trimmed,
+          copy_from: dialogCopyFrom || undefined,
+        });
+        await refreshPresets();
+        toast.success(ui.presetCreated.replace('{name}', created.name));
+        setDialogMode(null);
+        selectPreset(created.id);
+      }
+    } catch (err: unknown) {
+      setDialogError(errorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeletePreset = async (): Promise<void> => {
+    if (!currentPreset) return;
+    const deletedName = currentPreset.name;
+    await deletePluginPreset(id, currentPreset.id);
+    await refreshPresets();
+    toast.success(ui.presetDeleted.replace('{name}', deletedName));
+    setDeleteOpen(false);
+    selectPreset('default');
+  };
+
+  const selectorOptions = useMemo(() => {
+    const base = [{ value: 'default', label: ui.defaultPreset }];
+    for (const item of presets) {
+      base.push({ value: item.id, label: item.name });
+    }
+    if (presetID !== 'default' && !presets.some(item => item.id === presetID)) {
+      base.push({ value: presetID, label: presetID });
+    }
+    if (supportsProfiles) {
+      base.push({ value: createPresetSentinel, label: ui.pluginPresetCreateOption });
+    }
+    return base;
+  }, [presets, presetID, supportsProfiles, ui.defaultPreset, ui.pluginPresetCreateOption]);
+
+  const profilesByID = useMemo(() => {
+    const map = new Map<string, Profile>();
+    for (const item of profilesQuery.data ?? []) map.set(item.id, item);
+    return map;
+  }, [profilesQuery.data]);
+
+  const currentPresetProfiles = useMemo(
+    () =>
+      (currentPreset?.profile_ids ?? []).map(profID => {
+        const found = profilesByID.get(profID);
+        return found ?? { id: profID, name: profID, color: 'gray' };
+      }),
+    [currentPreset, profilesByID],
+  );
+
+  const affectedProfileNames = currentPresetProfiles
+    .map(p => profileLabel(p, ui.defaultProfile))
+    .join('、');
+
+  const presetToolbar = (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-sm font-medium text-[var(--color-ink)]">{ui.configPreset}</span>
         <Select
           variant="filled"
-          size="sm"
-          aria-label={ui.profile}
-          disabled={configLoaded && hasConfigSchema && !supportsProfiles && profileID === 'default'}
-          value={profileID}
-          options={(profiles.data ?? [{ id: profileID, name: profileID === 'default' ? ui.defaultProfile : profileID }]).map(profile => ({ value: profile.id, label: profileLabel(profile, ui.defaultProfile) }))}
-          onValueChange={selectProfile}
+          className="min-w-[168px]"
+          aria-label={ui.configPreset}
+          disabled={configLoaded && hasConfigSchema && !supportsProfiles && presetID === 'default'}
+          value={presetID}
+          options={selectorOptions}
+          onValueChange={next => {
+            if (next === createPresetSentinel) {
+              openCreateDialog();
+              return;
+            }
+            selectPreset(next);
+          }}
         />
-        {configLoaded && hasConfigSchema && (
-          <span className="text-xs text-[var(--color-ink-muted)]">
-            {profileID === 'default'
-              ? supportsProfiles
-                ? ui.profileConfigDefaultHint
-                : ui.profileConfigGlobalOnlyHint
-              : supportsProfiles
-                ? ui.profileConfigOverrideHint.replace('{profile}', currentProfileName)
-                : ui.profileConfigOverrideNoneHint}
-          </span>
+        {currentPreset && (
+          currentPresetProfiles.length > 0 ? (
+            <Menu
+              align="start"
+              trigger={
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--color-accent)_32%,var(--color-line))] bg-[var(--color-accent-soft)]/70 px-3 py-1 text-xs font-medium text-[var(--color-accent-strong)] transition-colors hover:brightness-95 cursor-pointer"
+                >
+                  <Users size={13} aria-hidden="true" />
+                  <span>{ui.presetUsedByCount.replace('{count}', String(currentPresetProfiles.length))}</span>
+                </button>
+              }
+            >
+              {currentPresetProfiles.map(prof => {
+                const token = profileColorToken(prof.color);
+                return (
+                  <MenuItem
+                    key={prof.id}
+                    icon={
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: token.dot }}
+                        aria-hidden="true"
+                      />
+                    }
+                    onSelect={() => navigate(prof.id === 'default' ? '/profiles' : `/profiles?profile=${encodeURIComponent(prof.id)}`)}
+                  >
+                    <span className="flex items-center justify-between gap-3">
+                      <span className="truncate">{profileLabel(prof, ui.defaultProfile)}</span>
+                    </span>
+                  </MenuItem>
+                );
+              })}
+            </Menu>
+          ) : (
+            <span className="rounded-full bg-[var(--color-surface-2)] px-3 py-1 text-xs text-[var(--color-ink-muted)]">
+              {ui.presetUnused}
+            </span>
+          )
         )}
       </div>
-      {profileID !== 'default' && (
-        <Button size="sm" variant="soft" onClick={() => selectProfile('default')}>
-          {ui.switchToDefaultProfile}
-        </Button>
-      )}
+
+      <div className="flex items-center gap-2">
+        {presetID !== 'default' && (
+          <Button size="sm" variant="soft" onClick={() => selectPreset('default')}>
+            {ui.switchToDefaultPreset}
+          </Button>
+        )}
+        {currentPreset && (
+          <Menu
+            align="end"
+            trigger={
+              <Button size="sm" variant="secondary" iconOnly aria-label={ui.actions}>
+                <MoreHorizontal size={16} />
+              </Button>
+            }
+          >
+            <MenuItem icon={<Edit2 size={14} />} onSelect={openRenameDialog}>
+              {ui.renamePreset}
+            </MenuItem>
+            <MenuItem icon={<Copy size={14} />} onSelect={openCopyDialog}>
+              {ui.copyPreset}
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem
+              icon={<Trash2 size={14} />}
+              tone="danger"
+              onSelect={() => drafts.guard(() => setDeleteOpen(true))}
+            >
+              {ui.deletePreset}
+            </MenuItem>
+          </Menu>
+        )}
+      </div>
     </div>
   );
 
+  if (legacyProfile) {
+    const error = bindings.error ?? presetsQuery.error;
+    if (!error && (!bindings.isFetchedAfterMount || !presetsQuery.isFetchedAfterMount)) return <LoadingRows />;
+    if (error || !binding || (binding.preset_id && !currentPreset)) {
+      return <EmptyState tone="error" title={ui.configLoadFailed} description={error?.message ?? ui.presetBindingMissing}
+        action={<Button onClick={() => { void bindings.refetch(); void presetsQuery.refetch(); }}>{ui.retry}</Button>} />;
+    }
+  } else if (presetID !== 'default') {
+    if (presetsQuery.error && (!currentPreset || !drafts.dirty)) {
+      return <EmptyState tone="error" title={ui.configLoadFailed} description={presetsQuery.error.message}
+        action={<Button loading={presetsQuery.isFetching} onClick={() => void presetsQuery.refetch()}>{ui.retry}</Button>} />;
+    }
+    if (!presetsQuery.isFetchedAfterMount || !currentPreset) return <LoadingRows />;
+  }
+
   return (
     <div className={cn(layout === 'page' ? 'flex h-full min-h-0 flex-1 flex-col gap-3' : 'space-y-4')}>
-      {profiles.error && (
+      {presetsQuery.error && (
         <p className="alona-plugins-error-banner shrink-0" role="alert">
-          {profiles.error.message}
+          {presetsQuery.error.message}
+          <Button size="sm" loading={presetsQuery.isFetching} onClick={() => void presetsQuery.refetch()}>{ui.retry}</Button>
         </p>
       )}
       <ProfileConfigEditor
         id={id}
-        profileID={profileID}
+        presetID={presetID}
+        preset={presetID === 'default' ? null : currentPreset ?? undefined}
         configObserved={configObserved}
         layout={layout}
-        toolbarLeft={profileSelector}
+        toolbarLeft={presetToolbar}
         renderForm={renderForm}
+        onChanged={() => void refreshPresets()}
+      />
+
+      <SharedDialog
+        open={dialogMode !== null}
+        onOpenChange={open => {
+          if (!open) setDialogMode(null);
+        }}
+        size="sm"
+        title={
+          dialogMode === 'rename'
+            ? ui.renamePreset
+            : dialogMode === 'copy'
+              ? ui.copyPresetTitle
+              : ui.createPresetTitle
+        }
+        footer={
+          <>
+            <Button variant="secondary" disabled={submitting} onClick={() => setDialogMode(null)}>
+              {ui.cancel}
+            </Button>
+            <Button type="submit" form="alona-preset-form" loading={submitting} disabled={!dialogName.trim()}>
+              {ui.confirm}
+            </Button>
+          </>
+        }
+      >
+        <form id="alona-preset-form" className="space-y-4 py-1" onSubmit={e => void handleDialogSubmit(e)}>
+          {dialogError && (
+            <p role="alert" className="alona-plugins-error-banner">
+              {dialogError}
+            </p>
+          )}
+          <div className="space-y-1.5">
+            <label htmlFor="alona-preset-name" className="block text-xs font-medium text-[var(--color-ink-muted)]">
+              {ui.presetName}
+            </label>
+            <Input
+              id="alona-preset-name"
+              autoFocus
+              required
+              placeholder={ui.presetNamePlaceholder}
+              value={dialogName}
+              onChange={event => setDialogName(event.currentTarget.value)}
+            />
+          </div>
+          {dialogMode === 'create' && presets.length > 0 && (
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-[var(--color-ink-muted)]">
+                {ui.presetCopyFrom}
+              </label>
+              <Select
+                variant="filled"
+                className="w-full"
+                aria-label={ui.presetCopyFrom}
+                value={dialogCopyFrom}
+                options={[
+                  { value: '', label: ui.presetCopyFromDefault },
+                  ...presets.map(item => ({ value: item.id, label: item.name })),
+                ]}
+                onValueChange={setDialogCopyFrom}
+              />
+            </div>
+          )}
+        </form>
+      </SharedDialog>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={ui.deletePreset}
+        description={
+          currentPreset
+            ? currentPresetProfiles.length > 0
+              ? ui.deletePresetSharedConfirm
+                  .replace('{name}', currentPreset.name)
+                  .replace('{count}', String(currentPresetProfiles.length))
+                  .replace('{profiles}', affectedProfileNames)
+              : ui.deletePresetConfirm.replace('{name}', currentPreset.name)
+            : ''
+        }
+        tone="danger"
+        confirmLabel={ui.deletePreset}
+        onConfirm={handleDeletePreset}
       />
     </div>
   );
@@ -162,54 +473,72 @@ export type ConfigEditorForm = ConfigFormProps & { readonly draft: FormDraftOwne
 
 interface ProfileConfigEditorProps {
   id: string;
-  profileID: string;
+  presetID?: string;
+  /** @deprecated 请改用 presetID；保留兼容旧调用。 */
+  profileID?: string;
   configObserved?: boolean;
-  profilePlugin?: ProfilePlugin | null;
+  preset?: PluginPreset | null;
   layout?: ConfigFormLayout;
   toolbarLeft?: ReactNode;
   renderForm?: (form: ConfigEditorForm, pluginConfig: PluginConfig) => JSX.Element;
   onChanged?: () => void;
 }
 
-/** ProfileConfigEditor 编辑组件在一个 Profile 下的配置；修改留在本地草稿，由所在界面的保存栏提交。 */
-export function ProfileConfigEditor({ id, profileID, layout = 'compact', toolbarLeft, configObserved, profilePlugin, ...props }: ProfileConfigEditorProps): JSX.Element {
+/** ProfileConfigEditor 编辑组件在指定配置方案（默认或命名 Preset）下的配置；修改留在本地草稿，由所在界面的保存栏提交。 */
+export function ProfileConfigEditor({
+  id,
+  presetID: rawPresetID,
+  profileID: legacyProfileID,
+  layout = 'compact',
+  toolbarLeft,
+  configObserved,
+  preset: providedPreset,
+  ...props
+}: ProfileConfigEditorProps): JSX.Element {
+  const presetID = rawPresetID || legacyProfileID || 'default';
   const { locale } = useUISettings();
   const config = usePluginConfig(id, !configObserved);
   const translation = usePluginTranslation(id, locale);
   const platform = useQuery({ queryKey: ['default-platform'], queryFn: getDefaultPlatform, throwOnError: false });
-  const readOverrides = profileID !== 'default' && profilePlugin === undefined;
-  const overrides = useQuery({
-    queryKey: ['profile-plugins', profileID],
-    queryFn: () => getProfilePlugins(profileID),
-    enabled: readOverrides,
+  const readPreset = presetID !== 'default' && providedPreset === undefined;
+  const presetsQuery = useQuery({
+    queryKey: ['plugin-presets', id],
+    queryFn: () => listPluginPresets(id),
+    enabled: readPreset,
     staleTime: 0,
     throwOnError: false,
   });
   const [loaded, setLoaded] = useState<LoadedTarget | null>(null);
   const queries = [config, translation, platform];
-  const reads = readOverrides ? [...queries, overrides] : queries;
+  const reads = readPreset ? [...queries, presetsQuery] : queries;
   const error = reads.flatMap(read => read.error ? [read.error.message] : []).join('\n');
   const ready = reads.every(read => read.data);
-  const selected = readOverrides ? overrides.data?.find(plugin => plugin.plugin_id === id) ?? null : profilePlugin ?? null;
+  const selected = readPreset
+    ? presetsQuery.data?.find(item => item.id === presetID) ?? null
+    : providedPreset ?? null;
   useLayoutEffect(() => {
     if (!ready && !error) return;
     setLoaded({
-      id, profileID, config: ready ? config.data ?? null : null,
-      messages: { config: translation.data?.config }, prefix: platform.data?.command_prefixes[0] ?? '/',
-      profilePlugin: selected, error: error || null,
+      id,
+      presetID,
+      config: ready ? config.data ?? null : null,
+      messages: { config: translation.data?.config },
+      prefix: platform.data?.command_prefixes[0] ?? '/',
+      preset: selected,
+      error: error || null,
     });
-  }, [id, profileID, ready, error, config.data, translation.data, platform.data, selected]);
+  }, [id, presetID, ready, error, config.data, translation.data, platform.data, selected]);
 
   return (
     <div className={cn(layout === 'page' ? 'flex h-full min-h-0 flex-1 flex-col gap-3.5' : 'space-y-4')}>
       {toolbarLeft && <div className="shrink-0 border-b border-[var(--color-line)]/80 pb-3.5">{toolbarLeft}</div>}
       {loaded ? (
         <TargetConfigEditor
-          key={`${loaded.id}:${loaded.profileID}`}
+          key={`${loaded.id}:${loaded.presetID}`}
           {...props}
           layout={layout}
           initial={loaded}
-          stale={loaded.id !== id || loaded.profileID !== profileID}
+          stale={loaded.id !== id || loaded.presetID !== presetID}
           retrying={reads.some(read => read.isFetching)}
           onRetry={() => {
             const failed = reads.filter(read => read.error);
@@ -226,11 +555,11 @@ export function ProfileConfigEditor({ id, profileID, layout = 'compact', toolbar
 /** 一次读取到的编辑目标。换目标时，旧表单留到新的读取完成再替换，避免闪烁。 */
 interface LoadedTarget {
   readonly id: string;
-  readonly profileID: string;
+  readonly presetID: string;
   readonly config: PluginConfig | null;
   readonly messages: Record<string, unknown>;
   readonly prefix: string;
-  readonly profilePlugin: ProfilePlugin | null;
+  readonly preset: PluginPreset | null;
   readonly error: string | null;
 }
 
@@ -249,7 +578,7 @@ function TargetConfigEditor({
   readonly retrying: boolean;
   readonly onRetry: () => void;
 }): JSX.Element {
-  const { id, profileID, prefix, messages } = initial;
+  const { id, presetID, prefix, messages } = initial;
   const client = useQueryClient();
   const ui = useUI();
   const { locale } = useUISettings();
@@ -258,27 +587,28 @@ function TargetConfigEditor({
   const [error, setError] = useState(initial.error);
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState<'prune' | 'discard' | null>(null);
-  const [profilePlugin, setProfilePlugin] = useState(initial.profilePlugin);
-  const isDefault = profileID === 'default';
+  const [preset, setPreset] = useState(initial.preset);
+  const isDefault = presetID === 'default';
   const [secretRevision, setSecretRevision] = useState(0);
-  const { reveal, revealMany, dialog: reauthDialog } = useSecretReveal(`${id}/${profileID}`, (path, token) => revealPluginSecret(id, encodeSecretPath(path), token));
+  const { reveal, revealMany, dialog: reauthDialog } = useSecretReveal(`${id}/${presetID}`, (path, token) => revealPluginSecret(id, encodeSecretPath(path), token));
 
   const load = useCallback(async (): Promise<PluginConfig> => {
     const queryKey = ['plugin-config', id];
     await client.cancelQueries({ queryKey });
     if (isDefault) void client.invalidateQueries({ queryKey: ['model-capabilities', id] });
-    const [value, plugins] = await Promise.all([
+    const [value, presets] = await Promise.all([
       client.fetchQuery({ queryKey, queryFn: () => getPluginConfig(id), staleTime: 0 }),
-      isDefault ? Promise.resolve([]) : client.fetchQuery({ queryKey: ['profile-plugins', profileID], queryFn: () => getProfilePlugins(profileID), staleTime: 0 }),
+      isDefault ? Promise.resolve([]) : client.fetchQuery({ queryKey: ['plugin-presets', id], queryFn: () => listPluginPresets(id), staleTime: 0 }),
     ]);
+    void client.invalidateQueries({ queryKey: ['profile-plugins'] });
     // 同步重绘，表单随后重置或重试时才以新配置为基线。
     flushSync(() => {
-      setProfilePlugin(plugins.find(plugin => plugin.plugin_id === id) ?? null);
+      setPreset(presets.find(item => item.id === presetID) ?? null);
       setPluginConfig(value);
       setLatest(null);
     });
     return value;
-  }, [client, id, profileID, isDefault]);
+  }, [client, id, presetID, isDefault]);
 
   const mutate = async (action: () => Promise<unknown>): Promise<void> => {
     setBusy(true);
@@ -334,16 +664,21 @@ function TargetConfigEditor({
   if (baseline !== initial && (pluginConfig || !initial.error) && !formDirty && !busy && !applying && !failed && !unapplied && !unresolved) {
     setBaseline(initial);
     setPluginConfig(initial.config);
-    setProfilePlugin(initial.profilePlugin);
+    setPreset(initial.preset);
     setError(initial.error);
   }
   const previousBase = useRef(baseline);
   useLayoutEffect(() => {
-    if (previousBase.current.config !== baseline.config || previousBase.current.profilePlugin !== baseline.profilePlugin) {
+    if (previousBase.current.config !== baseline.config || previousBase.current.preset !== baseline.preset) {
       form.current?.reset();
     }
     previousBase.current = baseline;
   }, [baseline]);
+
+  const markedProfilePaths = useMemo(
+    () => profileFieldPaths(pluginConfig?.schema),
+    [pluginConfig?.schema],
+  );
   const value = useMemo(
     () =>
       pluginConfig
@@ -351,21 +686,21 @@ function TargetConfigEditor({
           ? pluginConfig.pending?.config ?? pluginConfig.active
           : applyProfileOverrides(
               pluginConfig.active,
-              profilePlugin?.overrides ?? {},
-              profilePlugin?.invalid.map(entry => entry.path) ?? [],
+              preset?.overrides ?? {},
+              preset?.invalid.map(entry => entry.path) ?? [],
             )
         : {},
-    [pluginConfig, isDefault, profilePlugin],
+    [pluginConfig, isDefault, preset],
   );
   const editablePaths = useMemo(
-    () => (isDefault ? undefined : editableProfilePaths(pluginConfig?.schema, profilePlugin?.fields ?? [])),
-    [pluginConfig?.schema, profilePlugin, isDefault],
+    () => (isDefault ? undefined : editableProfilePaths(pluginConfig?.schema, markedProfilePaths)),
+    [pluginConfig?.schema, markedProfilePaths, isDefault],
   );
 
   const describeOperation = (result: ConfigOperation): string =>
     `(${result.operation_id}): ${result.error_message ?? result.state}`;
 
-  /** 把一份补丁写入并生效；返回应用结果，Profile 覆盖没有应用操作。 */
+  /** 把一份补丁写入并生效；返回应用结果，配置方案覆盖没有应用操作。 */
   const submit = async (before: PluginConfig, patch: Record<string, unknown>, onWritten: () => void): Promise<ConfigOperation | undefined> => {
     const current = await getPluginConfig(id);
     if (current.active_generation !== before.active_generation || current.active_revision !== before.active_revision ||
@@ -374,7 +709,7 @@ function TargetConfigEditor({
     }
     if (!isDefault) {
       if (editablePaths) {
-        await patchProfilePlugin(profileID, id, {
+        await updatePluginPreset(id, presetID, {
           overrides: extractProfileOverrides(applyMergePatch(value, patch) as Record<string, unknown>, patch, editablePaths),
         });
       }
@@ -514,7 +849,7 @@ function TargetConfigEditor({
         draft: draftOwner,
         layout,
         searchable: true,
-        profile: isDefault ? undefined : { defaults: pluginConfig.active, overrides: profilePlugin?.overrides ?? {} },
+        profile: isDefault ? undefined : { defaults: pluginConfig.active, overrides: preset?.overrides ?? {} },
       }
     : null;
 
@@ -564,22 +899,22 @@ function TargetConfigEditor({
             </div>
           )}
 
-          {!isDefault && profilePlugin && editablePaths && profilePlugin.fields.length > editablePaths.length && (
+          {!isDefault && editablePaths && markedProfilePaths.length > editablePaths.length && (
             <p
               role="status"
               className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/70 px-3.5 py-2.5 text-xs text-[var(--color-ink-muted)]"
             >
               {ui.profileSecretReadonly.replace(
                 '{paths}',
-                profilePlugin.fields.filter(path => !editablePaths.includes(path)).join(', '),
+                markedProfilePaths.filter(path => !editablePaths.includes(path)).join(', '),
               )}
             </p>
           )}
 
-          {!isDefault && profilePlugin && profilePlugin.invalid.length > 0 && (
+          {!isDefault && preset && preset.invalid.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--color-warning)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-warning)_10%,var(--color-surface))] px-4 py-3 text-xs text-[var(--color-warning-ink)]">
               <ul className="m-0 list-disc pl-4">
-                {profilePlugin.invalid.map(entry => (
+                {preset.invalid.map(entry => (
                   <li key={entry.path}>
                     <code className="font-mono">{entry.path}</code>: {entry.reason}
                   </li>
@@ -589,7 +924,7 @@ function TargetConfigEditor({
                 size="sm"
                 variant="soft"
                 disabled={busy || applying}
-                onClick={() => drafts.guard(() => void mutate(() => pruneProfilePlugin(profileID, id)))}
+                onClick={() => drafts.guard(() => void mutate(() => prunePluginPreset(id, presetID)))}
               >
                 {ui.pruneOverrides}
               </Button>

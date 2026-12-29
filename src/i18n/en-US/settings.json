@@ -171,6 +171,7 @@
   "storageSectionDesc": "Inspect and clear diagnostic logs, trace database, and build caches online without affecting state or secrets.",
   "storageLoadFailed": "Failed to load storage usage",
   "storageClearAction": "Clear",
+  "storagePartiallyCleared": "Cleanup incomplete. Freed {size}.",
   "storageCleared": "Cleared and freed {size}",
   "storageUsageSingle": "Current usage: {size}",
   "storageLogs": "Log files",

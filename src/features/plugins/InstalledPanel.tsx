@@ -199,7 +199,7 @@ export function InstalledPanel({
 
       <Pagination page={current} total={visible.length} size={pageSize} onChange={setPage} />
 
-      {updating && <UpdateDialog pkg={updating} onClose={() => setUpdating(null)} onUpdate={archive => actions.update(updating, archive)} />}
+      {updating && <UpdateDialog pkg={updating} onClose={() => setUpdating(null)} onUpdate={(archive, signal) => actions.update(updating, archive, signal)} />}
       {removing && <UninstallDialog pkg={removing} onClose={() => setRemoving(null)} onUninstall={purge => actions.uninstall(removing, purge)} />}
       {inspecting && <ReasonDialog pkg={inspecting} onClose={() => setInspecting(null)} onRestart={() => void actions.restart(inspecting)} />}
       {actions.dialogs}

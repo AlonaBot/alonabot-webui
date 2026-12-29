@@ -152,5 +152,18 @@
   "commandTimeoutSeconds": "Command timeout (seconds)",
   "commandTimeoutSecondsDesc": "Maximum runtime per command. Set to 0 for no limit.",
   "profileConversationService": "Conversation service",
-  "profileConversationServiceDesc": "Allow other plugins to call model services or submit messages to conversations."
+  "profileConversationServiceDesc": "Allow users to chat with the Agent directly. Turning this off does not affect plugins calling model services.",
+  "presetLabel": "Preset",
+  "aiPresetLabel": "AI preset",
+  "webSearchPresetLabel": "Search preset",
+  "createIndependentPreset": "Create independent preset",
+  "saveAsIndependentPreset": "Save as independent preset",
+  "managePresets": "Manage presets",
+  "editPreset": "Edit",
+  "presetSharedNotice": "Preset “{preset}” is shared by {count} profiles ({profiles}). Changes here apply to all of them.",
+  "presetDefaultSharedNotice": "Currently using the default preset. Editing here changes the default settings for every profile using it; create an independent preset to customize separately.",
+  "pluginPresetBound": "Preset: {preset}",
+  "pluginPresetSharedWith": "Shared with {count} other profiles",
+  "pluginPresetDefaultOverridable": "Default preset · {count} overridable fields",
+  "pluginPresetCreateOption": "+ New preset…"
 }

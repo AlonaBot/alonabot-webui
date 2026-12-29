@@ -451,7 +451,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
         </div>
       )}
       {pkg && updating && (
-        <UpdateDialog pkg={pkg} onClose={() => setUpdating(false)} onUpdate={archive => actions.update(pkg, archive)} />
+        <UpdateDialog pkg={pkg} onClose={() => setUpdating(false)} onUpdate={(archive, signal) => actions.update(pkg, archive, signal)} />
       )}
       {actions.dialogs}
     </Sheet>

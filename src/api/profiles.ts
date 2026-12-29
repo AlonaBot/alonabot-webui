@@ -2,7 +2,7 @@
 import { jsonBody, request } from './client';
 import type { ToolPolicyValue } from './policies';
 
-export type Profile = { id: string; name: string; color: string; sessions: number };
+export type Profile = { id: string; name: string; color: string };
 
 export type ProfileAssignments = {
   instances: Record<string, string>;
@@ -49,21 +49,19 @@ export async function assignSessionProfile(input: { session: string; profile: st
 export type ProfilePlugin = {
   plugin_id: string;
   enabled: boolean;
-  fields: string[];
-  overrides: Record<string, unknown>;
-  invalid: { path: string; reason: string }[];
+  preset_id: string;
 };
 
-/** getProfilePlugins 读取指定配置文件的插件覆盖及有效字段列表。 */
+/** getProfilePlugins 读取指定配置文件的组件启停状态与方案绑定关系。 */
 export function getProfilePlugins(id: string): Promise<ProfilePlugin[]> {
   return request<ProfilePlugin[]>(`/api/v1/profiles/${encodeURIComponent(id)}/plugins`);
 }
 
-/** patchProfilePlugin 修改指定配置文件的插件开关与字段覆盖。 */
+/** patchProfilePlugin 修改指定配置文件的插件开关、配置方案绑定或字段覆盖。 */
 export async function patchProfilePlugin(
   id: string,
   pluginID: string,
-  patch: { enabled?: boolean; overrides?: Record<string, unknown> },
+  patch: { enabled?: boolean; preset_id?: string; overrides?: Record<string, unknown> },
 ): Promise<void> {
   await request(`/api/v1/profiles/${encodeURIComponent(id)}/plugins/${encodeURIComponent(pluginID)}`, jsonBody(patch, 'PATCH'));
 }

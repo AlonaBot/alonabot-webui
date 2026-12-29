@@ -1,7 +1,9 @@
-import { useEffect, useState, type JSX } from 'react';
+import { useEffect, useMemo, useState, type JSX } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, Package as PackageIcon, Search } from 'lucide-react';
 import { resourceTranslation, useResources } from '@/queries/resources';
 import { packageIconURL, type Package } from '@/api/packages';
+import { listAllPresets, prunePluginPreset, type PluginPreset } from '@/api/presets';
 import { patchProfilePlugin, pruneProfilePlugin, type ProfilePlugin } from '@/api/profiles';
 import { useUI } from '@i18n/UI';
 import { fieldText } from '@i18n/catalog';
@@ -10,47 +12,71 @@ import { fieldsFromSchema, type Field } from '@/schema/model';
 import { navigate } from '@/shell/router';
 import { useUISettings } from '@/shell/settings';
 import { Button } from '@/ui/Button';
+import { Select } from '@/ui/Select';
 import { SpotlightCard } from '@/ui/SpotlightCard';
 import { Switch } from '@/ui/Switch';
 import { toast } from '@/ui/toast';
-import { fieldDottedPath } from '@/features/plugins/pluginConfig';
+import { fieldDottedPath, profileFieldPaths } from '@/features/plugins/pluginConfig';
 import { EmptyState, Skeleton } from '@/ui/EmptyState';
+import { CreateBoundPresetDialog } from './CreateBoundPresetDialog';
+import { useBindPreset } from './useBindPreset';
+
+const createPresetSentinel = '__create_preset__';
 
 export function ProfilePluginsSection({
   profileID,
+  profileName,
   packages,
   plugins,
   onChanged,
 }: {
   profileID: string;
+  profileName: string;
   packages: Package[];
   plugins: ProfilePlugin[];
   onChanged: () => void;
 }): JSX.Element {
   const ui = useUI();
+  const bindPreset = useBindPreset(profileID);
+  const client = useQueryClient();
   const { locale } = useUISettings();
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
+  const [creatingFor, setCreatingFor] = useState<string | null>(null);
+  const allPresetsQuery = useQuery({
+    queryKey: ['all-presets'],
+    queryFn: listAllPresets,
+    staleTime: 0,
+  });
+  const presetsByPlugin = useMemo(() => {
+    const map = new Map<string, PluginPreset[]>();
+    for (const preset of allPresetsQuery.data ?? []) {
+      const list = map.get(preset.plugin_id) ?? [];
+      list.push(preset);
+      map.set(preset.plugin_id, list);
+    }
+    return map;
+  }, [allPresetsQuery.data]);
 
-  const summaryIDs = plugins
-    .filter(plugin => Object.keys(plugin.overrides).length > 0)
-    .map(plugin => plugin.plugin_id)
-    .join('\n');
-
-  const resources = useResources(Boolean(summaryIDs));
+  const resources = useResources(true);
+  const pluginIDsKey = plugins.map(plugin => plugin.plugin_id).join('\n');
   useEffect(() => {
     if (resources.error) toast.error(resources.error);
-    const errors = summaryIDs.split('\n').flatMap(id => {
+    const errors = pluginIDsKey.split('\n').flatMap(id => {
       const error = resources.data?.plugins[id]?.error;
       return error ? [`${id}: ${error}`] : [];
     });
     if (errors.length) toast.error(errors.join('\n'));
-  }, [resources.data, resources.error, summaryIDs]);
+  }, [resources.data, resources.error, pluginIDsKey]);
 
-  async function mutate(action: () => Promise<unknown>): Promise<void> {
+  async function mutate(action: () => Promise<unknown>, pluginID?: string): Promise<void> {
     setBusy(true);
     try {
       await action();
+      await client.invalidateQueries({ queryKey: ['all-presets'] });
+      if (pluginID) {
+        await client.invalidateQueries({ queryKey: ['plugin-presets', pluginID] });
+      }
     } catch (error) {
       toast.error(error);
     } finally {
@@ -91,8 +117,8 @@ export function ProfilePluginsSection({
       }
     });
 
-  // 覆盖项的名称来自组件资源，读完再显示，避免文字长短变化引起换行。
-  if (summaryIDs && resources.isPending) {
+  // 组件资源与方案列表读完再显示，避免文字长短变化引起换行。
+  if (resources.isPending || allPresetsQuery.isPending) {
     return (
       <SpotlightCard className="p-5">
         <Skeleton height={160} />
@@ -153,30 +179,52 @@ export function ProfilePluginsSection({
           {shown.map(plugin => {
             const pkg = packages.find(item => item.ID === plugin.plugin_id);
             const disabled = !pkg?.Enabled;
-            const isDefaultProfile = profileID === 'default';
-            const overridableCount = plugin.fields.length;
-            const valid = Object.keys(plugin.overrides).filter(
-              path => !plugin.invalid.some(invalid => invalid.path === path),
+            const resource = resources.data?.plugins[plugin.plugin_id];
+            const overridableCount = resource?.config_schema ? profileFieldPaths(resource.config_schema).length : 0;
+            const pluginPresets = presetsByPlugin.get(plugin.plugin_id) ?? [];
+            const boundPreset = plugin.preset_id
+              ? pluginPresets.find(item => item.id === plugin.preset_id) ?? null
+              : null;
+            const overrides = boundPreset?.overrides ?? {};
+            const invalidItems = boundPreset?.invalid ?? [];
+            const sharedCount = boundPreset?.profile_ids.length ?? 0;
+            const valid = Object.keys(overrides).filter(
+              path => !invalidItems.some(invalid => invalid.path === path),
             );
-            const statusText = disabled
-              ? ui.pluginDisabled
-              : isDefaultProfile
-                ? overridableCount > 0
-                  ? ui.pluginDefaultOverridable.replace('{count}', String(overridableCount))
-                  : ui.pluginDefaultGlobalOnly
-                : valid.length > 0
-                  ? ui.overrideItemCount
-                      .replace('{count}', String(valid.length))
-                      .replace('{items}', valid.map(path => fieldLabel(plugin.plugin_id, path)).join(', '))
-                  : overridableCount > 0
-                    ? ui.followDefaultOverridable.replace('{count}', String(overridableCount))
-                    : ui.pluginProfileGlobalOnly;
-            const targetProfile = isDefaultProfile || overridableCount === 0 ? 'default' : profileID;
-            const configButtonLabel = isDefaultProfile
-              ? ui.tabConfig
-              : overridableCount > 0
-                ? ui.configureOverrides
-                : ui.globalConfig;
+            const presetOptions = [
+              { value: 'default', label: ui.defaultPreset },
+              ...pluginPresets.map(item => ({ value: item.id, label: item.name })),
+              ...(plugin.preset_id && !boundPreset
+                ? [{ value: plugin.preset_id, label: plugin.preset_id }]
+                : []),
+              { value: createPresetSentinel, label: ui.pluginPresetCreateOption },
+            ];
+
+            const statusParts: string[] = [];
+            if (disabled) {
+              statusParts.push(ui.pluginDisabled);
+            } else if (overridableCount === 0) {
+              statusParts.push(ui.pluginProfileGlobalOnly);
+            } else if (plugin.preset_id) {
+              statusParts.push(ui.pluginPresetBound.replace('{preset}', boundPreset?.name || plugin.preset_id));
+              if (sharedCount >= 2) {
+                statusParts.push(ui.pluginPresetSharedWith.replace('{count}', String(sharedCount - 1)));
+              }
+              if (valid.length > 0) {
+                statusParts.push(
+                  ui.overrideItemCount
+                    .replace('{count}', String(valid.length))
+                    .replace('{items}', valid.map(path => fieldLabel(plugin.plugin_id, path)).join(', ')),
+                );
+              }
+            } else {
+              statusParts.push(ui.pluginPresetDefaultOverridable.replace('{count}', String(overridableCount)));
+            }
+            const statusText = statusParts.join(' · ');
+
+            const targetPreset = overridableCount > 0 && plugin.preset_id ? plugin.preset_id : 'default';
+            const configButtonLabel = overridableCount > 0 ? ui.editPreset : ui.globalConfig;
+
             return (
               <div
                 key={plugin.plugin_id}
@@ -209,11 +257,11 @@ export function ProfilePluginsSection({
                       <span className="font-mono text-xs text-[var(--color-ink-muted)]">{plugin.plugin_id}</span>
                     </div>
                     <p className="text-xs text-[var(--color-ink-muted)]">{statusText}</p>
-                    {plugin.invalid.length > 0 && (
+                    {invalidItems.length > 0 && (
                       <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-[color-mix(in_srgb,var(--color-warning)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-warning)_10%,transparent)] px-2.5 py-1.5 text-xs text-[var(--color-warning-ink)]">
                         <AlertTriangle size={13} aria-hidden="true" />
                         <span className="flex flex-wrap gap-x-2 gap-y-1">
-                          {plugin.invalid.map(invalid => (
+                          {invalidItems.map(invalid => (
                             <span key={invalid.path}>
                               <code className="font-mono">{invalid.path}</code>: {invalid.reason}
                             </span>
@@ -222,7 +270,15 @@ export function ProfilePluginsSection({
                         <Button
                           size="sm"
                           variant="soft"
-                          onClick={() => void mutate(() => pruneProfilePlugin(profileID, plugin.plugin_id))}
+                          onClick={() =>
+                            void mutate(
+                              () =>
+                                plugin.preset_id
+                                  ? prunePluginPreset(plugin.plugin_id, plugin.preset_id)
+                                  : pruneProfilePlugin(profileID, plugin.plugin_id),
+                              plugin.plugin_id,
+                            )
+                          }
                         >
                           {ui.pruneOverrides}
                         </Button>
@@ -231,7 +287,44 @@ export function ProfilePluginsSection({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2.5">
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {overridableCount > 0 && (
+                    <Select
+                      variant="filled"
+                      size="sm"
+                      disabled={disabled || busy}
+                      aria-label={`${ui.presetLabel} ${plugin.plugin_id}`}
+                      value={plugin.preset_id || 'default'}
+                      options={presetOptions}
+                      onValueChange={next => {
+                        if (next === createPresetSentinel) {
+                          setCreatingFor(plugin.plugin_id);
+                          return;
+                        }
+                        const targetID = next === 'default' ? '' : next;
+                        if (targetID === plugin.preset_id) return;
+                        void mutate(
+                          () => bindPreset(plugin.plugin_id, targetID),
+                          plugin.plugin_id,
+                        );
+                      }}
+                    />
+                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={disabled}
+                    className={cn(overridableCount === 0 && 'text-[var(--color-ink-muted)]')}
+                    aria-label={ui.pluginConfigAction.replace('{plugin}', plugin.plugin_id)}
+                    onClick={() =>
+                      navigate(
+                        `/components/${encodeURIComponent(plugin.plugin_id)}?tab=config${targetPreset !== 'default' ? `&preset=${encodeURIComponent(targetPreset)}` : ''}`,
+                      )
+                    }
+                  >
+                    <span>{configButtonLabel}</span>
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </Button>
                   <Switch
                     aria-label={`${ui.actionEnable} ${plugin.plugin_id}`}
                     checked={plugin.enabled}
@@ -240,21 +333,6 @@ export function ProfilePluginsSection({
                     }
                     disabled={disabled}
                   />
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={disabled}
-                    className={cn(!isDefaultProfile && overridableCount === 0 && 'text-[var(--color-ink-muted)]')}
-                    aria-label={ui.pluginConfigAction.replace('{plugin}', plugin.plugin_id)}
-                    onClick={() =>
-                      navigate(
-                        `/components/${encodeURIComponent(plugin.plugin_id)}?tab=config&profile=${encodeURIComponent(targetProfile)}`,
-                      )
-                    }
-                  >
-                    <span>{configButtonLabel}</span>
-                    <ChevronRight size={15} aria-hidden="true" />
-                  </Button>
                 </div>
               </div>
             );
@@ -264,6 +342,19 @@ export function ProfilePluginsSection({
           )}
         </SpotlightCard>
       </fieldset>
+
+      {creatingFor && (
+        <CreateBoundPresetDialog profileID={profileID} pluginID={creatingFor}
+          initialName={profileID === 'default' ? '' : profileName}
+          onChanged={async () => {
+            await Promise.all([
+              client.invalidateQueries({ queryKey: ['all-presets'] }),
+              client.invalidateQueries({ queryKey: ['plugin-presets', creatingFor] }),
+            ]);
+            await onChanged();
+          }}
+          onClose={() => setCreatingFor(null)} />
+      )}
     </div>
   );
 }

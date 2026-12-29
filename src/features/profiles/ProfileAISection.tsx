@@ -1,9 +1,11 @@
-import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
+import { Fragment, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
 import { createPortal } from 'react-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Popover from '@radix-ui/react-popover';
 import { BookOpen, Bot, ChevronDown, MessagesSquare, MessageCircle, Plus, RotateCcw, Sparkles, Wrench, X } from 'lucide-react';
 import type { PluginConfig } from '@/api/config';
 import type { Package } from '@/api/packages';
+import { listPluginPresets } from '@/api/presets';
 import { patchProfilePlugin, type ProfilePlugin } from '@/api/profiles';
 import { OptionsFromControl } from '@/components/ConfigForm';
 import { useFormDraft } from '@/components/UnsavedChanges';
@@ -25,6 +27,7 @@ import { useModelCapabilities } from '@/features/models/useModelCapabilities';
 import { FallbackModelsEditor } from '@/features/models/FallbackModelsEditor';
 import { changedFields } from '@/features/plugins/pluginConfig';
 import { ProfileConfigEditor, type ConfigEditorForm } from '@/features/plugins/PluginConfigPanel';
+import { PresetControlBar } from './PresetControlBar';
 import { ProfileSkillsPanel, type SkillStates } from './ProfileSkillsPanel';
 import { ProfileToolsPanel } from './ProfileToolsPanel';
 import { WebSearchPanel, webSearchPluginID } from './WebSearchPanel';
@@ -55,6 +58,7 @@ const presetTimeZones = (() => {
 
 export function ProfileAISection({
   profileID,
+  profileName,
   agent,
   plugin,
   packages,
@@ -62,6 +66,7 @@ export function ProfileAISection({
   onChanged,
 }: {
   profileID: string;
+  profileName: string;
   agent: Package;
   plugin: ProfilePlugin;
   packages: readonly Package[];
@@ -69,7 +74,28 @@ export function ProfileAISection({
   onChanged: () => Promise<void>;
 }): JSX.Element {
   const ui = useUI();
+  const client = useQueryClient();
   const [switching, setSwitching] = useState(false);
+  const presetsQuery = useQuery({
+    queryKey: ['plugin-presets', agent.ID],
+    queryFn: () => listPluginPresets(agent.ID),
+    staleTime: 0,
+  });
+  const presets = useMemo(() => presetsQuery.data ?? [], [presetsQuery.data]);
+  const activePresetID = plugin.preset_id || 'default';
+  const activePreset = useMemo(
+    () => (activePresetID === 'default' ? null : presets.find(item => item.id === activePresetID)),
+    [presets, activePresetID],
+  );
+
+  const refreshAgent = useCallback(async (): Promise<void> => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['plugin-presets', agent.ID] }),
+      client.invalidateQueries({ queryKey: ['all-presets'] }),
+    ]);
+    await onChanged();
+  }, [client, agent.ID, onChanged]);
+
   async function setEnabled(enabled: boolean): Promise<void> {
     setSwitching(true);
     try {
@@ -85,32 +111,51 @@ export function ProfileAISection({
   const [trailingSlot, setTrailingSlot] = useState<HTMLDivElement | null>(null);
   return (
     <div className="space-y-5">
-      <SpotlightCard className="p-5" contentClassName="flex items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h3 className="text-base font-semibold text-[var(--color-ink)]">{ui.enableAgent}</h3>
-          {!agent.Enabled && <p className="text-xs text-[var(--color-ink-muted)]">{ui.agentDisabledTitle}</p>}
+      <SpotlightCard className="p-5" contentClassName="divide-y divide-[var(--color-line)]/70">
+        <div className="flex items-center justify-between gap-4 pb-4">
+          <div className="space-y-1">
+            <span className="text-sm font-medium text-[var(--color-ink)]">{ui.enableAgent}</span>
+            {!agent.Enabled && <p className="text-xs text-[var(--color-ink-muted)]">{ui.agentDisabledTitle}</p>}
+          </div>
+          <Switch aria-label={ui.enableAgent} checked={plugin.enabled} pending={switching} disabled={!agent.Enabled}
+            onCheckedChange={checked => void setEnabled(checked)} />
         </div>
-        <Switch aria-label={ui.enableAgent} checked={plugin.enabled} pending={switching} disabled={!agent.Enabled}
-          onCheckedChange={checked => void setEnabled(checked)} />
+        <div className="pt-4">
+          <PresetControlBar
+            label={ui.configPreset}
+            pluginID={agent.ID}
+            profileID={profileID}
+            profileName={profileName}
+            currentPresetID={plugin.preset_id}
+            presets={presets}
+            disabled={!agent.Enabled}
+            onChanged={refreshAgent}
+          />
+        </div>
       </SpotlightCard>
       <ProfileConfigEditor
         id={agent.ID}
-        profilePlugin={plugin}
-        profileID={profileID}
-        onChanged={onChanged}
+        presetID={activePresetID}
+        preset={activePreset}
+        onChanged={() => void refreshAgent()}
         renderForm={(form, pluginConfig) => (
           <AIForm
             agent={agent}
             form={form}
             pluginConfig={pluginConfig}
-            profileID={profileID}
+            presetID={activePresetID}
             toolPolicies={<ProfileToolsPanel profileID={profileID} packages={packages} plugins={plugins} />}
             trailingSlot={trailingSlot}
           />
         )}
       />
-      <WebSearchPanel profileID={profileID} component={packages.find(component => component.ID === webSearchPluginID && !component.Uninstalled)}
-        plugin={plugins.find(plugin => plugin.plugin_id === webSearchPluginID)} onChanged={onChanged} />
+      <WebSearchPanel
+        profileID={profileID}
+        profileName={profileName}
+        component={packages.find(component => component.ID === webSearchPluginID && !component.Uninstalled)}
+        plugin={plugins.find(plugin => plugin.plugin_id === webSearchPluginID)}
+        onChanged={onChanged}
+      />
       <div ref={setTrailingSlot} />
     </div>
   );
@@ -125,14 +170,14 @@ function AIForm({
   agent,
   form,
   pluginConfig,
-  profileID,
+  presetID,
   toolPolicies,
   trailingSlot,
 }: {
   agent: Package;
   form: ConfigEditorForm;
   pluginConfig: PluginConfig;
-  profileID: string;
+  presetID: string;
   toolPolicies: JSX.Element;
   trailingSlot: HTMLElement | null;
 }): JSX.Element {
@@ -151,9 +196,9 @@ function AIForm({
 
   const schemaFields = useMemo(() => fieldsFromSchema(pluginConfig.schema), [pluginConfig.schema]);
   const timeZoneList = useId();
-  const isDefault = profileID === 'default';
+  const isDefault = presetID === 'default';
   const fields = schemaFields.filter(field => !field.invisible && (field.profile || isDefault));
-  // 回退模型是全局设置，不支持配置文件覆盖，只在默认配置文件下提供编辑入口。
+  // 回退模型是全局设置，不支持配置方案覆盖，只在默认方案下提供编辑入口。
   const hasFallbackField = useMemo(
     () => schemaFields.some(field => field.key === 'fallback_chat_models' && field.type === 'list'),
     [schemaFields],
@@ -180,9 +225,9 @@ function AIForm({
   const patch = Object.fromEntries(Object.entries(changes).filter(([key]) => visible(key)));
   const fallbackModels = (value('fallback_chat_models') as string[] | undefined) ?? [];
   const change = (name: string, next: unknown): void => setEdits(previous => ({ ...previous, [name]: next }));
-  // 改选主对话模型时，默认配置文件一并把新主模型移出回退列表；回退列表不支持 Profile 覆盖，其它 Profile 只改主模型。
+  // 改选主对话模型时，默认方案一并把新主模型移出回退列表；回退列表不支持方案覆盖，命名方案只改主模型。
   const changeChatModel = (next: string): void =>
-    setEdits(previous => ({ ...previous, ...buildChatModelPatch(next, profileID === 'default' ? fallbackModels : undefined) }));
+    setEdits(previous => ({ ...previous, ...buildChatModelPatch(next, isDefault ? fallbackModels : undefined) }));
   const inherited = (name: string): boolean =>
     Object.hasOwn(patch, name) ? patch[name] === null : !Object.hasOwn(overrides, name);
 
@@ -327,7 +372,7 @@ function AIForm({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium text-[var(--color-ink)]">{title}</span>
                     {!field.profile && <span className="text-xs text-[var(--color-ink-muted)]">{ui.globalSetting}</span>}
-                    {profileID !== 'default' &&
+                    {!isDefault &&
                       (isInherited ? (
                         <span className="rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-xs font-medium text-[var(--color-ink-muted)]">
                           {ui.followDefault}
@@ -425,7 +470,7 @@ function AIForm({
                   ) : field.key === 'compression_mode' ? (
                     <Select variant="filled" className="w-full min-w-[200px] sm:w-[240px]" aria-label={ui.compressionMode}
                       value={String(value(field.key) ?? '')}
-                      options={[{ value: 'truncate', label: ui.compressionTruncate }, { value: 'summary', label: ui.compressionSummary }]}
+                      options={[{ value: 'summary', label: ui.compressionSummary }, { value: 'truncate', label: ui.compressionTruncate }]}
                       onValueChange={next => change(field.key, next)} />
                   ) : field.type === 'text' ? (
                     <Textarea aria-label={title} value={String(value(field.key) ?? '')} className="sm:w-[320px]"
@@ -571,7 +616,7 @@ function AIForm({
                   )}
                 </div>
               </div>
-              {group.key === 'model' && field.key === 'chat_model' && hasFallbackField && profileID === 'default' && (
+              {group.key === 'model' && field.key === 'chat_model' && hasFallbackField && isDefault && (
                 <FallbackModelsEditor
                   value={fallbackModels}
                   mainModel={String(value('chat_model') ?? '')}
