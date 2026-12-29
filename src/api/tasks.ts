@@ -22,57 +22,49 @@ export function cancelTask(id: string): Promise<void> {
   return request<void>(`/api/v1/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-function createAbortError(): DOMException {
-  return new DOMException('The operation was aborted.', 'AbortError');
-}
-
-function sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
-  if (signal?.aborted) return Promise.reject(createAbortError());
-  return new Promise((resolve, reject) => {
-    const onAbort = (): void => {
-      clearTimeout(timer);
-      reject(createAbortError());
-    };
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    signal?.addEventListener('abort', onAbort, { once: true });
-  });
-}
-
-/**
- * 每秒查询一次任务直到结束，期间把完整日志交给 onLog。失败时抛出与同步接口相同形状的
- * AdminAPIError（含 409 的 affected），调用方可以沿用同一套确认流程；收到中止信号时
- * 同步请求 Core 取消该后台任务。
- */
-export async function waitTask<T>(id: string, onLog?: (log: string) => void, signal?: AbortSignal): Promise<T> {
-  let cancelRequested = false;
-  const triggerCancel = (): void => {
-    if (cancelRequested) return;
-    cancelRequested = true;
-    void cancelTask(id).catch(() => {});
-  };
-  if (signal) {
-    if (signal.aborted) {
-      triggerCancel();
-      throw createAbortError();
-    }
-    signal.addEventListener('abort', triggerCancel, { once: true });
+/** TaskResultUnknown 保留查询失败的原因，任务可能仍在 Core 中运行。 */
+export class TaskResultUnknown extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
   }
-  try {
-    for (;;) {
-      if (signal?.aborted) throw createAbortError();
-      const task = await getTask<T>(id, signal);
-      if (task.log !== undefined) onLog?.(task.log);
-      if (task.status === 'succeeded') return task.result as T;
-      if (task.status === 'failed') {
-        const error = task.error ?? {};
-        throw new AdminAPIError(task.http_status ?? 500, error.safe_message ?? 'task failed', error.code, error.affected);
-      }
-      await sleepWithAbort(1000, signal);
+}
+
+const pollInterval = 1000;
+
+/** waitTask 查询到终态后返回结果或抛出任务错误，取消请求失败时继续跟踪原任务。 */
+export async function waitTask<T>(
+  id: string,
+  onLog?: (log: string) => void,
+  signal?: AbortSignal,
+  onCancelError?: (error: unknown) => void,
+): Promise<T> {
+  let cancelRequested = false;
+  for (;;) {
+    let task: Task<T>;
+    try {
+      task = await getTask<T>(id);
+    } catch (error) {
+      throw new TaskResultUnknown(error);
     }
-  } finally {
-    signal?.removeEventListener('abort', triggerCancel);
+    if (task.log !== undefined) onLog?.(task.log);
+    if (task.status === 'succeeded') return task.result as T;
+    if (task.status === 'failed') {
+      const error = task.error ?? {};
+      const failure = new AdminAPIError(task.http_status ?? 500, error.safe_message ?? 'task failed', error.code, error.affected);
+      failure.result = task.result;
+      throw failure;
+    }
+    // DELETE 也会移除已结束的记录，先读状态，取消后继续用独立请求核实结果。
+    if (signal?.aborted && !cancelRequested) {
+      cancelRequested = true;
+      try {
+        await cancelTask(id);
+      } catch (error) {
+        if (!onCancelError) throw error;
+        onCancelError(error);
+      }
+      continue;
+    }
+    await new Promise(resolve => setTimeout(resolve, pollInterval));
   }
 }

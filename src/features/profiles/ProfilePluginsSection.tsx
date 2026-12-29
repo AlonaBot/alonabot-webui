@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent, type JSX } from 'react';
+import { useEffect, useMemo, useState, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, Package as PackageIcon, Search } from 'lucide-react';
 import { resourceTranslation, useResources } from '@/queries/resources';
 import { packageIconURL, type Package } from '@/api/packages';
-import { createPluginPreset, listAllPresets, prunePluginPreset, type PluginPreset } from '@/api/presets';
+import { listAllPresets, prunePluginPreset, type PluginPreset } from '@/api/presets';
 import { patchProfilePlugin, pruneProfilePlugin, type ProfilePlugin } from '@/api/profiles';
 import { useUI } from '@i18n/UI';
 import { fieldText } from '@i18n/catalog';
@@ -12,14 +12,13 @@ import { fieldsFromSchema, type Field } from '@/schema/model';
 import { navigate } from '@/shell/router';
 import { useUISettings } from '@/shell/settings';
 import { Button } from '@/ui/Button';
-import { Dialog as SharedDialog } from '@/ui/Dialog';
-import { Input } from '@/ui/Input';
 import { Select } from '@/ui/Select';
 import { SpotlightCard } from '@/ui/SpotlightCard';
 import { Switch } from '@/ui/Switch';
-import { errorMessage, toast } from '@/ui/toast';
+import { toast } from '@/ui/toast';
 import { fieldDottedPath, profileFieldPaths } from '@/features/plugins/pluginConfig';
 import { EmptyState, Skeleton } from '@/ui/EmptyState';
+import { CreateBoundPresetDialog } from './CreateBoundPresetDialog';
 
 const createPresetSentinel = '__create_preset__';
 
@@ -42,10 +41,6 @@ export function ProfilePluginsSection({
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [creatingFor, setCreatingFor] = useState<string | null>(null);
-  const [newPresetName, setNewPresetName] = useState('');
-  const [dialogError, setDialogError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
   const allPresetsQuery = useQuery({
     queryKey: ['all-presets'],
     queryFn: listAllPresets,
@@ -103,30 +98,6 @@ export function ProfilePluginsSection({
     const field = find(fieldsFromSchema(resource.config_schema));
     return field ? fieldText({ config: messages.config }, field).description : path;
   }
-
-  const handleCreateAndBind = async (event: FormEvent): Promise<void> => {
-    event.preventDefault();
-    if (!creatingFor) return;
-    const trimmed = newPresetName.trim();
-    if (!trimmed) return;
-    setSubmitting(true);
-    setDialogError(null);
-    try {
-      const created = await createPluginPreset(creatingFor, { name: trimmed });
-      await patchProfilePlugin(profileID, creatingFor, { preset_id: created.id });
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['all-presets'] }),
-        client.invalidateQueries({ queryKey: ['plugin-presets', creatingFor] }),
-      ]);
-      await onChanged();
-      toast.success(ui.presetCreated.replace('{name}', created.name));
-      setCreatingFor(null);
-    } catch (err: unknown) {
-      setDialogError(errorMessage(err));
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const shown = plugins.filter(plugin =>
     `${plugin.plugin_id} ${packages.find(pkg => pkg.ID === plugin.plugin_id)?.Name ?? ''}`
@@ -326,8 +297,6 @@ export function ProfilePluginsSection({
                       onValueChange={next => {
                         if (next === createPresetSentinel) {
                           setCreatingFor(plugin.plugin_id);
-                          setNewPresetName(profileID === 'default' ? '' : profileName);
-                          setDialogError(null);
                           return;
                         }
                         const targetID = next === 'default' ? '' : next;
@@ -372,45 +341,18 @@ export function ProfilePluginsSection({
         </SpotlightCard>
       </fieldset>
 
-      <SharedDialog
-        open={creatingFor !== null}
-        onOpenChange={open => {
-          if (!open) setCreatingFor(null);
-        }}
-        size="sm"
-        title={ui.createPresetTitle}
-        footer={
-          <>
-            <Button variant="secondary" disabled={submitting} onClick={() => setCreatingFor(null)}>
-              {ui.cancel}
-            </Button>
-            <Button type="submit" form="alona-plugin-row-preset-form" loading={submitting} disabled={!newPresetName.trim()}>
-              {ui.confirm}
-            </Button>
-          </>
-        }
-      >
-        <form id="alona-plugin-row-preset-form" className="space-y-4 py-1" onSubmit={e => void handleCreateAndBind(e)}>
-          {dialogError && (
-            <p role="alert" className="alona-plugins-error-banner">
-              {dialogError}
-            </p>
-          )}
-          <div className="space-y-1.5">
-            <label htmlFor="alona-plugin-row-preset-name" className="block text-xs font-medium text-[var(--color-ink-muted)]">
-              {ui.presetName}
-            </label>
-            <Input
-              id="alona-plugin-row-preset-name"
-              autoFocus
-              required
-              placeholder={ui.presetNamePlaceholder}
-              value={newPresetName}
-              onChange={event => setNewPresetName(event.currentTarget.value)}
-            />
-          </div>
-        </form>
-      </SharedDialog>
+      {creatingFor && (
+        <CreateBoundPresetDialog profileID={profileID} pluginID={creatingFor}
+          initialName={profileID === 'default' ? '' : profileName}
+          onChanged={async () => {
+            await Promise.all([
+              client.invalidateQueries({ queryKey: ['all-presets'] }),
+              client.invalidateQueries({ queryKey: ['plugin-presets', creatingFor] }),
+            ]);
+            await onChanged();
+          }}
+          onClose={() => setCreatingFor(null)} />
+      )}
     </div>
   );
 }

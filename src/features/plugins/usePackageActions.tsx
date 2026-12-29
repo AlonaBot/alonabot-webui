@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Folder, Link2 } from 'lucide-react';
 import { AdminAPIError, isAbortError, isConfirmationError } from '@/api/client';
 import { changePackage, installPackage, suspendPlugin, uninstallPackage, updatePackage, wakePlugin, type InstallTarget, type Package } from '@/api/packages';
+import { TaskResultUnknown } from '@/api/tasks';
 import type { StoreEntry, StorePage } from '@/api/webui';
 import { ChangelogDialog } from '@/components/ChangelogDialog';
 import { useUI } from '@i18n/UI';
@@ -14,6 +15,7 @@ import { errorMessage, toast } from '@/ui/toast';
 import { AdapterChoices, adapterEntries, githubPrefix, type Review } from './AdapterChoices';
 import {
   beginPackageActivity,
+  cancelPackageActivity,
   dismissPackageActivity,
   finishPackageActivity,
   setPackageActivityLog,
@@ -37,10 +39,9 @@ type Confirmation = {
   description?: string;
   affected: string[];
   tone?: 'default' | 'danger';
-  run: () => Promise<unknown>;
 };
 
-/** 排队中的确认：确认后 run 的结果或取消时的 false 交还给最初的调用方。 */
+/** 确认队列只返回用户选择，后续请求由原调用方执行。 */
 type QueuedConfirmation = Confirmation & {
   queueID: number;
   settle: (done: boolean) => void;
@@ -203,8 +204,8 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
       tone?: 'default' | 'danger';
       signal?: AbortSignal;
       onWaiting?: () => void;
-      onFailure?: () => void;
-      onError?: (error: unknown) => Confirmation | null;
+      onFailure?: (error?: unknown) => void;
+      onError?: (error: unknown) => (Confirmation & { run: () => Promise<boolean> }) | null;
     } = {},
   ): Promise<boolean> {
     mark(id, kind);
@@ -212,25 +213,20 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
       await attempt(options.confirm ?? false);
       return true;
     } catch (error) {
-      if (isAbortError(error) || options.signal?.aborted) {
-        options.onFailure?.();
-        void client.invalidateQueries({ queryKey: packagesKey });
-        void client.invalidateQueries({ queryKey: ['instances'] });
-        return false;
-      }
       const next = isConfirmationError(error)
         ? { title: ui.confirmAffectedTitle, affected: error.affected, tone: options.tone, run: () => withConfirm(id, kind, attempt, { ...options, confirm: true }) }
         : options.onError?.(error) ?? null;
       if (!next) {
-        toast.error(error);
-        options.onFailure?.();
+        if (kind !== 'install' && kind !== 'update') toast.error(error);
+        options.onFailure?.(error);
         void client.invalidateQueries({ queryKey: packagesKey });
         void client.invalidateQueries({ queryKey: ['instances'] });
         return false;
       }
       const confirmed = await enqueueConfirmation(next, { signal: options.signal, onWaiting: options.onWaiting });
-      if (!confirmed) options.onFailure?.();
-      return confirmed;
+      if (confirmed) return await next.run();
+      options.onFailure?.();
+      return false;
     } finally {
       mark(id, null);
     }
@@ -275,16 +271,11 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
       void client.invalidateQueries({ queryKey: ['core-telemetry'] });
       void client.invalidateQueries({ queryKey: ['sleep-policy', pkg.ID] });
     });
-    if (!warningsList.length) {
-      await run();
-      return;
-    }
-    await enqueueConfirmation({
+    if (!warningsList.length || await enqueueConfirmation({
       title: ui.suspendConfirmTitle.replace('{name}', packageName(pkg)),
       description: ui.suspendConfirmDesc,
       affected: summarizeWarnings(warningsList, ui, locale),
-      run,
-    });
+    })) await run();
   }
 
   async function wake(pkg: Package) {
@@ -301,6 +292,28 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
     }, { onFailure: () => patch(snapshot) });
   }
 
+  function cancelFailed(activityID: string, error: unknown): void {
+    updatePackageActivity(activityID, {
+      stage: 'building',
+      error: ui.installActivityCancelFailed + ' ' + errorMessage(error),
+    });
+    toast.error(error, ui.installActivityCancelFailed);
+  }
+
+  function finishUnsuccessful(activityID: string, name: string, cancelledText: string, error?: unknown): void {
+    if (error === undefined || (error instanceof AdminAPIError && error.code === 'CANCELLED')) {
+      finishPackageActivity(activityID, { cancelled: true });
+      toast.info(cancelledText.replace('{name}', name));
+    } else if (error instanceof TaskResultUnknown || isAbortError(error)) {
+      const cause = error instanceof TaskResultUnknown ? error.cause : error;
+      finishPackageActivity(activityID, { unknown: true, error: errorMessage(cause) });
+      toast.error(cause, ui.installActivityStageUnknown);
+    } else {
+      finishPackageActivity(activityID, { error: errorMessage(error) });
+      toast.error(error);
+    }
+  }
+
   async function install(input: InstallInput, onLog?: (log: string) => void, externalSignal?: AbortSignal): Promise<boolean> {
     const key = 'archive' in input ? input.archive.name : input.Source;
     if (busyCountsRef.current.has(key)) return false;
@@ -312,11 +325,6 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
       : cachedStoreEntries.find(entry => entry.repo.toLowerCase() === input.Source.toLowerCase());
     const initialName = matchedStore?.name || ('archive' in input ? input.archive.name : input.Source.split('/').pop() || input.Source);
     const controller = new AbortController();
-    const forwardAbort = (): void => controller.abort();
-    if (externalSignal) {
-      if (externalSignal.aborted) controller.abort();
-      else externalSignal.addEventListener('abort', forwardAbort, { once: true });
-    }
     const activityID = beginPackageActivity({
       kind: 'install',
       name: initialName,
@@ -324,6 +332,11 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
       stage: 'checking',
       onCancel: () => controller.abort(),
     });
+    const forwardAbort = (): void => cancelPackageActivity(activityID);
+    if (externalSignal) {
+      if (externalSignal.aborted) forwardAbort();
+      else externalSignal.addEventListener('abort', forwardAbort, { once: true });
+    }
     const forwardLog = (log: string): void => {
       setPackageActivityLog(activityID, log);
       onLog?.(log);
@@ -340,8 +353,9 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
         form.append('archive', input.archive);
         preview = await installPackage(form, forwardLog, true, controller.signal);
       } else {
-        preview = await installPackage(input, forwardLog, true, controller.signal);
+        preview = await installPackage(input, forwardLog, true, controller.signal, error => cancelFailed(activityID, error));
       }
+      controller.signal.throwIfAborted();
       if (!preview.Target) throw new Error(ui.reviewAgain);
       displayName = packageName(preview);
 
@@ -414,6 +428,7 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
         selected = choice;
       }
 
+      controller.signal.throwIfAborted();
       const installed = await commit(input, preview.Target, forwardLog, undefined, false, hasAffected, activityID, controller.signal, displayName);
       settled = true;
       if (!installed) return false;
@@ -425,14 +440,11 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
       if (completed.length > 0) setResults(previous => [...previous, ...completed]);
       return true;
     } catch (error) {
-      if (isAbortError(error) || controller.signal.aborted) {
-        if (!settled) finishPackageActivity(activityID, { cancelled: true });
-        toast.info(ui.installActivityCancelledToast.replace('{name}', displayName));
-        void client.invalidateQueries({ queryKey: packagesKey });
-        return false;
+      if (!settled) {
+        finishUnsuccessful(activityID, displayName, ui.installActivityCancelledToast, isAbortError(error) ? undefined : error);
+      } else {
+        toast.error(error);
       }
-      if (!settled) finishPackageActivity(activityID, { error: errorMessage(error) });
-      toast.error(error);
       return false;
     } finally {
       externalSignal?.removeEventListener('abort', forwardAbort);
@@ -464,68 +476,42 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
   function commit(
     input: InstallInput,
     expected: InstallTarget,
-    onLog?: (log: string) => void,
+    onLog: ((log: string) => void) | undefined,
     replace = 'archive' in input ? input.replace === true : input.Replace === true,
     optional = false,
     confirmed = false,
-    activityID?: string,
-    signal?: AbortSignal,
-    displayName?: string,
+    activityID: string,
+    signal: AbortSignal,
+    displayName: string,
   ): Promise<boolean> {
     const key = 'archive' in input ? input.archive.name : input.Source;
-    let lastError: string | undefined;
-    let aborted = false;
     return withConfirm(key, 'install', async confirm => {
-      if (activityID) {
-        updatePackageActivity(activityID, { stage: !('archive' in input) && input.Build ? 'building' : 'installing' });
-      }
+      updatePackageActivity(activityID, { stage: !('archive' in input) && input.Build ? 'building' : 'installing' });
       let result: Package;
-      try {
-        if ('archive' in input) {
-          const form = new FormData();
-          form.append('archive', input.archive);
-          form.append('expected', JSON.stringify(expected));
-          form.append('confirm', String(confirm));
-          form.append('replace', String(replace));
-          result = await installPackage(form, undefined, false, signal);
-        } else {
-          result = await installPackage({ ...input, Expected: expected, Replace: replace, Confirm: confirm }, onLog, false, signal);
-        }
-      } catch (err) {
-        if (isAbortError(err) || signal?.aborted) {
-          aborted = true;
-        } else if (!isConfirmationError(err)) {
-          lastError = errorMessage(err);
-        }
-        throw err;
+      if ('archive' in input) {
+        const form = new FormData();
+        form.append('archive', input.archive);
+        form.append('expected', JSON.stringify(expected));
+        form.append('confirm', String(confirm));
+        form.append('replace', String(replace));
+        result = await installPackage(form, undefined, false, signal);
+      } else {
+        result = await installPackage({ ...input, Expected: expected, Replace: replace, Confirm: confirm }, onLog, false, signal,
+          error => cancelFailed(activityID, error));
       }
-      if (activityID) {
-        finishPackageActivity(activityID, {
-          packageID: result.ID,
-          name: packageName(result),
-          version: result.Version,
-        });
-      }
+      finishPackageActivity(activityID, {
+        packageID: result.ID,
+        name: packageName(result),
+        version: result.Version,
+      });
       toast.success(ui.packageInstalled.replace('{name}', packageName(result)).replace('{version}', result.Version));
       const messages = result.Warnings;
       if (messages?.length) setWarnings(previous => [...(previous ?? []), ...messages]);
     }, {
       confirm: confirmed,
       signal,
-      onWaiting: () => {
-        if (activityID) updatePackageActivity(activityID, { stage: 'waiting' });
-      },
-      onFailure: () => {
-        if (!activityID) return;
-        if (aborted || signal?.aborted) {
-          finishPackageActivity(activityID, { cancelled: true });
-          toast.info(ui.installActivityCancelledToast.replace('{name}', displayName || expected.ID || key));
-        } else if (lastError) {
-          finishPackageActivity(activityID, { error: lastError });
-        } else {
-          dismissPackageActivity(activityID);
-        }
-      },
+      onWaiting: () => updatePackageActivity(activityID, { stage: 'waiting' }),
+      onFailure: error => finishUnsuccessful(activityID, displayName, ui.installActivityCancelledToast, error),
       // 同类组件已存在时 Core 返回不带 affected 的 ALREADY_EXISTS；询问后带 Replace 重发。
       onError: error => !optional && !replace && error instanceof AdminAPIError && error.status === 409 && error.code === 'ALREADY_EXISTS'
         ? { title: ui.replaceComponent, affected: [error.message], run: () => commit(input, expected, onLog, true, optional, confirmed, activityID, signal, displayName) }
@@ -537,11 +523,6 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
     if (busyCountsRef.current.has(pkg.ID)) return false;
 
     const controller = new AbortController();
-    const forwardAbort = (): void => controller.abort();
-    if (externalSignal) {
-      if (externalSignal.aborted) controller.abort();
-      else externalSignal.addEventListener('abort', forwardAbort, { once: true });
-    }
     const displayName = packageName(pkg);
     const activityID = beginPackageActivity({
       kind: 'update',
@@ -551,28 +532,22 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
       stage: 'downloading',
       onCancel: () => controller.abort(),
     });
-    let lastError: string | undefined;
-    let aborted = false;
+    const forwardAbort = (): void => cancelPackageActivity(activityID);
+    if (externalSignal) {
+      if (externalSignal.aborted) forwardAbort();
+      else externalSignal.addEventListener('abort', forwardAbort, { once: true });
+    }
     try {
       return await withConfirm(pkg.ID, 'update', async confirm => {
         updatePackageActivity(activityID, { stage: 'downloading' });
         let result: { warnings?: string[] };
-        try {
-          if (archive) {
-            const form = new FormData();
-            form.append('archive', archive);
-            form.append('confirm', String(confirm));
-            result = await updatePackage(pkg.ID, form, controller.signal);
-          } else {
-            result = await updatePackage(pkg.ID, { confirm }, controller.signal);
-          }
-        } catch (err) {
-          if (isAbortError(err) || controller.signal.aborted) {
-            aborted = true;
-          } else if (!isConfirmationError(err)) {
-            lastError = errorMessage(err);
-          }
-          throw err;
+        if (archive) {
+          const form = new FormData();
+          form.append('archive', archive);
+          form.append('confirm', String(confirm));
+          result = await updatePackage(pkg.ID, form, controller.signal);
+        } else {
+          result = await updatePackage(pkg.ID, { confirm }, controller.signal);
         }
         const after = (await client.fetchQuery(packagesQuery)).find(item => item.ID === pkg.ID);
         finishPackageActivity(activityID, {
@@ -586,16 +561,7 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
       }, {
         signal: controller.signal,
         onWaiting: () => updatePackageActivity(activityID, { stage: 'waiting' }),
-        onFailure: () => {
-          if (aborted || controller.signal.aborted) {
-            finishPackageActivity(activityID, { cancelled: true });
-            toast.info(ui.installActivityUpdateCancelledToast.replace('{name}', displayName));
-          } else if (lastError) {
-            finishPackageActivity(activityID, { error: lastError });
-          } else {
-            dismissPackageActivity(activityID);
-          }
-        },
+        onFailure: error => finishUnsuccessful(activityID, displayName, ui.installActivityUpdateCancelledToast, error),
       });
     } finally {
       externalSignal?.removeEventListener('abort', forwardAbort);
@@ -640,9 +606,9 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
         description={currentConfirmation.description ?? ui.confirmAffectedDesc}
         confirmLabel={ui.confirmContinue}
         onConfirm={() => {
-          const { queueID, run, settle } = currentConfirmation;
+          const { queueID, settle } = currentConfirmation;
           setConfirmationQueue(previous => previous.filter(entry => entry.queueID !== queueID));
-          void run().then(result => settle(result !== false), () => settle(false));
+          settle(true);
         }}
       >
         <div className="space-y-2 py-1">

@@ -28,10 +28,6 @@ import { Button } from '@/ui/Button';
 import { Disclosure } from '@/ui/Disclosure';
 import styles from './PackageActivityDock.module.css';
 
-function isRunning(stage: PackageActivityStage): boolean {
-  return stage !== 'done' && stage !== 'failed' && stage !== 'cancelled';
-}
-
 function stageLabel(stage: PackageActivityStage, ui: ReturnType<typeof useUI>): string {
   switch (stage) {
     case 'checking':
@@ -44,6 +40,10 @@ function stageLabel(stage: PackageActivityStage, ui: ReturnType<typeof useUI>): 
       return ui.installActivityStageBuilding;
     case 'installing':
       return ui.installActivityStageInstalling;
+    case 'cancelling':
+      return ui.installActivityStageCancelling;
+    case 'unknown':
+      return ui.installActivityStageUnknown;
     case 'done':
       return ui.installActivityStageDone;
     case 'failed':
@@ -62,16 +62,18 @@ export function PackageActivityDock(): JSX.Element | null {
 
   if (items.length === 0) return null;
 
-  const active = items.filter(item => isRunning(item.stage));
+  const active = items.filter(item => item.finishedAt === undefined);
   const hasRunningWork = active.some(item => item.stage !== 'waiting');
   const done = items.filter(item => item.stage === 'done');
   const failed = items.filter(item => item.stage === 'failed');
   const cancelled = items.filter(item => item.stage === 'cancelled');
-  const finished = items.filter(item => !isRunning(item.stage));
+  const unknown = items.filter(item => item.stage === 'unknown');
   const singleActive = active.length === 1 ? active[0] : null;
 
   let pillText: string;
-  if (singleActive) {
+  if (singleActive?.stage === 'cancelling') {
+    pillText = ui.installActivityStageCancelling;
+  } else if (singleActive) {
     const template =
       singleActive.stage === 'waiting'
         ? ui.installActivityWaitingSingle
@@ -81,6 +83,8 @@ export function PackageActivityDock(): JSX.Element | null {
     pillText = template.replace('{name}', singleActive.name);
   } else if (active.length > 1) {
     pillText = ui.installActivityRunningCount.replace('{count}', String(active.length));
+  } else if (unknown.length > 0) {
+    pillText = ui.installActivityStageUnknown;
   } else if (failed.length > 0) {
     pillText = ui.installActivityFailedCount.replace('{count}', String(failed.length));
   } else if (done.length > 0) {
@@ -117,7 +121,7 @@ export function PackageActivityDock(): JSX.Element | null {
                 </span>
               </div>
               <div className="flex items-center gap-1">
-                {finished.length > 0 && (
+                {items.length > active.length && (
                   <Button
                     size="sm"
                     variant="ghost"
@@ -168,7 +172,7 @@ export function PackageActivityDock(): JSX.Element | null {
             <Loader2 size={16} className="shrink-0 animate-spin text-[var(--color-accent)]" aria-hidden="true" />
           ) : active.length > 0 ? (
             <Clock size={16} className="shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
-          ) : failed.length > 0 ? (
+          ) : failed.length > 0 || unknown.length > 0 ? (
             <AlertCircle size={16} className="shrink-0 text-[var(--color-danger)]" aria-hidden="true" />
           ) : done.length > 0 ? (
             <CheckCircle2 size={16} className="shrink-0 text-[var(--color-success)]" aria-hidden="true" />
@@ -227,7 +231,7 @@ function ActivityRow({
   onOpen: (packageID: string) => void;
 }): JSX.Element {
   const ui = useUI();
-  const running = isRunning(item.stage);
+  const running = item.finishedAt === undefined;
   const label = stageLabel(item.stage, ui);
   const packageID = item.packageID;
 

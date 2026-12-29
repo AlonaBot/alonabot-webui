@@ -27,7 +27,7 @@ import {
   updatePluginPreset,
   type PluginPreset,
 } from '@/api/presets';
-import { listProfiles, type Profile } from '@/api/profiles';
+import { getProfilePlugins, listProfiles, type Profile } from '@/api/profiles';
 import { ConfigForm, type ConfigFormLayout, type ConfigFormProps } from '@/components/ConfigForm';
 import { useSecretReveal } from '@/components/SecretReveal';
 import { useCurrentDraftScope, useDraft, type FormDraft, type FormDraftOwner } from '@/components/UnsavedChanges';
@@ -35,7 +35,7 @@ import { useUI } from '@i18n/UI';
 import { usePluginConfig, usePluginTranslation } from '@/queries/resources';
 import { cn } from '@/lib/cn';
 import { equalConfigValue } from '@/schema/patch';
-import { navigate } from '@/shell/router';
+import { navigate, useQueryParam } from '@/shell/router';
 import { useUISettings } from '@/shell/settings';
 import { Button } from '@/ui/Button';
 import { ConfirmDialog, Dialog as SharedDialog } from '@/ui/Dialog';
@@ -64,11 +64,6 @@ class PendingConflict extends Error {
 
 const createPresetSentinel = '__create_preset__';
 
-function readURLPreset(): string {
-  const params = new URLSearchParams(window.location.search);
-  return params.get('preset') || params.get('profile') || 'default';
-}
-
 export function PluginConfigPanel({
   id,
   layout = 'compact',
@@ -94,7 +89,18 @@ export function PluginConfigPanel({
     queryFn: listProfiles,
   });
   const config = usePluginConfig(id, !configObserved);
-  const [presetID, setPresetID] = useState(() => (syncURL ? readURLPreset() : 'default'));
+  const [localPresetID, setPresetID] = useState('default');
+  const urlPreset = useQueryParam('preset');
+  const urlProfile = useQueryParam('profile');
+  const legacyProfile = syncURL && !urlPreset ? urlProfile ?? '' : '';
+  const bindings = useQuery({
+    queryKey: ['profile-plugins', legacyProfile],
+    queryFn: () => getProfilePlugins(legacyProfile),
+    enabled: Boolean(legacyProfile),
+    staleTime: 0,
+  });
+  const binding = bindings.data?.find(plugin => plugin.plugin_id === id);
+  const presetID = syncURL ? urlPreset || binding?.preset_id || 'default' : localPresetID;
 
   const [dialogMode, setDialogMode] = useState<'create' | 'copy' | 'rename' | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -102,13 +108,6 @@ export function PluginConfigPanel({
   const [dialogCopyFrom, setDialogCopyFrom] = useState('');
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (!syncURL) return;
-    const sync = (): void => setPresetID(readURLPreset());
-    window.addEventListener('popstate', sync);
-    return () => window.removeEventListener('popstate', sync);
-  }, [syncURL]);
 
   const selectPreset = useCallback((next: string): void => {
     const normalized = next || 'default';
@@ -135,10 +134,10 @@ export function PluginConfigPanel({
 
   // URL 里带了已删除或旧的 preset ID 时回退到默认方案。
   useEffect(() => {
-    if (presetsQuery.data && presetID !== 'default' && !presetsQuery.data.some(item => item.id === presetID)) {
+    if (!legacyProfile && presetsQuery.data && presetID !== 'default' && !presetsQuery.data.some(item => item.id === presetID)) {
       selectPreset('default');
     }
-  }, [presetsQuery.data, presetID, selectPreset]);
+  }, [legacyProfile, presetsQuery.data, presetID, selectPreset]);
 
   const configLoaded = config.data !== undefined;
   const hasConfigSchema = config.data?.schema != null;
@@ -347,6 +346,15 @@ export function PluginConfigPanel({
       </div>
     </div>
   );
+
+  if (legacyProfile) {
+    const error = bindings.error ?? presetsQuery.error;
+    if (!error && (!bindings.isFetchedAfterMount || !presetsQuery.isFetchedAfterMount)) return <LoadingRows />;
+    if (error || !binding || (binding.preset_id && !currentPreset)) {
+      return <EmptyState tone="error" title={ui.configLoadFailed} description={error?.message ?? ui.presetBindingMissing}
+        action={<Button onClick={() => { void bindings.refetch(); void presetsQuery.refetch(); }}>{ui.retry}</Button>} />;
+    }
+  }
 
   return (
     <div className={cn(layout === 'page' ? 'flex h-full min-h-0 flex-1 flex-col gap-3' : 'space-y-4')}>

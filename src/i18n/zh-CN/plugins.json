@@ -303,6 +303,10 @@
   "presetOverrideHint": "当前正在编辑方案「{preset}」的覆盖项，全局项需在默认方案中修改。",
   "presetOverrideNoneHint": "此插件暂无可按方案覆盖的设置，所有配置项均在默认方案中生效。",
   "switchToDefaultPreset": "切到默认方案",
+  "presetBindingMissing": "找不到此配置文件对应的组件或配置方案。",
+  "presetBindingPending": "已创建配置方案「{name}」，尚未绑定。",
+  "retryPresetBinding": "重试绑定",
+  "presetBound": "已创建并绑定配置方案「{name}」",
   "presetCreated": "已创建配置方案「{name}」",
   "presetRenamed": "已重命名配置方案",
   "presetDeleted": "已删除配置方案「{name}」"

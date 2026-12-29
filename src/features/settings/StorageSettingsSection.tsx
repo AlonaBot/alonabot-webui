@@ -1,6 +1,7 @@
 import { useState, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Trash2 } from 'lucide-react';
+import { AdminAPIError } from '@/api/client';
 import {
   clearCoreStorage,
   getCoreStorage,
@@ -47,15 +48,18 @@ export function StorageSettingsSection(): JSX.Element {
     setClearingID(id);
     try {
       const result = await clearCoreStorage(id);
+      toast.success(ui.storageCleared.replace('{size}', formatStorageBytes(result.freed_bytes)));
+    } catch (error) {
+      const result = error instanceof AdminAPIError ? error.result : undefined;
+      const freed = result && typeof result === 'object' && 'freed_bytes' in result ? result.freed_bytes : undefined;
+      toast.error(error, typeof freed === 'number' && freed > 0
+        ? ui.storagePartiallyCleared.replace('{size}', formatStorageBytes(freed))
+        : undefined);
+    } finally {
       void client.invalidateQueries({ queryKey: storageQueryKey });
       if (id === 'build_cache') {
         void client.invalidateQueries({ queryKey: ['build-environment'] });
       }
-      toast.success(ui.storageCleared.replace('{size}', formatStorageBytes(result.freed_bytes)));
-    } catch (error) {
-      toast.error(error);
-      void client.invalidateQueries({ queryKey: storageQueryKey });
-    } finally {
       setClearingID(null);
     }
   };

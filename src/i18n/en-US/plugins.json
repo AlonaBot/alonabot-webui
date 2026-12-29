@@ -303,6 +303,10 @@
   "presetOverrideHint": "Editing overrides for preset “{preset}”. Global settings must be changed in the default preset.",
   "presetOverrideNoneHint": "This plugin has no per-preset settings; all settings are managed in the default preset.",
   "switchToDefaultPreset": "Switch to default",
+  "presetBindingMissing": "The component or its preset could not be found for this profile.",
+  "presetBindingPending": "Created preset “{name}”. Binding is still pending.",
+  "retryPresetBinding": "Retry binding",
+  "presetBound": "Created and bound preset “{name}”",
   "presetCreated": "Created config preset “{name}”",
   "presetRenamed": "Renamed config preset",
   "presetDeleted": "Deleted config preset “{name}”"

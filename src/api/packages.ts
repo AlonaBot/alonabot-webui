@@ -77,18 +77,19 @@ export async function installPackage(
   onLog?: (log: string) => void,
   preview = false,
   signal?: AbortSignal,
+  onCancelError?: (error: unknown) => void,
 ): Promise<Package> {
+  signal?.throwIfAborted();
   const endpoint = preview ? '/api/v1/packages/install/preview' : '/api/v1/packages/install';
   let pkg: Package;
   if (!(input instanceof FormData) && input.Build) {
-    // 源码构建在 Core 里作为后台任务运行，返回任务 ID，这里等它结束。
+    // 等 Core 返回任务 ID，避免中断提交请求后失去取消和查询入口。
     const accepted = await request<{ task_id: string }>(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
-      signal,
     });
-    pkg = await waitTask<Package>(accepted.task_id, onLog, signal);
+    pkg = await waitTask<Package>(accepted.task_id, onLog, signal, onCancelError);
   } else if (input instanceof FormData) {
     pkg = await request<Package>(endpoint, {
       method: 'POST',

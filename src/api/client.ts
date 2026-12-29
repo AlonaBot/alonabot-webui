@@ -7,6 +7,7 @@ export class AdminAPIError extends Error {
   responseBody?: string;
   description?: string;
   committed?: boolean;
+  result?: unknown;
   retryAt?: string;
   reason?: string;
 
@@ -104,6 +105,7 @@ async function parseErrorResponse(response: Response): Promise<AdminAPIError> {
         : (description ?? text);
       const result = new AdminAPIError(response.status, message, code, affected, description, reason);
       result.responseBody = text;
+      result.result = error.result;
       if (typeof error.retry_at === 'string') result.retryAt = error.retry_at;
       if (error.committed === true) result.committed = true;
       return result;

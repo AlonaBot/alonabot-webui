@@ -1,17 +1,16 @@
-import { useMemo, useState, type FormEvent, type JSX } from 'react';
+import { useMemo, useState, type JSX } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, Info, Users } from 'lucide-react';
-import { createPluginPreset, type PluginPreset } from '@/api/presets';
+import type { PluginPreset } from '@/api/presets';
 import { listProfiles, patchProfilePlugin, type Profile } from '@/api/profiles';
 import { useCurrentDraftScope } from '@/components/UnsavedChanges';
 import { useUI } from '@i18n/UI';
 import { navigate } from '@/shell/router';
 import { Button } from '@/ui/Button';
-import { Dialog as SharedDialog } from '@/ui/Dialog';
-import { Input } from '@/ui/Input';
 import { Select } from '@/ui/Select';
-import { errorMessage, toast } from '@/ui/toast';
+import { toast } from '@/ui/toast';
 import { profileLabel } from './profileLabel';
+import { CreateBoundPresetDialog } from './CreateBoundPresetDialog';
 
 const createPresetSentinel = '__create_preset__';
 
@@ -42,11 +41,7 @@ export function PresetControlBar({
   const ui = useUI();
   const drafts = useCurrentDraftScope();
   const [busy, setBusy] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [dialogCopyFrom, setDialogCopyFrom] = useState('');
-  const [dialogName, setDialogName] = useState('');
-  const [dialogError, setDialogError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [dialog, setDialog] = useState<{ copyFrom: string; initialName: string } | null>(null);
 
   const profilesQuery = useQuery({ queryKey: ['profiles'], queryFn: listProfiles });
   const profilesByID = useMemo(() => {
@@ -75,12 +70,7 @@ export function PresetControlBar({
   }, [presets, currentPresetID, ui.defaultPreset, ui.pluginPresetCreateOption]);
 
   const openCreateDialog = (copyFromID: string, suggestedName: string): void => {
-    drafts.guard(() => {
-      setDialogCopyFrom(copyFromID);
-      setDialogName(suggestedName);
-      setDialogError(null);
-      setDialogOpen(true);
-    });
+    drafts.guard(() => setDialog({ copyFrom: copyFromID, initialName: suggestedName }));
   };
 
   const handleSelect = (next: string): void => {
@@ -101,28 +91,6 @@ export function PresetControlBar({
         setBusy(false);
       }
     });
-  };
-
-  const handleCreateSubmit = async (event: FormEvent): Promise<void> => {
-    event.preventDefault();
-    const trimmed = dialogName.trim();
-    if (!trimmed) return;
-    setSubmitting(true);
-    setDialogError(null);
-    try {
-      const created = await createPluginPreset(pluginID, {
-        name: trimmed,
-        copy_from: dialogCopyFrom || undefined,
-      });
-      await patchProfilePlugin(profileID, pluginID, { preset_id: created.id });
-      await onChanged();
-      toast.success(ui.presetCreated.replace('{name}', created.name));
-      setDialogOpen(false);
-    } catch (err: unknown) {
-      setDialogError(errorMessage(err));
-    } finally {
-      setSubmitting(false);
-    }
   };
 
   const sharedProfileNames = activePreset
@@ -208,43 +176,10 @@ export function PresetControlBar({
         </div>
       )}
 
-      <SharedDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        size="sm"
-        title={dialogCopyFrom ? ui.saveAsIndependentPreset : ui.createPresetTitle}
-        footer={
-          <>
-            <Button variant="secondary" disabled={submitting} onClick={() => setDialogOpen(false)}>
-              {ui.cancel}
-            </Button>
-            <Button type="submit" form={`alona-quick-preset-${pluginID}`} loading={submitting} disabled={!dialogName.trim()}>
-              {ui.confirm}
-            </Button>
-          </>
-        }
-      >
-        <form id={`alona-quick-preset-${pluginID}`} className="space-y-4 py-1" onSubmit={e => void handleCreateSubmit(e)}>
-          {dialogError && (
-            <p role="alert" className="alona-plugins-error-banner">
-              {dialogError}
-            </p>
-          )}
-          <div className="space-y-1.5">
-            <label htmlFor={`alona-quick-preset-name-${pluginID}`} className="block text-xs font-medium text-[var(--color-ink-muted)]">
-              {ui.presetName}
-            </label>
-            <Input
-              id={`alona-quick-preset-name-${pluginID}`}
-              autoFocus
-              required
-              placeholder={ui.presetNamePlaceholder}
-              value={dialogName}
-              onChange={event => setDialogName(event.currentTarget.value)}
-            />
-          </div>
-        </form>
-      </SharedDialog>
+      {dialog && (
+        <CreateBoundPresetDialog {...dialog} profileID={profileID} pluginID={pluginID}
+          onChanged={onChanged} onClose={() => setDialog(null)} />
+      )}
     </div>
   );
 }

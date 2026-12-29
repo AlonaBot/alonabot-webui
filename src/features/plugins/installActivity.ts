@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 export type PackageActivityKind = 'install' | 'update';
 
-export type PackageActivityStage = 'checking' | 'waiting' | 'downloading' | 'building' | 'installing' | 'done' | 'failed' | 'cancelled';
+export type PackageActivityStage = 'checking' | 'waiting' | 'downloading' | 'building' | 'installing' | 'cancelling' | 'done' | 'failed' | 'cancelled' | 'unknown';
 
 export interface PackageActivityItem {
   readonly id: string;
@@ -20,6 +20,7 @@ export interface PackageActivityItem {
 }
 
 const listeners = new Set<() => void>();
+const finishedLimit = 20;
 const cancelHandlers = new Map<string, () => void>();
 let sequence = 0;
 let snapshot: readonly PackageActivityItem[] = [];
@@ -55,31 +56,26 @@ export function beginPackageActivity(input: {
     logs: '',
     startedAt: Date.now(),
   };
-  updateItems(items => [entry, ...items].slice(0, 20));
+  updateItems(items => [entry, ...items]);
   return id;
 }
 
-/** cancelPackageActivity 中断指定运行中的任务，并触发对应的请求中止或 Core 后台任务取消。 */
+/** cancelPackageActivity 只发起中断，实际结果由执行方回报。 */
 export function cancelPackageActivity(id: string): void {
   const handler = cancelHandlers.get(id);
+  if (!handler) return;
   cancelHandlers.delete(id);
-  updateItems(items =>
-    items.map(item =>
-      item.id === id && item.stage !== 'done' && item.stage !== 'failed' && item.stage !== 'cancelled'
-        ? { ...item, stage: 'cancelled', cancellable: false, finishedAt: Date.now() }
-        : item,
-    ),
-  );
-  handler?.();
+  updatePackageActivity(id, { stage: 'cancelling', cancellable: false });
+  handler();
 }
 
 /** updatePackageActivity 更新进行中任务的组件名称、版本或阶段状态。 */
 export function updatePackageActivity(
   id: string,
-  patch: Partial<Pick<PackageActivityItem, 'name' | 'packageID' | 'version' | 'stage'>>,
+  patch: Partial<Pick<PackageActivityItem, 'name' | 'packageID' | 'version' | 'stage' | 'cancellable' | 'error'>>,
 ): void {
   updateItems(items =>
-    items.map(item => (item.id === id && item.stage !== 'cancelled' ? { ...item, ...patch } : item)),
+    items.map(item => (item.id === id ? { ...item, ...patch } : item)),
   );
 }
 
@@ -94,27 +90,27 @@ export function setPackageActivityLog(id: string, logs: string): void {
   );
 }
 
-/** finishPackageActivity 将任务标记为完成、失败或已取消。 */
+/** finishPackageActivity 按实际结果结束跟踪，只裁剪已结束的记录。 */
 export function finishPackageActivity(
   id: string,
-  result: { packageID?: string; name?: string; version?: string; error?: string; cancelled?: boolean },
+  result: { packageID?: string; name?: string; version?: string; error?: string; cancelled?: boolean; unknown?: boolean },
 ): void {
   cancelHandlers.delete(id);
+  let finished = 0;
   updateItems(items =>
-    items.map(item => {
+    items.map((item): PackageActivityItem => {
       if (item.id !== id) return item;
-      const cancelled = result.cancelled === true || item.stage === 'cancelled';
       return {
         ...item,
         packageID: result.packageID ?? item.packageID,
         name: result.name ?? item.name,
         version: result.version ?? item.version,
-        error: cancelled ? undefined : result.error,
+        error: item.error && result.error ? `${item.error}\n${result.error}` : result.error ?? item.error,
         cancellable: false,
-        stage: cancelled ? 'cancelled' : result.error ? 'failed' : 'done',
+        stage: result.cancelled ? 'cancelled' : result.unknown ? 'unknown' : result.error !== undefined ? 'failed' : 'done',
         finishedAt: item.finishedAt ?? Date.now(),
       };
-    }),
+    }).filter(item => item.finishedAt === undefined || ++finished <= finishedLimit),
   );
 }
 
@@ -126,7 +122,7 @@ export function dismissPackageActivity(id: string): void {
 
 /** clearFinishedPackageActivities 清除全部已完成、失败或已取消的条目，保留仍在进行中的任务。 */
 export function clearFinishedPackageActivities(): void {
-  updateItems(items => items.filter(item => item.stage !== 'done' && item.stage !== 'failed' && item.stage !== 'cancelled'));
+  updateItems(items => items.filter(item => item.finishedAt === undefined));
 }
 
 function subscribe(listener: () => void): () => void {
