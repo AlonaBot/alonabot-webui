@@ -452,13 +452,101 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     aria-label={ui.logsTraceCopyId} onClick={() => handleCopyText(traceId)}>{copiedValue === traceId ? ui.copied : traceId}</button>]);
   const filters = { all: ui.logsTraceQuickAll, agent: ui.logsCatAgent, command: ui.logsCatCommand, event: ui.logsCatEvent, errors: ui.callErrors };
   const detailErrors = traceId ? ([detail, executions, layer] as const).filter(query => query.error) : [];
+  const isEmptyWorkbench = !calls.length && !selected && !listInitialLoading;
+
+  const filterBar = (
+    <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-2">
+      {(Object.keys(filters) as TraceEntryFilter[]).map(key => (
+        <Button
+          key={key}
+          size="sm"
+          className="shrink-0"
+          variant={entryFilter === key ? 'soft' : 'ghost'}
+          aria-pressed={entryFilter === key}
+          onClick={() => changeEntry(key)}
+        >
+          {filters[key]}
+        </Button>
+      ))}
+      <Button
+        size="sm"
+        className="ml-auto shrink-0"
+        variant="ghost"
+        iconOnly
+        aria-label={ui.refresh}
+        onClick={() => { reloadList(); void live.query.refetch(); }}
+      >
+        <RefreshCw size={14} />
+      </Button>
+    </div>
+  );
+
+  const streamNotices = (
+    <>
+      {live.query.error && (
+        <p
+          role="alert"
+          className="mx-3 mt-2.5 mb-0 rounded-lg border border-[color-mix(in_srgb,var(--color-danger)_35%,transparent)] bg-[var(--color-danger-soft)]/70 px-3 py-2 text-xs text-[var(--color-danger)]"
+        >
+          {ui.liveLoadError} · {live.query.error.message}
+        </p>
+      )}
+      {live.data && !live.data.agent_online && (
+        <p className="mx-3 mt-2.5 mb-0 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-2)]/70 px-3 py-2 text-xs text-[var(--color-ink-muted)]">
+          {ui.liveOffline}
+        </p>
+      )}
+      {pendingUpdates > 0 && (
+        <div className="px-3 pt-2.5">
+          <Button size="sm" variant="soft" className="w-full" onClick={reloadList}>
+            {ui.logsTraceNewUpdates.replace('{count}', String(pendingUpdates))}
+          </Button>
+        </div>
+      )}
+      {capture && (capture.index === 'catching_up' || capture.write === 'stopped' || capture.has_gaps) && (
+        <p className="mx-3 mt-2.5 mb-0 rounded-lg border border-[color-mix(in_srgb,var(--color-warning)_35%,transparent)] bg-[var(--color-warning-soft)]/75 px-3 py-2 text-xs text-[var(--color-warning-ink)]">
+          {capture.write === 'stopped' ? ui.logsTraceWriteStopped : capture.index === 'catching_up' ? ui.logsTraceCatchingUp : ui.logsTraceHasGaps}
+        </p>
+      )}
+      {!showLive && livePendingCount > 0 && (
+        <div className="px-3 pt-2.5">
+          <Button size="sm" variant="soft" className="w-full" onClick={() => changeEntry('agent')}>
+            {ui.pendingCalls.replace('{count}', String(livePendingCount))}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+
+  const emptyStateNode = traceUnavailable ? (
+    <EmptyState title={ui.logsTraceDisabled} />
+  ) : listError ? (
+    <EmptyState tone="error" title={listError} action={<Button size="sm" onClick={reloadList}>{ui.retry}</Button>} />
+  ) : (
+    <EmptyState
+      title={ui.logsTraceEmpty}
+      action={entryFilter !== 'all' ? (
+        <Button size="sm" variant="soft" onClick={() => changeEntry('all')}>
+          {ui.logsTraceQuickAll}
+        </Button>
+      ) : undefined}
+    />
+  );
+
   return <div ref={workbenchRef} className={cn('alona-trace-workbench', !active && 'hidden', mobileDetailOpen && 'alona-is-mobile-detail', isResizing && 'alona-is-resizing')}>
+    {isEmptyWorkbench ? (
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-surface)]">
+        {filterBar}
+        <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+          {streamNotices}
+          <div className="grid flex-1 place-items-center p-6">
+            {emptyStateNode}
+          </div>
+        </div>
+      </section>
+    ) : <>
     <section className="alona-trace-stream-pane" style={{ flexBasis: `${splitRatio}%` }}>
-      <div className="flex flex-wrap items-center gap-1 border-b border-[var(--color-line)] bg-[var(--color-surface)] p-2">
-        {(Object.keys(filters) as TraceEntryFilter[]).map(key => <Button key={key} size="sm" variant={entryFilter === key ? 'soft' : 'ghost'}
-          aria-pressed={entryFilter === key} onClick={() => changeEntry(key)}>{filters[key]}</Button>)}
-        <Button size="sm" className="ml-auto" variant="ghost" iconOnly aria-label={ui.refresh} onClick={() => { reloadList(); void live.query.refetch(); }}><RefreshCw size={14} /></Button>
-      </div>
+      {filterBar}
       <div
         ref={listScrollRef}
         aria-busy={listInitialLoading || listRefreshing}
@@ -468,12 +556,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
           atTop.current = event.currentTarget.scrollTop === 0;
         }}
       >
-        {live.query.error && <p role="alert" className="p-3">{ui.liveLoadError} · {live.query.error.message}</p>}
-        {live.data && !live.data.agent_online && <p className="p-3">{ui.liveOffline}</p>}
-        {pendingUpdates > 0 && <Button size="sm" onClick={reloadList}>{ui.logsTraceNewUpdates.replace('{count}', String(pendingUpdates))}</Button>}
-        {capture && (capture.index === 'catching_up' || capture.write === 'stopped' || capture.has_gaps) && <p className="p-3 text-[var(--color-warning-ink)]">
-          {capture.write === 'stopped' ? ui.logsTraceWriteStopped : capture.index === 'catching_up' ? ui.logsTraceCatchingUp : ui.logsTraceHasGaps}</p>}
-        {!showLive && livePendingCount > 0 && <Button size="sm" className="m-2" variant="soft" onClick={() => changeEntry('agent')}>{ui.pendingCalls.replace('{count}', String(livePendingCount))}</Button>}
+        {streamNotices}
         {calls.length > 0 && (
           <div className={cn('transition-opacity delay-300 duration-200', listRefreshing && 'opacity-60')}>
             <TraceStreamList rows={calls} packages={packages} now={live.query.dataUpdatedAt} selected={selected} expanded={expanded} activeStep={activeStep}
@@ -484,7 +567,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
           <EmptyState tone="error" title={listError} action={<Button size="sm" onClick={reloadList}>{ui.retry}</Button>} />
         ) : listInitialLoading ? (
           <div className="p-3"><LoadingRows rows={6} height={64} /></div>
-        ) : !calls.length && <div className="grid h-[90%] place-items-center"><EmptyState title={ui.logsTraceEmpty} /></div>}
+        ) : !calls.length && <div className="grid h-[90%] place-items-center">{emptyStateNode}</div>}
       </div>
       {(page > 1 || nextCursor) && <div className="border-t border-[var(--color-line)] bg-[var(--color-surface)] p-1.5">
         <Pager page={page} count={total === undefined ? undefined : Math.ceil(total / TRACE_PAGE_SIZE)} hasNext={!!nextCursor} onChange={next => void changePage(next)} />
@@ -565,6 +648,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
           </div>
         </>}
     </section>
+    </>}
     {live.dialog}
   </div>;
 }

@@ -112,6 +112,8 @@
   "configFilterAll": "全部",
   "configFilterModified": "已修改",
   "configFilterOverridden": "已覆盖",
+  "configFieldPerProfile": "可按配置覆盖",
+  "configFieldGlobalOnly": "仅默认配置",
   "configOutlineTitle": "配置导览",
   "noMatchingConfigFields": "没有匹配的配置项",
   "clearFilter": "清空筛选",

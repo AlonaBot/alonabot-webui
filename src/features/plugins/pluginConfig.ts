@@ -139,3 +139,15 @@ export function editableProfilePaths(schema: unknown, paths: string[]): string[]
   collect(fieldsFromSchema(schema));
   return paths.filter(path => { const field = all.find(field => fieldDottedPath(field.schemaPath) === path); return field !== undefined && !containsSecret(field); });
 }
+
+/** hasProfileFields 判断 Schema 中是否存在支持按配置文件覆盖且非密钥的可见字段。 */
+export function hasProfileFields(schema: unknown): boolean {
+  if (schema == null) return false;
+  const visit = (fields: Field[]): boolean =>
+    fields.some(
+      field =>
+        (!field.invisible && Boolean(field.profile) && !containsSecret(field)) ||
+        (field.children ? visit(field.children) : false),
+    );
+  return visit(fieldsFromSchema(schema));
+}

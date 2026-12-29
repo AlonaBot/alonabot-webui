@@ -183,3 +183,31 @@ export function getBuildEnvironment(): Promise<BuildEnvironment> {
 export async function clearBuildEnvironment(): Promise<void> {
   await request<void>('/api/v1/core/build-environment', { method: 'DELETE' });
 }
+
+export interface CoreStorageItem {
+  id: string;
+  bytes: number;
+  item_count?: number;
+  clearable: boolean;
+  busy?: boolean;
+  attributes?: Record<string, unknown>;
+}
+
+export interface CoreStorageList {
+  items: CoreStorageItem[];
+}
+
+export interface CoreStorageClearResult {
+  id: string;
+  freed_bytes: number;
+}
+
+/** 读取 Core 已登记存储桶的实时磁盘占用列表。 */
+export function getCoreStorage(): Promise<CoreStorageList> {
+  return request<CoreStorageList>('/api/v1/core/storage');
+}
+
+/** 在线安全清理指定标识的 Core 存储桶。 */
+export function clearCoreStorage(id: string): Promise<CoreStorageClearResult> {
+  return request<CoreStorageClearResult>(`/api/v1/core/storage/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}

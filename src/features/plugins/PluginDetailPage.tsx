@@ -128,7 +128,6 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
   );
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const activeTab = useQueryParam('tab') ?? 'config';
-  const connections = useQueryParam('connections');
 
   const [allowedInstances, setAllowedInstancesState] = useState<AllowedInstances | null>(null);
   const [allAdapterInstances, setAllAdapterInstances] = useState<AdapterInstance[]>([]);
@@ -801,7 +800,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                   contentClassName="flex h-full min-h-0 flex-1 flex-col"
                 >
                   <PluginConfigPanel key={id} id={id} layout="page"
-                    renderForm={id === webSearchPluginID && connections === '1'
+                    renderForm={id === webSearchPluginID
                       ? form => form.profile ? <ConfigForm {...form} /> : <WebSearchConnections {...form} />
                       : undefined} />
                 </SpotlightCard>

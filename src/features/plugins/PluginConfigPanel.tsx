@@ -33,12 +33,10 @@ import { useUI } from '@i18n/UI';
 import { usePluginConfig, usePluginTranslation } from '@/queries/resources';
 import { cn } from '@/lib/cn';
 import { equalConfigValue } from '@/schema/patch';
-import { fieldsFromSchema } from '@/schema/model';
-import { Link, navigate } from '@/shell/router';
+import { navigate } from '@/shell/router';
 import { useUISettings } from '@/shell/settings';
 import { Button } from '@/ui/Button';
 import { Dialog as SharedDialog } from '@/ui/Dialog';
-import { Disclosure } from '@/ui/Disclosure';
 import { EmptyState, LoadingRows } from '@/ui/EmptyState';
 import { Select } from '@/ui/Select';
 import { toast } from '@/ui/toast';
@@ -49,7 +47,7 @@ import {
   applyProfileOverrides,
   editableProfilePaths,
   extractProfileOverrides,
-  officialAgentID,
+  hasProfileFields,
 } from './pluginConfig';
 
 class PendingConflict extends Error {
@@ -73,6 +71,7 @@ export function PluginConfigPanel({
   const drafts = useCurrentDraftScope();
   const syncURL = layout === 'page';
   const profiles = useQuery({ queryKey: ['profiles'], queryFn: listProfiles, refetchOnMount: 'always' });
+  const config = usePluginConfig(id, !configObserved);
   const [profileID, setProfileID] = useState(() =>
     syncURL ? new URLSearchParams(window.location.search).get('profile') || 'default' : 'default',
   );
@@ -84,27 +83,58 @@ export function PluginConfigPanel({
     return () => window.removeEventListener('popstate', sync);
   }, [syncURL]);
 
+  const selectProfile = (next: string): void => {
+    if (syncURL) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('profile', next);
+      url.searchParams.set('tab', 'config');
+      navigate(url.pathname + url.search);
+    } else {
+      drafts.guard(() => setProfileID(next));
+    }
+  };
+
+  const configLoaded = config.data !== undefined;
+  const hasConfigSchema = config.data?.schema != null;
+  const supportsProfiles = useMemo(() => hasProfileFields(config.data?.schema), [config.data?.schema]);
+  const currentProfile = profiles.data?.find(profile => profile.id === profileID);
+  const currentProfileName = currentProfile
+    ? profileLabel(currentProfile, ui.defaultProfile)
+    : profileID === 'default'
+      ? ui.defaultProfile
+      : profileID;
+
   // 列表返回前先显示当前项，避免这一行晚出现时把表单推下去。
   const profileSelector = (
-    <div className="flex items-center gap-2.5">
-      <span className="text-xs font-semibold text-[var(--color-ink-muted)]">{ui.profile}</span>
-      <Select
-        variant="filled"
-        size="sm"
-        aria-label={ui.profile}
-        value={profileID}
-        options={(profiles.data ?? [{ id: profileID, name: profileID === 'default' ? ui.defaultProfile : profileID }]).map(profile => ({ value: profile.id, label: profileLabel(profile, ui.defaultProfile) }))}
-        onValueChange={next => {
-          if (syncURL) {
-            const url = new URL(window.location.href);
-            url.searchParams.set('profile', next);
-            url.searchParams.set('tab', 'config');
-            navigate(url.pathname + url.search);
-          } else {
-            drafts.guard(() => setProfileID(next));
-          }
-        }}
-      />
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="text-xs font-semibold text-[var(--color-ink-muted)]">{ui.profile}</span>
+        <Select
+          variant="filled"
+          size="sm"
+          aria-label={ui.profile}
+          disabled={configLoaded && hasConfigSchema && !supportsProfiles && profileID === 'default'}
+          value={profileID}
+          options={(profiles.data ?? [{ id: profileID, name: profileID === 'default' ? ui.defaultProfile : profileID }]).map(profile => ({ value: profile.id, label: profileLabel(profile, ui.defaultProfile) }))}
+          onValueChange={selectProfile}
+        />
+        {configLoaded && hasConfigSchema && (
+          <span className="text-xs text-[var(--color-ink-muted)]">
+            {profileID === 'default'
+              ? supportsProfiles
+                ? ui.profileConfigDefaultHint
+                : ui.profileConfigGlobalOnlyHint
+              : supportsProfiles
+                ? ui.profileConfigOverrideHint.replace('{profile}', currentProfileName)
+                : ui.profileConfigOverrideNoneHint}
+          </span>
+        )}
+      </div>
+      {profileID !== 'default' && (
+        <Button size="sm" variant="soft" onClick={() => selectProfile('default')}>
+          {ui.switchToDefaultProfile}
+        </Button>
+      )}
     </div>
   );
 
@@ -121,20 +151,7 @@ export function PluginConfigPanel({
         configObserved={configObserved}
         layout={layout}
         toolbarLeft={profileSelector}
-        renderForm={renderForm ?? (id === officialAgentID ? form => (
-          <div className="min-h-0 space-y-4 overflow-y-auto">
-            <nav className="flex flex-wrap gap-4 text-sm">
-              <Link className="alona-link" to={`/profiles?profile=${encodeURIComponent(profileID)}`}>{ui.profiles} · {ui.tabAI}</Link>
-              <Link className="alona-link" to="/models">{ui.models}</Link>
-              <Link className="alona-link" to="/permissions/agent">{ui.agentAccess}</Link>
-            </nav>
-            <Disclosure summary={ui.agentSchemaForm}>
-              <ConfigForm {...form} layout="compact" fields={fieldsFromSchema(form.schema).filter(field => ![
-                'usage_enabled', 'advanced_controls', 'llm_service_allowed_plugins', 'hook_allowed_plugins', 'turn_result_retention_seconds',
-              ].includes(field.key))} />
-            </Disclosure>
-          </div>
-        ) : undefined)}
+        renderForm={renderForm}
       />
     </div>
   );

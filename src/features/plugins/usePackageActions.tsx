@@ -2,6 +2,7 @@ import { useRef, useState, type JSX } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AdminAPIError, isConfirmationError } from '@/api/client';
 import { changePackage, installPackage, suspendPlugin, uninstallPackage, updatePackage, wakePlugin, type InstallTarget, type Package } from '@/api/packages';
+import type { StoreEntry, StorePage } from '@/api/webui';
 import { ChangelogDialog } from '@/components/ChangelogDialog';
 import { useUI } from '@i18n/UI';
 import { packagesKey, packagesQuery } from '@/queries/packages';
@@ -204,8 +205,14 @@ export function usePackageActions(): {
       const local = hints.length ? await client.fetchQuery(packagesQuery) : [];
       const missing = hints.some(h => !local.some(p => p.Role === 'adapter' && p.AdapterID === h.AdapterID && !p.Uninstalled));
       const entries = missing ? await adapterEntries() : [];
+      const normalizedSource = preview.Source.toLowerCase();
+      const cachedStoreEntries = client.getQueriesData<StorePage>({ queryKey: ['store'] })
+        .flatMap(([, page]) => page?.items ?? []);
+      const storeEntry: StoreEntry | undefined = [...cachedStoreEntries, ...entries].find(
+        entry => entry.id === preview.ID || (githubPrefix + entry.repo).toLowerCase() === normalizedSource,
+      );
       const selected = await new Promise<InstallTarget[] | null>(resolve => setReview({
-        pkg: preview, local, entries, complete: value => { setReview(null); resolve(value); },
+        pkg: preview, local, entries, storeEntry, complete: value => { setReview(null); resolve(value); },
       }));
       if (!selected || !await commit(input, preview.Target, onLog)) return false;
       const completed: AdapterResult[] = [];
