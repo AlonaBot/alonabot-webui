@@ -1,6 +1,7 @@
 import { LocalTime } from './LocalTime';
 import { useEffect, useState, type JSX } from 'react';
 import { ExternalLink } from 'lucide-react';
+import { AdminAPIError } from '@/api/client';
 import { getCoreChangelog, type Changelog } from '@/api/core';
 import { getPackageChangelog } from '@/api/packages';
 import { getLatestRelease, getSeenVersion, setSeenVersion, type LatestRelease } from '@/api/webui';
@@ -9,6 +10,7 @@ import { useUI } from '@i18n/UI';
 import { compareVersions, splitReleaseTitle, unreadEntries } from '@/features/plugins/versions';
 import { Dialog as SharedDialog } from '@/ui/Dialog';
 import { EmptyState, LoadingRows, Skeleton } from '@/ui/EmptyState';
+import { errorMessage } from '@/ui/toast';
 import { Markdown, safeLink } from './Markdown';
 
 export function ChangelogDialog({
@@ -68,7 +70,14 @@ export function ChangelogDialog({
         setActualLocale(value.locale);
       })
       .catch(err => {
-        if (active) setError(String(err));
+        if (!active) return;
+        // 开发模式或未包含发行记录的组件会返回 404，按无更新内容处理；自动检测失败不弹出报错框打断页面。
+        if (automatic || (err instanceof AdminAPIError && err.status === 404)) {
+          setEntries([]);
+          setError('');
+          return;
+        }
+        setError(errorMessage(err));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -78,7 +87,7 @@ export function ChangelogDialog({
     };
   }, [component, normalizedVersion, open, automatic, locale]);
 
-  const visible = open && (!automatic || !!error || entries.length > 0);
+  const visible = open && (!automatic || entries.length > 0);
 
   async function close(): Promise<void> {
     if (saving) return;
@@ -88,7 +97,7 @@ export function ChangelogDialog({
       if (read === 0 || read === -1) await setSeenVersion(component, entries[0].version);
       onClose();
     } catch (err) {
-      setError(String(err));
+      setError(errorMessage(err));
     } finally {
       setSaving(false);
     }

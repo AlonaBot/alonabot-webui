@@ -1,7 +1,9 @@
-import { useMemo, useRef, useState, type JSX } from 'react';
+import { useCallback, useMemo, useRef, useState, type JSX } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Globe, RotateCcw } from 'lucide-react';
 import type { PluginConfig } from '@/api/config';
 import type { Package } from '@/api/packages';
+import { listPluginPresets } from '@/api/presets';
 import { patchProfilePlugin, type ProfilePlugin } from '@/api/profiles';
 import { ConfigForm } from '@/components/ConfigForm';
 import { useFormDraft } from '@/components/UnsavedChanges';
@@ -18,6 +20,7 @@ import { Switch } from '@/ui/Switch';
 import { toast } from '@/ui/toast';
 import { changedFields } from '@/features/plugins/pluginConfig';
 import { ProfileConfigEditor, type ConfigEditorForm } from '@/features/plugins/PluginConfigPanel';
+import { PresetControlBar } from './PresetControlBar';
 import styles from './WebSearchPanel.module.css';
 
 export const webSearchPluginID = 'alonabot-plugin-websearch';
@@ -25,6 +28,7 @@ const officialWebSearch = 'AlonaBot/alonabot-plugin-websearch';
 
 interface WebSearchPanelProps {
   profileID: string;
+  profileName: string;
   component?: Package;
   plugin?: ProfilePlugin;
   onChanged: () => void;
@@ -44,17 +48,36 @@ function isConfiguredValue(raw: unknown): boolean {
 }
 
 function connectionsPath(componentID: string): string {
-  return `/components/${encodeURIComponent(componentID)}?tab=config&profile=default&connections=1`;
+  return `/components/${encodeURIComponent(componentID)}?tab=config&preset=default&connections=1`;
 }
 
-/** WebSearchPanel 将官方搜索插件的同一配置接入 Profile AI，安装与启用保持显式操作。 */
-export function WebSearchPanel({ profileID, component, plugin, onChanged }: WebSearchPanelProps): JSX.Element {
+/** WebSearchPanel 将官方搜索插件的同一配置接入 Profile AI，支持独立配置方案切换与共用提示。 */
+export function WebSearchPanel({ profileID, profileName, component, plugin, onChanged }: WebSearchPanelProps): JSX.Element {
   const ui = useUI();
+  const client = useQueryClient();
   const actions = usePackageActions();
   const [busy, setBusy] = useState(false);
+  const presetsQuery = useQuery({
+    queryKey: ['plugin-presets', component?.ID ?? webSearchPluginID],
+    queryFn: () => listPluginPresets(component?.ID ?? webSearchPluginID),
+    enabled: Boolean(component),
+    staleTime: 0,
+  });
+  const presets = useMemo(() => presetsQuery.data ?? [], [presetsQuery.data]);
+  const activePresetID = plugin?.preset_id || 'default';
+  const activePreset = useMemo(
+    () => (activePresetID === 'default' ? null : presets.find(item => item.id === activePresetID)),
+    [presets, activePresetID],
+  );
+  const refreshAll = useCallback(async (): Promise<void> => {
+    if (component) {
+      await client.invalidateQueries({ queryKey: ['plugin-presets', component.ID] });
+    }
+    await onChanged();
+  }, [client, component, onChanged]);
   const run = async (action: () => Promise<unknown>): Promise<void> => {
     setBusy(true);
-    try { await action(); await onChanged(); }
+    try { await action(); await refreshAll(); }
     catch (error) { toast.error(error); }
     finally { setBusy(false); }
   };
@@ -75,8 +98,20 @@ export function WebSearchPanel({ profileID, component, plugin, onChanged }: WebS
         {plugin?.enabled === false && <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--color-surface-2)] p-3 text-sm">
           <span>{ui.webSearchProfileDisabled}</span><Button size="sm" loading={busy} onClick={() => void run(() => patchProfilePlugin(profileID, component.ID, { enabled: true }))}>{ui.enableWebSearchProfile}</Button>
         </div>}
-        <ProfileConfigEditor id={component.ID} profilePlugin={plugin ?? null} profileID={profileID} onChanged={onChanged}
-          renderForm={(form, pluginConfig) => profileID === 'default' ? (
+        <div className="mb-4 border-b border-[var(--color-line)]/70 pb-4">
+          <PresetControlBar
+            label={ui.configPreset}
+            pluginID={component.ID}
+            profileID={profileID}
+            profileName={profileName}
+            currentPresetID={plugin?.preset_id ?? ''}
+            presets={presets}
+            disabled={!component.Enabled}
+            onChanged={refreshAll}
+          />
+        </div>
+        <ProfileConfigEditor id={component.ID} presetID={activePresetID} preset={activePreset} onChanged={() => void refreshAll()}
+          renderForm={(form, pluginConfig) => activePresetID === 'default' ? (
             <div className={styles.form}>
               <ConfigForm {...form} />
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-line)]/70 pt-4">

@@ -639,7 +639,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
             component={id}
             name={pkg.Name || id}
             version={pkg.Version}
-            open={autoContent}
+            open={autoContent && pkg.Source !== 'dev' && !pkg.Uninstalled}
             automatic
             onClose={() => setAutoContent(false)}
           />

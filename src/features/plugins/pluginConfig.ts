@@ -140,6 +140,20 @@ export function editableProfilePaths(schema: unknown, paths: string[]): string[]
   return paths.filter(path => { const field = all.find(field => fieldDottedPath(field.schemaPath) === path); return field !== undefined && !containsSecret(field); });
 }
 
+/** profileFieldPaths 返回 Schema 中声明支持按配置方案覆盖的全部点分字段路径。 */
+export function profileFieldPaths(schema: unknown): string[] {
+  if (schema == null) return [];
+  const paths: string[] = [];
+  function collect(fields: Field[]): void {
+    for (const field of fields) {
+      if (field.profile) paths.push(fieldDottedPath(field.schemaPath));
+      if (field.children) collect(field.children);
+    }
+  }
+  collect(fieldsFromSchema(schema));
+  return paths;
+}
+
 /** hasProfileFields 判断 Schema 中是否存在支持按配置文件覆盖且非密钥的可见字段。 */
 export function hasProfileFields(schema: unknown): boolean {
   if (schema == null) return false;

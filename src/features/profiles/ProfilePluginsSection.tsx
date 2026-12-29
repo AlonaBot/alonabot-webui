@@ -1,7 +1,9 @@
-import { useEffect, useState, type JSX } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type JSX } from 'react';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, Package as PackageIcon, Search } from 'lucide-react';
 import { resourceTranslation, useResources } from '@/queries/resources';
 import { packageIconURL, type Package } from '@/api/packages';
+import { createPluginPreset, listPluginPresets, prunePluginPreset, type PluginPreset } from '@/api/presets';
 import { patchProfilePlugin, pruneProfilePlugin, type ProfilePlugin } from '@/api/profiles';
 import { useUI } from '@i18n/UI';
 import { fieldText } from '@i18n/catalog';
@@ -10,32 +12,64 @@ import { fieldsFromSchema, type Field } from '@/schema/model';
 import { navigate } from '@/shell/router';
 import { useUISettings } from '@/shell/settings';
 import { Button } from '@/ui/Button';
+import { Dialog as SharedDialog } from '@/ui/Dialog';
+import { Input } from '@/ui/Input';
+import { Select } from '@/ui/Select';
 import { SpotlightCard } from '@/ui/SpotlightCard';
 import { Switch } from '@/ui/Switch';
-import { toast } from '@/ui/toast';
+import { errorMessage, toast } from '@/ui/toast';
 import { fieldDottedPath } from '@/features/plugins/pluginConfig';
 import { EmptyState, Skeleton } from '@/ui/EmptyState';
 
+const createPresetSentinel = '__create_preset__';
+
 export function ProfilePluginsSection({
   profileID,
+  profileName,
   packages,
   plugins,
   onChanged,
 }: {
   profileID: string;
+  profileName: string;
   packages: Package[];
   plugins: ProfilePlugin[];
   onChanged: () => void;
 }): JSX.Element {
   const ui = useUI();
+  const client = useQueryClient();
   const { locale } = useUISettings();
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
+  const [creatingFor, setCreatingFor] = useState<string | null>(null);
+  const [newPresetName, setNewPresetName] = useState('');
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const summaryIDs = plugins
     .filter(plugin => Object.keys(plugin.overrides).length > 0)
     .map(plugin => plugin.plugin_id)
     .join('\n');
+
+  const overridablePluginIDs = useMemo(
+    () => plugins.filter(plugin => plugin.fields.length > 0).map(plugin => plugin.plugin_id),
+    [plugins],
+  );
+  const presetQueries = useQueries({
+    queries: overridablePluginIDs.map(pluginID => ({
+      queryKey: ['plugin-presets', pluginID],
+      queryFn: () => listPluginPresets(pluginID),
+      staleTime: 0,
+    })),
+  });
+  const presetsByPlugin = useMemo(() => {
+    const map = new Map<string, PluginPreset[]>();
+    overridablePluginIDs.forEach((pluginID, index) => {
+      const data = presetQueries[index]?.data;
+      if (data) map.set(pluginID, data);
+    });
+    return map;
+  }, [overridablePluginIDs, presetQueries]);
 
   const resources = useResources(Boolean(summaryIDs));
   useEffect(() => {
@@ -47,10 +81,13 @@ export function ProfilePluginsSection({
     if (errors.length) toast.error(errors.join('\n'));
   }, [resources.data, resources.error, summaryIDs]);
 
-  async function mutate(action: () => Promise<unknown>): Promise<void> {
+  async function mutate(action: () => Promise<unknown>, pluginID?: string): Promise<void> {
     setBusy(true);
     try {
       await action();
+      if (pluginID) {
+        await client.invalidateQueries({ queryKey: ['plugin-presets', pluginID] });
+      }
     } catch (error) {
       toast.error(error);
     } finally {
@@ -74,6 +111,27 @@ export function ProfilePluginsSection({
     const field = find(fieldsFromSchema(resource.config_schema));
     return field ? fieldText({ config: messages.config }, field).description : path;
   }
+
+  const handleCreateAndBind = async (event: FormEvent): Promise<void> => {
+    event.preventDefault();
+    if (!creatingFor) return;
+    const trimmed = newPresetName.trim();
+    if (!trimmed) return;
+    setSubmitting(true);
+    setDialogError(null);
+    try {
+      const created = await createPluginPreset(creatingFor, { name: trimmed });
+      await patchProfilePlugin(profileID, creatingFor, { preset_id: created.id });
+      await client.invalidateQueries({ queryKey: ['plugin-presets', creatingFor] });
+      await onChanged();
+      toast.success(ui.presetCreated.replace('{name}', created.name));
+      setCreatingFor(null);
+    } catch (err: unknown) {
+      setDialogError(errorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const shown = plugins.filter(plugin =>
     `${plugin.plugin_id} ${packages.find(pkg => pkg.ID === plugin.plugin_id)?.Name ?? ''}`
@@ -153,30 +211,45 @@ export function ProfilePluginsSection({
           {shown.map(plugin => {
             const pkg = packages.find(item => item.ID === plugin.plugin_id);
             const disabled = !pkg?.Enabled;
-            const isDefaultProfile = profileID === 'default';
             const overridableCount = plugin.fields.length;
             const valid = Object.keys(plugin.overrides).filter(
               path => !plugin.invalid.some(invalid => invalid.path === path),
             );
-            const statusText = disabled
-              ? ui.pluginDisabled
-              : isDefaultProfile
-                ? overridableCount > 0
-                  ? ui.pluginDefaultOverridable.replace('{count}', String(overridableCount))
-                  : ui.pluginDefaultGlobalOnly
-                : valid.length > 0
-                  ? ui.overrideItemCount
-                      .replace('{count}', String(valid.length))
-                      .replace('{items}', valid.map(path => fieldLabel(plugin.plugin_id, path)).join(', '))
-                  : overridableCount > 0
-                    ? ui.followDefaultOverridable.replace('{count}', String(overridableCount))
-                    : ui.pluginProfileGlobalOnly;
-            const targetProfile = isDefaultProfile || overridableCount === 0 ? 'default' : profileID;
-            const configButtonLabel = isDefaultProfile
-              ? ui.tabConfig
-              : overridableCount > 0
-                ? ui.configureOverrides
-                : ui.globalConfig;
+            const pluginPresets = presetsByPlugin.get(plugin.plugin_id) ?? [];
+            const presetOptions = [
+              { value: 'default', label: ui.defaultPreset },
+              ...pluginPresets.map(item => ({ value: item.id, label: item.name })),
+              ...(plugin.preset_id && !pluginPresets.some(item => item.id === plugin.preset_id)
+                ? [{ value: plugin.preset_id, label: plugin.preset_name || plugin.preset_id }]
+                : []),
+              { value: createPresetSentinel, label: ui.pluginPresetCreateOption },
+            ];
+
+            const statusParts: string[] = [];
+            if (disabled) {
+              statusParts.push(ui.pluginDisabled);
+            } else if (overridableCount === 0) {
+              statusParts.push(ui.pluginProfileGlobalOnly);
+            } else if (plugin.preset_id) {
+              statusParts.push(ui.pluginPresetBound.replace('{preset}', plugin.preset_name || plugin.preset_id));
+              if (plugin.preset_shared_count >= 2) {
+                statusParts.push(ui.pluginPresetSharedWith.replace('{count}', String(plugin.preset_shared_count - 1)));
+              }
+              if (valid.length > 0) {
+                statusParts.push(
+                  ui.overrideItemCount
+                    .replace('{count}', String(valid.length))
+                    .replace('{items}', valid.map(path => fieldLabel(plugin.plugin_id, path)).join(', ')),
+                );
+              }
+            } else {
+              statusParts.push(ui.pluginPresetDefaultOverridable.replace('{count}', String(overridableCount)));
+            }
+            const statusText = statusParts.join(' · ');
+
+            const targetPreset = overridableCount > 0 && plugin.preset_id ? plugin.preset_id : 'default';
+            const configButtonLabel = overridableCount > 0 ? ui.editPreset : ui.globalConfig;
+
             return (
               <div
                 key={plugin.plugin_id}
@@ -222,7 +295,15 @@ export function ProfilePluginsSection({
                         <Button
                           size="sm"
                           variant="soft"
-                          onClick={() => void mutate(() => pruneProfilePlugin(profileID, plugin.plugin_id))}
+                          onClick={() =>
+                            void mutate(
+                              () =>
+                                plugin.preset_id
+                                  ? prunePluginPreset(plugin.plugin_id, plugin.preset_id)
+                                  : pruneProfilePlugin(profileID, plugin.plugin_id),
+                              plugin.plugin_id,
+                            )
+                          }
                         >
                           {ui.pruneOverrides}
                         </Button>
@@ -231,7 +312,46 @@ export function ProfilePluginsSection({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2.5">
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {overridableCount > 0 && (
+                    <Select
+                      variant="filled"
+                      size="sm"
+                      disabled={disabled || busy}
+                      aria-label={`${ui.presetLabel} ${plugin.plugin_id}`}
+                      value={plugin.preset_id || 'default'}
+                      options={presetOptions}
+                      onValueChange={next => {
+                        if (next === createPresetSentinel) {
+                          setCreatingFor(plugin.plugin_id);
+                          setNewPresetName(profileID === 'default' ? '' : profileName);
+                          setDialogError(null);
+                          return;
+                        }
+                        const targetID = next === 'default' ? '' : next;
+                        if (targetID === plugin.preset_id) return;
+                        void mutate(
+                          () => patchProfilePlugin(profileID, plugin.plugin_id, { preset_id: targetID }),
+                          plugin.plugin_id,
+                        );
+                      }}
+                    />
+                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={disabled}
+                    className={cn(overridableCount === 0 && 'text-[var(--color-ink-muted)]')}
+                    aria-label={ui.pluginConfigAction.replace('{plugin}', plugin.plugin_id)}
+                    onClick={() =>
+                      navigate(
+                        `/components/${encodeURIComponent(plugin.plugin_id)}?tab=config${targetPreset !== 'default' ? `&preset=${encodeURIComponent(targetPreset)}` : ''}`,
+                      )
+                    }
+                  >
+                    <span>{configButtonLabel}</span>
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </Button>
                   <Switch
                     aria-label={`${ui.actionEnable} ${plugin.plugin_id}`}
                     checked={plugin.enabled}
@@ -240,21 +360,6 @@ export function ProfilePluginsSection({
                     }
                     disabled={disabled}
                   />
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={disabled}
-                    className={cn(!isDefaultProfile && overridableCount === 0 && 'text-[var(--color-ink-muted)]')}
-                    aria-label={ui.pluginConfigAction.replace('{plugin}', plugin.plugin_id)}
-                    onClick={() =>
-                      navigate(
-                        `/components/${encodeURIComponent(plugin.plugin_id)}?tab=config&profile=${encodeURIComponent(targetProfile)}`,
-                      )
-                    }
-                  >
-                    <span>{configButtonLabel}</span>
-                    <ChevronRight size={15} aria-hidden="true" />
-                  </Button>
                 </div>
               </div>
             );
@@ -264,6 +369,46 @@ export function ProfilePluginsSection({
           )}
         </SpotlightCard>
       </fieldset>
+
+      <SharedDialog
+        open={creatingFor !== null}
+        onOpenChange={open => {
+          if (!open) setCreatingFor(null);
+        }}
+        size="sm"
+        title={ui.createPresetTitle}
+        footer={
+          <>
+            <Button variant="secondary" disabled={submitting} onClick={() => setCreatingFor(null)}>
+              {ui.cancel}
+            </Button>
+            <Button type="submit" form="alona-plugin-row-preset-form" loading={submitting} disabled={!newPresetName.trim()}>
+              {ui.confirm}
+            </Button>
+          </>
+        }
+      >
+        <form id="alona-plugin-row-preset-form" className="space-y-4 py-1" onSubmit={e => void handleCreateAndBind(e)}>
+          {dialogError && (
+            <p role="alert" className="alona-plugins-error-banner">
+              {dialogError}
+            </p>
+          )}
+          <div className="space-y-1.5">
+            <label htmlFor="alona-plugin-row-preset-name" className="block text-xs font-medium text-[var(--color-ink-muted)]">
+              {ui.presetName}
+            </label>
+            <Input
+              id="alona-plugin-row-preset-name"
+              autoFocus
+              required
+              placeholder={ui.presetNamePlaceholder}
+              value={newPresetName}
+              onChange={event => setNewPresetName(event.currentTarget.value)}
+            />
+          </div>
+        </form>
+      </SharedDialog>
     </div>
   );
 }

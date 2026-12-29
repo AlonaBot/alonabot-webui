@@ -662,6 +662,7 @@ function ProfilesWorkspace(): JSX.Element {
           {pluginsProfileID === currentProfile.id && activeTab === 'ai' && agentPackage && agentProfilePlugin && (
             <ProfileAISection
               profileID={currentProfile.id}
+              profileName={profileLabel(currentProfile, ui.defaultProfile)}
               agent={agentPackage}
               plugin={agentProfilePlugin}
               packages={packages}
@@ -678,6 +679,7 @@ function ProfilesWorkspace(): JSX.Element {
           {pluginsProfileID === currentProfile.id && activeTab === 'plugins' && (
             <ProfilePluginsSection
               profileID={currentProfile.id}
+              profileName={profileLabel(currentProfile, ui.defaultProfile)}
               packages={packages}
               plugins={profilePlugins}
               onChanged={loadData}

@@ -49,6 +49,9 @@ export async function assignSessionProfile(input: { session: string; profile: st
 export type ProfilePlugin = {
   plugin_id: string;
   enabled: boolean;
+  preset_id: string;
+  preset_name: string;
+  preset_shared_count: number;
   fields: string[];
   overrides: Record<string, unknown>;
   invalid: { path: string; reason: string }[];
@@ -59,11 +62,11 @@ export function getProfilePlugins(id: string): Promise<ProfilePlugin[]> {
   return request<ProfilePlugin[]>(`/api/v1/profiles/${encodeURIComponent(id)}/plugins`);
 }
 
-/** patchProfilePlugin 修改指定配置文件的插件开关与字段覆盖。 */
+/** patchProfilePlugin 修改指定配置文件的插件开关、配置方案绑定或字段覆盖。 */
 export async function patchProfilePlugin(
   id: string,
   pluginID: string,
-  patch: { enabled?: boolean; overrides?: Record<string, unknown> },
+  patch: { enabled?: boolean; preset_id?: string; overrides?: Record<string, unknown> },
 ): Promise<void> {
   await request(`/api/v1/profiles/${encodeURIComponent(id)}/plugins/${encodeURIComponent(pluginID)}`, jsonBody(patch, 'PATCH'));
 }

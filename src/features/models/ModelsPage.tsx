@@ -367,7 +367,7 @@ export function ModelsPage(): JSX.Element {
   ) : settings ? (
     <DraftSection>
       <SpotlightCard className="p-5">
-        <ProfileConfigEditor id={agent.ID} profileID="default" configObserved renderForm={form => (
+        <ProfileConfigEditor id={agent.ID} presetID="default" configObserved renderForm={form => (
           <ConfigForm {...form} fields={fieldsFromSchema(form.schema).filter(field => serviceFields.includes(field.key))} />
         )} />
       </SpotlightCard>
