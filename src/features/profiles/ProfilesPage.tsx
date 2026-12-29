@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { isCancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
@@ -27,7 +27,6 @@ import {
   listProfiles,
   updateProfile,
   type Profile,
-  type ProfilePlugin,
 } from '@/api/profiles';
 import { chatProfile } from '@/features/accounts/accountState';
 import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraftScope } from '@/components/UnsavedChanges';
@@ -75,8 +74,13 @@ function ProfilesWorkspace(): JSX.Element {
   );
   const packageList = usePackages({ throwOnError: false });
   const packages = packageList.data ?? [];
-  const [profilePlugins, setProfilePlugins] = useState(() => client.getQueryData<ProfilePlugin[]>(['profile-plugins', selectedProfileID]) ?? []);
-  const [pluginsProfileID, setPluginsProfileID] = useState(() => client.getQueryData(['profile-plugins', selectedProfileID]) ? selectedProfileID : '');
+  // 读取由 loadData 在确认配置文件后发起。绑定提交时清空查询，编辑器随之卸载。
+  const { data: profilePlugins } = useQuery({
+    queryKey: ['profile-plugins', selectedProfileID],
+    queryFn: () => getProfilePlugins(selectedProfileID),
+    enabled: false,
+    throwOnError: false,
+  });
   const [selectedTab, setSelectedTab] = useState<'ai' | 'platform' | 'plugins'>('ai');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -145,15 +149,13 @@ function ProfilesWorkspace(): JSX.Element {
     try {
       const profList = await client.fetchQuery({ queryKey: ['profiles'], queryFn: listProfiles, staleTime: 0 });
       const targetID = profList.some(p => p.id === selectedProfileID) ? selectedProfileID : 'default';
-      const pluginsInProf = await client.fetchQuery({ queryKey: ['profile-plugins', targetID], queryFn: () => getProfilePlugins(targetID), staleTime: 0 });
+      await client.fetchQuery({ queryKey: ['profile-plugins', targetID], queryFn: () => getProfilePlugins(targetID), staleTime: 0 });
       void client.invalidateQueries({ queryKey: ['profile-session-counts'] });
       if (version !== requestVersion.current) return;
       setProfiles(profList);
-      setProfilePlugins(pluginsInProf);
-      setPluginsProfileID(targetID);
       if (targetID !== selectedProfileID) handleSelectProfile(targetID);
     } catch (err: unknown) {
-      if (version === requestVersion.current) {
+      if (version === requestVersion.current && !isCancelledError(err)) {
         setLoadError(errorMessage(err));
         toast.error(err);
       }
@@ -184,7 +186,7 @@ function ProfilesWorkspace(): JSX.Element {
   // 没有 Agent 时不显示 AI 标签。
   const activeTab = selectedTab === 'ai' && !agentPackage ? 'platform' : selectedTab;
 
-  const agentProfilePlugin = profilePlugins.find(p => p.plugin_id === agentPackage?.ID);
+  const agentProfilePlugin = profilePlugins?.find(p => p.plugin_id === agentPackage?.ID);
 
   const openCreateDialog = useCallback(
     () =>
@@ -365,7 +367,7 @@ function ProfilesWorkspace(): JSX.Element {
           {ui.tabPlugins}
         </span>
       ),
-      count: profilePlugins.length || undefined,
+      count: profilePlugins?.length || undefined,
     },
   ];
 
@@ -676,11 +678,11 @@ function ProfilesWorkspace(): JSX.Element {
             </SpotlightCard>
           }
         >
-          {pluginsProfileID !== currentProfile.id && activeTab !== 'platform' && (loadError
+          {!profilePlugins && activeTab !== 'platform' && (loadError
             ? <EmptyState tone="error" title={ui.configLoadFailed} description={loadError}
                 action={<Button size="sm" onClick={() => void loadData()}>{ui.retry}</Button>} />
             : <Skeleton />)}
-          {pluginsProfileID === currentProfile.id && activeTab === 'ai' && agentPackage && agentProfilePlugin && (
+          {profilePlugins && activeTab === 'ai' && agentPackage && agentProfilePlugin && (
             <ProfileAISection
               profileID={currentProfile.id}
               profileName={profileLabel(currentProfile, ui.defaultProfile)}
@@ -697,7 +699,7 @@ function ProfilesWorkspace(): JSX.Element {
               <SessionAccessCard key={currentProfile.id} profileID={currentProfile.id} />
             </>
           )}
-          {pluginsProfileID === currentProfile.id && activeTab === 'plugins' && (
+          {profilePlugins && activeTab === 'plugins' && (
             <ProfilePluginsSection
               profileID={currentProfile.id}
               profileName={profileLabel(currentProfile, ui.defaultProfile)}

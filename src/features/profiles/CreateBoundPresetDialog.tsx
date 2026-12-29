@@ -1,12 +1,12 @@
 import { useId, useState, type FormEvent, type JSX } from 'react';
 import { AdminAPIError } from '@/api/client';
 import { createPluginPreset } from '@/api/presets';
-import { patchProfilePlugin } from '@/api/profiles';
 import { useUI } from '@i18n/UI';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
 import { Input } from '@/ui/Input';
-import { errorMessage, toast } from '@/ui/toast';
+import { errorMessage } from '@/ui/toast';
+import { useBindPreset } from './useBindPreset';
 
 interface CreateBoundPresetProps {
   pluginID: string;
@@ -22,6 +22,7 @@ export function CreateBoundPresetDialog({
   pluginID, profileID, initialName, copyFrom, onChanged, onClose,
 }: CreateBoundPresetProps): JSX.Element {
   const ui = useUI();
+  const bindPreset = useBindPreset(profileID);
   const formID = useId();
   const [name, setName] = useState(initialName);
   const [createdID, setCreatedID] = useState('');
@@ -40,16 +41,10 @@ export function CreateBoundPresetDialog({
         setCreatedID(created.id);
         setName(created.name);
       }
-      await patchProfilePlugin(profileID, pluginID, { preset_id: presetID });
-      toast.success(ui.presetBound.replace('{name}', name.trim()));
+      await bindPreset(pluginID, presetID, ui.presetBound.replace('{name}', name.trim()));
       onClose();
     } catch (err) {
-      if (err instanceof AdminAPIError && err.committed) {
-        if (presetID) {
-          toast.error(err);
-          onClose();
-          return;
-        }
+      if (!presetID && err instanceof AdminAPIError && err.committed) {
         const result = err.result;
         if (result && typeof result === 'object' && 'id' in result && typeof result.id === 'string') {
           presetID = result.id;

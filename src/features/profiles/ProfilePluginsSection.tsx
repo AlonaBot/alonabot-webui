@@ -19,6 +19,7 @@ import { toast } from '@/ui/toast';
 import { fieldDottedPath, profileFieldPaths } from '@/features/plugins/pluginConfig';
 import { EmptyState, Skeleton } from '@/ui/EmptyState';
 import { CreateBoundPresetDialog } from './CreateBoundPresetDialog';
+import { useBindPreset } from './useBindPreset';
 
 const createPresetSentinel = '__create_preset__';
 
@@ -36,6 +37,7 @@ export function ProfilePluginsSection({
   onChanged: () => void;
 }): JSX.Element {
   const ui = useUI();
+  const bindPreset = useBindPreset(profileID);
   const client = useQueryClient();
   const { locale } = useUISettings();
   const [busy, setBusy] = useState(false);
@@ -302,7 +304,7 @@ export function ProfilePluginsSection({
                         const targetID = next === 'default' ? '' : next;
                         if (targetID === plugin.preset_id) return;
                         void mutate(
-                          () => patchProfilePlugin(profileID, plugin.plugin_id, { preset_id: targetID }),
+                          () => bindPreset(plugin.plugin_id, targetID),
                           plugin.plugin_id,
                         );
                       }}

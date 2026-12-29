@@ -1,9 +1,8 @@
 import { useMemo, useState, type JSX } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, Info, Users } from 'lucide-react';
-import { AdminAPIError } from '@/api/client';
 import type { PluginPreset } from '@/api/presets';
-import { listProfiles, patchProfilePlugin, type Profile } from '@/api/profiles';
+import { listProfiles, type Profile } from '@/api/profiles';
 import { useCurrentDraftScope } from '@/components/UnsavedChanges';
 import { useUI } from '@i18n/UI';
 import { navigate } from '@/shell/router';
@@ -12,6 +11,7 @@ import { Select } from '@/ui/Select';
 import { toast } from '@/ui/toast';
 import { profileLabel } from './profileLabel';
 import { CreateBoundPresetDialog } from './CreateBoundPresetDialog';
+import { useBindPreset } from './useBindPreset';
 
 const createPresetSentinel = '__create_preset__';
 
@@ -40,6 +40,7 @@ export function PresetControlBar({
   onChanged,
 }: PresetControlBarProps): JSX.Element {
   const ui = useUI();
+  const bindPreset = useBindPreset(profileID);
   const drafts = useCurrentDraftScope();
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<{ copyFrom: string; initialName: string } | null>(null);
@@ -84,12 +85,7 @@ export function PresetControlBar({
     drafts.guard(async () => {
       setBusy(true);
       try {
-        try {
-          await patchProfilePlugin(profileID, pluginID, { preset_id: targetPresetID });
-        } catch (error) {
-          if (!(error instanceof AdminAPIError && error.committed)) throw error;
-          toast.error(error, ui.presetNotificationFailed);
-        }
+        await bindPreset(pluginID, targetPresetID);
         await onChanged();
       } catch (err: unknown) {
         toast.error(err);
