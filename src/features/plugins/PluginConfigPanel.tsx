@@ -83,6 +83,7 @@ export function PluginConfigPanel({
     queryKey: ['plugin-presets', id],
     queryFn: () => listPluginPresets(id),
     refetchOnMount: 'always',
+    throwOnError: false,
   });
   const profilesQuery = useQuery({
     queryKey: ['profiles'],
@@ -132,12 +133,12 @@ export function PluginConfigPanel({
     [presets, presetID],
   );
 
-  // URL 里带了已删除或旧的 preset ID 时回退到默认方案。
+  // 旧缓存可能还没有链接中的新方案，只有本次查询成功后才能判定方案已删除。
+  const confirmedMissing = !legacyProfile && presetID !== 'default' && !currentPreset &&
+    presetsQuery.isFetchedAfterMount && presetsQuery.isSuccess && !presetsQuery.isFetching;
   useEffect(() => {
-    if (!legacyProfile && presetsQuery.data && presetID !== 'default' && !presetsQuery.data.some(item => item.id === presetID)) {
-      selectPreset('default');
-    }
-  }, [legacyProfile, presetsQuery.data, presetID, selectPreset]);
+    if (confirmedMissing) selectPreset('default');
+  }, [confirmedMissing, selectPreset]);
 
   const configLoaded = config.data !== undefined;
   const hasConfigSchema = config.data?.schema != null;
@@ -354,6 +355,12 @@ export function PluginConfigPanel({
       return <EmptyState tone="error" title={ui.configLoadFailed} description={error?.message ?? ui.presetBindingMissing}
         action={<Button onClick={() => { void bindings.refetch(); void presetsQuery.refetch(); }}>{ui.retry}</Button>} />;
     }
+  } else if (presetID !== 'default') {
+    if (presetsQuery.error && (!currentPreset || !drafts.dirty)) {
+      return <EmptyState tone="error" title={ui.configLoadFailed} description={presetsQuery.error.message}
+        action={<Button loading={presetsQuery.isFetching} onClick={() => void presetsQuery.refetch()}>{ui.retry}</Button>} />;
+    }
+    if (!presetsQuery.isFetchedAfterMount || !currentPreset) return <LoadingRows />;
   }
 
   return (
@@ -361,6 +368,7 @@ export function PluginConfigPanel({
       {presetsQuery.error && (
         <p className="alona-plugins-error-banner shrink-0" role="alert">
           {presetsQuery.error.message}
+          <Button size="sm" loading={presetsQuery.isFetching} onClick={() => void presetsQuery.refetch()}>{ui.retry}</Button>
         </p>
       )}
       <ProfileConfigEditor

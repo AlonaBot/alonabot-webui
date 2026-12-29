@@ -1,6 +1,7 @@
 import { useMemo, useState, type JSX } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, Info, Users } from 'lucide-react';
+import { AdminAPIError } from '@/api/client';
 import type { PluginPreset } from '@/api/presets';
 import { listProfiles, patchProfilePlugin, type Profile } from '@/api/profiles';
 import { useCurrentDraftScope } from '@/components/UnsavedChanges';
@@ -83,7 +84,12 @@ export function PresetControlBar({
     drafts.guard(async () => {
       setBusy(true);
       try {
-        await patchProfilePlugin(profileID, pluginID, { preset_id: targetPresetID });
+        try {
+          await patchProfilePlugin(profileID, pluginID, { preset_id: targetPresetID });
+        } catch (error) {
+          if (!(error instanceof AdminAPIError && error.committed)) throw error;
+          toast.error(error, ui.presetNotificationFailed);
+        }
         await onChanged();
       } catch (err: unknown) {
         toast.error(err);

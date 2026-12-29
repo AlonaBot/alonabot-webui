@@ -549,15 +549,18 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
         } else {
           result = await updatePackage(pkg.ID, { confirm }, controller.signal);
         }
-        const after = (await client.fetchQuery(packagesQuery)).find(item => item.ID === pkg.ID);
-        finishPackageActivity(activityID, {
-          packageID: pkg.ID,
-          name: packageName(after ?? pkg),
-          version: after?.Version ?? pkg.Version,
-        });
-        toast.success(ui.packageUpdated.replace('{name}', displayName).replace('{version}', after?.Version ?? ''));
-        if (after) setChangelog({ id: after.ID, name: packageName(after), version: after.Version });
-        if (result.warnings?.length) setWarnings(result.warnings);
+        finishPackageActivity(activityID, {});
+        const warnings = result.warnings;
+        if (warnings?.length) setWarnings(previous => [...(previous ?? []), ...warnings]);
+        try {
+          const after = (await client.fetchQuery(packagesQuery)).find(item => item.ID === pkg.ID);
+          if (!after) throw new Error(ui.packageNotFound);
+          updatePackageActivity(activityID, { name: packageName(after), version: after.Version });
+          toast.success(ui.packageUpdated.replace('{name}', displayName).replace('{version}', after.Version));
+          setChangelog({ id: after.ID, name: packageName(after), version: after.Version });
+        } catch (error) {
+          toast.error(error, ui.packageUpdateRefreshFailed.replace('{name}', displayName));
+        }
       }, {
         signal: controller.signal,
         onWaiting: () => updatePackageActivity(activityID, { stage: 'waiting' }),
