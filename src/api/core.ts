@@ -184,26 +184,30 @@ export async function clearBuildEnvironment(): Promise<void> {
   await request<void>('/api/v1/core/build-environment', { method: 'DELETE' });
 }
 
-export type CoreStorageTarget = 'logs' | 'trace_db' | 'build_cache';
+export interface CoreStorageItem {
+  id: string;
+  bytes: number;
+  item_count?: number;
+  clearable: boolean;
+  busy?: boolean;
+  attributes?: Record<string, unknown>;
+}
 
-export interface CoreStorageSummary {
-  logs: { bytes: number; files: number };
-  trace_db: { bytes: number; enabled: boolean; running: number };
-  build_cache: { bytes: number; busy: boolean };
+export interface CoreStorageList {
+  items: CoreStorageItem[];
 }
 
 export interface CoreStorageClearResult {
-  target: CoreStorageTarget;
+  id: string;
   freed_bytes: number;
-  storage: CoreStorageSummary;
 }
 
-/** 读取 Core 日志文件、调用追踪库与构建缓存的实时磁盘占用。 */
-export function getCoreStorage(): Promise<CoreStorageSummary> {
-  return request<CoreStorageSummary>('/api/v1/core/storage');
+/** 读取 Core 已登记存储桶的实时磁盘占用列表。 */
+export function getCoreStorage(): Promise<CoreStorageList> {
+  return request<CoreStorageList>('/api/v1/core/storage');
 }
 
-/** 在线安全清理指定类型的 Core 日志、追踪库或构建缓存。 */
-export function clearCoreStorage(target: CoreStorageTarget): Promise<CoreStorageClearResult> {
-  return request<CoreStorageClearResult>('/api/v1/core/storage/clear', jsonBody({ target }));
+/** 在线安全清理指定标识的 Core 存储桶。 */
+export function clearCoreStorage(id: string): Promise<CoreStorageClearResult> {
+  return request<CoreStorageClearResult>(`/api/v1/core/storage/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
