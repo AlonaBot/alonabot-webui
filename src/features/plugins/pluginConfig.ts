@@ -1,6 +1,6 @@
 import { AdminAPIError } from '@/api/client';
 import type { PluginConfig } from '@/api/config';
-import { fieldsFromSchema, type Field } from '@/schema/model';
+import { containsSecret, fieldsFromSchema, type Field } from '@/schema/model';
 import { equalConfigValue } from '@/schema/patch';
 
 /** officialAgentID 标识使用专用配置页面的官方 Agent。 */
@@ -126,10 +126,6 @@ export function extractProfileOverrides(
     const value = getValueByDottedPath(nextDraft, path);
     return [path, value === undefined ? null : structuredClone(value)];
   }));
-}
-
-function containsSecret(field: Field): boolean {
-  return field.secret || (field.children ?? []).some(containsSecret) || (field.templates ?? []).some(template => template.children.some(containsSecret));
 }
 
 export function editableProfilePaths(schema: unknown, paths: string[]): string[] {

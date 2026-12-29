@@ -23,7 +23,6 @@ import { changeInstance, getInstanceConfig, listInstances, pruneInstanceConfig, 
 import { listInstanceOptions, resolveInstanceOptions } from '@/api/config';
 import { ConfigForm } from '@/components/ConfigForm';
 import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope, type FormDraft, type FormDraftOwner } from '@/components/UnsavedChanges';
-import { applyMergePatch } from '@/features/plugins/pluginConfig';
 import { useUISettings } from '@/shell/settings';
 import { changePackage, pluginExampleURL } from '@/api/packages';
 import { getProfileAssignments, listProfiles } from '@/api/profiles';
@@ -47,7 +46,7 @@ import { Switch } from '@/ui/Switch';
 import { toast } from '@/ui/toast';
 import { usePackageActions } from '@/features/plugins/usePackageActions';
 import { AddAccountDialog, AdapterIcon, adapterBrandTone, adapterFieldMessages, adapterLabel, officialAdapters } from './AddAccountDialog';
-import { withoutSecretMarkers } from './instanceConfig';
+import { instanceConfigForSave } from './instanceConfig';
 import styles from './Accounts.module.css';
 
 /** 账号状态的样式与文案；适配器不可用时另行提示。 */
@@ -379,7 +378,7 @@ function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
   const save = async (): Promise<boolean> => {
     const patch = form.current?.patch();
     if (!data || !patch) return false;
-    const next = withoutSecretMarkers(applyMergePatch(data.config, patch)) as Record<string, unknown>;
+    const next = instanceConfigForSave(data.config, patch, schema.data?.instance_schema);
     return run(() => saveAndRestart(next));
   };
   useDraft(dirty, { save, discard: () => form.current?.reset() });

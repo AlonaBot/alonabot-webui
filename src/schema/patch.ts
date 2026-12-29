@@ -1,4 +1,4 @@
-import type { Field } from './model';
+import { containsSecret, type Field } from './model';
 
 /** MissingSecretsError 列出提交时必须重新输入的 secret 值路径（JSON Pointer）。 */
 export class MissingSecretsError extends Error {
@@ -85,13 +85,14 @@ function diff(original: unknown, edited: unknown, path: string[], missing: strin
   return edited;
 }
 
-// 数组整体替换时只移除 Schema 字段的恢复默认标记，dict 的任意 JSON 保持原样。
+// 数组按位置回填省略的密钥，恢复默认时须保留显式 null。
 function replacementFields(value: Record<string, unknown>, fields: Field[]): Record<string, unknown> {
   const result = { ...value };
   for (const field of fields) {
     if (!Object.hasOwn(value, field.key)) continue;
-    if (value[field.key] === null) delete result[field.key];
-    else result[field.key] = replacementValue(value[field.key], field);
+    if (value[field.key] === null) {
+      if (!containsSecret(field)) delete result[field.key];
+    } else result[field.key] = replacementValue(value[field.key], field);
   }
   return result;
 }
