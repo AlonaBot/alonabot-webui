@@ -204,17 +204,28 @@ export function usePackageActions(): {
       const hints = preview.Target.Adapters ?? [];
       const local = hints.length ? await client.fetchQuery(packagesQuery) : [];
       const missing = hints.some(h => !local.some(p => p.Role === 'adapter' && p.AdapterID === h.AdapterID && !p.Uninstalled));
-      const entries = missing ? await adapterEntries() : [];
-      const normalizedSource = preview.Source.toLowerCase();
-      const cachedStoreEntries = client.getQueriesData<StorePage>({ queryKey: ['store'] })
-        .flatMap(([, page]) => page?.items ?? []);
-      const storeEntry: StoreEntry | undefined = [...cachedStoreEntries, ...entries].find(
-        entry => entry.id === preview.ID || (githubPrefix + entry.repo).toLowerCase() === normalizedSource,
-      );
-      const selected = await new Promise<InstallTarget[] | null>(resolve => setReview({
-        pkg: preview, local, entries, storeEntry, complete: value => { setReview(null); resolve(value); },
-      }));
-      if (!selected || !await commit(input, preview.Target, onLog)) return false;
+      const hasAffected = Boolean(preview.Affected?.length);
+      const hasIncompatible = Boolean(preview.Incompatible?.length);
+      const needsReview = missing || hasAffected || hasIncompatible;
+
+      // 无缺失推荐适配器、无版本不兼容且无受影响对象时直接安装，不再弹出额外确认框。
+      let selected: InstallTarget[] = [];
+      if (needsReview) {
+        const entries = missing ? await adapterEntries() : [];
+        const normalizedSource = preview.Source.toLowerCase();
+        const cachedStoreEntries = client.getQueriesData<StorePage>({ queryKey: ['store'] })
+          .flatMap(([, page]) => page?.items ?? []);
+        const storeEntry: StoreEntry | undefined = [...cachedStoreEntries, ...entries].find(
+          entry => entry.id === preview.ID || (githubPrefix + entry.repo).toLowerCase() === normalizedSource,
+        );
+        const choice = await new Promise<InstallTarget[] | null>(resolve => setReview({
+          pkg: preview, local, entries, storeEntry, complete: value => { setReview(null); resolve(value); },
+        }));
+        if (!choice) return false;
+        selected = choice;
+      }
+
+      if (!await commit(input, preview.Target, onLog, undefined, false, hasAffected)) return false;
       const completed: AdapterResult[] = [];
       for (const target of selected) {
         completed.push({ target, installed: await installAdapter(target) });
@@ -239,8 +250,14 @@ export function usePackageActions(): {
     setResults(previous => previous.map(row => row.target === target ? { target, installed } : row));
   }
 
-  function commit(input: InstallInput, expected: InstallTarget, onLog?: (log: string) => void,
-    replace = 'archive' in input ? input.replace === true : input.Replace === true, optional = false): Promise<boolean> {
+  function commit(
+    input: InstallInput,
+    expected: InstallTarget,
+    onLog?: (log: string) => void,
+    replace = 'archive' in input ? input.replace === true : input.Replace === true,
+    optional = false,
+    confirmed = false,
+  ): Promise<boolean> {
     const key = 'archive' in input ? input.archive.name : input.Source;
     return withConfirm(key, 'install', async confirm => {
       let result: Package;
@@ -258,6 +275,7 @@ export function usePackageActions(): {
       const messages = result.Warnings;
       if (messages?.length) setWarnings(previous => [...(previous ?? []), ...messages]);
     }, {
+      confirm: confirmed,
       // 同类组件已存在时 Core 返回不带 affected 的 ALREADY_EXISTS；询问后带 Replace 重发。
       onError: error => !optional && !replace && error instanceof AdminAPIError && error.status === 409 && error.code === 'ALREADY_EXISTS'
         ? { title: ui.replaceComponent, affected: [error.message], run: () => commit(input, expected, onLog, true) }
