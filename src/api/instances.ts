@@ -1,5 +1,5 @@
 // 适配器实例（机器人账号）。
-import { jsonBody, request } from './client';
+import { request } from './client';
 import { encodeSecretPath, type ConfigDiagnostics } from './config';
 
 // ----------------------------------------------------------------------------
@@ -24,11 +24,11 @@ export async function updateInstanceConfig(instanceID: string, config: Record<st
   });
 }
 
-/** 读取账号配置中已保存的密钥；未开启直接查看时须提交管理令牌。 */
-export function revealInstanceSecret(instanceID: string, path: string[], token?: string): Promise<{ value: string }> {
+/** revealInstanceSecret 读取账号中保存的密钥或环境变量引用。 */
+export function revealInstanceSecret(instanceID: string, path: string[], signal: AbortSignal): Promise<{ value: string }> {
   return request<{ value: string }>(
     `/api/v1/instances/${encodeURIComponent(instanceID)}/secrets/${encodeURIComponent(encodeSecretPath(path))}/reveal`,
-    jsonBody({ token }),
+    { method: 'POST', signal },
   );
 }
 

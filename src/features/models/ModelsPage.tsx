@@ -1,16 +1,17 @@
 import { todayUsage } from './usageFormat';
-import { useContext, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Bot, Download, MoreVertical, Pencil, Plus, Power, Settings2, Trash2 } from 'lucide-react';
 import { useModelCapabilities } from './useModelCapabilities';
 import { testAgentModel } from '@/api/agent';
-import { applyPluginConfig, ConfigApplyError, discardPluginConfig } from '@/api/config';
+import { applyPluginConfig, ConfigApplyError, discardPluginConfig, revealPluginSecret } from '@/api/config';
 import type { PluginConfig } from '@/api/config';
 import { useUISettings } from '@/shell/settings';
 import { officialAgentID } from '@/features/plugins/pluginConfig';
 import { ProfileConfigEditor } from '@/features/plugins/PluginConfigPanel';
 import { fieldsFromSchema } from '@/schema/model';
 import { DraftSection } from '@/components/UnsavedChanges';
+import type { ReadSecret } from '@/components/SecretReveal';
 import { ConfigForm } from '@/components/ConfigForm';
 import { useUI } from '@i18n/UI';
 import { usePluginConfig, usePluginTranslation } from '@/queries/resources';
@@ -94,7 +95,12 @@ export function ModelsPage(): JSX.Element {
   const [tests, setTests] = useState<Record<string, ModelTestResult>>({});
   const [tab, setTab] = useState<ModelType | 'all'>('all');
   const type = tab;
-  const [providerDialog, setProviderDialog] = useState<{ config: PluginConfig; provider?: ConfiguredProvider; initialTemplateKey?: string; deleting?: boolean } | null>(null);
+  const [providerDialog, setProviderDialog] = useState<{ agentId: string; config: PluginConfig; provider?: ConfiguredProvider; initialTemplateKey?: string; deleting?: boolean } | null>(null);
+  const closeProvider = useCallback(() => setProviderDialog(null), []);
+  // 当前查询切换 Agent、代次、修订或 Pending 后，旧表单必须在绘制前卸载。
+  if (providerDialog && (!ready || providerDialog.agentId !== agent?.ID || providerDialog.config !== config.data)) {
+    setProviderDialog(null);
+  }
   const [picking, setPicking] = useState<{ type: ModelType; provider: ConfiguredProvider; config: PluginConfig } | null>(null);
   const [editing, setEditing] = useState<{ model: ConfiguredModel; config: PluginConfig } | null>(null);
   const [deleting, setDeleting] = useState<{ model: ConfiguredModel; config: PluginConfig } | null>(null);
@@ -111,6 +117,10 @@ export function ModelsPage(): JSX.Element {
   const schema = useMemo(() => modelSchema(pluginConfig?.schema), [pluginConfig?.schema]);
   const supportsContextWindow = useMemo(() => modelFieldKeys(schema).has('context_window'), [schema]);
   const value = useMemo(() => pluginConfig ? editingConfig(pluginConfig) : {}, [pluginConfig]);
+  const agentID = agent?.ID;
+  const readSecret = useMemo<ReadSecret | undefined>(() => agentID
+    ? (signal, path) => revealPluginSecret(agentID, path, signal)
+    : undefined, [agentID]);
   const formValue = useMemo(() => Object.fromEntries(Object.keys(schema).map(key => [key, value[key]])), [schema, value]);
   const messages = { config: translation.data?.config };
   const models = useMemo(() => pluginConfig ? modelsForPluginConfig(pluginConfig) : [], [pluginConfig]);
@@ -126,12 +136,12 @@ export function ModelsPage(): JSX.Element {
 
   useEffect(() => {
     const items: SearchItem[] = [];
-    if (pluginConfig && hasRoutes && !settings) {
-      items.push({ id: 'models-add-provider', title: ui.addProvider, section: ui.searchActions, icon: Plus, run: () => { setTab('all'); setProviderDialog({ config: pluginConfig }); } });
+    if (agentID && pluginConfig && hasRoutes && !settings) {
+      items.push({ id: 'models-add-provider', title: ui.addProvider, section: ui.searchActions, icon: Plus, run: () => { setTab('all'); setProviderDialog({ agentId: agentID, config: pluginConfig }); } });
       for (const model of models) items.push({ id: 'models-' + model.name, title: model.name, section: ui.models, context: `${model.provider} · ${labels[model.type]}`, keywords: [model.model, model.provider], run: () => { setTab('all'); selectProvider(model.provider); } });
     }
     return register(items);
-  }, [pluginConfig, models, hasRoutes, settings, ui, register]);
+  }, [agentID, pluginConfig, models, hasRoutes, settings, ui, register]);
 
   useEffect(() => {
     mounted.current = true;
@@ -152,9 +162,9 @@ export function ModelsPage(): JSX.Element {
   }, [busy, dialogOpen]);
 
   const addProvider = (initialTemplateKey?: string): void => {
-    if (!pluginConfig) return;
+    if (!agent || !pluginConfig) return;
     rememberFocus();
-    setProviderDialog({ config: pluginConfig, initialTemplateKey });
+    setProviderDialog({ agentId: agent.ID, config: pluginConfig, initialTemplateKey });
   };
 
   const closeDialogs = () => { setProviderDialog(null); setPicking(null); setEditing(null); setDeleting(null); };
@@ -315,7 +325,7 @@ export function ModelsPage(): JSX.Element {
   );
 
   const configEditor = <fieldset disabled={busy} className={styles.fieldset}>
-    <ConfigForm schema={schema} value={formValue} messages={messages}
+    <ConfigForm key={agentID} schema={schema} value={formValue} messages={messages} readSecret={readSecret}
       onDirtyChange={dirty => {
         if (dirty && agent && pluginConfig && formBase?.id !== agent.ID) setFormBase({ id: agent.ID, config: pluginConfig });
         if (!dirty && formBase) setFormBase(undefined);
@@ -414,9 +424,9 @@ export function ModelsPage(): JSX.Element {
                 {!hasProviderKey(current) && <span className={styles.badge}>{ui.providerNoKey}</span>}
               </div>
               <div className={styles.providerActions}>
-                <Button size="sm" icon={<Pencil size={14} />} disabled={busy} onClick={() => { rememberFocus(); setProviderDialog({ config: pluginConfig, provider: current }); }}>{ui.editConnection}</Button>
+                <Button size="sm" icon={<Pencil size={14} />} disabled={busy} onClick={() => { rememberFocus(); setProviderDialog({ agentId: agent.ID, config: pluginConfig, provider: current }); }}>{ui.editConnection}</Button>
                 <Menu align="end" trigger={<Button id={PROVIDER_ACTIONS_ID} size="sm" variant="ghost" iconOnly aria-label={`${ui.actions} ${current.name}`} disabled={busy}><MoreVertical size={16} /></Button>}>
-                  <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => { rememberFocus(PROVIDER_ACTIONS_ID); setProviderDialog({ config: pluginConfig, provider: current, deleting: true }); }}>{ui.deleteProvider}</MenuItem>
+                  <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => { rememberFocus(PROVIDER_ACTIONS_ID); setProviderDialog({ agentId: agent.ID, config: pluginConfig, provider: current, deleting: true }); }}>{ui.deleteProvider}</MenuItem>
                 </Menu>
               </div>
             </header>
@@ -452,7 +462,7 @@ export function ModelsPage(): JSX.Element {
       {modelsBody}
     </ContentSwap>
 
-    {agent && providerDialog && <ProviderDialog agentId={agent.ID} pluginConfig={providerDialog.config} messages={messages} modelType={type} initialTemplateKey={providerDialog.initialTemplateKey} provider={providerDialog.provider} deleting={providerDialog.deleting} busy={busy} onClose={() => setProviderDialog(null)} onSave={saveProvider} />}
+    {providerDialog && <ProviderDialog agentId={providerDialog.agentId} pluginConfig={providerDialog.config} messages={messages} modelType={type} initialTemplateKey={providerDialog.initialTemplateKey} provider={providerDialog.provider} deleting={providerDialog.deleting} busy={busy} onClose={closeProvider} onSave={saveProvider} />}
     {agent && picking && <ModelPickerDialog agentId={agent.ID} pluginConfig={picking.config} provider={picking.provider} type={picking.type} labels={labels} busy={busy} onClose={() => setPicking(null)} onSave={patch => save(patch, { base: picking.config })} />}
     {editing && <ModelDialog messages={messages} key={editing.model.name} model={editing.model} capability={capabilityFor(editing.model)} typeLabel={labels[editing.model.type]} pluginConfig={editing.config} busy={busy} error={null} onClose={() => setEditing(null)} onSave={(patch, name, provider) => save(patch, { base: editing.config, provider, focus: modelActionsID(name) })} />}
     {deleting && <ConfirmDialog open tone="danger" pending={busy} onOpenChange={open => { if (!open) setDeleting(null); }} title={ui.deleteModelConfirmTitle} confirmLabel={ui.deleteModelConfirm}

@@ -2,7 +2,7 @@ import { useCallback, useState, type FormEvent, type JSX } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRenderSettings, revealRenderToken, setRenderSettings, testRender, type RenderSettings, type RenderTestResult } from '@/api/core';
 import { SecretInput } from '@/components/SecretInput';
-import { useSecretReveal } from '@/components/SecretReveal';
+import { SecretReadError, useSavedSecrets } from '@/components/SecretReveal';
 import { useCurrentDraftScope, useDraft } from '@/components/UnsavedChanges';
 import { useUI } from '@i18n/UI';
 import { isSecretSet } from '@/schema/patch';
@@ -13,7 +13,7 @@ import { toast } from '@/ui/toast';
 
 const renderSettingsKey = ['core-render'];
 
-export function RenderServiceSection(): JSX.Element {
+export function RenderServiceSection({ coreRevision }: { coreRevision: number }): JSX.Element {
   const ui = useUI();
   const client = useQueryClient();
   const drafts = useCurrentDraftScope();
@@ -21,8 +21,6 @@ export function RenderServiceSection(): JSX.Element {
   const [enabled, setEnabled] = useState<boolean>();
   const [endpoint, setEndpoint] = useState<string>();
   const [token, setToken] = useState('');
-  const [revealedToken, setRevealedToken] = useState<string>();
-  const secrets = useSecretReveal('render', (_, secret) => revealRenderToken(secret));
   const [clearToken, setClearToken] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -35,6 +33,8 @@ export function RenderServiceSection(): JSX.Element {
   };
   const changed = Object.values(patch).some(value => value !== undefined);
   const isEnabled = enabled ?? render.data?.enabled ?? false;
+  const [tokenRevision, setTokenRevision] = useState(0);
+  const secrets = useSavedSecrets(isEnabled ? render.data?.token : undefined, revealRenderToken, coreRevision + tokenRevision);
   const stages = {
     config: ui.renderStageConfig, connect: ui.renderStageConnect, health: ui.renderStageHealth,
     capability: ui.renderStageCapability, request: ui.renderStageRequest, auth: ui.renderStageAuth,
@@ -43,7 +43,6 @@ export function RenderServiceSection(): JSX.Element {
 
   const resetDraft = useCallback((): void => {
     setToken('');
-    setRevealedToken(undefined);
     setClearToken(false);
     setEnabled(undefined);
     setEndpoint(undefined);
@@ -61,6 +60,7 @@ export function RenderServiceSection(): JSX.Element {
         endpoint: patch.endpoint ?? current.endpoint,
         token: patch.token === undefined ? current.token : { $secret_set: patch.token !== null },
       });
+      if (typeof patch.token === 'string' && tokenSet) setTokenRevision(previous => previous + 1);
       setResult(undefined);
       resetDraft();
       toast.success(ui.saveSuccess);
@@ -142,14 +142,11 @@ export function RenderServiceSection(): JSX.Element {
                         label={ui.renderToken}
                         className="alona-input w-full font-mono text-xs"
                         value={clearToken ? '' : token || render.data.token}
-                        revealed={revealedToken}
+                        key={clearToken ? 'clear' : 'token'}
+                        secrets={secrets}
                         placeholder={clearToken ? ui.renderTokenWillClear : undefined}
                         disabled={clearToken}
-                        onReveal={async () => setRevealedToken(await secrets.reveal([]))}
-                        onChange={value => {
-                          setRevealedToken(undefined);
-                          setToken(value);
-                        }}
+                        onChange={setToken}
                       />
                       {tokenSet && (
                         <Button type="button" size="sm" className="shrink-0 sm:h-9" onClick={() => setClearToken(current => !current)}>
@@ -158,6 +155,7 @@ export function RenderServiceSection(): JSX.Element {
                       )}
                     </div>
                   </div>
+                  <SecretReadError secrets={secrets} />
                 </fieldset>
               </form>
               <div aria-live="polite" className="space-y-2 text-xs">
@@ -187,7 +185,6 @@ export function RenderServiceSection(): JSX.Element {
           )}
         </>
       ) : render.isPending ? <Skeleton height={80} /> : null}
-      {secrets.dialog}
     </section>
   );
 }

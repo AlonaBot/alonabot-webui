@@ -27,7 +27,7 @@ export const settingsSections = [
   },
   {
     id: 'security', label: 'security', icon: Shield,
-    fields: ['totpTitle', 'rotateToken', 'directSecretReveal', 'accessControl', 'currentSession'],
+    fields: ['totpTitle', 'rotateToken', 'accessControl', 'currentSession'],
   },
   {
     id: 'network', label: 'networkAndDownloads', icon: Globe,

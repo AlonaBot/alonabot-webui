@@ -1,5 +1,5 @@
 import { useInstanceResource, useResources } from '@/queries/resources';
-import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type MouseEvent } from 'react';
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type MouseEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -22,7 +22,6 @@ import { listChats, type Chat } from '@/api/conversations';
 import { changeInstance, getInstanceConfig, listInstances, pruneInstanceConfig, revealInstanceSecret, updateInstanceConfig, type AdapterInstance } from '@/api/instances';
 import { listInstanceOptions, resolveInstanceOptions } from '@/api/config';
 import { ConfigForm } from '@/components/ConfigForm';
-import { useSecretReveal } from '@/components/SecretReveal';
 import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope, type FormDraft, type FormDraftOwner } from '@/components/UnsavedChanges';
 import { applyMergePatch } from '@/features/plugins/pluginConfig';
 import { useUISettings } from '@/shell/settings';
@@ -328,7 +327,7 @@ interface ConfigDialogProps {
 /** 账号设置弹窗：与添加账号复用同一套表单，保存后以新配置重启该账号。 */
 function ConfigDialog(props: ConfigDialogProps): JSX.Element {
   const drafts = useDraftScope();
-  return <DraftScopeProvider scope={drafts}><ConfigSheet {...props} /></DraftScopeProvider>;
+  return <DraftScopeProvider scope={drafts}><ConfigSheet key={props.instance.instance_id} {...props} /></DraftScopeProvider>;
 }
 
 function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
@@ -339,7 +338,7 @@ function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
   const formId = useId();
   const config = useQuery({ queryKey: ['instance-config', instance.instance_id], queryFn: () => getInstanceConfig(instance.instance_id), gcTime: 0, refetchOnWindowFocus: false });
   const schema = useInstanceResource(instance.package_id, locale);
-  const secrets = useSecretReveal(instance.instance_id, (path, token) => revealInstanceSecret(instance.instance_id, path, token));
+  const readSecret = useCallback((signal: AbortSignal, path: string[]) => revealInstanceSecret(instance.instance_id, path, signal), [instance.instance_id]);
   const [busy, setBusy] = useState(false);
   // 表单以打开时读到的配置为准，每次写入后换成最新配置并重建表单。
   const [saved, setSaved] = useState<{ revision: number; data?: Awaited<ReturnType<typeof getInstanceConfig>> }>({ revision: 0 });
@@ -365,7 +364,7 @@ function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
     try {
       await action();
       const latest = await config.refetch();
-      setSaved(previous => ({ revision: previous.revision + 1, data: latest.data }));
+      setSaved(previous => ({ revision: previous.revision + 1, data: latest.isSuccess ? latest.data : undefined }));
       void client.invalidateQueries({ queryKey: ['instances'] });
       return true;
     } catch (error) {
@@ -485,13 +484,11 @@ function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
               messages={adapterFieldMessages(ui, instance.adapter_id, schema.data.config)}
               options={options}
               exampleImageURL={image => pluginExampleURL(instance.package_id, image)}
-              onReveal={secrets.reveal}
-              onRevealMany={secrets.revealMany}
+              readSecret={readSecret}
             />
           </fieldset>
         </div>
       )}
-      {secrets.dialog}
     </Sheet>
   );
 }

@@ -8,7 +8,6 @@ import {
   getConfigOperation,
   ConfigApplyError,
   discardPluginConfig,
-  encodeSecretPath,
   getPluginConfig,
   listConfigOptions,
   patchPluginConfig,
@@ -29,7 +28,6 @@ import {
 } from '@/api/presets';
 import { getProfilePlugins, listProfiles, type Profile } from '@/api/profiles';
 import { ConfigForm, type ConfigFormLayout, type ConfigFormProps } from '@/components/ConfigForm';
-import { useSecretReveal } from '@/components/SecretReveal';
 import { useCurrentDraftScope, useDraft, type FormDraft, type FormDraftOwner } from '@/components/UnsavedChanges';
 import { useUI } from '@i18n/UI';
 import { usePluginConfig, usePluginTranslation } from '@/queries/resources';
@@ -512,7 +510,8 @@ export function ProfileConfigEditor({
   const queries = [config, translation, platform];
   const reads = readPreset ? [...queries, presetsQuery] : queries;
   const error = reads.flatMap(read => read.error ? [read.error.message] : []).join('\n');
-  const ready = reads.every(read => read.data);
+  const sameTarget = loaded?.id === id && loaded.presetID === presetID;
+  const ready = reads.every(read => read.data) && (sameTarget || !config.isFetching);
   const selected = readPreset
     ? presetsQuery.data?.find(item => item.id === presetID) ?? null
     : providedPreset ?? null;
@@ -532,13 +531,12 @@ export function ProfileConfigEditor({
   return (
     <div className={cn(layout === 'page' ? 'flex h-full min-h-0 flex-1 flex-col gap-3.5' : 'space-y-4')}>
       {toolbarLeft && <div className="shrink-0 border-b border-[var(--color-line)]/80 pb-3.5">{toolbarLeft}</div>}
-      {loaded ? (
+      {sameTarget ? (
         <TargetConfigEditor
           key={`${loaded.id}:${loaded.presetID}`}
           {...props}
           layout={layout}
           initial={loaded}
-          stale={loaded.id !== id || loaded.presetID !== presetID}
           retrying={reads.some(read => read.isFetching)}
           onRetry={() => {
             const failed = reads.filter(read => read.error);
@@ -552,7 +550,7 @@ export function ProfileConfigEditor({
   );
 }
 
-/** 一次读取到的编辑目标。换目标时，旧表单留到新的读取完成再替换，避免闪烁。 */
+/** 切换编辑目标时卸载旧表单，避免显示上一个目标的密钥。 */
 interface LoadedTarget {
   readonly id: string;
   readonly presetID: string;
@@ -565,7 +563,6 @@ interface LoadedTarget {
 
 function TargetConfigEditor({
   initial,
-  stale,
   retrying,
   onRetry,
   layout,
@@ -574,7 +571,6 @@ function TargetConfigEditor({
 }: Pick<ProfileConfigEditorProps, 'layout' | 'renderForm' | 'onChanged'> & {
   readonly initial: LoadedTarget;
   /** 正在读取另一个目标，这份表单即将被替换，不再接受操作。 */
-  readonly stale: boolean;
   readonly retrying: boolean;
   readonly onRetry: () => void;
 }): JSX.Element {
@@ -583,14 +579,14 @@ function TargetConfigEditor({
   const ui = useUI();
   const { locale } = useUISettings();
   const [pluginConfig, setPluginConfig] = useState(initial.config);
-  const [latest, setLatest] = useState<PluginConfig | null>(null);
+  const [latest, setLatest] = useState<PluginConfig | 'unavailable' | null>(null);
   const [error, setError] = useState(initial.error);
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState<'prune' | 'discard' | null>(null);
   const [preset, setPreset] = useState(initial.preset);
   const isDefault = presetID === 'default';
   const [secretRevision, setSecretRevision] = useState(0);
-  const { reveal, revealMany, dialog: reauthDialog } = useSecretReveal(`${id}/${presetID}`, (path, token) => revealPluginSecret(id, encodeSecretPath(path), token));
+  const readSecret = useCallback((signal: AbortSignal, path: string[]) => revealPluginSecret(id, path, signal), [id]);
 
   const load = useCallback(async (): Promise<PluginConfig> => {
     const queryKey = ['plugin-config', id];
@@ -683,7 +679,8 @@ function TargetConfigEditor({
     () =>
       pluginConfig
         ? isDefault
-          ? pluginConfig.pending?.config ?? pluginConfig.active
+          // 新修订可能只换了密钥，查询缓存仍会复用相同的掩码。按配置快照划分读取范围。
+          ? { ...(pluginConfig.pending?.config ?? pluginConfig.active) }
           : applyProfileOverrides(
               pluginConfig.active,
               preset?.overrides ?? {},
@@ -788,6 +785,7 @@ function TargetConfigEditor({
       }
       try {
         if (err instanceof AdminAPIError && err.status === 409 && err.code === 'FAILED_PRECONDITION') {
+          setLatest('unavailable');
           setSecretRevision(previous => previous + 1);
           const snapshot = await getPluginConfig(id);
           client.setQueryData(['plugin-config', id], snapshot);
@@ -795,6 +793,8 @@ function TargetConfigEditor({
         } else if (written || result?.state === 'failed') {
           // 修改已留在待生效配置里：以它为新基线，改回原值时才能覆盖掉失败的内容。
           const next = await load();
+          // 已写入的草稿以 Pending 为准，连同各行掩码一起换到回读后的快照。
+          if (next.pending) form.current?.reset();
           setUnapplied(current => (next.pending ? (current ?? (before.pending ? 'merged' : 'own')) : null));
         }
       } catch (readError) {
@@ -843,8 +843,7 @@ function TargetConfigEditor({
         editablePaths,
         exampleImageURL: image => pluginExampleURL(id, image),
         commandPrefix: prefix,
-        onReveal: isDefault ? reveal : undefined,
-        onRevealMany: isDefault ? revealMany : undefined,
+        readSecret: isDefault && !latest ? readSecret : undefined,
         secretRevision,
         draft: draftOwner,
         layout,
@@ -854,7 +853,7 @@ function TargetConfigEditor({
     : null;
 
   return (
-    <div inert={stale} className={cn(layout === 'page' ? 'flex min-h-0 flex-1 flex-col gap-3.5' : 'space-y-4')}>
+    <div className={cn(layout === 'page' ? 'flex min-h-0 flex-1 flex-col gap-3.5' : 'space-y-4')}>
       {error && !failed && pluginConfig && (
         <p className="alona-plugins-error-banner shrink-0" role="alert">
           {error}
@@ -886,6 +885,14 @@ function TargetConfigEditor({
                 variant="soft"
                 disabled={applying || busy}
                 onClick={() => {
+                  if (latest === 'unavailable') {
+                    setBusy(true);
+                    void load().then(() => {
+                      settleFailure();
+                      form.current?.reset();
+                    }).catch(error => toast.error(error)).finally(() => setBusy(false));
+                    return;
+                  }
                   settleFailure();
                   flushSync(() => {
                     setPluginConfig(latest);
@@ -1055,7 +1062,6 @@ function TargetConfigEditor({
         )}
       </SharedDialog>
 
-      {reauthDialog}
     </div>
   );
 }

@@ -39,12 +39,13 @@ export class StaleConfigError extends Error {
 }
 
 /** checkModelConfig 在覆盖、应用或放弃配置前核对用户看到的快照。 */
-export async function checkModelConfig(id: string, before: PluginConfig): Promise<void> {
+export async function checkModelConfig(id: string, before: PluginConfig, signal?: AbortSignal): Promise<void> {
   // Core 按下标补回秘密，待生效配置的行顺序也必须一致。
   // shortcut: 检查与提交之间仍有一次请求的间隔，Core 提供待应用配置的修订号后改为条件提交。
-  const latest = await getPluginConfig(id);
+  const latest = await getPluginConfig(id, signal);
   if (latest.active_revision !== before.active_revision || latest.active_generation !== before.active_generation
-    || !equalConfigValue(latest.pending?.config, before.pending?.config)) throw new StaleConfigError();
+    || !equalConfigValue(latest.pending?.config, before.pending?.config)
+    || !equalConfigValue(latest.active.providers, before.active.providers)) throw new StaleConfigError();
 }
 
 /** saveModelConfig 保存后关闭含秘密的表单，再按有效字段变化应用配置。 */
