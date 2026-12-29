@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type JSX } from 'react';
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { AdminAPIError } from '@/api/client';
 import { isSecretSet, equalConfigValue } from '@/schema/patch';
 import { useUI } from '@i18n/UI';
@@ -9,7 +9,6 @@ export type ReadSecret = (signal: AbortSignal, path: string[]) => Promise<{ valu
 interface SecretResult {
   readonly value?: string;
   readonly error?: string;
-  readonly retry?: () => void;
 }
 
 export interface SavedSecrets {
@@ -27,50 +26,72 @@ function collectPaths(value: unknown, path: string[], paths: Map<unknown, string
 }
 
 /** useSavedSecrets 将已保存的原值留在当前表单中，切换快照时立即隔离旧结果并取消读取。 */
-export function useSavedSecrets(source: unknown, read?: ReadSecret, revision?: number): SavedSecrets {
+export function useSavedSecrets(
+  source: unknown,
+  read?: ReadSecret,
+  revision?: number,
+  verify?: (signal: AbortSignal) => Promise<void>,
+): SavedSecrets {
   const scope = useMemo(() => {
     const paths = new Map<unknown, string[]>();
     if (read) collectPaths(source, [], paths);
-    return { paths, read, revision };
-  }, [source, read, revision]);
+    return { paths, read, revision, verify };
+  }, [source, read, revision, verify]);
+  const retryBatch = useRef<(paths: Map<unknown, string[]>) => void>(null);
   const [state, setState] = useState(() => ({ scope, results: new Map<unknown, SecretResult>() }));
   if (scope !== state.scope) setState({ scope, results: new Map() });
 
   useEffect(() => {
     const load = scope.read;
-    if (!load) return;
+    if (!load || !scope.paths.size) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const update = (marker: unknown, result?: SecretResult): void => {
+    const update = (batch: Map<unknown, SecretResult>): void => {
       if (signal.aborted) return;
       setState(previous => {
         if (previous.scope !== scope) return previous;
         const results = new Map(previous.results);
-        if (result) results.set(marker, result);
-        else results.delete(marker);
+        for (const [marker, result] of batch) results.set(marker, result);
         return { scope, results };
       });
     };
-    for (const [marker, path] of scope.paths) {
-      const readValue = async (): Promise<void> => {
+    const failure = (error: unknown): SecretResult => ({ error: error instanceof AdminAPIError ? `HTTP ${error.status}` : '' });
+    const loadBatch = async (paths: Map<unknown, string[]>): Promise<void> => {
+      const batch = new Map<unknown, SecretResult>();
+      await Promise.all([...paths].map(async ([marker, path]) => {
+        let result: SecretResult;
         try {
           const { value } = await load(signal, path);
           if (typeof value !== 'string') throw new Error('invalid secret response');
-          update(marker, { value });
+          result = { value };
         } catch (error) {
-          update(marker, {
-            error: error instanceof AdminAPIError ? `HTTP ${error.status}` : '',
-            retry: () => { update(marker); void readValue(); },
-          });
+          result = failure(error);
         }
-      };
-      void readValue();
-    }
-    return () => controller.abort();
+        if (scope.verify) batch.set(marker, result);
+        else update(new Map([[marker, result]]));
+      }));
+      // 按下标读取的提供商凭据须先核对所属快照，再一起交给表单。
+      if (scope.verify && !signal.aborted && batch.size) {
+        try {
+          await scope.verify(signal);
+        } catch (error) {
+          for (const marker of batch.keys()) batch.set(marker, failure(error));
+        }
+        update(batch);
+      }
+    };
+    retryBatch.current = loadBatch;
+    void loadBatch(scope.paths);
+    return () => {
+      retryBatch.current = null;
+      controller.abort();
+    };
   }, [scope]);
 
   const retry = (): void => {
-    for (const result of state.results.values()) result.retry?.();
+    const paths = new Map([...scope.paths].filter(([marker]) => state.results.get(marker)?.error !== undefined));
+    setState(previous => ({ scope, results: new Map([...previous.results].filter(([marker]) => !paths.has(marker))) }));
+    retryBatch.current?.(paths);
   };
   return { scope, results: state.results, retry };
 }

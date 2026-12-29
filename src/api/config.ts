@@ -46,8 +46,8 @@ export interface PluginConfig extends ConfigDiagnostics {
 // 插件配置与诊断 API
 // ----------------------------------------------------------------------------
 
-export async function getPluginConfig(id: string): Promise<PluginConfig> {
-  return request<PluginConfig>(`/api/v1/plugins/${encodeURIComponent(id)}/config`);
+export async function getPluginConfig(id: string, signal?: AbortSignal): Promise<PluginConfig> {
+  return request<PluginConfig>(`/api/v1/plugins/${encodeURIComponent(id)}/config`, { signal });
 }
 
 export async function patchPluginConfig(

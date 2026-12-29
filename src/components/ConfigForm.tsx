@@ -1224,7 +1224,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
   }, [base, secretFields]);
   const [error, setError] = useState<Error | null>(null);
   const [resetVersion, setResetVersion] = useState(0);
-  const secrets = useSavedSecrets(secretSource, props.readSecret, resetVersion);
+  const secrets = useSavedSecrets(secretSource, props.readSecret);
   const latestEdited = useRef(edited);
   useLayoutEffect(() => { latestEdited.current = edited; }, [edited]);
   const [searchQuery, setSearchQuery] = useState('');

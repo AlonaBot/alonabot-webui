@@ -679,7 +679,8 @@ function TargetConfigEditor({
     () =>
       pluginConfig
         ? isDefault
-          ? pluginConfig.pending?.config ?? pluginConfig.active
+          // 新修订可能只换了密钥，查询缓存仍会复用相同的掩码。按配置快照划分读取范围。
+          ? { ...(pluginConfig.pending?.config ?? pluginConfig.active) }
           : applyProfileOverrides(
               pluginConfig.active,
               preset?.overrides ?? {},
@@ -792,6 +793,8 @@ function TargetConfigEditor({
         } else if (written || result?.state === 'failed') {
           // 修改已留在待生效配置里：以它为新基线，改回原值时才能覆盖掉失败的内容。
           const next = await load();
+          // 已写入的草稿以 Pending 为准，连同各行掩码一起换到回读后的快照。
+          if (next.pending) form.current?.reset();
           setUnapplied(current => (next.pending ? (current ?? (before.pending ? 'merged' : 'own')) : null));
         }
       } catch (readError) {

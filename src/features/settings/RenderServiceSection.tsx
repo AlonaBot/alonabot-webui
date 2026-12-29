@@ -13,7 +13,7 @@ import { toast } from '@/ui/toast';
 
 const renderSettingsKey = ['core-render'];
 
-export function RenderServiceSection(): JSX.Element {
+export function RenderServiceSection({ coreRevision }: { coreRevision: number }): JSX.Element {
   const ui = useUI();
   const client = useQueryClient();
   const drafts = useCurrentDraftScope();
@@ -33,7 +33,8 @@ export function RenderServiceSection(): JSX.Element {
   };
   const changed = Object.values(patch).some(value => value !== undefined);
   const isEnabled = enabled ?? render.data?.enabled ?? false;
-  const secrets = useSavedSecrets(isEnabled ? render.data?.token : undefined, revealRenderToken, render.dataUpdatedAt);
+  const [tokenRevision, setTokenRevision] = useState(0);
+  const secrets = useSavedSecrets(isEnabled ? render.data?.token : undefined, revealRenderToken, coreRevision + tokenRevision);
   const stages = {
     config: ui.renderStageConfig, connect: ui.renderStageConnect, health: ui.renderStageHealth,
     capability: ui.renderStageCapability, request: ui.renderStageRequest, auth: ui.renderStageAuth,
@@ -59,6 +60,7 @@ export function RenderServiceSection(): JSX.Element {
         endpoint: patch.endpoint ?? current.endpoint,
         token: patch.token === undefined ? current.token : { $secret_set: patch.token !== null },
       });
+      if (typeof patch.token === 'string' && tokenSet) setTokenRevision(previous => previous + 1);
       setResult(undefined);
       resetDraft();
       toast.success(ui.saveSuccess);

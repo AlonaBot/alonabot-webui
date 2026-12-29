@@ -166,7 +166,8 @@ function GitHubTokenField({ value, revision, onCommit }: {
 }): JSX.Element {
   const ui = useUI();
   const drafts = useCurrentDraftScope();
-  const secrets = useSavedSecrets(value, revealGitHubToken, revision);
+  const [tokenRevision, setTokenRevision] = useState(0);
+  const secrets = useSavedSecrets(value, revealGitHubToken, revision + tokenRevision);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState(false);
   const [resetVersion, setResetVersion] = useState(0);
@@ -179,6 +180,8 @@ function GitHubTokenField({ value, revision, onCommit }: {
     setPending(true);
     try {
       await onCommit(token);
+      // 已设置的令牌换值后仍是同一个掩码，只有这种情况需要显式重读。
+      if (token !== null && isSecretSet(value)) setTokenRevision(previous => previous + 1);
       reset();
       return true;
     } catch (error) {
@@ -241,6 +244,7 @@ export function SettingsPage(): JSX.Element {
   const github = useQuery({ queryKey: ['core-github'], queryFn: getGitHubSettings });
   const build = useQuery({ queryKey: ['build-environment'], queryFn: getBuildEnvironment });
 
+  const [coreRevision, setCoreRevision] = useState(0);
   const [storeMirror, setStoreMirror] = useState(() => localStorage.getItem(storeMirrorKey) ?? 'auto');
   const [sleepDraft, setSleepDraft] = useState<Pick<CoreSleep, 'mode' | 'idle_timeout'> | null>(null);
   const [rotating, setRotating] = useState(false);
@@ -468,6 +472,7 @@ export function SettingsPage(): JSX.Element {
           onOpenChangelog={() => setChangelogOpen(true)}
           onCoreRestored={async () => {
             await client.invalidateQueries();
+            setCoreRevision(previous => previous + 1);
           }}
         />
 
@@ -541,7 +546,7 @@ export function SettingsPage(): JSX.Element {
                     />
                   </Row>
                   <Row setting="githubToken" hint={ui.githubTokenHint}>
-                    <GitHubTokenField revision={github.dataUpdatedAt} value={github.data.github_token} onCommit={github_token => saveGitHub({ github_token })} />
+                    <GitHubTokenField revision={coreRevision} value={github.data.github_token} onCommit={github_token => saveGitHub({ github_token })} />
                   </Row>
                 </>
               )}
@@ -615,7 +620,7 @@ export function SettingsPage(): JSX.Element {
 
         <SpotlightCard id="system" className="scroll-mt-20 p-5 sm:p-6">
           <h2 className="mb-4 text-base font-bold tracking-tight text-[var(--color-ink)]">{ui.system}</h2>
-          <RenderServiceSection />
+          <RenderServiceSection coreRevision={coreRevision} />
           <Row setting="globalLogLevel" description={ui.globalLogLevelDesc}>
             <Select
               aria-label={ui.globalLogLevel}

@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Plus, Trash2, Zap } from 'lucide-react';
 import { discoverAgentModels, testProviderKeys } from '@/api/agent';
 import { revealPluginSecret, type PluginConfig } from '@/api/config';
@@ -35,6 +36,8 @@ import { Textarea } from '@/ui/Textarea';
 import styles from './Models.module.css';
 import { ProviderLabel } from './ProviderLogo';
 import { TestState } from './TestState';
+import { checkModelConfig, StaleConfigError } from './modelSave';
+import { toast } from '@/ui/toast';
 
 const reservedHeaders = new Set([
   'authorization', 'proxy-authorization', 'x-api-key', 'x-goog-api-key',
@@ -198,7 +201,20 @@ function ProviderForm({
   const readSecret = useCallback((signal: AbortSignal, path: string[]) =>
     revealPluginSecret(agentId, ['providers', String(editIndex), templateKey, ...path], signal),
   [agentId, editIndex, templateKey]);
-  const secrets = useSavedSecrets(deleting ? undefined : provider, readSecret);
+  const client = useQueryClient();
+  const verifyProvider = useCallback(async (signal: AbortSignal) => {
+    try {
+      await checkModelConfig(agentId, pluginConfig, signal);
+    } catch (error) {
+      if (!signal.aborted && error instanceof StaleConfigError) {
+        onClose();
+        toast.error(ui.staleGenerationConflict);
+        void client.invalidateQueries({ queryKey: ['plugin-config', agentId] });
+      }
+      throw error;
+    }
+  }, [agentId, pluginConfig, client, onClose, ui]);
+  const secrets = useSavedSecrets(deleting ? undefined : provider, readSecret, undefined, verifyProvider);
   const savedValue = (value: unknown): unknown => secrets.results.get(value)?.value ?? value;
   // 留空的行不提交，沿用旧秘密的下标按实际提交的行计算。
   const filled = ({ key }: KeyRow): boolean => isSecretSet(key) || String(key).trim() !== '';
@@ -249,7 +265,11 @@ function ProviderForm({
     (chatTest || savedCheck || (dirty && (filledKeys.length === 0 || filledKeys.some(({ key }) => canTestKey(key)))));
 
   const draft = useRef({ connection, keys });
-  useLayoutEffect(() => { draft.current = { connection, keys }; });
+  useLayoutEffect(() => {
+    draft.current = { connection, keys };
+    // 关闭弹窗后，上一轮批量测试不得继续向旧连接发送剩余的 Key。
+    return () => { draft.current = { connection, keys: [] }; };
+  });
 
   /** 连接或该行 Key 改动后，旧结果与仍在途的结果都不再显示。 */
   const currentCheck = (id: number, key?: unknown): ConnectionCheck | undefined => {
