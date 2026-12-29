@@ -242,7 +242,7 @@ export function PluginConfigPanel({
     () =>
       (currentPreset?.profile_ids ?? []).map(profID => {
         const found = profilesByID.get(profID);
-        return found ?? { id: profID, name: profID, color: 'gray', sessions: 0 };
+        return found ?? { id: profID, name: profID, color: 'gray' };
       }),
     [currentPreset, profilesByID],
   );

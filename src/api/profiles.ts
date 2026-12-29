@@ -2,7 +2,7 @@
 import { jsonBody, request } from './client';
 import type { ToolPolicyValue } from './policies';
 
-export type Profile = { id: string; name: string; color: string; sessions: number };
+export type Profile = { id: string; name: string; color: string };
 
 export type ProfileAssignments = {
   instances: Record<string, string>;
