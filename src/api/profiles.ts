@@ -50,14 +50,9 @@ export type ProfilePlugin = {
   plugin_id: string;
   enabled: boolean;
   preset_id: string;
-  preset_name: string;
-  preset_shared_count: number;
-  fields: string[];
-  overrides: Record<string, unknown>;
-  invalid: { path: string; reason: string }[];
 };
 
-/** getProfilePlugins 读取指定配置文件的插件覆盖及有效字段列表。 */
+/** getProfilePlugins 读取指定配置文件的组件启停状态与方案绑定关系。 */
 export function getProfilePlugins(id: string): Promise<ProfilePlugin[]> {
   return request<ProfilePlugin[]>(`/api/v1/profiles/${encodeURIComponent(id)}/plugins`);
 }

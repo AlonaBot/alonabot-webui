@@ -1,7 +1,8 @@
 import { useMemo, useState, type FormEvent, type JSX } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, Info, Users } from 'lucide-react';
 import { createPluginPreset, type PluginPreset } from '@/api/presets';
-import { patchProfilePlugin } from '@/api/profiles';
+import { listProfiles, patchProfilePlugin, type Profile } from '@/api/profiles';
 import { useCurrentDraftScope } from '@/components/UnsavedChanges';
 import { useUI } from '@i18n/UI';
 import { navigate } from '@/shell/router';
@@ -47,11 +48,18 @@ export function PresetControlBar({
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const profilesQuery = useQuery({ queryKey: ['profiles'], queryFn: listProfiles });
+  const profilesByID = useMemo(() => {
+    const map = new Map<string, Profile>();
+    for (const item of profilesQuery.data ?? []) map.set(item.id, item);
+    return map;
+  }, [profilesQuery.data]);
+
   const activePreset = useMemo(
     () => (currentPresetID ? presets.find(item => item.id === currentPresetID) ?? null : null),
     [presets, currentPresetID],
   );
-  const isSharedNamed = Boolean(activePreset && activePreset.profiles.length >= 2);
+  const isSharedNamed = Boolean(activePreset && activePreset.profile_ids.length >= 2);
   const isUsingDefaultOnCustomProfile = !currentPresetID && profileID !== 'default';
 
   const selectOptions = useMemo(() => {
@@ -118,7 +126,12 @@ export function PresetControlBar({
   };
 
   const sharedProfileNames = activePreset
-    ? activePreset.profiles.map(p => profileLabel(p, ui.defaultProfile)).join('、')
+    ? activePreset.profile_ids
+        .map(id => {
+          const prof = profilesByID.get(id);
+          return profileLabel(prof ?? { id, name: id }, ui.defaultProfile);
+        })
+        .join('、')
     : '';
 
   return (
@@ -160,7 +173,7 @@ export function PresetControlBar({
             <span>
               {ui.presetSharedNotice
                 .replace('{preset}', activePreset.name)
-                .replace('{count}', String(activePreset.profiles.length))
+                .replace('{count}', String(activePreset.profile_ids.length))
                 .replace('{profiles}', sharedProfileNames)}
             </span>
           </span>

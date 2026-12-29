@@ -70,9 +70,10 @@ export function WebSearchPanel({ profileID, profileName, component, plugin, onCh
     [presets, activePresetID],
   );
   const refreshAll = useCallback(async (): Promise<void> => {
-    if (component) {
-      await client.invalidateQueries({ queryKey: ['plugin-presets', component.ID] });
-    }
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['all-presets'] }),
+      ...(component ? [client.invalidateQueries({ queryKey: ['plugin-presets', component.ID] })] : []),
+    ]);
     await onChanged();
   }, [client, component, onChanged]);
   const run = async (action: () => Promise<unknown>): Promise<void> => {

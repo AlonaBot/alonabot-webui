@@ -27,6 +27,7 @@ import {
   updatePluginPreset,
   type PluginPreset,
 } from '@/api/presets';
+import { listProfiles, type Profile } from '@/api/profiles';
 import { ConfigForm, type ConfigFormLayout, type ConfigFormProps } from '@/components/ConfigForm';
 import { useSecretReveal } from '@/components/SecretReveal';
 import { useCurrentDraftScope, useDraft, type FormDraft, type FormDraftOwner } from '@/components/UnsavedChanges';
@@ -88,6 +89,10 @@ export function PluginConfigPanel({
     queryFn: () => listPluginPresets(id),
     refetchOnMount: 'always',
   });
+  const profilesQuery = useQuery({
+    queryKey: ['profiles'],
+    queryFn: listProfiles,
+  });
   const config = usePluginConfig(id, !configObserved);
   const [presetID, setPresetID] = useState(() => (syncURL ? readURLPreset() : 'default'));
 
@@ -142,6 +147,7 @@ export function PluginConfigPanel({
   const refreshPresets = useCallback(async (): Promise<void> => {
     await Promise.all([
       client.invalidateQueries({ queryKey: ['plugin-presets', id] }),
+      client.invalidateQueries({ queryKey: ['all-presets'] }),
       client.invalidateQueries({ queryKey: ['profile-plugins'] }),
     ]);
   }, [client, id]);
@@ -226,9 +232,24 @@ export function PluginConfigPanel({
     return base;
   }, [presets, presetID, supportsProfiles, ui.defaultPreset, ui.pluginPresetCreateOption]);
 
-  const affectedProfileNames = currentPreset
-    ? currentPreset.profiles.map(p => profileLabel(p, ui.defaultProfile)).join('、')
-    : '';
+  const profilesByID = useMemo(() => {
+    const map = new Map<string, Profile>();
+    for (const item of profilesQuery.data ?? []) map.set(item.id, item);
+    return map;
+  }, [profilesQuery.data]);
+
+  const currentPresetProfiles = useMemo(
+    () =>
+      (currentPreset?.profile_ids ?? []).map(profID => {
+        const found = profilesByID.get(profID);
+        return found ?? { id: profID, name: profID, color: 'gray', sessions: 0 };
+      }),
+    [currentPreset, profilesByID],
+  );
+
+  const affectedProfileNames = currentPresetProfiles
+    .map(p => profileLabel(p, ui.defaultProfile))
+    .join('、');
 
   const presetToolbar = (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
@@ -250,7 +271,7 @@ export function PluginConfigPanel({
           }}
         />
         {currentPreset && (
-          currentPreset.profiles.length > 0 ? (
+          currentPresetProfiles.length > 0 ? (
             <Menu
               align="start"
               trigger={
@@ -259,11 +280,11 @@ export function PluginConfigPanel({
                   className="inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--color-accent)_32%,var(--color-line))] bg-[var(--color-accent-soft)]/70 px-3 py-1 text-xs font-medium text-[var(--color-accent-strong)] transition-colors hover:brightness-95 cursor-pointer"
                 >
                   <Users size={13} aria-hidden="true" />
-                  <span>{ui.presetUsedByCount.replace('{count}', String(currentPreset.profiles.length))}</span>
+                  <span>{ui.presetUsedByCount.replace('{count}', String(currentPresetProfiles.length))}</span>
                 </button>
               }
             >
-              {currentPreset.profiles.map(prof => {
+              {currentPresetProfiles.map(prof => {
                 const token = profileColorToken(prof.color);
                 return (
                   <MenuItem
@@ -279,7 +300,6 @@ export function PluginConfigPanel({
                   >
                     <span className="flex items-center justify-between gap-3">
                       <span className="truncate">{profileLabel(prof, ui.defaultProfile)}</span>
-                      <span className="text-xs text-[var(--color-ink-muted)]">{prof.sessions}</span>
                     </span>
                   </MenuItem>
                 );
@@ -416,10 +436,10 @@ export function PluginConfigPanel({
         title={ui.deletePreset}
         description={
           currentPreset
-            ? currentPreset.profiles.length > 0
+            ? currentPresetProfiles.length > 0
               ? ui.deletePresetSharedConfirm
                   .replace('{name}', currentPreset.name)
-                  .replace('{count}', String(currentPreset.profiles.length))
+                  .replace('{count}', String(currentPresetProfiles.length))
                   .replace('{profiles}', affectedProfileNames)
               : ui.deletePresetConfirm.replace('{name}', currentPreset.name)
             : ''

@@ -1,23 +1,21 @@
 // 组件级独立配置方案（Preset）的查询与管理接口。
 import { jsonBody, request } from './client';
 
-export type PresetProfileRef = {
-  id: string;
-  name: string;
-  color: string;
-  sessions: number;
-};
-
 export type PluginPreset = {
   id: string;
   plugin_id: string;
   name: string;
   overrides: Record<string, unknown>;
   invalid: { path: string; reason: string }[];
-  profiles: PresetProfileRef[];
+  profile_ids: string[];
 };
 
-/** listPluginPresets 列出指定组件的全部配置方案、覆盖项与引用该方案的配置文件摘要。 */
+/** listAllPresets 列出全部已安装组件的命名配置方案，避免前端逐组件 N+1 拉取。 */
+export function listAllPresets(): Promise<PluginPreset[]> {
+  return request<PluginPreset[]>('/api/v1/presets');
+}
+
+/** listPluginPresets 列出指定组件的全部配置方案、覆盖项与引用该方案的配置文件 ID。 */
 export function listPluginPresets(pluginID: string): Promise<PluginPreset[]> {
   return request<PluginPreset[]>(`/api/v1/plugins/${encodeURIComponent(pluginID)}/presets`);
 }

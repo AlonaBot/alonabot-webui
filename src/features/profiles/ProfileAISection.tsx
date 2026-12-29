@@ -89,7 +89,10 @@ export function ProfileAISection({
   );
 
   const refreshAgent = useCallback(async (): Promise<void> => {
-    await client.invalidateQueries({ queryKey: ['plugin-presets', agent.ID] });
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['plugin-presets', agent.ID] }),
+      client.invalidateQueries({ queryKey: ['all-presets'] }),
+    ]);
     await onChanged();
   }, [client, agent.ID, onChanged]);
 

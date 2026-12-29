@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent, type JSX } from 'react';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, Package as PackageIcon, Search } from 'lucide-react';
 import { resourceTranslation, useResources } from '@/queries/resources';
 import { packageIconURL, type Package } from '@/api/packages';
-import { createPluginPreset, listPluginPresets, prunePluginPreset, type PluginPreset } from '@/api/presets';
+import { createPluginPreset, listAllPresets, prunePluginPreset, type PluginPreset } from '@/api/presets';
 import { patchProfilePlugin, pruneProfilePlugin, type ProfilePlugin } from '@/api/profiles';
 import { useUI } from '@i18n/UI';
 import { fieldText } from '@i18n/catalog';
@@ -18,7 +18,7 @@ import { Select } from '@/ui/Select';
 import { SpotlightCard } from '@/ui/SpotlightCard';
 import { Switch } from '@/ui/Switch';
 import { errorMessage, toast } from '@/ui/toast';
-import { fieldDottedPath } from '@/features/plugins/pluginConfig';
+import { fieldDottedPath, profileFieldPaths } from '@/features/plugins/pluginConfig';
 import { EmptyState, Skeleton } from '@/ui/EmptyState';
 
 const createPresetSentinel = '__create_preset__';
@@ -46,45 +46,37 @@ export function ProfilePluginsSection({
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const summaryIDs = plugins
-    .filter(plugin => Object.keys(plugin.overrides).length > 0)
-    .map(plugin => plugin.plugin_id)
-    .join('\n');
-
-  const overridablePluginIDs = useMemo(
-    () => plugins.filter(plugin => plugin.fields.length > 0).map(plugin => plugin.plugin_id),
-    [plugins],
-  );
-  const presetQueries = useQueries({
-    queries: overridablePluginIDs.map(pluginID => ({
-      queryKey: ['plugin-presets', pluginID],
-      queryFn: () => listPluginPresets(pluginID),
-      staleTime: 0,
-    })),
+  const allPresetsQuery = useQuery({
+    queryKey: ['all-presets'],
+    queryFn: listAllPresets,
+    staleTime: 0,
   });
   const presetsByPlugin = useMemo(() => {
     const map = new Map<string, PluginPreset[]>();
-    overridablePluginIDs.forEach((pluginID, index) => {
-      const data = presetQueries[index]?.data;
-      if (data) map.set(pluginID, data);
-    });
+    for (const preset of allPresetsQuery.data ?? []) {
+      const list = map.get(preset.plugin_id) ?? [];
+      list.push(preset);
+      map.set(preset.plugin_id, list);
+    }
     return map;
-  }, [overridablePluginIDs, presetQueries]);
+  }, [allPresetsQuery.data]);
 
-  const resources = useResources(Boolean(summaryIDs));
+  const resources = useResources(true);
+  const pluginIDsKey = plugins.map(plugin => plugin.plugin_id).join('\n');
   useEffect(() => {
     if (resources.error) toast.error(resources.error);
-    const errors = summaryIDs.split('\n').flatMap(id => {
+    const errors = pluginIDsKey.split('\n').flatMap(id => {
       const error = resources.data?.plugins[id]?.error;
       return error ? [`${id}: ${error}`] : [];
     });
     if (errors.length) toast.error(errors.join('\n'));
-  }, [resources.data, resources.error, summaryIDs]);
+  }, [resources.data, resources.error, pluginIDsKey]);
 
   async function mutate(action: () => Promise<unknown>, pluginID?: string): Promise<void> {
     setBusy(true);
     try {
       await action();
+      await client.invalidateQueries({ queryKey: ['all-presets'] });
       if (pluginID) {
         await client.invalidateQueries({ queryKey: ['plugin-presets', pluginID] });
       }
@@ -122,7 +114,10 @@ export function ProfilePluginsSection({
     try {
       const created = await createPluginPreset(creatingFor, { name: trimmed });
       await patchProfilePlugin(profileID, creatingFor, { preset_id: created.id });
-      await client.invalidateQueries({ queryKey: ['plugin-presets', creatingFor] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['all-presets'] }),
+        client.invalidateQueries({ queryKey: ['plugin-presets', creatingFor] }),
+      ]);
       await onChanged();
       toast.success(ui.presetCreated.replace('{name}', created.name));
       setCreatingFor(null);
@@ -149,8 +144,8 @@ export function ProfilePluginsSection({
       }
     });
 
-  // 覆盖项的名称来自组件资源，读完再显示，避免文字长短变化引起换行。
-  if (summaryIDs && resources.isPending) {
+  // 组件资源与方案列表读完再显示，避免文字长短变化引起换行。
+  if (resources.isPending || allPresetsQuery.isPending) {
     return (
       <SpotlightCard className="p-5">
         <Skeleton height={160} />
@@ -211,16 +206,23 @@ export function ProfilePluginsSection({
           {shown.map(plugin => {
             const pkg = packages.find(item => item.ID === plugin.plugin_id);
             const disabled = !pkg?.Enabled;
-            const overridableCount = plugin.fields.length;
-            const valid = Object.keys(plugin.overrides).filter(
-              path => !plugin.invalid.some(invalid => invalid.path === path),
-            );
+            const resource = resources.data?.plugins[plugin.plugin_id];
+            const overridableCount = resource?.config_schema ? profileFieldPaths(resource.config_schema).length : 0;
             const pluginPresets = presetsByPlugin.get(plugin.plugin_id) ?? [];
+            const boundPreset = plugin.preset_id
+              ? pluginPresets.find(item => item.id === plugin.preset_id) ?? null
+              : null;
+            const overrides = boundPreset?.overrides ?? {};
+            const invalidItems = boundPreset?.invalid ?? [];
+            const sharedCount = boundPreset?.profile_ids.length ?? 0;
+            const valid = Object.keys(overrides).filter(
+              path => !invalidItems.some(invalid => invalid.path === path),
+            );
             const presetOptions = [
               { value: 'default', label: ui.defaultPreset },
               ...pluginPresets.map(item => ({ value: item.id, label: item.name })),
-              ...(plugin.preset_id && !pluginPresets.some(item => item.id === plugin.preset_id)
-                ? [{ value: plugin.preset_id, label: plugin.preset_name || plugin.preset_id }]
+              ...(plugin.preset_id && !boundPreset
+                ? [{ value: plugin.preset_id, label: plugin.preset_id }]
                 : []),
               { value: createPresetSentinel, label: ui.pluginPresetCreateOption },
             ];
@@ -231,9 +233,9 @@ export function ProfilePluginsSection({
             } else if (overridableCount === 0) {
               statusParts.push(ui.pluginProfileGlobalOnly);
             } else if (plugin.preset_id) {
-              statusParts.push(ui.pluginPresetBound.replace('{preset}', plugin.preset_name || plugin.preset_id));
-              if (plugin.preset_shared_count >= 2) {
-                statusParts.push(ui.pluginPresetSharedWith.replace('{count}', String(plugin.preset_shared_count - 1)));
+              statusParts.push(ui.pluginPresetBound.replace('{preset}', boundPreset?.name || plugin.preset_id));
+              if (sharedCount >= 2) {
+                statusParts.push(ui.pluginPresetSharedWith.replace('{count}', String(sharedCount - 1)));
               }
               if (valid.length > 0) {
                 statusParts.push(
@@ -282,11 +284,11 @@ export function ProfilePluginsSection({
                       <span className="font-mono text-xs text-[var(--color-ink-muted)]">{plugin.plugin_id}</span>
                     </div>
                     <p className="text-xs text-[var(--color-ink-muted)]">{statusText}</p>
-                    {plugin.invalid.length > 0 && (
+                    {invalidItems.length > 0 && (
                       <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-[color-mix(in_srgb,var(--color-warning)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-warning)_10%,transparent)] px-2.5 py-1.5 text-xs text-[var(--color-warning-ink)]">
                         <AlertTriangle size={13} aria-hidden="true" />
                         <span className="flex flex-wrap gap-x-2 gap-y-1">
-                          {plugin.invalid.map(invalid => (
+                          {invalidItems.map(invalid => (
                             <span key={invalid.path}>
                               <code className="font-mono">{invalid.path}</code>: {invalid.reason}
                             </span>
