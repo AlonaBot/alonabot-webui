@@ -372,7 +372,7 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
       {data?.stale && <p className="text-center text-xs text-[var(--color-ink-muted)]">{ui.storeStale}</p>}
 
       {installMode && <InstallDialog initialMode={installMode} onClose={() => setInstallMode(null)} onInstall={actions.install} />}
-      {updating && <UpdateDialog pkg={updating} onClose={() => setUpdating(null)} onUpdate={archive => actions.update(updating, archive)} />}
+      {updating && <UpdateDialog pkg={updating} onClose={() => setUpdating(null)} onUpdate={(archive, signal) => actions.update(updating, archive, signal)} />}
       {addingSource && (
         <TextDialog
           title={ui.addSource}

@@ -1,5 +1,5 @@
 import { resolveStatus, updateVersion } from './packageState';
-import { useState, type JSX } from 'react';
+import { useRef, useState, type JSX } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FileUp, GitBranch, Hammer, ScrollText } from 'lucide-react';
 import { getPluginRuntime, type Package } from '@/api/packages';
@@ -26,7 +26,7 @@ export function InstallDialog({
 }: {
   initialMode: InstallMode;
   onClose: () => void;
-  onInstall: (input: InstallInput, onLog?: (log: string) => void) => Promise<boolean>;
+  onInstall: (input: InstallInput, onLog?: (log: string) => void, signal?: AbortSignal) => Promise<boolean>;
 }): JSX.Element {
   const ui = useUI();
   const [mode, setMode] = useState<InstallMode>(initialMode);
@@ -36,21 +36,28 @@ export function InstallDialog({
   const [file, setFile] = useState<File | null>(null);
   const [replace, setReplace] = useState(false);
   const [pending, setPending] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
   const repo = repository(source.trim());
   const ready = mode === 'upload' ? file !== null : repo !== null;
 
   const submit = async (): Promise<void> => {
     if (mode === 'upload' && !file) return;
     if (mode !== 'upload' && !repo) return;
+    const controller = new AbortController();
+    abortRef.current = controller;
     setPending(true);
     const input: InstallInput =
       mode === 'upload' && file
         ? { archive: file, replace }
         : { Source: repo ?? '', Replace: replace, ...(mode === 'build' ? { Build: true, ...(ref.trim() ? { Ref: ref.trim() } : {}) } : {}) };
     setLog('');
-    const done = await onInstall(input, setLog);
-    setPending(false);
-    if (done) onClose();
+    try {
+      const done = await onInstall(input, setLog, controller.signal);
+      if (done) onClose();
+    } finally {
+      abortRef.current = null;
+      setPending(false);
+    }
   };
 
   return (
@@ -62,8 +69,13 @@ export function InstallDialog({
       size={mode === 'build' && log ? 'lg' : 'md'}
       footer={
         <>
-          <Button onClick={onClose} disabled={pending}>
-            {ui.cancel}
+          <Button
+            onClick={() => {
+              if (pending) abortRef.current?.abort();
+              else onClose();
+            }}
+          >
+            {pending ? ui.installActivityCancel : ui.cancel}
           </Button>
           <Button variant="primary" loading={pending} disabled={!ready} onClick={() => void submit()}>
             {mode === 'build' ? ui.buildAndInstall : ui.actionInstall}
@@ -167,7 +179,7 @@ export function UpdateDialog({
 }: {
   pkg: Package;
   onClose: () => void;
-  onUpdate: (archive?: File) => Promise<boolean>;
+  onUpdate: (archive?: File, signal?: AbortSignal) => Promise<boolean>;
 }): JSX.Element {
   const ui = useUI();
   const repo = repository(pkg.Source);
@@ -176,12 +188,19 @@ export function UpdateDialog({
   const [file, setFile] = useState<File | null>(null);
   const [ready, setReady] = useState(false);
   const [pending, setPending] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   const submit = async (): Promise<void> => {
+    const controller = new AbortController();
+    abortRef.current = controller;
     setPending(true);
-    const done = await onUpdate(mode === 'upload' ? (file ?? undefined) : undefined);
-    setPending(false);
-    if (done) onClose();
+    try {
+      const done = await onUpdate(mode === 'upload' ? (file ?? undefined) : undefined, controller.signal);
+      if (done) onClose();
+    } finally {
+      abortRef.current = null;
+      setPending(false);
+    }
   };
 
   return (
@@ -193,8 +212,13 @@ export function UpdateDialog({
       dismissible={!pending}
       footer={
         <>
-          <Button onClick={onClose} disabled={pending}>
-            {ui.cancel}
+          <Button
+            onClick={() => {
+              if (pending) abortRef.current?.abort();
+              else onClose();
+            }}
+          >
+            {pending ? ui.installActivityCancel : ui.cancel}
           </Button>
           <Button variant="primary" loading={pending} disabled={mode === 'upload' ? !file : !bundled && !ready} onClick={() => void submit()}>
             {ui.actionUpdate}

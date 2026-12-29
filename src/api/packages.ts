@@ -76,6 +76,7 @@ export async function installPackage(
   input: { Source: string; Replace?: boolean; Confirm?: boolean; Build?: boolean; Ref?: string; Expected?: InstallTarget; RecommendedVersion?: string } | FormData,
   onLog?: (log: string) => void,
   preview = false,
+  signal?: AbortSignal,
 ): Promise<Package> {
   const endpoint = preview ? '/api/v1/packages/install/preview' : '/api/v1/packages/install';
   let pkg: Package;
@@ -85,18 +86,21 @@ export async function installPackage(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
+      signal,
     });
-    pkg = await waitTask<Package>(accepted.task_id, onLog);
+    pkg = await waitTask<Package>(accepted.task_id, onLog, signal);
   } else if (input instanceof FormData) {
     pkg = await request<Package>(endpoint, {
       method: 'POST',
       body: input,
+      signal,
     });
   } else {
     pkg = await request<Package>(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
+      signal,
     });
   }
   if (!preview) notifyPackagesChanged(pkg.ID);
@@ -107,6 +111,7 @@ export async function installPackage(
 export async function updatePackage(
   id: string,
   input: { confirm?: boolean } | FormData,
+  signal?: AbortSignal,
 ): Promise<{ warnings?: string[] }> {
   let result: { warnings?: string[] };
   if (input instanceof FormData) {
@@ -114,6 +119,7 @@ export async function updatePackage(
     result = await request<{ warnings?: string[] }>('/api/v1/packages/update', {
       method: 'POST',
       body: input,
+      signal,
     });
   } else {
     result = await request<{ warnings?: string[] }>('/api/v1/packages/update', {
@@ -124,6 +130,7 @@ export async function updatePackage(
         confirm: input.confirm ?? false,
         install: {},
       }),
+      signal,
     });
   }
   notifyPackagesChanged(id);

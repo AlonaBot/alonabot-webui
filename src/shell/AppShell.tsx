@@ -12,6 +12,7 @@ import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { toast } from '@/ui/toast';
 import { InspectorContext, type InspectorTab } from './inspector';
 import { MobileTabBar } from './MobileTabBar';
+import { PackageActivityDock } from './PackageActivityDock';
 import { PageHeaderSlots } from './PageHeader';
 import { QuickInspector } from './QuickInspector';
 import { leave, navigate, usePath } from './router';
@@ -313,6 +314,7 @@ export function AppShell({
               </main>
             </div>
             <MobileTabBar entries={[...mainEntries, ...bottomEntries]} onOpenSearch={openSearch} />
+            <PackageActivityDock />
             <DraftScopeProvider scope={inspectorDrafts}>
               {inspectorID !== null && (
                 <ErrorBoundary key={inspectorID} onReauthenticate={onLogout}>

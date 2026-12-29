@@ -142,6 +142,8 @@ export function ConfirmDialog({
   onConfirm,
   tone = 'default',
   pending = false,
+  size = 'sm',
+  raised = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -152,6 +154,8 @@ export function ConfirmDialog({
   onConfirm: () => void;
   tone?: 'default' | 'danger';
   pending?: boolean;
+  size?: 'sm' | 'md' | 'lg';
+  raised?: boolean;
 }): JSX.Element {
   const ui = useUI();
   return (
@@ -160,7 +164,8 @@ export function ConfirmDialog({
       onOpenChange={onOpenChange}
       title={title}
       description={description}
-      size="sm"
+      size={size}
+      raised={raised}
       dismissible={!pending}
       footer={
         <>
