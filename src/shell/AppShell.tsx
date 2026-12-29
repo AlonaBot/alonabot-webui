@@ -5,7 +5,7 @@ import { pageIcon } from '@/components/pageIcon';
 import { changePackage } from '@/api/packages';
 import { DraftScopeProvider, useDraftScope } from '@/components/UnsavedChanges';
 import { useUI } from '@i18n/UI';
-import { packageName } from '@/features/plugins/usePackageActions';
+import { packageName, PackageActionsProvider } from '@/features/plugins/usePackageActions';
 import { installed, usePackages } from '@/queries/packages';
 import { routes } from '@/routes';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
@@ -244,7 +244,8 @@ export function AppShell({
   return (
     <SearchContext.Provider value={searchContext}>
       <InspectorContext.Provider value={inspectorValue}>
-        <PageHeaderSlots.Provider value={slots}>
+        <PackageActionsProvider>
+          <PageHeaderSlots.Provider value={slots}>
           <div className="relative flex h-dvh w-full overflow-hidden">
             {playEntrance && (
               <motion.div
@@ -330,6 +331,7 @@ export function AppShell({
             </DraftScopeProvider>
           </div>
         </PageHeaderSlots.Provider>
+        </PackageActionsProvider>
       </InspectorContext.Provider>
     </SearchContext.Provider>
   );

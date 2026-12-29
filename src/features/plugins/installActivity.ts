@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 export type PackageActivityKind = 'install' | 'update';
 
-export type PackageActivityStage = 'checking' | 'downloading' | 'building' | 'installing' | 'done' | 'failed' | 'cancelled';
+export type PackageActivityStage = 'checking' | 'waiting' | 'downloading' | 'building' | 'installing' | 'done' | 'failed' | 'cancelled';
 
 export interface PackageActivityItem {
   readonly id: string;

@@ -1,4 +1,4 @@
-import { useRef, useState, type JSX } from 'react';
+import { createContext, useContext, useRef, useState, type JSX, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Folder, Link2 } from 'lucide-react';
 import { AdminAPIError, isAbortError, isConfirmationError } from '@/api/client';
@@ -32,21 +32,25 @@ export interface PackageEffect {
   readonly seq: number;
 }
 
-type Confirmation = { title: string; description?: string; affected: string[]; tone?: 'default' | 'danger'; run: () => Promise<unknown> };
+type Confirmation = {
+  title: string;
+  description?: string;
+  affected: string[];
+  tone?: 'default' | 'danger';
+  run: () => Promise<unknown>;
+};
+
 /** 排队中的确认：确认后 run 的结果或取消时的 false 交还给最初的调用方。 */
-type Pending = Confirmation & { settle: (done: boolean) => void };
+type QueuedConfirmation = Confirmation & {
+  queueID: number;
+  settle: (done: boolean) => void;
+};
 
-/** 组件显示名：Core 提供 Name 时用 Name，否则用 ID。 */
-export function packageName(pkg: Pick<Package, 'ID' | 'Name'>): string {
-  return pkg.Name || pkg.ID;
-}
+type QueuedReview = Review & {
+  queueID: number;
+};
 
-/**
- * 组件操作的唯一入口。每个操作先不带确认提交；Core 返回 409 确认对象时弹出受影响列表，
- * 用户确认后带 confirm 重发。启停先乐观更新开关，失败回滚。结果用 toast 告知，
- * 安装或更新的警告与更新说明以对话框展示。dialogs 需要渲染在调用方页面里。
- */
-export function usePackageActions(): {
+export interface PackageActions {
   toggle: (pkg: Package) => Promise<void>;
   restart: (pkg: Package) => Promise<void>;
   reload: (pkg: Package) => Promise<void>;
@@ -62,27 +66,93 @@ export function usePackageActions(): {
   lastEffects: ReadonlyMap<string, PackageEffect>;
   installing: boolean;
   dialogs: JSX.Element;
-} {
+}
+
+const PackageActionsContext = createContext<PackageActions | null>(null);
+
+/** 组件显示名：Core 提供 Name 时用 Name，否则用 ID。 */
+export function packageName(pkg: Pick<Package, 'ID' | 'Name'>): string {
+  return pkg.Name || pkg.ID;
+}
+
+/**
+ * PackageActionsProvider 在 AppShell 根节点维护全局唯一的组件操作状态与对话框队列，
+ * 保证切页不中断安装/确认流程，并支持同时并行安装多个组件。
+ */
+export function PackageActionsProvider({ children }: { readonly children: ReactNode }): JSX.Element {
+  const { actions, dialogs } = usePackageActionsController();
+  return (
+    <PackageActionsContext.Provider value={actions}>
+      {children}
+      {dialogs}
+    </PackageActionsContext.Provider>
+  );
+}
+
+/**
+ * 组件操作的唯一入口。在 AppShell 下共享全局状态与全局对话框队列；
+ * 每个操作先不带确认提交，Core 返回 409 时按先进先出顺序弹出受影响列表并支持并发互不覆盖。
+ */
+export function usePackageActions(): PackageActions {
+  const shared = useContext(PackageActionsContext);
+  if (!shared) {
+    throw new Error('usePackageActions must be used within PackageActionsProvider');
+  }
+  return shared;
+}
+
+function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.Element } {
   const ui = useUI();
   const client = useQueryClient();
   const { locale } = useUISettings();
-  const [confirmation, setConfirmation] = useState<Pending | null>(null);
+  const [confirmationQueue, setConfirmationQueue] = useState<readonly QueuedConfirmation[]>([]);
+  const [reviewQueue, setReviewQueue] = useState<readonly QueuedReview[]>([]);
   const [warnings, setWarnings] = useState<string[] | null>(null);
   const [changelog, setChangelog] = useState<{ id: string; name: string; version: string } | null>(null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [pendingActions, setPendingActions] = useState<ReadonlyMap<string, PackageActionKind>>(new Map());
   const [lastEffects, setLastEffects] = useState<ReadonlyMap<string, PackageEffect>>(new Map());
+  const [results, setResults] = useState<AdapterResult[]>([]);
+  const [installingCount, setInstallingCount] = useState(0);
+
+  const busyCountsRef = useRef(new Map<string, number>());
   const effectSeqRef = useRef(0);
+  const queueSeqRef = useRef(0);
 
   const mark = (id: string, kind: PackageActionKind | null) => {
+    const counts = busyCountsRef.current;
+    if (kind !== null) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+      setBusy(previous => {
+        if (previous.has(id)) return previous;
+        const next = new Set(previous);
+        next.add(id);
+        return next;
+      });
+      setPendingActions(previous => {
+        const next = new Map(previous);
+        next.set(id, kind);
+        return next;
+      });
+      return;
+    }
+
+    const remaining = (counts.get(id) ?? 1) - 1;
+    if (remaining > 0) {
+      counts.set(id, remaining);
+      return;
+    }
+    counts.delete(id);
     setBusy(previous => {
+      if (!previous.has(id)) return previous;
       const next = new Set(previous);
-      if (kind !== null) next.add(id); else next.delete(id);
+      next.delete(id);
       return next;
     });
     setPendingActions(previous => {
+      if (!previous.has(id)) return previous;
       const next = new Map(previous);
-      if (kind !== null) next.set(id, kind); else next.delete(id);
+      next.delete(id);
       return next;
     });
   };
@@ -96,17 +166,53 @@ export function usePackageActions(): {
     });
   };
 
+  const enqueueConfirmation = (
+    item: Confirmation,
+    options: { signal?: AbortSignal; onWaiting?: () => void } = {},
+  ): Promise<boolean> => {
+    if (options.signal?.aborted) return Promise.resolve(false);
+    options.onWaiting?.();
+    const queueID = ++queueSeqRef.current;
+    return new Promise<boolean>(resolve => {
+      let finished = false;
+      const finish = (done: boolean): void => {
+        if (finished) return;
+        finished = true;
+        options.signal?.removeEventListener('abort', onAbort);
+        resolve(done);
+      };
+      const onAbort = (): void => {
+        setConfirmationQueue(previous => previous.filter(entry => entry.queueID !== queueID));
+        finish(false);
+      };
+      options.signal?.addEventListener('abort', onAbort, { once: true });
+      setConfirmationQueue(previous => [...previous, { ...item, queueID, settle: finish }]);
+    });
+  };
+
   /**
    * 执行 attempt(confirm)。需要确认时（409 确认对象，或 onError 给出的替换询问）排队等待用户，
    * 确认后返回确认执行的结果，取消时返回 false；其他错误提示后返回 false。onFailure 在没有完成时调用，用于回滚乐观更新。
    */
-  async function withConfirm(id: string, kind: PackageActionKind, attempt: (confirm: boolean) => Promise<void>, options: { confirm?: boolean; tone?: 'default' | 'danger'; onFailure?: () => void; onError?: (error: unknown) => Confirmation | null } = {}): Promise<boolean> {
+  async function withConfirm(
+    id: string,
+    kind: PackageActionKind,
+    attempt: (confirm: boolean) => Promise<void>,
+    options: {
+      confirm?: boolean;
+      tone?: 'default' | 'danger';
+      signal?: AbortSignal;
+      onWaiting?: () => void;
+      onFailure?: () => void;
+      onError?: (error: unknown) => Confirmation | null;
+    } = {},
+  ): Promise<boolean> {
     mark(id, kind);
     try {
       await attempt(options.confirm ?? false);
       return true;
     } catch (error) {
-      if (isAbortError(error)) {
+      if (isAbortError(error) || options.signal?.aborted) {
         options.onFailure?.();
         void client.invalidateQueries({ queryKey: packagesKey });
         void client.invalidateQueries({ queryKey: ['instances'] });
@@ -122,10 +228,9 @@ export function usePackageActions(): {
         void client.invalidateQueries({ queryKey: ['instances'] });
         return false;
       }
-      return new Promise<boolean>(resolve => setConfirmation({ ...next, settle: done => {
-        if (!done) options.onFailure?.();
-        resolve(done);
-      } }));
+      const confirmed = await enqueueConfirmation(next, { signal: options.signal, onWaiting: options.onWaiting });
+      if (!confirmed) options.onFailure?.();
+      return confirmed;
     } finally {
       mark(id, null);
     }
@@ -163,23 +268,22 @@ export function usePackageActions(): {
     });
   }
 
-  async function suspend(pkg: Package, warnings: readonly string[]) {
+  async function suspend(pkg: Package, warningsList: readonly string[]) {
     const run = () => withConfirm(pkg.ID, 'suspend', async () => {
       await suspendPlugin(pkg.ID);
       void client.invalidateQueries({ queryKey: packagesKey });
       void client.invalidateQueries({ queryKey: ['core-telemetry'] });
       void client.invalidateQueries({ queryKey: ['sleep-policy', pkg.ID] });
     });
-    if (!warnings.length) {
+    if (!warningsList.length) {
       await run();
       return;
     }
-    setConfirmation({
+    await enqueueConfirmation({
       title: ui.suspendConfirmTitle.replace('{name}', packageName(pkg)),
       description: ui.suspendConfirmDesc,
-      affected: summarizeWarnings(warnings, ui, locale),
+      affected: summarizeWarnings(warningsList, ui, locale),
       run,
-      settle: () => {},
     });
   }
 
@@ -197,12 +301,10 @@ export function usePackageActions(): {
     }, { onFailure: () => patch(snapshot) });
   }
 
-  const [review, setReview] = useState<Review | null>(null);
-  const [results, setResults] = useState<AdapterResult[]>([]);
-  const [installing, setInstalling] = useState(false);
-
   async function install(input: InstallInput, onLog?: (log: string) => void, externalSignal?: AbortSignal): Promise<boolean> {
     const key = 'archive' in input ? input.archive.name : input.Source;
+    if (busyCountsRef.current.has(key)) return false;
+
     const cachedStoreEntries = client.getQueriesData<StorePage>({ queryKey: ['store'] })
       .flatMap(([, page]) => page?.items ?? []);
     const matchedStore = 'archive' in input
@@ -227,7 +329,7 @@ export function usePackageActions(): {
       onLog?.(log);
     };
 
-    setInstalling(true);
+    setInstallingCount(count => count + 1);
     mark(key, 'install');
     let settled = false;
     let displayName = initialName;
@@ -242,12 +344,6 @@ export function usePackageActions(): {
       }
       if (!preview.Target) throw new Error(ui.reviewAgain);
       displayName = packageName(preview);
-      updatePackageActivity(activityID, {
-        packageID: preview.ID,
-        name: displayName,
-        version: preview.Version,
-        stage: !('archive' in input) && input.Build ? 'building' : 'downloading',
-      });
 
       const hints = preview.Target.Adapters ?? [];
       const local = hints.length ? await client.fetchQuery(packagesQuery) : [];
@@ -255,6 +351,13 @@ export function usePackageActions(): {
       const hasAffected = Boolean(preview.Affected?.length);
       const hasIncompatible = Boolean(preview.Incompatible?.length);
       const needsReview = missing || hasAffected || hasIncompatible;
+
+      updatePackageActivity(activityID, {
+        packageID: preview.ID,
+        name: displayName,
+        version: preview.Version,
+        stage: needsReview ? 'waiting' : !('archive' in input) && input.Build ? 'building' : 'downloading',
+      });
 
       // 无缺失推荐适配器、无版本不兼容且无受影响对象时直接安装，不再弹出额外确认框。
       let selected: InstallTarget[] = [];
@@ -270,23 +373,33 @@ export function usePackageActions(): {
         const storeEntry: StoreEntry | undefined = [...cachedStoreEntries, ...entries].find(
           entry => entry.id === preview.ID || (githubPrefix + entry.repo).toLowerCase() === normalizedSource,
         );
+        const queueID = ++queueSeqRef.current;
         const choice = await new Promise<InstallTarget[] | null>(resolve => {
-          const onReviewAbort = (): void => {
-            setReview(null);
-            resolve(null);
+          let resolved = false;
+          const finish = (value: InstallTarget[] | null): void => {
+            if (resolved) return;
+            resolved = true;
+            controller.signal.removeEventListener('abort', onReviewAbort);
+            setReviewQueue(previous => previous.filter(entry => entry.queueID !== queueID));
+            resolve(value);
           };
+          const onReviewAbort = (): void => finish(null);
+          if (controller.signal.aborted) {
+            finish(null);
+            return;
+          }
           controller.signal.addEventListener('abort', onReviewAbort, { once: true });
-          setReview({
-            pkg: preview,
-            local,
-            entries,
-            storeEntry,
-            complete: value => {
-              controller.signal.removeEventListener('abort', onReviewAbort);
-              setReview(null);
-              resolve(value);
+          setReviewQueue(previous => [
+            ...previous,
+            {
+              queueID,
+              pkg: preview,
+              local,
+              entries,
+              storeEntry,
+              complete: finish,
             },
-          });
+          ]);
         });
         if (!choice) {
           if (controller.signal.aborted) {
@@ -309,7 +422,7 @@ export function usePackageActions(): {
         if (controller.signal.aborted) break;
         completed.push({ target, installed: await installAdapter(target) });
       }
-      setResults(completed);
+      if (completed.length > 0) setResults(previous => [...previous, ...completed]);
       return true;
     } catch (error) {
       if (isAbortError(error) || controller.signal.aborted) {
@@ -324,7 +437,7 @@ export function usePackageActions(): {
     } finally {
       externalSignal?.removeEventListener('abort', forwardAbort);
       mark(key, null);
-      setInstalling(false);
+      setInstallingCount(count => Math.max(0, count - 1));
     }
   }
 
@@ -398,6 +511,10 @@ export function usePackageActions(): {
       if (messages?.length) setWarnings(previous => [...(previous ?? []), ...messages]);
     }, {
       confirm: confirmed,
+      signal,
+      onWaiting: () => {
+        if (activityID) updatePackageActivity(activityID, { stage: 'waiting' });
+      },
       onFailure: () => {
         if (!activityID) return;
         if (aborted || signal?.aborted) {
@@ -417,6 +534,8 @@ export function usePackageActions(): {
   }
 
   async function update(pkg: Package, archive?: File, externalSignal?: AbortSignal): Promise<boolean> {
+    if (busyCountsRef.current.has(pkg.ID)) return false;
+
     const controller = new AbortController();
     const forwardAbort = (): void => controller.abort();
     if (externalSignal) {
@@ -436,6 +555,7 @@ export function usePackageActions(): {
     let aborted = false;
     try {
       return await withConfirm(pkg.ID, 'update', async confirm => {
+        updatePackageActivity(activityID, { stage: 'downloading' });
         let result: { warnings?: string[] };
         try {
           if (archive) {
@@ -464,6 +584,8 @@ export function usePackageActions(): {
         if (after) setChangelog({ id: after.ID, name: packageName(after), version: after.Version });
         if (result.warnings?.length) setWarnings(result.warnings);
       }, {
+        signal: controller.signal,
+        onWaiting: () => updatePackageActivity(activityID, { stage: 'waiting' }),
         onFailure: () => {
           if (aborted || controller.signal.aborted) {
             finishPackageActivity(activityID, { cancelled: true });
@@ -487,8 +609,12 @@ export function usePackageActions(): {
     }, { tone: 'danger' });
   }
 
+  const currentReview = reviewQueue[0] ?? null;
+  const currentConfirmation = confirmationQueue[0] ?? null;
+  const installing = installingCount > 0;
+
   const dialogs = <>
-    {review && <AdapterChoices {...review} />}
+    {currentReview && <AdapterChoices key={currentReview.queueID} {...currentReview} />}
     {results.length > 0 && <Dialog open title={ui.adapterResults} onOpenChange={open => { if (!open) setResults([]); }}
       footer={<Button onClick={() => setResults([])}>{ui.done}</Button>}>
       {results.map(({ target, installed }) => <div key={target.ID} className="flex items-center justify-between gap-3 py-2 text-sm">
@@ -496,37 +622,74 @@ export function usePackageActions(): {
         {!installed && <Button loading={busy.has(target.Source.slice(githubPrefix.length))} onClick={() => void retry(target)}>{ui.retry}</Button>}
       </div>)}
     </Dialog>}
-    {confirmation && <ConfirmDialog open size="md" raised tone={confirmation.tone} onOpenChange={open => { if (!open) { confirmation.settle(false); setConfirmation(null); } }} title={confirmation.title}
-      description={confirmation.description ?? ui.confirmAffectedDesc} confirmLabel={ui.confirmContinue}
-      onConfirm={() => { const { run, settle } = confirmation; setConfirmation(null); void run().then(result => settle(result !== false), () => settle(false)); }}>
-      <div className="space-y-2 py-1">
-        <p className="m-0 text-xs font-medium text-[var(--color-ink-muted)]">
-          {ui.confirmAffectedCount.replace('{count}', String(confirmation.affected.length))}
-        </p>
-        <ul className="m-0 max-h-60 list-none divide-y divide-[var(--color-line)]/65 overflow-y-auto overflow-x-hidden rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/65 p-0">
-          {confirmation.affected.map(item => {
-            const isPath = item.startsWith('/') || item.includes('\\') || item.includes('/packages/');
-            const isBinding = !isPath && item.includes(':');
-            return (
-              <li key={item} className="flex items-start gap-2.5 px-3.5 py-2.5">
-                <span className="mt-0.5 inline-flex shrink-0 text-[var(--color-ink-muted)]" aria-hidden="true">
-                  {isPath ? <Folder size={14} /> : isBinding ? <Link2 size={14} /> : <AlertTriangle size={14} />}
-                </span>
-                <span className="min-w-0 flex-1 break-all font-mono text-xs leading-relaxed text-[var(--color-ink)]">
-                  {item}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </ConfirmDialog>}
-    {warnings && !installing && !confirmation && !results.length && <Dialog open onOpenChange={open => { if (!open) setWarnings(null); }} title={ui.warningsTitle} size="sm"
+    {currentConfirmation && (
+      <ConfirmDialog
+        key={currentConfirmation.queueID}
+        open
+        size="md"
+        raised
+        tone={currentConfirmation.tone}
+        onOpenChange={open => {
+          if (!open) {
+            const { queueID, settle } = currentConfirmation;
+            setConfirmationQueue(previous => previous.filter(entry => entry.queueID !== queueID));
+            settle(false);
+          }
+        }}
+        title={currentConfirmation.title}
+        description={currentConfirmation.description ?? ui.confirmAffectedDesc}
+        confirmLabel={ui.confirmContinue}
+        onConfirm={() => {
+          const { queueID, run, settle } = currentConfirmation;
+          setConfirmationQueue(previous => previous.filter(entry => entry.queueID !== queueID));
+          void run().then(result => settle(result !== false), () => settle(false));
+        }}
+      >
+        <div className="space-y-2 py-1">
+          <p className="m-0 text-xs font-medium text-[var(--color-ink-muted)]">
+            {ui.confirmAffectedCount.replace('{count}', String(currentConfirmation.affected.length))}
+          </p>
+          <ul className="m-0 max-h-60 list-none divide-y divide-[var(--color-line)]/65 overflow-y-auto overflow-x-hidden rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/65 p-0">
+            {currentConfirmation.affected.map(item => {
+              const isPath = item.startsWith('/') || item.includes('\\') || item.includes('/packages/');
+              const isBinding = !isPath && item.includes(':');
+              return (
+                <li key={item} className="flex items-start gap-2.5 px-3.5 py-2.5">
+                  <span className="mt-0.5 inline-flex shrink-0 text-[var(--color-ink-muted)]" aria-hidden="true">
+                    {isPath ? <Folder size={14} /> : isBinding ? <Link2 size={14} /> : <AlertTriangle size={14} />}
+                  </span>
+                  <span className="min-w-0 flex-1 break-all font-mono text-xs leading-relaxed text-[var(--color-ink)]">
+                    {item}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </ConfirmDialog>
+    )}
+    {warnings && !installing && !currentConfirmation && !currentReview && !results.length && <Dialog open onOpenChange={open => { if (!open) setWarnings(null); }} title={ui.warningsTitle} size="sm"
       footer={<Button variant="primary" onClick={() => setWarnings(null)}>{ui.done}</Button>}>
       <ul className="list-disc space-y-1 rounded-xl bg-[var(--color-surface-2)] py-3 pr-4 pl-7 font-mono text-xs text-[var(--color-ink)]">{warnings.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul>
     </Dialog>}
     {changelog && <ChangelogDialog component={changelog.id} name={changelog.name} version={changelog.version} open automatic onClose={() => setChangelog(null)} />}
   </>;
 
-  return { toggle, restart, reload, suspend, wake, install, installing, update, uninstall, busy, pendingActions, lastEffects, dialogs };
+  const actions: PackageActions = {
+    toggle,
+    restart,
+    reload,
+    suspend,
+    wake,
+    install,
+    installing,
+    update,
+    uninstall,
+    busy,
+    pendingActions,
+    lastEffects,
+    dialogs: <></>,
+  };
+
+  return { actions, dialogs };
 }

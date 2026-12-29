@@ -143,7 +143,7 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
             <Menu
               align="end"
               trigger={
-                <Button size="sm" disabled={actions.installing} icon={<Download size={15} />}>
+                <Button size="sm" icon={<Download size={15} />}>
                   {ui.manualInstall}
                   <ChevronDown size={13} aria-hidden="true" />
                 </Button>
@@ -358,7 +358,6 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
               entry={entry}
               packages={packages}
               busy={actions.busy.has(entry.repo)}
-              installing={actions.installing}
               selectedTags={selectedTagSet}
               onToggleTag={toggleTag}
               onInstall={replace => void actions.install({ Source: entry.repo, Replace: replace })}
@@ -408,7 +407,6 @@ interface StoreCardProps {
   readonly entry: StoreEntry;
   readonly packages: readonly Package[];
   readonly busy: boolean;
-  readonly installing: boolean;
   readonly selectedTags: ReadonlySet<string>;
   readonly onToggleTag: (tag: string) => void;
   readonly onInstall: (replace: boolean) => void;
@@ -419,7 +417,6 @@ function StoreCard({
   entry,
   packages,
   busy,
-  installing,
   selectedTags,
   onToggleTag,
   onInstall,
@@ -535,11 +532,11 @@ function StoreCard({
               {ui.installed}
             </button>
           ) : occupant ? (
-            <Button size="sm" variant="secondary" icon={<Repeat size={13} />} loading={busy} disabled={installing} onClick={() => onInstall(true)}>
+            <Button size="sm" variant="secondary" icon={<Repeat size={13} />} loading={busy} disabled={busy} onClick={() => onInstall(true)}>
               {entry.role === 'agent' ? ui.replaceCurrentAgent : ui.replaceComponent}
             </Button>
           ) : (
-            <Button size="sm" variant="primary" icon={<Download size={13} />} loading={busy} disabled={installing} onClick={() => onInstall(false)}>
+            <Button size="sm" variant="primary" icon={<Download size={13} />} loading={busy} disabled={busy} onClick={() => onInstall(false)}>
               {ui.actionInstall}
             </Button>
           )}

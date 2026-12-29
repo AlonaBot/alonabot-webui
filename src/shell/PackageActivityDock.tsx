@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   Download,
   ExternalLink,
   Loader2,
@@ -35,6 +36,8 @@ function stageLabel(stage: PackageActivityStage, ui: ReturnType<typeof useUI>): 
   switch (stage) {
     case 'checking':
       return ui.installActivityStageChecking;
+    case 'waiting':
+      return ui.installActivityStageWaiting;
     case 'downloading':
       return ui.installActivityStageDownloading;
     case 'building':
@@ -60,6 +63,7 @@ export function PackageActivityDock(): JSX.Element | null {
   if (items.length === 0) return null;
 
   const active = items.filter(item => isRunning(item.stage));
+  const hasRunningWork = active.some(item => item.stage !== 'waiting');
   const done = items.filter(item => item.stage === 'done');
   const failed = items.filter(item => item.stage === 'failed');
   const cancelled = items.filter(item => item.stage === 'cancelled');
@@ -68,7 +72,12 @@ export function PackageActivityDock(): JSX.Element | null {
 
   let pillText: string;
   if (singleActive) {
-    const template = singleActive.kind === 'update' ? ui.installActivityUpdatingSingle : ui.installActivityRunningSingle;
+    const template =
+      singleActive.stage === 'waiting'
+        ? ui.installActivityWaitingSingle
+        : singleActive.kind === 'update'
+          ? ui.installActivityUpdatingSingle
+          : ui.installActivityRunningSingle;
     pillText = template.replace('{name}', singleActive.name);
   } else if (active.length > 1) {
     pillText = ui.installActivityRunningCount.replace('{count}', String(active.length));
@@ -155,8 +164,10 @@ export function PackageActivityDock(): JSX.Element | null {
           onClick={() => setExpanded(previous => !previous)}
           className="flex items-center gap-2.5 py-2.5 pr-3 pl-3.5 text-sm font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-2)]/55 cursor-pointer"
         >
-          {active.length > 0 ? (
+          {hasRunningWork ? (
             <Loader2 size={16} className="shrink-0 animate-spin text-[var(--color-accent)]" aria-hidden="true" />
+          ) : active.length > 0 ? (
+            <Clock size={16} className="shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
           ) : failed.length > 0 ? (
             <AlertCircle size={16} className="shrink-0 text-[var(--color-danger)]" aria-hidden="true" />
           ) : done.length > 0 ? (
@@ -198,7 +209,7 @@ export function PackageActivityDock(): JSX.Element | null {
           </button>
         )}
 
-        {active.length > 0 && (
+        {hasRunningWork && (
           <div className={cn(styles.track, 'pointer-events-none absolute right-0 bottom-0 left-0 rounded-none')}>
             <div className={styles.bar} />
           </div>
@@ -225,7 +236,9 @@ function ActivityRow({
       <div className="flex items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            {running ? (
+            {item.stage === 'waiting' ? (
+              <Clock size={14} className="shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
+            ) : running ? (
               <Loader2 size={14} className="shrink-0 animate-spin text-[var(--color-accent)]" aria-hidden="true" />
             ) : item.stage === 'done' ? (
               <CheckCircle2 size={14} className="shrink-0 text-[var(--color-success)]" aria-hidden="true" />
@@ -284,7 +297,8 @@ function ActivityRow({
         <span
           className={cn(
             'font-medium',
-            running && 'text-[var(--color-accent-strong)]',
+            item.stage === 'waiting' && 'text-[var(--color-warning)]',
+            running && item.stage !== 'waiting' && 'text-[var(--color-accent-strong)]',
             item.stage === 'done' && 'text-[var(--color-success)]',
             item.stage === 'failed' && 'text-[var(--color-danger)]',
             item.stage === 'cancelled' && 'text-[var(--color-ink-muted)]',
@@ -294,7 +308,7 @@ function ActivityRow({
         </span>
       </div>
 
-      {running && (
+      {running && item.stage !== 'waiting' && (
         <div className={styles.track}>
           <div className={styles.bar} />
         </div>
