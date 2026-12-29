@@ -9,7 +9,7 @@ import { fieldExamples, fieldText, templateText } from '@i18n/catalog';
 import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
 import { useScrollSpy } from '@/lib/useScrollSpy';
-import { fieldsFromSchema } from '@/schema/model';
+import { containsSecret, fieldsFromSchema } from '@/schema/model';
 import type { Field } from '@/schema/model';
 import { buildPatch, equalConfigValue, isSecretSet, MissingSecretsError } from '@/schema/patch';
 import { Button } from '@/ui/Button';
@@ -221,18 +221,24 @@ function submissionFields(
 ): Record<string, unknown> {
   const result: Record<string, unknown> = Object.assign(Object.create(null), replacing ? original : value);
   for (const field of fields) {
-    if (
-      field.invisible ||
-      (field.condition &&
-        !Object.entries(field.condition).every(
-          ([key, expected]) => Object.hasOwn(value, key) && JSON.stringify(value[key]) === JSON.stringify(expected),
-        ))
-    ) {
-      continue;
+    const visible = !field.invisible &&
+      (!field.condition || Object.entries(field.condition).every(
+        ([key, expected]) => Object.hasOwn(value, key) && JSON.stringify(value[key]) === JSON.stringify(expected),
+      ));
+    if (visible) {
+      const previous = original && Object.hasOwn(original, field.key) ? original[field.key] : undefined;
+      if (Object.hasOwn(value, field.key)) result[field.key] = submissionValue(value[field.key], field, replacing, previous);
+      else delete result[field.key];
     }
-    const previous = original && Object.hasOwn(original, field.key) ? original[field.key] : undefined;
-    if (Object.hasOwn(value, field.key)) result[field.key] = submissionValue(value[field.key], field, replacing, previous);
-    else delete result[field.key];
+    if (replacing && containsSecret(field)) {
+      // 隐藏字段只提交本行原值，嵌套列表也须按原行身份保留隐藏项。
+      if (!visible) {
+        const previous = result[field.key];
+        result[field.key] = submissionValue(editableValue(previous), field, true, previous);
+      }
+      // Core 按下标回填省略的密钥。缺失路径显式传空，由 Core 按条件校验必填项。
+      if (result[field.key] === undefined) result[field.key] = null;
+    }
   }
   return result;
 }
@@ -261,6 +267,7 @@ function submissionTemplate(
 
 function submissionValue(value: unknown, field: Field, replacing: boolean, original: unknown): unknown {
   if (value === null || value === undefined || field.secret) return value;
+  if (!replacing && Array.isArray(value) && equalConfigValue(original, value)) return value;
   switch (field.type) {
     case 'object':
       return submissionFields(value as Record<string, unknown>, field.children ?? [], replacing, original as Record<string, unknown> | undefined);
@@ -279,14 +286,20 @@ function valuePath(path: string[]): string {
   return '/' + path.map(part => part.replaceAll('~', '~0').replaceAll('/', '~1')).join('/');
 }
 
-/** isFieldCustomized 判断字段值是否偏离 Schema 声明的默认值；密钥与无默认值的必填字段返回 false。 */
+function hasSecretValue(value: unknown): boolean {
+  return isSecretSet(value) || (typeof value === 'string' && value.length > 0);
+}
+
+/** isFieldCustomized 判断字段是否可恢复默认值，必填字段须有可用的默认值。 */
 export function isFieldCustomized(field: Field, value: unknown): boolean {
-  if (field.secret || value === undefined || value === null) return false;
+  if (value === undefined || value === null) return false;
   if (field.type === 'object') {
     const record = typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
     return (field.children ?? []).some(child => !child.invisible && isFieldCustomized(child, record[child.key]));
   }
   if (field.required && !Object.hasOwn(field, 'defaultValue')) return false;
+  if (field.secret) return hasSecretValue(value);
+  if (Array.isArray(value) && !value.length && !Object.hasOwn(field, 'defaultValue') && containsSecret(field)) return false;
   return !(Object.hasOwn(field, 'defaultValue') && JSON.stringify(value) === JSON.stringify(field.defaultValue));
 }
 
@@ -653,7 +666,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
       </div>
     );
   } else if (field.secret) {
-    const stored = isSecretSet(original) || (typeof original === 'string' && original.length > 0);
+    const stored = hasSecretValue(original);
     control = (
       <SecretInput id={id} label={text.description} describedBy={attributes['aria-describedby']}
         invalid={missingValue} required={field.required && !stored} disabled={!editable}
@@ -1001,7 +1014,8 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
               aria-label={resetTooltip}
               onClick={() => {
                 const inherited = formContext?.profile && !Object.hasOwn(formContext.profile.overrides, dottedPath);
-                onChange(inherited ? editableValue(original) : null);
+                const initiallyEmpty = field.secret && !hasSecretValue(original);
+                onChange(inherited || initiallyEmpty ? editableValue(original) : null);
               }}
             >
               <RotateCcw size={13} aria-hidden="true" />
@@ -1382,7 +1396,7 @@ function FormEditor({ edits, ...props }: ConfigFormProps & { edits: PendingEdits
   function createPatch(): Record<string, unknown> | null {
     if (!edits.commit() || !element.current?.reportValidity()) return null;
     try {
-      const submitted = submissionFields(latestEdited.current, fields, false);
+      const submitted = submissionFields(latestEdited.current, fields, false, base as Record<string, unknown>);
       const patch = buildPatch(base, resolveChangedSecrets(base, submitted, secrets), fields);
       setError(null);
       return props.editablePaths ? editablePatch(patch, props.editablePaths) : patch;

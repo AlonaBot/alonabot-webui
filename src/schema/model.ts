@@ -331,6 +331,11 @@ function checkDeclarations(fields: Field[], raw: Record<string, unknown>, root: 
   }
 }
 
+/** containsSecret 判断字段自身或其子字段是否包含密钥。 */
+export function containsSecret(field: Field): boolean {
+  return field.secret || (field.children ?? []).some(containsSecret) || (field.templates ?? []).some(template => template.children.some(containsSecret));
+}
+
 /** fieldsFromSchema 按 JSON 键顺序解析字段，未知类型与描述键携带路径抛错。 */
 export function fieldsFromSchema(schema: unknown): Field[] {
   const fields = parseFields(schema, []);
