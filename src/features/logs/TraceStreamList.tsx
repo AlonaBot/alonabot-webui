@@ -42,14 +42,16 @@ const stepPageSize = 10;
 
 function StepTree({ nodes, activeStep, onStep }: { nodes: StepNode[]; activeStep: string | null; onStep: (id: string) => void }): JSX.Element {
   return <Paged items={nodes} size={stepPageSize}>{page => <ul>{page.map(node => <li key={node.id}
-    className="relative pl-4 before:absolute before:top-0 before:left-0 before:h-full before:w-px before:bg-[var(--color-line)] last:before:h-4 after:absolute after:top-4 after:left-0 after:h-px after:w-3 after:bg-[var(--color-line)]">
+    className="relative pl-3.5 before:absolute before:top-0 before:left-0 before:h-full before:w-px before:bg-[var(--color-line)] last:before:h-4 after:absolute after:top-4 after:left-0 after:h-px after:w-2.5 after:bg-[var(--color-line)]">
     <button type="button" aria-pressed={activeStep === node.id} onClick={() => onStep(node.id)}
-      className="grid w-full cursor-pointer grid-cols-[auto_1fr_auto_auto] items-center gap-x-2 gap-y-1 rounded-lg px-2 py-2 text-left hover:bg-[var(--color-surface-2)] aria-pressed:bg-[var(--color-accent-soft)] aria-pressed:text-[var(--color-accent-strong)]">
-      <CategoryIcon category={node.category} size={14} /><span className="min-w-0">{node.name}</span>
-      <span className={node.noticeClass}>{node.notice}</span><span className="tabular-nums text-[var(--color-ink-muted)]">{node.duration}</span>
-      {node.reason && <span className="col-span-3 col-start-2 text-[var(--color-warning-ink)]">{node.reason}</span>}
+      className="grid w-full cursor-pointer grid-cols-[auto_1fr_auto_auto] items-center gap-x-2 gap-y-0.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--color-surface-2)] aria-pressed:bg-[var(--color-accent-soft)] aria-pressed:text-[var(--color-accent-strong)]">
+      <CategoryIcon category={node.category} size={13} />
+      <span className="min-w-0 truncate" title={node.name}>{node.name}</span>
+      <span className={cn('shrink-0', node.noticeClass)}>{node.notice}</span>
+      <span className="shrink-0 tabular-nums text-[var(--color-ink-muted)]">{node.duration}</span>
+      {node.reason && <span className="col-span-3 col-start-2 truncate text-[var(--color-warning-ink)]" title={node.reason}>{node.reason}</span>}
     </button>
-    {node.children.length > 0 && <div className="pl-3.5"><StepTree nodes={node.children} activeStep={activeStep} onStep={onStep} /></div>}
+    {node.children.length > 0 && <div className="pl-2.5"><StepTree nodes={node.children} activeStep={activeStep} onStep={onStep} /></div>}
   </li>)}</ul>}</Paged>;
 }
 
@@ -100,8 +102,16 @@ export function TraceStreamList({ rows, packages, messages, now, selected, expan
       const pending: StepNode[] = (live?.confirmations ?? []).map(request => ({ id: 'pending:' + request.id, category: 'confirmation', name: request.tool_name,
         notice: ui.livePending, noticeClass: statusClass('waiting_confirmation'), duration: liveDuration(request.started_at_ms, now), children: [] }));
       const groups = runs.size ? [...runs] : [['', steps.length || live ? [] : (spanTree[ROOT_BUCKET] ?? []).map(spanNode)] as const];
-      return <li key={id} className={cn('rounded-xl border bg-[var(--color-surface)]', selected === id ? 'border-[color-mix(in_srgb,var(--color-accent)_45%,var(--color-line))] shadow-[var(--shadow-card)]' : 'border-[var(--color-line)]')}>
-        <button type="button" className="flex w-full cursor-pointer items-start gap-2 rounded-xl px-3 py-2.5 text-left hover:bg-[var(--color-surface-2)]" aria-expanded={open} onClick={() => onCall(id)}>
+      return <li
+        key={id}
+        className={cn(
+          'relative overflow-hidden rounded-xl border bg-[var(--color-surface)] transition-colors',
+          selected === id
+            ? 'border-[color-mix(in_srgb,var(--color-accent)_48%,var(--color-line))] shadow-[var(--shadow-card)] before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-[var(--color-accent-bright)]'
+            : 'border-[var(--color-line)] hover:border-[color-mix(in_srgb,var(--color-ink-muted)_30%,var(--color-line))]',
+        )}
+      >
+        <button type="button" className="flex w-full cursor-pointer items-start gap-2 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-[var(--color-surface-2)]/65" aria-expanded={open} onClick={() => onCall(id)}>
           <ChevronRight size={14} aria-hidden="true" className={cn('mt-1 shrink-0 text-[var(--color-ink-muted)] transition-transform', open && 'rotate-90')} />
           <span className={cn('alona-trace-cat-icon-badge', getCategoryClass(category))}><CategoryIcon category={category} size={13} /></span>
           <span className="@container min-w-0 flex-1 space-y-1.5">
@@ -127,7 +137,7 @@ export function TraceStreamList({ rows, packages, messages, now, selected, expan
             </span>
           </span>
         </button>
-        {open && <div className="pr-2 pb-2 pl-[46px]">
+        {open && <div className="border-t border-[var(--color-line)]/65 bg-[color-mix(in_srgb,var(--color-surface-2)_35%,var(--color-surface))] py-2 pr-2.5 pl-6">
           {groups.map(([run, nodes], index) => <section key={run}>
             {groups.length > 1 && <h4 className="py-2 text-[var(--color-ink-muted)]">{ui.executionRunId} · {run}</h4>}
             <StepTree nodes={index === groups.length - 1 ? [...nodes, ...pending] : nodes} activeStep={activeStep} onStep={onStep} />

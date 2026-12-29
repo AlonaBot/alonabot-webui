@@ -183,3 +183,27 @@ export function getBuildEnvironment(): Promise<BuildEnvironment> {
 export async function clearBuildEnvironment(): Promise<void> {
   await request<void>('/api/v1/core/build-environment', { method: 'DELETE' });
 }
+
+export type CoreStorageTarget = 'logs' | 'trace_db' | 'build_cache';
+
+export interface CoreStorageSummary {
+  logs: { bytes: number; files: number };
+  trace_db: { bytes: number; enabled: boolean; running: number };
+  build_cache: { bytes: number; busy: boolean };
+}
+
+export interface CoreStorageClearResult {
+  target: CoreStorageTarget;
+  freed_bytes: number;
+  storage: CoreStorageSummary;
+}
+
+/** 读取 Core 日志文件、调用追踪库与构建缓存的实时磁盘占用。 */
+export function getCoreStorage(): Promise<CoreStorageSummary> {
+  return request<CoreStorageSummary>('/api/v1/core/storage');
+}
+
+/** 在线安全清理指定类型的 Core 日志、追踪库或构建缓存。 */
+export function clearCoreStorage(target: CoreStorageTarget): Promise<CoreStorageClearResult> {
+  return request<CoreStorageClearResult>('/api/v1/core/storage/clear', jsonBody({ target }));
+}

@@ -1019,6 +1019,16 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
   ) : ui.restoreDefault;
   const highlighted = isTopLevel && formContext?.highlightedKey === field.key;
 
+  const isProfileOverride = Boolean(formContext?.profile);
+  const isEditableTarget = isProfileOverride && Boolean(formContext?.editablePaths?.includes(dottedPath));
+  const parentPath = path.slice(0, -1).join('.');
+  const showGlobalOnlyBadge =
+    isProfileOverride &&
+    !editable &&
+    !group &&
+    (isTopLevel || Boolean(formContext?.editablePaths?.some(marked => marked.startsWith(parentPath + '.'))));
+  const showPerProfileBadge = !isProfileOverride && Boolean(field.profile) && !field.secret;
+
   const titleNode = (
     <span className={styles.titleLine}>
       {field.type === 'object' ? (
@@ -1029,9 +1039,23 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
         </label>
       )}
       {field.required && <span className="alona-required-mark">· {ui.required}</span>}
+      {showPerProfileBadge && <span className={styles.profileBadge}>{ui.configFieldPerProfile}</span>}
+      {isEditableTarget && (
+        <span
+          className={cn(
+            styles.profileBadge,
+            customized ? styles.profileBadgeOverridden : styles.profileBadgeInherited,
+          )}
+        >
+          {customized ? ui.configFilterOverridden : ui.followDefault}
+        </span>
+      )}
+      {showGlobalOnlyBadge && (
+        <span className={cn(styles.profileBadge, styles.profileBadgeGlobal)}>{ui.configFieldGlobalOnly}</span>
+      )}
       {customized && (
         <>
-          <span className={styles.modifiedDot} aria-hidden="true" />
+          {!isEditableTarget && <span className={styles.modifiedDot} aria-hidden="true" />}
           <Tooltip content={resetTooltip} side="top">
             <button
               type="button"

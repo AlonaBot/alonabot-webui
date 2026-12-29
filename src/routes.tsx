@@ -110,7 +110,6 @@ export const routes: RouteEntry[] = [
     group: 'main',
     component: ConversationsPage,
   },
-  { id: 'agent-access', path: '/permissions/agent', label: 'agentAccess', icon: Shield, group: 'main', navigation: false, component: PermissionsPage, render: () => <PermissionsPage tab="agent" /> },
   { id: 'tool-policies', path: '/permissions/tools', label: 'tabTools', icon: Shield, group: 'main', navigation: false, component: PermissionsPage, render: () => <PermissionsPage tab="tools" /> },
   { id: 'users', path: '/permissions/users', label: 'users', icon: ShieldCheck, group: 'main', navigation: false, component: UsersPage },
   {

@@ -112,6 +112,8 @@
   "configFilterAll": "All",
   "configFilterModified": "Modified",
   "configFilterOverridden": "Overridden",
+  "configFieldPerProfile": "Per-profile",
+  "configFieldGlobalOnly": "Default profile only",
   "configOutlineTitle": "Settings outline",
   "noMatchingConfigFields": "No matching settings",
   "clearFilter": "Clear filter",

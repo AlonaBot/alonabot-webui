@@ -27,6 +27,7 @@ import { equalConfigValue, isSecretSet } from '@/schema/patch';
 import { Alert } from '@/ui/Alert';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
+import { Disclosure } from '@/ui/Disclosure';
 import { NumberInput } from '@/ui/NumberInput';
 import { Select } from '@/ui/Select';
 import { Switch } from '@/ui/Switch';
@@ -219,7 +220,7 @@ function ProviderForm({
     if (reservedHeaders.has(headerNames[index])) return ui.reservedHeader;
     return headerNames.indexOf(headerNames[index]) !== index ? ui.duplicateHeader : null;
   });
-  const details = useRef<HTMLDetailsElement>(null);
+  const advancedSection = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(() => hasConnectionSettings(connection));
   // 旧秘密按下标沿用：换了位置会补成别的值，协议或地址变了则会发往新的服务方，两种情况都要重新输入。
   const endpointChanged = provider !== undefined && (connection.protocol !== provider.protocol || connection.base_url !== provider.base_url);
@@ -385,8 +386,7 @@ function ProviderForm({
       setSubmitted(true);
       if (proxyError || headerErrors.some(Boolean) || !validBody(body) || missingConnection) {
         setExpanded(true);
-        if (details.current) details.current.open = true;
-        details.current?.scrollIntoView({ block: 'nearest' });
+        advancedSection.current?.scrollIntoView({ block: 'nearest' });
         return false;
       }
       if (keys.some(mustReenterKey)) {
@@ -590,97 +590,97 @@ function ProviderForm({
                 {connectionCheck && (savedCheck || filledKeys.length === 0) && <CheckResult check={connectionCheck} />}
                 {testHint && <p className="text-xs text-[var(--color-ink-muted)]">{testHint}</p>}
               </section>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {filledKeys.length > 1 && <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold">{ui.keyOrder}</span>
-                  <Select variant="outline" aria-label={ui.keyOrder} value={String(connection.key_order ?? 'ordered')}
-                    options={[{ value: 'ordered', label: ui.keysOrdered }, { value: 'round_robin', label: ui.keysRotating }]}
-                    onValueChange={value => update('key_order', value)} />
-                  <p className="text-xs text-[var(--color-ink-muted)]">{ui.keyOrderHint}</p>
-                </div>}
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold">{ui.maxAttempts}</span>
-                  <NumberInput required min={1} step={1} inputClassName={fieldInputClass} value={String(connection.max_attempts ?? 3)}
-                    onChange={event => update('max_attempts', event.target.value === '' ? '' : event.target.valueAsNumber)} />
-                  <span className="text-xs text-[var(--color-ink-muted)]">{ui.attemptsHint}</span>
-                </label>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold">{ui.providerCooldown}</span>
-                <Select variant="outline" aria-label={ui.providerCooldown} value={String(connection.cooldown ?? 'inherit')}
-                  options={[{ value: 'inherit', label: ui.cooldownInherit }, { value: 'enabled', label: ui.cooldownOn }, { value: 'disabled', label: ui.cooldownOff }]}
-                  onValueChange={value => update('cooldown', value)} />
-                <p className="text-xs text-[var(--color-ink-muted)]">{ui.cooldownHint}</p>
-              </div>
-              <details ref={details} open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}
-                className="border-t border-[var(--color-line)] pt-3">
-                <summary className="cursor-pointer text-sm font-semibold">{ui.providerConnection}</summary>
-                <div className="mt-3 flex flex-col gap-4">
-                  {submitted && missingConnection && <Alert compact tone="danger" title={reenterHint} />}
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="flex flex-col gap-1.5">
-                      <span className="text-xs font-semibold">{ui.providerTimeout}</span>
-                      <NumberInput required min={0} step={1} inputClassName={fieldInputClass} value={String(connection.timeout ?? 0)}
-                        onChange={event => update('timeout', event.target.value === '' ? '' : event.target.valueAsNumber)} />
-                      <span className="text-xs text-[var(--color-ink-muted)]">{ui.providerTimeoutHint}</span>
-                    </label>
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-xs font-semibold">{ui.providerProxy}</span>
-                      <Select variant="outline" aria-label={ui.providerProxy} value={String(connection.proxy ?? 'inherit')}
-                        options={[{ value: 'inherit', label: ui.proxyInherit }, { value: 'direct', label: ui.proxyDirect }, { value: 'custom', label: ui.proxyCustom }]}
-                        onValueChange={value => update('proxy', value)} />
+              {filledKeys.length > 1 && <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold">{ui.keyOrder}</span>
+                <Select variant="outline" aria-label={ui.keyOrder} value={String(connection.key_order ?? 'ordered')}
+                  options={[{ value: 'ordered', label: ui.keysOrdered }, { value: 'round_robin', label: ui.keysRotating }]}
+                  onValueChange={value => update('key_order', value)} />
+                <p className="text-xs text-[var(--color-ink-muted)]">{ui.keyOrderHint}</p>
+              </div>}
+              <div ref={advancedSection}>
+                <Disclosure summary={ui.advancedSettings} open={expanded} onOpenChange={setExpanded}>
+                  <div className="flex flex-col gap-4">
+                    {submitted && missingConnection && <Alert compact tone="danger" title={reenterHint} />}
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="flex flex-col gap-1.5">
+                        <span className="text-xs font-semibold">{ui.maxAttempts}</span>
+                        <NumberInput required min={1} step={1} inputClassName={fieldInputClass} value={String(connection.max_attempts ?? 3)}
+                          onChange={event => update('max_attempts', event.target.value === '' ? '' : event.target.valueAsNumber)} />
+                        <span className="text-xs text-[var(--color-ink-muted)]">{ui.attemptsHint}</span>
+                      </label>
+                      <div className="flex flex-col gap-1.5">
+                        <span className="text-xs font-semibold">{ui.providerCooldown}</span>
+                        <Select variant="outline" aria-label={ui.providerCooldown} value={String(connection.cooldown ?? 'inherit')}
+                          options={[{ value: 'inherit', label: ui.cooldownInherit }, { value: 'enabled', label: ui.cooldownOn }, { value: 'disabled', label: ui.cooldownOff }]}
+                          onValueChange={value => update('cooldown', value)} />
+                        <p className="text-xs text-[var(--color-ink-muted)]">{ui.cooldownHint}</p>
+                      </div>
                     </div>
-                  </div>
-                  {custom && <div className="flex flex-col gap-1.5">
-                    <span className="text-xs font-semibold">{ui.providerProxyUrl}</span>
-                    <SecretInput label={ui.providerProxyUrl} disabled={busy} className={fieldInputClass} value={connection.proxy_url}
-                      revealed={revealed.proxy_url} onReveal={() => revealSecret('proxy_url')} required={!isSecretSet(connection.proxy_url)}
-                      invalid={submitted && (proxyError || mustReenterProxy)} onChange={value => update('proxy_url', value)} />
-                    {submitted && proxyError && <p role="alert" className="text-xs text-[var(--color-danger)]">{ui.proxyUrlHint}</p>}
-                  </div>}
-                  <div className="flex items-center justify-between gap-2">
-                    <label htmlFor="provider-stream" className="text-xs font-semibold">{ui.providerStream}</label>
-                    <Switch id="provider-stream" checked={connection.stream !== false} onCheckedChange={value => update('stream', value)} />
-                  </div>
-                  <section aria-label={ui.providerHeaders} className="flex flex-col gap-2">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="flex flex-col gap-1.5">
+                        <span className="text-xs font-semibold">{ui.providerTimeout}</span>
+                        <NumberInput required min={0} step={1} inputClassName={fieldInputClass} value={String(connection.timeout ?? 0)}
+                          onChange={event => update('timeout', event.target.value === '' ? '' : event.target.valueAsNumber)} />
+                        <span className="text-xs text-[var(--color-ink-muted)]">{ui.providerTimeoutHint}</span>
+                      </label>
+                      <div className="flex flex-col gap-1.5">
+                        <span className="text-xs font-semibold">{ui.providerProxy}</span>
+                        <Select variant="outline" aria-label={ui.providerProxy} value={String(connection.proxy ?? 'inherit')}
+                          options={[{ value: 'inherit', label: ui.proxyInherit }, { value: 'direct', label: ui.proxyDirect }, { value: 'custom', label: ui.proxyCustom }]}
+                          onValueChange={value => update('proxy', value)} />
+                      </div>
+                    </div>
+                    {custom && <div className="flex flex-col gap-1.5">
+                      <span className="text-xs font-semibold">{ui.providerProxyUrl}</span>
+                      <SecretInput label={ui.providerProxyUrl} disabled={busy} className={fieldInputClass} value={connection.proxy_url}
+                        revealed={revealed.proxy_url} onReveal={() => revealSecret('proxy_url')} required={!isSecretSet(connection.proxy_url)}
+                        invalid={submitted && (proxyError || mustReenterProxy)} onChange={value => update('proxy_url', value)} />
+                      {submitted && proxyError && <p role="alert" className="text-xs text-[var(--color-danger)]">{ui.proxyUrlHint}</p>}
+                    </div>}
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold">{ui.providerHeaders}</span>
-                      <Button size="sm" icon={<Plus size={14} />} onClick={() => {
-                        setHeaderIds([...headerIds, nextHeaderId.current++]);
-                        update('headers', [...headers, { name: '', value: '' }]);
-                      }}>{ui.addHeader}</Button>
+                      <label htmlFor="provider-stream" className="text-xs font-semibold">{ui.providerStream}</label>
+                      <Switch id="provider-stream" checked={connection.stream !== false} onCheckedChange={value => update('stream', value)} />
                     </div>
-                    {headers.map((header, index) => {
-                      const error = (submitted || header.name) && headerErrors[index];
-                      const errorId = `header-error-${headerIds[index]}`;
-                      return <div key={headerIds[index]}>
-                        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto]">
-                          <input className={`${fieldInputClass} col-span-2 sm:col-span-1`} required aria-label={`${ui.headerName} ${index + 1}`}
-                            placeholder={ui.headerName} value={header.name} aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
-                            onChange={event => updateHeader(index, { name: event.target.value })} />
-                          <SecretInput label={`${ui.headerValue} ${index + 1}`} placeholder={ui.headerValue} disabled={busy} className={fieldInputClass} value={header.value}
-                            revealed={revealed[headerField(index)]} onReveal={() => revealSecret(headerField(index))}
-                            invalid={submitted && mustReenterHeader(header, index)} onChange={value => updateHeader(index, { value })} />
-                          <Button variant="ghost" size="sm" iconOnly title={ui.deleteHeader} aria-label={`${ui.deleteHeader} ${index + 1}`}
-                            onClick={() => {
-                              setHeaderIds(headerIds.filter((_, i) => i !== index));
-                              update('headers', headers.filter((_, i) => i !== index));
-                            }}><Trash2 size={15} /></Button>
-                        </div>
-                        {error && <p id={errorId} role="alert" className="text-xs text-[var(--color-danger)]">{error}</p>}
-                      </div>;
-                    })}
-                  </section>
-                  <label className="flex flex-col gap-1.5">
-                    <span className="text-xs font-semibold">{ui.providerExtraBody}</span>
-                    <Textarea rows={4} spellCheck={false} mono className="alona-code-editor min-h-24"
-                      value={body} aria-invalid={bodyError} onBlur={() => setBodyTouched(true)}
-                      onChange={event => update('extra_body', event.target.value)} />
-                    {bodyError && <span role="alert" className="text-xs text-[var(--color-danger)]">{ui.invalidExtraBody}</span>}
-                    <span className="text-xs text-[var(--color-ink-muted)]">{ui.extraBodyHint}</span>
-                  </label>
-                </div>
-              </details>
+                    <section aria-label={ui.providerHeaders} className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold">{ui.providerHeaders}</span>
+                        <Button size="sm" icon={<Plus size={14} />} onClick={() => {
+                          setHeaderIds([...headerIds, nextHeaderId.current++]);
+                          update('headers', [...headers, { name: '', value: '' }]);
+                        }}>{ui.addHeader}</Button>
+                      </div>
+                      {headers.map((header, index) => {
+                        const error = (submitted || header.name) && headerErrors[index];
+                        const errorId = `header-error-${headerIds[index]}`;
+                        return <div key={headerIds[index]}>
+                          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto]">
+                            <input className={`${fieldInputClass} col-span-2 sm:col-span-1`} required aria-label={`${ui.headerName} ${index + 1}`}
+                              placeholder={ui.headerName} value={header.name} aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
+                              onChange={event => updateHeader(index, { name: event.target.value })} />
+                            <SecretInput label={`${ui.headerValue} ${index + 1}`} placeholder={ui.headerValue} disabled={busy} className={fieldInputClass} value={header.value}
+                              revealed={revealed[headerField(index)]} onReveal={() => revealSecret(headerField(index))}
+                              invalid={submitted && mustReenterHeader(header, index)} onChange={value => updateHeader(index, { value })} />
+                            <Button variant="ghost" size="sm" iconOnly title={ui.deleteHeader} aria-label={`${ui.deleteHeader} ${index + 1}`}
+                              onClick={() => {
+                                setHeaderIds(headerIds.filter((_, i) => i !== index));
+                                update('headers', headers.filter((_, i) => i !== index));
+                              }}><Trash2 size={15} /></Button>
+                          </div>
+                          {error && <p id={errorId} role="alert" className="text-xs text-[var(--color-danger)]">{error}</p>}
+                        </div>;
+                      })}
+                    </section>
+                    <label className="flex flex-col gap-1.5">
+                      <span className="text-xs font-semibold">{ui.providerExtraBody}</span>
+                      <Textarea rows={4} spellCheck={false} mono className="alona-code-editor min-h-24"
+                        value={body} aria-invalid={bodyError} onBlur={() => setBodyTouched(true)}
+                        onChange={event => update('extra_body', event.target.value)} />
+                      {bodyError && <span role="alert" className="text-xs text-[var(--color-danger)]">{ui.invalidExtraBody}</span>}
+                      <span className="text-xs text-[var(--color-ink-muted)]">{ui.extraBodyHint}</span>
+                    </label>
+                  </div>
+                </Disclosure>
+              </div>
             </>
           )}
         </fieldset>

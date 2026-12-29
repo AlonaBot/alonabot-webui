@@ -1,7 +1,7 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
+import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import * as Popover from '@radix-ui/react-popover';
-import { BookOpen, Bot, ChevronDown, MessagesSquare, Settings2, MessageCircle, Plus, RotateCcw, Sparkles, Wrench, X } from 'lucide-react';
+import { BookOpen, Bot, ChevronDown, MessagesSquare, MessageCircle, Plus, RotateCcw, Sparkles, Wrench, X } from 'lucide-react';
 import type { PluginConfig } from '@/api/config';
 import type { Package } from '@/api/packages';
 import { patchProfilePlugin, type ProfilePlugin } from '@/api/profiles';
@@ -30,6 +30,28 @@ import { ProfileToolsPanel } from './ProfileToolsPanel';
 import { WebSearchPanel, webSearchPluginID } from './WebSearchPanel';
 
 const timeZones = ['UTC', ...Intl.supportedValuesOf('timeZone')];
+const customTimeZoneSentinel = '__custom__';
+const presetTimeZones = (() => {
+  const base = [
+    'UTC',
+    'Asia/Shanghai',
+    'Asia/Hong_Kong',
+    'Asia/Taipei',
+    'Asia/Tokyo',
+    'Asia/Seoul',
+    'Asia/Singapore',
+    'America/New_York',
+    'America/Los_Angeles',
+    'Europe/London',
+    'Europe/Berlin',
+    'Australia/Sydney',
+  ];
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (local && !base.includes(local) && timeZones.includes(local)) {
+    base.splice(1, 0, local);
+  }
+  return base;
+})();
 
 export function ProfileAISection({
   profileID,
@@ -125,6 +147,7 @@ function AIForm({
   const [edits, setEdits] = useState<Record<string, unknown>>({});
   const [word, setWord] = useState('');
   const [personaOpen, setPersonaOpen] = useState(false);
+  const [customTimeZone, setCustomTimeZone] = useState(false);
 
   const schemaFields = useMemo(() => fieldsFromSchema(pluginConfig.schema), [pluginConfig.schema]);
   const timeZoneList = useId();
@@ -150,6 +173,7 @@ function AIForm({
       case 'merge_max_seconds': return value('merge_messages') === true;
       case 'compression_model':
       case 'compression_prompt': return value('compression_mode') === 'summary';
+      case 'history_entries': return value('compression_mode') === 'truncate';
       default: return true;
     }
   };
@@ -200,6 +224,7 @@ function AIForm({
     reset() {
       setEdits({});
       setWord('');
+      setCustomTimeZone(false);
     },
   });
 
@@ -218,6 +243,7 @@ function AIForm({
     compression_model: ui.compressionModel,
     compression_threshold: ui.compressionThreshold,
     compression_prompt: ui.compressionPrompt,
+    conversation_service_enabled: ui.profileConversationService,
   };
   const descriptionByKey: Record<string, string | undefined> = {
     member_sessions: ui.memberSessionsDesc,
@@ -227,19 +253,20 @@ function AIForm({
     command_timeout_seconds: ui.commandTimeoutSecondsDesc,
     compression_threshold: ui.compressionThresholdDesc,
     compression_prompt: ui.compressionPromptDesc,
+    history_entries: ui.historyEntriesDesc,
+    conversation_service_enabled: ui.profileConversationServiceDesc,
   };
 
   const busyLabels: Record<string, string> = {
     auto: ui.busyAuto, queue: ui.busyQueue, steer: ui.busySteer, interrupt: ui.busyInterrupt,
   };
   const groups = [
-    { key: 'model', title: ui.sectionModel, icon: Bot, keys: ['chat_model', 'image_caption_model'] },
-    { key: 'chat', title: ui.sectionChat, icon: MessageCircle, keys: ['default_persona', 'triggers', 'wake_words', 'respond_to_bare_mention', 'member_sessions', 'busy_policy'] },
+    { key: 'model', title: ui.sectionModel, icon: Bot, keys: ['chat_model', 'image_caption_model', 'image_caption_prompt'] },
+    { key: 'chat', title: ui.sectionChat, icon: MessageCircle, keys: ['default_persona', 'triggers', 'wake_words', 'respond_to_bare_mention', 'member_sessions', 'busy_policy', 'conversation_service_enabled', 'show_group_name', 'datetime_prompt', 'timezone'] },
     { key: 'messages', title: ui.agentMessages, icon: MessagesSquare, keys: ['merge_messages', 'merge_quiet_seconds', 'merge_max_seconds', 'follow_up_seconds'] },
-    { key: 'compression', title: ui.sectionCompression, icon: Sparkles, keys: ['compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt'] },
+    { key: 'compression', title: ui.sectionCompression, icon: Sparkles, keys: ['compression_mode', 'compression_model', 'compression_threshold', 'compression_prompt', 'history_entries'] },
     { key: 'skills', title: ui.sectionSkills, icon: BookOpen, keys: [] },
-    { key: 'tools', title: ui.sectionTools, icon: Wrench, keys: ['tool_search'] },
-    { key: 'advanced', title: ui.advancedSettings, icon: Settings2, keys: ['tool_call_limit', 'command_timeout_seconds', 'history_entries', 'show_group_name', 'datetime_prompt', 'timezone', 'image_caption_prompt'] },
+    { key: 'tools', title: ui.sectionTools, icon: Wrench, keys: ['tool_search', 'tool_call_limit', 'command_timeout_seconds'] },
   ] as const;
   const trailingStart = groups.findIndex(group => group.key === 'compression');
 
@@ -292,8 +319,8 @@ function AIForm({
             const title = titleByKey[field.key] ?? text.description;
             const hint = descriptionByKey[field.key] ?? (titleByKey[field.key] ? undefined : text.hint);
             return (
+              <Fragment key={field.key}>
               <div
-                key={field.key}
                 className="flex flex-col gap-3 py-4 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
               >
                 <div className="min-w-0 flex-1 space-y-1">
@@ -308,7 +335,10 @@ function AIForm({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => change(field.key, null)}
+                          onClick={() => {
+                            if (field.key === 'timezone') setCustomTimeZone(false);
+                            change(field.key, null);
+                          }}
                           className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--color-accent)_35%,transparent)] bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--color-accent-strong)] transition-colors hover:brightness-105 cursor-pointer"
                         >
                           <RotateCcw size={11} aria-hidden="true" />
@@ -332,11 +362,48 @@ function AIForm({
                       onValueChange={next => (field.key === 'chat_model' ? changeChatModel(next) : change(field.key, next))}
                     />
                   ) : field.key === 'timezone' ? (
-                    <>
-                      <Input list={timeZoneList} className="sm:w-[240px]" aria-label={title} value={String(value(field.key) ?? '')}
-                        onChange={event => change(field.key, event.currentTarget.value)} />
-                      <datalist id={timeZoneList}>{timeZones.map(zone => <option key={zone} value={zone} />)}</datalist>
-                    </>
+                    (() => {
+                      const currentTZ = String(value('timezone') ?? '');
+                      const isPreset = currentTZ === '' || presetTimeZones.includes(currentTZ);
+                      const showCustom = customTimeZone || !isPreset;
+                      const selectValue = showCustom ? customTimeZoneSentinel : currentTZ;
+                      return (
+                        <div className="flex flex-col gap-2 sm:w-[240px]">
+                          <Select
+                            variant="filled"
+                            className="w-full"
+                            aria-label={title}
+                            value={selectValue}
+                            options={[
+                              { value: '', label: ui.timezoneServerDefault },
+                              ...presetTimeZones.map(zone => ({ value: zone, label: zone })),
+                              { value: customTimeZoneSentinel, label: ui.timezoneCustom },
+                            ]}
+                            onValueChange={next => {
+                              if (next === customTimeZoneSentinel) {
+                                setCustomTimeZone(true);
+                              } else {
+                                setCustomTimeZone(false);
+                                change('timezone', next);
+                              }
+                            }}
+                          />
+                          {showCustom && (
+                            <>
+                              <Input
+                                list={timeZoneList}
+                                className="w-full"
+                                aria-label={ui.timezoneCustom}
+                                placeholder={ui.timezonePlaceholder}
+                                value={currentTZ}
+                                onChange={event => change('timezone', event.currentTarget.value)}
+                              />
+                              <datalist id={timeZoneList}>{timeZones.map(zone => <option key={zone} value={zone} />)}</datalist>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })()
                   ) : field.slider ? (
                     <Slider min={field.slider.min} max={field.slider.max} step={field.slider.step} className="sm:w-[240px]"
                       aria-label={title} value={Number(value(field.key) ?? field.defaultValue)}
@@ -504,16 +571,17 @@ function AIForm({
                   )}
                 </div>
               </div>
+              {group.key === 'model' && field.key === 'chat_model' && hasFallbackField && profileID === 'default' && (
+                <FallbackModelsEditor
+                  value={fallbackModels}
+                  mainModel={String(value('chat_model') ?? '')}
+                  candidates={models.map(model => model.name)}
+                  onChange={next => change('fallback_chat_models', normalizeFallbackModels(next, String(value('chat_model') ?? '')))}
+                />
+              )}
+              </Fragment>
             );
           })}
-          {group.key === 'model' && hasFallbackField && profileID === 'default' && (
-            <FallbackModelsEditor
-              value={fallbackModels}
-              mainModel={String(value('chat_model') ?? '')}
-              candidates={models.map(model => model.name)}
-              onChange={next => change('fallback_chat_models', normalizeFallbackModels(next, String(value('chat_model') ?? '')))}
-            />
-          )}
         </div>
         {group.key === 'skills' && (
           <ProfileSkillsPanel agentID={agentID} own={ownSkills} defaults={isDefault ? undefined : ((pluginConfig.active.skills ?? {}) as SkillStates)} onChange={changeSkills} />
@@ -527,14 +595,8 @@ function AIForm({
     );
     return (
       <SpotlightCard key={group.key} className="p-5">
-        {group.key === 'advanced' ? (
-          <details className="group">
-            <summary className="flex cursor-pointer items-center justify-between font-semibold">
-              {heading}<ChevronDown size={16} className="group-open:rotate-180" aria-hidden="true" />
-            </summary>
-            <div className="mt-4">{content}</div>
-          </details>
-        ) : <><h3 className="mb-4 text-base font-semibold">{heading}</h3>{content}</>}
+        <h3 className="mb-4 text-base font-semibold">{heading}</h3>
+        {content}
       </SpotlightCard>
     );
   };

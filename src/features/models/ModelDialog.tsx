@@ -20,6 +20,7 @@ import { Alert } from '@/ui/Alert';
 import { Button } from '@/ui/Button';
 import { Checkbox } from '@/ui/Checkbox';
 import { Dialog } from '@/ui/Dialog';
+import { Disclosure } from '@/ui/Disclosure';
 import { NumberInput } from '@/ui/NumberInput';
 import { Select } from '@/ui/Select';
 
@@ -220,9 +221,8 @@ function ModelForm({ model, messages, capability, typeLabel, pluginConfig, busy,
               <span className="text-xs text-[var(--color-ink-muted)]">{ui.voiceHint}</span>
             </label>
           )}
-          {(isChat || extra.length > 0) && <details className="border-t border-[var(--color-line)] pt-3">
-            <summary className="cursor-pointer text-sm font-semibold">{ui.advancedSettings}</summary>
-            <div className="mt-3 flex flex-col gap-4">
+          {(isChat || extra.length > 0) && <Disclosure summary={ui.advancedSettings}>
+            <div className="flex flex-col gap-4">
               {isChat && <>
                 <label className="flex flex-col gap-1.5">
                   <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.maxOutputTokens}</span>
@@ -262,7 +262,7 @@ function ModelForm({ model, messages, capability, typeLabel, pluginConfig, busy,
                   }} />
               </PendingEditsProvider>
             </div>
-          </details>}
+          </Disclosure>}
         </fieldset>
       </form>
     </Dialog>

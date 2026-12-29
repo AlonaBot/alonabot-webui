@@ -174,57 +174,58 @@ export function StepInspectorPanel(props: StepInspectorPanelProps): JSX.Element 
               return (
                 <div key={record.record_id} className="alona-trace-step-log-item">
                   <div className="alona-trace-step-log-row">
-                    <button
-                      type="button"
-                      className="alona-trace-step-log-expand"
-                      aria-expanded={expanded}
-                      aria-label={ui.logsDetails}
-                      onClick={() => toggleLogExpand(record.record_id)}
-                    >
-                      {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                    </button>
+                    <div className="alona-trace-step-log-meta">
+                      <button
+                        type="button"
+                        className="alona-trace-step-log-expand"
+                        aria-expanded={expanded}
+                        aria-label={ui.logsDetails}
+                        onClick={() => toggleLogExpand(record.record_id)}
+                      >
+                        {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                      </button>
 
-                    <span className="alona-trace-step-log-time">{formatPreciseClock(record.time)}</span>
+                      <span className="alona-trace-step-log-time">{formatPreciseClock(record.time)}</span>
 
-                    <span className={`alona-trace-lvl-badge ${level.colorClass}`}>
-                      {level.display === 'WARNING' ? 'WARN' : level.display}
-                    </span>
+                      <span className={`alona-trace-lvl-badge ${level.colorClass}`}>
+                        {level.display === 'WARNING' ? 'WARN' : level.display}
+                      </span>
 
-                    <span className="alona-trace-step-log-msg">{record.message}</span>
+                      {location ? (
+                        <Tooltip.Root>
+                          <Tooltip.Trigger asChild>
+                            <button
+                              type="button"
+                              className="alona-trace-loc-btn"
+                              onClick={() => onCopyText(location.fullPath)}
+                            >
+                              <span className="truncate">{location.display}</span>
+                            </button>
+                          </Tooltip.Trigger>
+                          <Tooltip.Portal>
+                            <Tooltip.Content className="alona-logs-tooltip-content" side="top" sideOffset={4}>
+                              {location.func && <div className="alona-logs-tooltip-func">{location.func}</div>}
+                              <div className="alona-logs-tooltip-path">{location.fullPath}</div>
+                              <div className="alona-logs-tooltip-tip">
+                                {copiedValue === location.fullPath ? (
+                                  <>
+                                    <Check size={12} /> {ui.logsSourceLocationCopied}
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy size={12} /> {ui.logsCopyLocation}
+                                  </>
+                                )}
+                              </div>
+                            </Tooltip.Content>
+                          </Tooltip.Portal>
+                        </Tooltip.Root>
+                      ) : (
+                        <span className="alona-trace-loc-source" title={record.source}>{record.source}</span>
+                      )}
+                    </div>
 
-                    {location ? (
-                      <Tooltip.Root>
-                        <Tooltip.Trigger asChild>
-                          <button
-                            type="button"
-                            className="alona-trace-loc-btn"
-                            onClick={() => onCopyText(location.fullPath)}
-                          >
-                            <span className="truncate">{location.display}</span>
-                          </button>
-                        </Tooltip.Trigger>
-                        <Tooltip.Portal>
-                          <Tooltip.Content className="alona-logs-tooltip-content" side="top" sideOffset={4}>
-                            {location.func && <div className="alona-logs-tooltip-func">{location.func}</div>}
-                            <div className="alona-logs-tooltip-path">{location.fullPath}</div>
-                            <div className="alona-logs-tooltip-tip">
-                              {copiedValue === location.fullPath ? (
-                                <>
-                                  <Check size={12} /> {ui.logsSourceLocationCopied}
-                                </>
-                              ) : (
-                                <>
-                                  <Copy size={12} /> {ui.logsCopyLocation}
-                                </>
-                              )}
-                            </div>
-                          </Tooltip.Content>
-                        </Tooltip.Portal>
-                      </Tooltip.Root>
-                    ) : (
-                      <span className="alona-trace-loc-source" title={record.source}>{record.source}</span>
-                    )}
-
+                    <div className="alona-trace-step-log-msg">{record.message}</div>
                   </div>
 
                   {expanded && (

@@ -1,4 +1,4 @@
-import { ClipboardList, Globe, Palette, Shield, Sliders, Wrench } from 'lucide-react';
+import { ClipboardList, Globe, HardDrive, Palette, Shield, Sliders, Wrench } from 'lucide-react';
 import type { UIMessages } from '@i18n/UI';
 import { navigate } from '@/shell/router';
 import type { SearchItem } from '@/shell/search';
@@ -40,6 +40,10 @@ export const settingsSections = [
   {
     id: 'execution', label: 'executionSettings', icon: ClipboardList,
     fields: ['executionCaptureGroup', 'executionOnly', ...captures.map(([, label]) => label), 'executionRetentionGroup', ...periods.map(([, label]) => label)],
+  },
+  {
+    id: 'storage', label: 'storageSection', icon: HardDrive,
+    fields: ['storageLogs', 'storageTraceDB', 'storageBuildCache'],
   },
 ] as const;
 

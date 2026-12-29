@@ -103,23 +103,23 @@ export function SpanWaterfallTree(props: SpanWaterfallTreeProps): JSX.Element {
                 {/* 左列：树形缩进连线 + 折叠钮 + 类别图标徽章 + 操作与来源 */}
                 <div className="alona-trace-wf-tree-cell">
                   {depth > 0 && (
-                    <div className="alona-trace-tree-guides" style={{ width: `${depth * 18}px` }} aria-hidden="true">
+                    <div className="alona-trace-tree-guides" style={{ width: `${depth * 14}px` }} aria-hidden="true">
                       {ancestorHasMore.map((hasLine, levelIdx) =>
                         hasLine ? (
                           <span
                             key={levelIdx}
                             className="alona-trace-guide-v"
-                            style={{ left: `${levelIdx * 18 + 7}px` }}
+                            style={{ left: `${levelIdx * 14 + 6}px` }}
                           />
                         ) : null,
                       )}
                       <span
                         className={`alona-trace-guide-v ${isLastSibling ? 'alona-is-half' : ''}`}
-                        style={{ left: `${(depth - 1) * 18 + 7}px` }}
+                        style={{ left: `${(depth - 1) * 14 + 6}px` }}
                       />
                       <span
                         className="alona-trace-guide-h"
-                        style={{ left: `${(depth - 1) * 18 + 7}px`, width: '11px' }}
+                        style={{ left: `${(depth - 1) * 14 + 6}px`, width: '8px' }}
                       />
                     </div>
                   )}
@@ -214,7 +214,7 @@ export function SpanWaterfallTree(props: SpanWaterfallTreeProps): JSX.Element {
               </div>
 
               {expanded && hasMoreChildren && (
-                <div className="alona-trace-wf-more-row" style={{ paddingLeft: `${(depth + 1) * 18 + 24}px` }}>
+                <div className="alona-trace-wf-more-row" style={{ paddingLeft: `${(depth + 1) * 14 + 22}px` }}>
                   <button
                     type="button"
                     className="alona-trace-wf-more-btn"

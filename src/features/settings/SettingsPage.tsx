@@ -55,6 +55,7 @@ import { CoreLifecycleSection } from './CoreLifecycleSection';
 import { ExecutionSettingsSection } from './ExecutionSettingsSection';
 import { FontSizeSetting } from './FontSizeSetting';
 import { RenderServiceSection } from './RenderServiceSection';
+import { StorageSettingsSection } from './StorageSettingsSection';
 import { settingsSections } from './sections';
 import { Row, scrollToSetting } from './Row';
 
@@ -756,6 +757,7 @@ export function SettingsPage(): JSX.Element {
         </SpotlightCard>
 
         <ExecutionSettingsSection />
+        <StorageSettingsSection />
         </ContentSwap>
         <SaveBar scope={drafts} floating />
       </div>

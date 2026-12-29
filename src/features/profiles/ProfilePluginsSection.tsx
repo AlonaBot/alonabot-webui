@@ -153,9 +153,30 @@ export function ProfilePluginsSection({
           {shown.map(plugin => {
             const pkg = packages.find(item => item.ID === plugin.plugin_id);
             const disabled = !pkg?.Enabled;
+            const isDefaultProfile = profileID === 'default';
+            const overridableCount = plugin.fields.length;
             const valid = Object.keys(plugin.overrides).filter(
               path => !plugin.invalid.some(invalid => invalid.path === path),
             );
+            const statusText = disabled
+              ? ui.pluginDisabled
+              : isDefaultProfile
+                ? overridableCount > 0
+                  ? ui.pluginDefaultOverridable.replace('{count}', String(overridableCount))
+                  : ui.pluginDefaultGlobalOnly
+                : valid.length > 0
+                  ? ui.overrideItemCount
+                      .replace('{count}', String(valid.length))
+                      .replace('{items}', valid.map(path => fieldLabel(plugin.plugin_id, path)).join(', '))
+                  : overridableCount > 0
+                    ? ui.followDefaultOverridable.replace('{count}', String(overridableCount))
+                    : ui.pluginProfileGlobalOnly;
+            const targetProfile = isDefaultProfile || overridableCount === 0 ? 'default' : profileID;
+            const configButtonLabel = isDefaultProfile
+              ? ui.tabConfig
+              : overridableCount > 0
+                ? ui.configureOverrides
+                : ui.globalConfig;
             return (
               <div
                 key={plugin.plugin_id}
@@ -187,15 +208,7 @@ export function ProfilePluginsSection({
                       </span>
                       <span className="font-mono text-xs text-[var(--color-ink-muted)]">{plugin.plugin_id}</span>
                     </div>
-                    <p className="text-xs text-[var(--color-ink-muted)]">
-                      {disabled
-                        ? ui.pluginDisabled
-                        : valid.length > 0
-                          ? ui.overrideItemCount
-                              .replace('{count}', String(valid.length))
-                              .replace('{items}', valid.map(path => fieldLabel(plugin.plugin_id, path)).join(', '))
-                          : ui.followDefault}
-                    </p>
+                    <p className="text-xs text-[var(--color-ink-muted)]">{statusText}</p>
                     {plugin.invalid.length > 0 && (
                       <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-[color-mix(in_srgb,var(--color-warning)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-warning)_10%,transparent)] px-2.5 py-1.5 text-xs text-[var(--color-warning-ink)]">
                         <AlertTriangle size={13} aria-hidden="true" />
@@ -230,16 +243,17 @@ export function ProfilePluginsSection({
                   <Button
                     size="sm"
                     variant="ghost"
-                    iconOnly
                     disabled={disabled}
+                    className={cn(!isDefaultProfile && overridableCount === 0 && 'text-[var(--color-ink-muted)]')}
                     aria-label={ui.pluginConfigAction.replace('{plugin}', plugin.plugin_id)}
                     onClick={() =>
                       navigate(
-                        `/components/${encodeURIComponent(plugin.plugin_id)}?tab=config&profile=${encodeURIComponent(profileID)}`,
+                        `/components/${encodeURIComponent(plugin.plugin_id)}?tab=config&profile=${encodeURIComponent(targetProfile)}`,
                       )
                     }
                   >
-                    <ChevronRight size={17} />
+                    <span>{configButtonLabel}</span>
+                    <ChevronRight size={15} aria-hidden="true" />
                   </Button>
                 </div>
               </div>

@@ -1,13 +1,4 @@
 {
-  "agentAccess": "Agent 权限",
-  "agentPluginAccess": "插件授权",
-  "agentCommandAccess": "按配置文件管理 /usage 和 /busy",
-  "agentCommandScope": "命令权限通过后，还需满足所选配置文件的限制。",
-  "agentModelAccess": "模型服务",
-  "agentModelAccessHint": "允许插件调用模型或向对话提交消息。",
-  "agentHookAccess": "AI 钩子与上下文",
-  "agentHookAccessHint": "允许插件参与对话处理并读取 Agent 上下文。",
-  "allAgentPlugins": "所有插件（包括以后安装的插件）",
   "editNames": "命令名",
   "resetNames": "恢复声明名称",
   "commandEnabled": "已启用",
