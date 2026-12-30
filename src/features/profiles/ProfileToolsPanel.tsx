@@ -455,6 +455,7 @@ export function ProfileToolsPanel({
                                         {ui.toolPolicyReadOnly}
                                       </span>
                                     )}
+                                  {row.description && <span className="basis-full text-sm font-normal text-[var(--color-ink-muted)] [overflow-wrap:anywhere]">{row.description}</span>}
                                   </span>
                                 }
                               />

@@ -7,7 +7,7 @@ export type UISettings = {
   theme: ThemeChoice;
   setTheme: (choice: ThemeChoice) => void;
   logout: () => Promise<void>;
-  tokenRotated: (token: string) => void;
+  tokenRotated: (token: string | null) => void;
 };
 
 export const UISettingsContext = createContext<UISettings | null>(null);

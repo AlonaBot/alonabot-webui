@@ -6,7 +6,6 @@ import { Suspense, useEffect, useMemo, useState, useCallback } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ChartCanvas } from './components/charts/EChart';
 import { LanguageSwitch } from './components/LanguageSwitch';
-import { TokenRevealDialog } from './features/auth/TokenRevealDialog';
 import { loadUI, locales, UIContext, type UIMessages } from './i18n/UI';
 import { pickLocale } from './i18n/catalog';
 import { toast, errorMessage } from './ui/toast';
@@ -18,6 +17,7 @@ import { checkFactor } from './api/totp';
 import { logout, restoreSession } from './api/auth';
 import { AdminAPIError, onSessionExpired, setClientLocale } from './api/client';
 import { getCore } from './api/core';
+import { InitialConfigDialog } from './features/auth/InitialConfigDialog';
 import { LoginPage } from './features/auth/LoginPage';
 import { useCoreLatestRelease } from './queries/plugins';
 import { updateCheckError } from './features/plugins/packageState';
@@ -55,7 +55,7 @@ function AdminApp() {
   const [languageError, setLanguageError] = useState<string>();
   const currentPath = usePath();
 
-  const [sessionState, setSessionState] = useState<'checking' | 'authenticated' | 'unauthenticated' | 'factor' | 'failed'>('checking');
+  const [sessionState, setSessionState] = useState<'checking' | 'authenticated' | 'unauthenticated' | 'factor' | 'configure' | 'failed'>('checking');
   // 外壳和页面共用 Core 快照，重连刷新后同时更新版本、运行时间与更新提示。
   const coreQuery = useQuery({ queryKey: ['core-info'], queryFn: getCore, enabled: sessionState === 'authenticated', retry: false, throwOnError: false });
   const coreInfo = sessionState === 'authenticated' ? coreQuery.data : undefined;
@@ -80,6 +80,7 @@ function AdminApp() {
         setSessionState('factor');
         return true;
       }
+      else if (session.first_config_pending) setSessionState('configure');
       else if (onVerified) onVerified();
       else setSessionState('authenticated');
     } catch (error) {
@@ -177,7 +178,7 @@ function AdminApp() {
     }
   }, []);
 
-  const handleTokenRotated = useCallback((token: string) => {
+  const handleTokenRotated = useCallback((token: string | null) => {
     setRotatedToken(token);
     queryClient.removeQueries({ queryKey: ['core-info'] });
     setSessionState('unauthenticated');
@@ -222,8 +223,10 @@ function AdminApp() {
       );
     }
 
+    if (sessionState === 'configure') return <InitialConfigDialog claimedToken={null} onComplete={() => void restore()} />;
+
     if (sessionState === 'factor' || sessionState === 'unauthenticated') {
-      return <LoginPage needsFactor={sessionState === 'factor'} onTokenAccepted={restore} onAuthenticated={handleAuthenticated} onBack={handleLogout} locale={locale} onLocaleChange={handleSetLocale} theme={theme} onThemeChange={setTheme} />;
+      return <LoginPage rotatedToken={rotatedToken} onRotationSaved={() => setRotatedToken(null)} needsFactor={sessionState === 'factor'} onTokenAccepted={restore} onAuthenticated={handleAuthenticated} onBack={handleLogout} locale={locale} onLocaleChange={handleSetLocale} theme={theme} onThemeChange={setTheme} />;
     }
 
     if (currentPath === '/login') return null;
@@ -278,8 +281,6 @@ function AdminApp() {
       {renderContent()}
       <Toaster />
 
-      {rotatedToken && <TokenRevealDialog token={rotatedToken} title={ui.rotateTokenModalTitle} description={ui.rotatedTokenNotice} confirmLabel={ui.signInAgain}
-        onConfirm={() => { setRotatedToken(null); navigate('/login', { replace: true }); }} />}
     </UIContext>
   );
 }

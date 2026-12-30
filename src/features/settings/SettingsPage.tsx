@@ -38,6 +38,7 @@ import { useScrollSpy } from '@/lib/useScrollSpy';
 import { isSecretSet } from '@/schema/patch';
 import { Link } from '@/shell/router';
 import { useUISettings } from '@/shell/settings';
+import { Checkbox } from '@/ui/Checkbox';
 import { Button } from '@/ui/Button';
 import { ContentSwap, useLoadingPlaceholder } from '@/ui/ContentSwap';
 import { ConfirmDialog, Dialog } from '@/ui/Dialog';
@@ -772,18 +773,25 @@ export function SettingsPage(): JSX.Element {
   );
 }
 
-function RotateDialog({ onClose, onRotated }: { onClose: () => void; onRotated: (token: string) => void }): JSX.Element {
+function RotateDialog({ onClose, onRotated }: { onClose: () => void; onRotated: (token: string | null) => void }): JSX.Element {
   const ui = useUI();
   const [token, setToken] = useState('');
+  const [random, setRandom] = useState(false);
+  const [next, setNext] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const [pending, setPending] = useState(false);
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
+    if (!random && (!next.trim() || next.trim() !== confirmation.trim())) {
+      toast.error(!next.trim() ? ui.tokenRequired : ui.tokenConfirmationMismatch);
+      return;
+    }
     setPending(true);
     try {
-      const result = await rotateAdminToken(token);
+      const result = await rotateAdminToken(token, random ? undefined : { new_token: next.trim(), confirmation: confirmation.trim() });
       onClose();
-      onRotated(result.token);
+      onRotated(result?.token ?? null);
     } catch (error: unknown) {
       toast.error(error);
       setPending(false);
@@ -809,17 +817,13 @@ function RotateDialog({ onClose, onRotated }: { onClose: () => void; onRotated: 
         </>
       }
     >
-      <form id="rotate-token" onSubmit={event => void submit(event)}>
-        <input
-          className="alona-input font-mono"
-          type="password"
-          autoComplete="current-password"
-          aria-label={ui.currentToken}
-          placeholder={ui.currentToken}
-          value={token}
-          onChange={event => setToken(event.target.value)}
-          autoFocus
-        />
+      <form className="space-y-3" id="rotate-token" onSubmit={event => void submit(event)}>
+        <SecretInput label={ui.currentToken} placeholder={ui.currentToken} autoComplete="current-password" value={token} onChange={setToken} autoFocus />
+        <Checkbox label={ui.generateRandomToken} checked={random} onCheckedChange={setRandom} disabled={pending} />
+        {!random && <>
+          <SecretInput label={ui.newToken} placeholder={ui.newToken} autoComplete="new-password" value={next} onChange={setNext} />
+          <SecretInput label={ui.confirmToken} placeholder={ui.confirmToken} autoComplete="new-password" value={confirmation} onChange={setConfirmation} />
+        </>}
       </form>
     </Dialog>
   );

@@ -5,11 +5,13 @@ import { isSecretSet } from '@/schema/patch';
 import { Input } from '@/ui/Input';
 import type { SavedSecrets } from './SecretReveal';
 
-/** SecretInput 默认遮挡当前行的值，显示开关只改变输入框类型。 */
+/** SecretInput 默认遮挡当前行的值，仅管理凭据使用浏览器密码管理。 */
 export function SecretInput({
-  id, value, secrets, label, disabled, required, placeholder, invalid, describedBy, className, onChange,
+  id, value, autoComplete = 'off', autoFocus, secrets, label, disabled, required, placeholder, invalid, describedBy, className, onChange,
 }: {
   readonly id?: string;
+  readonly autoComplete?: 'current-password' | 'new-password' | 'off';
+  readonly autoFocus?: boolean;
   readonly value: unknown;
   readonly secrets?: SavedSecrets;
   readonly label: string;
@@ -38,11 +40,14 @@ export function SecretInput({
     <div className="relative flex min-w-0 flex-1 items-center">
       <Input
         id={id}
-        className={`${className ?? ''} alona-own-reveal pr-10`}
+        className={`${className ?? ''} alona-own-reveal pr-10 ${!visible && autoComplete === 'off' ? 'alona-masked-value' : ''}`}
         mono
         aria-label={label}
-        type={visible ? 'text' : 'password'}
-        autoComplete="new-password"
+        type={visible || (autoComplete === 'off' && CSS.supports('-webkit-text-security', 'disc')) ? 'text' : 'password'}
+        autoComplete={autoComplete}
+        autoCapitalize="none"
+        autoCorrect="off"
+        autoFocus={autoFocus}
         spellCheck={false}
         disabled={disabled}
         required={required}

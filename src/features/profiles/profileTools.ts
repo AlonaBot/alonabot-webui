@@ -89,6 +89,7 @@ export function matchesToolPolicy(state: ToolPolicyState, filter: string): boole
 }
 
 export interface ProfileToolRow {
+  description?: string;
   key: string;
   pluginID: string;
   service: string;
@@ -142,6 +143,7 @@ export function buildProfileToolRows(
       key: `${entry.plugin_id}/${entry.service}`,
       pluginID: entry.plugin_id,
       service: entry.service,
+      description: entry.description,
       identities: entry.identities,
       globalPolicy: normalizeEffectiveToolPolicy(entry.default),
       operationDefaultMayDiffer: entry.identities.length > 1,
@@ -180,6 +182,7 @@ export function buildProfileToolRows(
       key,
       pluginID,
       service,
+      description: declared?.description,
       identities: [identity],
       globalPolicy,
       operationDefaultMayDiffer: identity === 'operation' && !!shared && globalPolicy === null,

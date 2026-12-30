@@ -167,6 +167,10 @@
     cursor: not-allowed;
   }
 
+  .alona-masked-value:not(:placeholder-shown) {
+    -webkit-text-security: disc;
+  }
+
   /* 自带显隐按钮的密码框隐藏 Edge 原生眼睛图标，避免并排出现两个按钮 */
   .alona-own-reveal::-ms-reveal {
     display: none;

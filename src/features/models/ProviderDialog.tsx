@@ -681,9 +681,10 @@ function ProviderForm({
                             <input className={`${fieldInputClass} col-span-2 sm:col-span-1`} required aria-label={`${ui.headerName} ${index + 1}`}
                               placeholder={ui.headerName} value={header.name} aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
                               onChange={event => updateHeader(index, { name: event.target.value })} />
-                            <SecretInput label={`${ui.headerValue} ${index + 1}`} placeholder={ui.headerValue} disabled={busy} className={fieldInputClass} value={header.value}
-                              secrets={secrets}
-                              invalid={submitted && mustReenterHeader(header, index)} onChange={value => updateHeader(index, { value })} />
+                            <input type="text" autoComplete="off" spellCheck={false} aria-label={`${ui.headerValue} ${index + 1}`}
+                              placeholder={ui.headerValue} disabled={busy} className={fieldInputClass}
+                              value={typeof header.value === 'string' ? header.value : secrets.results.get(header.value)?.value ?? ''}
+                              aria-invalid={submitted && mustReenterHeader(header, index)} onChange={event => updateHeader(index, { value: event.target.value })} />
                             <Button variant="ghost" size="sm" iconOnly title={ui.deleteHeader} aria-label={`${ui.deleteHeader} ${index + 1}`}
                               onClick={() => {
                                 setHeaderIds(headerIds.filter((_, i) => i !== index));

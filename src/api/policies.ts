@@ -51,6 +51,7 @@ export type ToolDefaultPolicyValue = EffectiveToolPolicy | 'unknown' | 'inherit'
 export type ToolIdentity = 'tool' | 'operation';
 
 export interface ToolPolicy {
+  description?: string;
   plugin_id: string;
   service: string;
   identities: ToolIdentity[];
