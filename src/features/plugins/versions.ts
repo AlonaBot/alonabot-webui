@@ -17,8 +17,17 @@ export function compareVersions(a: string, b: string): number | null {
   return 0;
 }
 export function repository(source: string): string | null {
-  const match = /^(?:https:\/\/)?(?:github\.com\/)?([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(source);
-  return match && !match[1].split('/').some(part => part === '.' || part === '..') ? match[1] : null;
+  let value = source.trim();
+  const scp = /^git@github\.com:(.+)$/i.exec(value);
+  if (scp) value = scp[1];
+  else {
+    const address = /^(?:(?:https?|git\+https|ssh):\/\/)?(?:git@)?(?:www\.)?github\.com(?:\/|$)(.*)$/i.exec(value);
+    if (address) value = address[1];
+    else if (/^[^/]+\/[^/]+(?:\?.*)?(?:#.*)?$/.test(value) === false) return null;
+  }
+  value = value.split(/[?#]/, 1)[0].replace(/\/+$/, '').replace(/\.git$/i, '');
+  const parts = value.split('/');
+  return parts.length === 2 && parts.every(part => /^[\w.-]+$/.test(part) && part !== '.' && part !== '..') ? parts.join('/') : null;
 }
 export function unreadEntries<T extends { version: string }>(entries: T[], seen: string | null): T[] {
   return entries.filter(entry => compareVersions(entry.version, entry.version) === 0 && (!seen || compareVersions(entry.version, seen) === 1));

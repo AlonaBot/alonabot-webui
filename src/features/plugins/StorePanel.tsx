@@ -20,22 +20,10 @@ import { TabBar } from '@/ui/Tabs';
 import { toast } from '@/ui/toast';
 import { InstallDialog, UpdateDialog, type InstallMode } from './PluginDialogs';
 import { usePackageActions } from './usePackageActions';
+import { repository } from './versions';
 import { loadSources, mirrorKey, sourcesKey, officialSource, validRepository } from './storeSources';
 
 const pageSize = 9;
-/** 将用户粘贴的 GitHub 仓库 URL 或 owner/repo 规范化为 owner/repo。 */
-export function normalizeRepository(raw: string): string {
-  let value = raw.trim();
-  value = value.replace(/^https?:\/\/(?:www\.)?github\.com\//i, '');
-  value = value.replace(/\/+$/, '');
-  value = value.replace(/\.git$/i, '');
-  const parts = value.split('/').filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0]}/${parts[1].replace(/\.git$/i, '')}`;
-  }
-  return value;
-}
-
 const roleBadgeStyles: Record<string, string> = {
   plugin: 'border-[var(--color-accent)]/25 bg-[var(--color-accent-soft)] text-[var(--color-accent-strong)]',
   adapter: 'border-[var(--color-critical)]/25 bg-[var(--color-critical-soft)] text-[var(--color-critical)]',
@@ -377,7 +365,8 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
           title={ui.addSource}
           label={ui.sourceRepository}
           placeholder="owner/repo"
-          validate={value => (validRepository(value) ? null : ui.repositoryInvalid)}
+          parse={repository}
+          invalidMessage={ui.repositoryInvalid}
           onClose={() => setAddingSource(false)}
           onSubmit={value => {
             saveSources([...new Set([...sources, value])]);
@@ -392,7 +381,8 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
           placeholder="https://ghfast.top/"
           description={ui.mirrorPrefixHint}
           initial={['auto', 'github', 'jsdelivr'].includes(mirror) ? '' : mirror}
-          validate={value => (/^https:\/\/[^\s/?#]+(\/[^\s?#]*)?$/.test(value) ? null : ui.mirrorPrefixInvalid)}
+          parse={value => (/^https:\/\/[^\s/?#]+(\/[^\s?#]*)?$/.test(value) ? value : null)}
+          invalidMessage={ui.mirrorPrefixInvalid}
           onClose={() => setCustomMirror(false)}
           onSubmit={chooseMirror}
         />
@@ -556,7 +546,8 @@ function TextDialog({
   placeholder,
   description,
   initial = '',
-  validate,
+  parse,
+  invalidMessage,
   onClose,
   onSubmit,
 }: {
@@ -565,18 +556,19 @@ function TextDialog({
   placeholder: string;
   description?: string;
   initial?: string;
-  validate: (value: string) => string | null;
+  parse: (value: string) => string | null;
+  invalidMessage: string;
   onClose: () => void;
   onSubmit: (value: string) => void;
 }): JSX.Element {
   const ui = useUI();
   const [value, setValue] = useState(initial);
   const [touched, setTouched] = useState(false);
-  const problem = validate(value.trim());
+  const parsed = parse(value.trim());
   const submit = (): void => {
     setTouched(true);
-    if (!problem) {
-      onSubmit(value.trim());
+    if (parsed !== null) {
+      onSubmit(parsed);
       onClose();
     }
   };
@@ -612,9 +604,9 @@ function TextDialog({
             autoFocus
             spellCheck={false}
             onChange={event => setValue(event.target.value)}
-            aria-invalid={touched && problem ? true : undefined}
+            aria-invalid={touched && parsed === null ? true : undefined}
           />
-          {touched && problem && <small className="text-xs font-normal text-[var(--color-danger)]">{problem}</small>}
+          {touched && parsed === null && <small className="text-xs font-normal text-[var(--color-danger)]">{invalidMessage}</small>}
         </label>
       </form>
     </Dialog>
@@ -650,8 +642,8 @@ function PublishDialog({
   const seqRef = useRef(0);
   const skipDebounceRef = useRef(false);
 
-  const normalizedRepo = useMemo(() => normalizeRepository(repo), [repo]);
-  const repoValid = validRepository(normalizedRepo);
+  const normalizedRepo = repository(repo) ?? '';
+  const repoValid = Boolean(normalizedRepo);
   const repoFormatError = repoTouched && Boolean(repo.trim()) && !repoValid;
 
   useEffect(() => {

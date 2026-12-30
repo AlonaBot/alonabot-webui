@@ -68,6 +68,21 @@ func (e *upstreamError) Error() string {
 	return fmt.Sprintf("GET %s: HTTP %d: %s", e.address, e.status, e.body)
 }
 
+var githubRepositoryPrefix = regexp.MustCompile(`(?i)^(?:git@github\.com:|(?:(?:https?|git\+https|ssh)://)?(?:git@)?(?:www\.)?github\.com/)`)
+
+// normalizeRepo 将 GitHub 仓库地址转换为商店使用的 owner/repo。
+func normalizeRepo(repo string) string {
+	repo = githubRepositoryPrefix.ReplaceAllString(strings.TrimSpace(repo), "")
+	if i := strings.IndexAny(repo, "?#"); i >= 0 {
+		repo = repo[:i]
+	}
+	repo = strings.TrimRight(repo, "/")
+	if strings.HasSuffix(strings.ToLower(repo), ".git") {
+		repo = repo[:len(repo)-len(".git")]
+	}
+	return repo
+}
+
 func validRepo(repo string) bool {
 	if !repositoryPattern.MatchString(repo) {
 		return false
@@ -188,9 +203,9 @@ func (c *service) publication(ctx context.Context, repo string) (githubRelease, 
 
 // checkHTTP 处理发布前检查；未发布 Release 由 latest 端点的 404 表示，其余错误原样返回。
 func (c *service) checkHTTP(w http.ResponseWriter, r *http.Request) {
-	repo := r.URL.Query().Get("repo")
+	repo := normalizeRepo(r.URL.Query().Get("repo"))
 	if !validRepo(repo) {
-		invalid(w, errors.New("repo must be owner/repo"))
+		invalid(w, errors.New("repo must be owner/repo or a GitHub repository URL"))
 		return
 	}
 	value, err := c.inspect(r.Context(), repo)
