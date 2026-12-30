@@ -17,7 +17,7 @@ export function compareVersions(a: string, b: string): number | null {
   return 0;
 }
 export function repository(source: string): string | null {
-  const match = /^(?:https:\/\/)?(?:github\.com\/)?([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(source);
+  const match = /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i.exec(source);
   return match && !match[1].split('/').some(part => part === '.' || part === '..') ? match[1] : null;
 }
 export function unreadEntries<T extends { version: string }>(entries: T[], seen: string | null): T[] {

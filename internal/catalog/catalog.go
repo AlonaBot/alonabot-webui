@@ -194,9 +194,9 @@ func (c *service) fetchSnapshot(ctx context.Context, address string) ([]byte, er
 func (c *service) storeHTTP(w http.ResponseWriter, r *http.Request) {
 	// 1. 校验来源、镜像、角色、排序和分页参数。
 	q := r.URL.Query()
-	source := q.Get("source")
+	source := normalizeRepo(q.Get("source"))
 	if !validRepo(source) {
-		invalid(w, errors.New("source must be owner/repo"))
+		invalid(w, errors.New("source must be owner/repo or a GitHub repository URL"))
 		return
 	}
 	offset, err := strconv.Atoi(q.Get("offset"))
