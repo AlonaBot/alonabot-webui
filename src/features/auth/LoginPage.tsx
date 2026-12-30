@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type JSX } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, Check, Copy, Eye, EyeOff, HelpCircle, KeyRound, ShieldCheck, Moon, Sun } from 'lucide-react';
-import { bootstrap, confirmBootstrap, login } from '@/api/auth';
+import { bootstrap, confirmBootstrap, login, logout } from '@/api/auth';
 import { factor, getFactorEnabled } from '@/api/totp';
 import { AdminAPIError } from '@/api/client';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
@@ -18,6 +18,7 @@ import { toast } from '@/ui/toast';
 import manifest from '../../../plugin.yaml?raw';
 import { FactorForm } from './FactorForm';
 import { NetworkBackground } from './NetworkBackground';
+import { InitialConfigDialog } from './InitialConfigDialog';
 import { TokenRevealDialog } from './TokenRevealDialog';
 
 // 发布版本只写在 plugin.yaml，登录前无法从 Core 读取，构建时直接带入。
@@ -27,7 +28,7 @@ const version = manifest.match(/^version: (.+)$/m)?.[1];
  * 克制极简登录页：强调色正交点阵背景 + 干净居中表单卡片 + 按需展开 CLI 令牌气泡。
  */
 export function LoginPage({
-  needsFactor, onTokenAccepted, onBack,
+  needsFactor, onTokenAccepted, onBack, rotatedToken, onRotationSaved,
   onAuthenticated,
   locale,
   onLocaleChange,
@@ -35,6 +36,8 @@ export function LoginPage({
   onThemeChange,
 }: {
   needsFactor: boolean;
+  rotatedToken: string | null;
+  onRotationSaved: () => void;
   onTokenAccepted: (launch: () => void) => Promise<boolean>;
   onBack: () => void;
   onAuthenticated: () => void;
@@ -45,7 +48,7 @@ export function LoginPage({
 }): JSX.Element {
   const ui = useUI();
   const reduced = useReducedMotion();
-  const [claimed, setClaimed] = useState<string | null>(null);
+  const [claimed, setClaimed] = useState<Awaited<ReturnType<typeof bootstrap>>>(null);
   const [checking, setChecking] = useState(true);
   const [factorEnabled, setFactorEnabled] = useState<boolean | null>(null);
   const [token, setToken] = useState('');
@@ -384,9 +387,25 @@ export function LoginPage({
         </p>
       </motion.main>
 
-      {!needsFactor && claimed && (
+      {rotatedToken && !checking ? (
+        <TokenRevealDialog token={rotatedToken} title={ui.rotateTokenModalTitle} description={ui.rotatedTokenNotice} confirmLabel={ui.signInAgain}
+          onConfirm={async () => {
+            // 本机领取会建立临时会话，确认后仍需用新令牌重新登录。
+            if (claimed) {
+              await confirmBootstrap();
+              await logout();
+              setClaimed(null);
+            }
+            onRotationSaved();
+          }} />
+      ) : !needsFactor && claimed && (claimed.first_config_pending ? (
+        <InitialConfigDialog claimedToken={claimed.token} onComplete={() => {
+          setClaimed(null);
+          void onTokenAccepted(triggerLaunch);
+        }} />
+      ) : (
         <TokenRevealDialog
-          token={claimed}
+          token={claimed.token}
           title={ui.bootstrapTitle}
           description={ui.bootstrapHelp}
           confirmLabel={ui.enterConsole}
@@ -396,7 +415,7 @@ export function LoginPage({
             await onTokenAccepted(triggerLaunch);
           }}
         />
-      )}
+      ))}
     </div>
   );
 }

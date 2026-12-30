@@ -80,6 +80,7 @@ export function ToolPolicyCard({
                       {ui.toolPolicyReadOnly}
                     </span>
                   )}
+                {tool.description && <span className="basis-full text-sm font-normal text-[var(--color-ink-muted)] [overflow-wrap:anywhere]">{tool.description}</span>}
                 </span>
               );
 
