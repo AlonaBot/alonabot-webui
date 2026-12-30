@@ -68,11 +68,19 @@ func (e *upstreamError) Error() string {
 	return fmt.Sprintf("GET %s: HTTP %d: %s", e.address, e.status, e.body)
 }
 
-var githubRepositoryURL = regexp.MustCompile(`(?i)^https?://(?:www\.)?github\.com/(.+?)(?:\.git)?/?$`)
+var githubRepositoryPrefix = regexp.MustCompile(`(?i)^(?:git@github\.com:|(?:(?:https?|git\+https|ssh)://)?(?:git@)?(?:www\.)?github\.com/)`)
 
 // normalizeRepo 将 GitHub 仓库地址转换为商店使用的 owner/repo。
 func normalizeRepo(repo string) string {
-	return githubRepositoryURL.ReplaceAllString(strings.TrimSpace(repo), "$1")
+	repo = githubRepositoryPrefix.ReplaceAllString(strings.TrimSpace(repo), "")
+	if i := strings.IndexAny(repo, "?#"); i >= 0 {
+		repo = repo[:i]
+	}
+	repo = strings.TrimRight(repo, "/")
+	if strings.HasSuffix(strings.ToLower(repo), ".git") {
+		repo = repo[:len(repo)-len(".git")]
+	}
+	return repo
 }
 
 func validRepo(repo string) bool {

@@ -24,19 +24,6 @@ import { repository } from './versions';
 import { loadSources, mirrorKey, sourcesKey, officialSource, validRepository } from './storeSources';
 
 const pageSize = 9;
-/** 将用户粘贴的 GitHub 仓库 URL 或 owner/repo 规范化为 owner/repo。 */
-export function normalizeRepository(raw: string): string {
-  let value = raw.trim();
-  value = value.replace(/^https?:\/\/(?:www\.)?github\.com\//i, '');
-  value = value.replace(/\/+$/, '');
-  value = value.replace(/\.git$/i, '');
-  const parts = value.split('/').filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0]}/${parts[1].replace(/\.git$/i, '')}`;
-  }
-  return value;
-}
-
 const roleBadgeStyles: Record<string, string> = {
   plugin: 'border-[var(--color-accent)]/25 bg-[var(--color-accent-soft)] text-[var(--color-accent-strong)]',
   adapter: 'border-[var(--color-critical)]/25 bg-[var(--color-critical-soft)] text-[var(--color-critical)]',
@@ -655,8 +642,8 @@ function PublishDialog({
   const seqRef = useRef(0);
   const skipDebounceRef = useRef(false);
 
-  const normalizedRepo = useMemo(() => normalizeRepository(repo), [repo]);
-  const repoValid = validRepository(normalizedRepo);
+  const normalizedRepo = repository(repo) ?? '';
+  const repoValid = Boolean(normalizedRepo);
   const repoFormatError = repoTouched && Boolean(repo.trim()) && !repoValid;
 
   useEffect(() => {
