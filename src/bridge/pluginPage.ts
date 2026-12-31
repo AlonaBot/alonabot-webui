@@ -1,3 +1,5 @@
+import { listCoreOptions } from '@/api/config';
+import { officialAgentID } from '@/features/plugins/pluginConfig';
 import { AdminAPIError } from '@/api/client';
 import { queryClient } from '@/queries/client';
 import { translationQuery } from '@/queries/resources';
@@ -68,7 +70,7 @@ export function themeState(): Pick<PageAppearance, 'theme' | 'tokens'> {
 }
 
 /** bindPluginPage 将消息和响应限定到当前 iframe 窗口，释放后丢弃在途结果。 */
-export function bindPluginPage(frame: HTMLIFrameElement, input: { id: string; language: PageLanguage; openSearch: () => void; onReady: () => void }): { setLocale: (language: PageLanguage) => void; dispose: () => void } {
+export function bindPluginPage(frame: HTMLIFrameElement, input: { id: string; pageID: string; language: PageLanguage; openSearch: () => void; onReady: () => void }): { setLocale: (language: PageLanguage) => void; dispose: () => void } {
   const target = frame.contentWindow;
   let language = input.language;
   let ready = false;
@@ -101,6 +103,13 @@ export function bindPluginPage(frame: HTMLIFrameElement, input: { id: string; la
           });
           requestedLocale = options.queryKey[2];
           result = { text: translateKey(snapshot.messages, message.key, message.args as Record<string, string> | undefined) }; break;
+        }
+        case 'taskChats': {
+          if (input.id !== officialAgentID || input.pageID !== 'tasks' || typeof message.query !== 'string') {
+            throw new AdminAPIError(403, 'chat lookup is restricted to the agent task page', 'PERMISSION_DENIED');
+          }
+          result = await listCoreOptions('core.chats', message.query, {}, language.locale);
+          break;
         }
         case 'request': {
           if (typeof message.path !== 'string' || typeof message.method !== 'string' || !/^[A-Za-z]+$/.test(message.method) ||
