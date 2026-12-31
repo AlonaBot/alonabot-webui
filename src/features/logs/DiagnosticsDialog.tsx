@@ -70,7 +70,7 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps): JSX.Element {
             variant="primary"
             icon={<Download size={14} />}
             loading={loading}
-            onClick={() => void handleDownload()}
+            onClick={() => handleDownload()}
           >
             {loading ? ui.diagnosticsDownloading : ui.diagnosticsDownload}
           </Button>

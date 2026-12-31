@@ -309,7 +309,7 @@ function ProfilesWorkspace(): JSX.Element {
           tone="error"
           title={ui.configLoadFailed}
           description={packageList.error?.message ?? loadError ?? undefined}
-          action={<Button variant="primary" onClick={() => void (packageList.error ? packageList.refetch() : loadData())}>{ui.retry}</Button>}
+          action={<Button variant="primary" onClick={() => (packageList.error ? packageList.refetch() : loadData())}>{ui.retry}</Button>}
         />
       );
     }
@@ -680,7 +680,7 @@ function ProfilesWorkspace(): JSX.Element {
         >
           {!profilePlugins && activeTab !== 'platform' && (loadError
             ? <EmptyState tone="error" title={ui.configLoadFailed} description={loadError}
-                action={<Button size="sm" onClick={() => void loadData()}>{ui.retry}</Button>} />
+                action={<Button size="sm" onClick={() => loadData()}>{ui.retry}</Button>} />
             : <Skeleton />)}
           {profilePlugins && activeTab === 'ai' && agentPackage && agentProfilePlugin && (
             <ProfileAISection

@@ -91,7 +91,7 @@ export function ModelPickerDialog({ agentId, pluginConfig, provider, type, label
     // 保留的模型原位不动，新增的排在最后。
     const kept = models.filter(model => !own.includes(model) || selected.has(model.model));
     const added = choices.filter(id => selected.has(id) && !own.some(model => model.model === id)).map(id => ({ id, type }));
-    void onSave(buildReplaceModelsPatch(pluginConfig, [...kept, ...newModels(pluginConfig, provider.name, kept, added)]));
+    return onSave(buildReplaceModelsPatch(pluginConfig, [...kept, ...newModels(pluginConfig, provider.name, kept, added)]));
   };
 
   const changed = removed.length > 0 || choices.some(id => selected.has(id) && !own.some(model => model.model === id));
@@ -110,7 +110,7 @@ export function ModelPickerDialog({ agentId, pluginConfig, provider, type, label
           </label>
           <div className={styles.pickerTools}>
             <SelectionTools keys={shown} selected={selected} disabled={busy} onChange={setSelected} />
-            <Button size="sm" variant="ghost" iconOnly aria-label={ui.fetchModels} disabled={busy} loading={discovered.isFetching} icon={<RefreshCw size={15} />} onClick={() => void discovered.refetch()} />
+            <Button size="sm" variant="ghost" iconOnly aria-label={ui.fetchModels} disabled={busy} loading={discovered.isFetching} icon={<RefreshCw size={15} />} onClick={() => discovered.refetch()} />
           </div>
         </div>
 
@@ -144,7 +144,7 @@ export function ModelPickerDialog({ agentId, pluginConfig, provider, type, label
               <Button size="sm" variant="ghost" onClick={() => void client.cancelQueries({ queryKey: discoveryKey })}>{ui.stopDiscovering}</Button>
             </div> : discovered.isPending && <div className={styles.discovering}>
               <span className={styles.discoveringText}>{ui.discoverModelsCanceled}</span>
-              <Button size="sm" variant="ghost" onClick={() => void discovered.refetch()}>{ui.retry}</Button>
+              <Button size="sm" variant="ghost" onClick={() => discovered.refetch()}>{ui.retry}</Button>
             </div>}
           </div>
         </div>
@@ -161,7 +161,7 @@ export function ModelPickerDialog({ agentId, pluginConfig, provider, type, label
       </div>
 
       {discovered.isError && !discovered.isFetching && <Alert compact tone="danger" title={ui.discoverModelsFailed} description={discovered.error.message}
-        action={<Button size="sm" onClick={() => void discovered.refetch()}>{ui.retry}</Button>} />}
+        action={<Button size="sm" onClick={() => discovered.refetch()}>{ui.retry}</Button>} />}
       {discovered.isSuccess && discovered.data.description && <p className={styles.note}>{discovered.data.description}</p>}
       {references.length > 0 && <div className={styles.warning} role="alert">
         <p className={styles.warningText}>{ui.removeReferencedWarning}</p>

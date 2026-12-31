@@ -55,7 +55,7 @@ export function TokenRevealDialog({
       title={title}
       description={description}
       footer={
-        <Button variant="primary" size="lg" disabled={!saved} loading={pending} onClick={() => void confirm()}>
+        <Button variant="primary" size="lg" disabled={!saved} loading={pending} onClick={() => confirm()}>
           {confirmLabel}
         </Button>
       }

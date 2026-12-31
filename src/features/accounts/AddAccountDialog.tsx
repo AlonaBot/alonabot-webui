@@ -187,7 +187,7 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
       save: () => void latestSave.current(),
     };
   }, [pkgID]);
-  const close = (): void => drafts.guard(onClose);
+  const close = (): void => { drafts.guard(onClose); };
 
   const install = async (): Promise<void> => {
     if (!choice?.repo) return;
@@ -239,7 +239,7 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
         ) : !pkg ? (
           <div className={styles.installPrompt}>
             <p className={styles.installHint}>{ui.adapterInstallPrompt.replace('{name}', adapterLabel(ui, adapterID))}</p>
-            <Button variant="primary" icon={<Download size={16} />} loading={installing} onClick={() => void install()}>
+            <Button variant="primary" icon={<Download size={16} />} loading={installing} onClick={() => install()}>
               {ui.installAdapter.replace('{name}', adapterLabel(ui, adapterID))}
             </Button>
           </div>
@@ -274,7 +274,7 @@ function AddAccountForm({ packages, onClose }: AddAccountDialogProps): JSX.Eleme
                     tone="error"
                     title={ui.noInstanceSchema}
                     description={schemaError.message}
-                    action={<Button size="sm" onClick={() => void schema.refetch()}>{ui.retry}</Button>}
+                    action={<Button size="sm" onClick={() => schema.refetch()}>{ui.retry}</Button>}
                   />
                 ) : schema.isPending ? (
                   <div className={styles.formSkeleton}>

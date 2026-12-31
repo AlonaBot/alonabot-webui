@@ -158,7 +158,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
       <SpotlightCard className="p-5">
         {loading ? <Skeleton height={160} /> : (
           <EmptyState size="sm" tone="error" title={ui.configLoadFailed}
-            action={<Button size="sm" onClick={() => void loadData()}>{ui.retry}</Button>} />
+            action={<Button size="sm" onClick={() => loadData()}>{ui.retry}</Button>} />
         )}
       </SpotlightCard>
     );

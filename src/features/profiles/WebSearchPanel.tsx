@@ -91,13 +91,13 @@ export function WebSearchPanel({ profileID, profileName, component, plugin, onCh
       </div>
       {!component ? <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-sm text-[var(--color-ink-muted)]">{ui.webSearchNotInstalled}</span>
-        <Button size="sm" variant="soft" loading={busy} onClick={() => void run(() => actions.install({ Source: officialWebSearch }))}>{ui.installWebSearch}</Button>
+        <Button size="sm" variant="soft" loading={busy} onClick={() => run(() => actions.install({ Source: officialWebSearch }))}>{ui.installWebSearch}</Button>
       </div> : <>
         {!component.Enabled && <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--color-surface-2)] p-3 text-sm">
-          <span>{ui.webSearchComponentDisabled}</span><Button size="sm" loading={busy} onClick={() => void run(() => actions.toggle(component))}>{ui.enableWebSearchPlugin}</Button>
+          <span>{ui.webSearchComponentDisabled}</span><Button size="sm" loading={busy} onClick={() => run(() => actions.toggle(component))}>{ui.enableWebSearchPlugin}</Button>
         </div>}
         {plugin?.enabled === false && <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--color-surface-2)] p-3 text-sm">
-          <span>{ui.webSearchProfileDisabled}</span><Button size="sm" loading={busy} onClick={() => void run(() => patchProfilePlugin(profileID, component.ID, { enabled: true }))}>{ui.enableWebSearchProfile}</Button>
+          <span>{ui.webSearchProfileDisabled}</span><Button size="sm" loading={busy} onClick={() => run(() => patchProfilePlugin(profileID, component.ID, { enabled: true }))}>{ui.enableWebSearchProfile}</Button>
         </div>}
         <div className="mb-4 border-b border-[var(--color-line)]/70 pb-4">
           <PresetControlBar

@@ -103,7 +103,7 @@ export function RenderServiceSection({ coreRevision }: { coreRevision: number })
       {render.error && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-[var(--color-danger)]">
           <span>{render.error.message}</span>
-          <Button size="sm" variant="ghost" onClick={() => void render.refetch()}>{ui.retry}</Button>
+          <Button size="sm" variant="ghost" onClick={() => render.refetch()}>{ui.retry}</Button>
         </div>
       )}
       {render.data ? (

@@ -348,7 +348,7 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
               busy={actions.busy.has(entry.repo)}
               selectedTags={selectedTagSet}
               onToggleTag={toggleTag}
-              onInstall={replace => void actions.install({ Source: entry.repo, Replace: replace })}
+              onInstall={replace => actions.install({ Source: entry.repo, Replace: replace })}
               onUpdate={pkg => setUpdating(pkg)}
             />
           ))}
@@ -399,7 +399,7 @@ interface StoreCardProps {
   readonly busy: boolean;
   readonly selectedTags: ReadonlySet<string>;
   readonly onToggleTag: (tag: string) => void;
-  readonly onInstall: (replace: boolean) => void;
+  readonly onInstall: (replace: boolean) => Promise<boolean>;
   readonly onUpdate: (pkg: Package) => void;
 }
 

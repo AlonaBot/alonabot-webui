@@ -531,7 +531,7 @@ export function CoreLifecycleSection({
                   variant="secondary"
                   icon={<RefreshCw size={13} />}
                   loading={lifecycleQuery.isFetching}
-                  onClick={() => void lifecycleQuery.refetch()}
+                  onClick={() => lifecycleQuery.refetch()}
                 >
                   {ui.retry}
                 </Button>
@@ -552,8 +552,7 @@ export function CoreLifecycleSection({
                   size="sm"
                   variant="secondary"
                   icon={<RefreshCw size={13} />}
-                  loading={updateStatusQuery.isFetching}
-                  onClick={() => void updateStatusQuery.refetch()}
+                  onClick={() => updateStatusQuery.refetch()}
                 >
                   {ui.retry}
                 </Button>
@@ -653,7 +652,7 @@ export function CoreLifecycleSection({
                     variant="secondary"
                     icon={<RefreshCw size={13} />}
                     disabled={actionBusy || shutdownRequested}
-                    onClick={() => void handleApplyUpdate()}
+                    onClick={() => handleApplyUpdate()}
                   >
                     {ui.retry}
                   </Button>
@@ -788,7 +787,7 @@ export function CoreLifecycleSection({
               variant="primary"
               loading={actionBusy}
               icon={<ArrowUpCircle size={14} />}
-              onClick={() => void handleApplyUpdate()}
+              onClick={() => handleApplyUpdate()}
             >
               {ui.coreUpdateConfirmAction}
             </Button>

@@ -218,13 +218,8 @@ export function ConversationsPage(): JSX.Element {
     </Menu>
   );
 
-  const retryLoad = (): void => {
-    void packages.refetch();
-    void chats.refetch();
-    void assignments.refetch();
-    void profiles.refetch();
-    if (agent) void records.refetch();
-  };
+  const retryLoad = (): Promise<unknown> =>
+    Promise.all([packages.refetch(), chats.refetch(), assignments.refetch(), profiles.refetch(), agent && records.refetch()]);
 
   return (
     <>

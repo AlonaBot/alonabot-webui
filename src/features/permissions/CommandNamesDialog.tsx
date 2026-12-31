@@ -21,7 +21,7 @@ export function CommandNamesDialog({
   busy: boolean;
   error: string | null;
   onSave: () => void;
-  onReset: () => void;
+  onReset: () => Promise<void> | undefined;
 }): JSX.Element {
   const ui = useUI();
   const dragging = useRef<number | null>(null);

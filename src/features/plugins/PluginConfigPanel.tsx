@@ -351,12 +351,12 @@ export function PluginConfigPanel({
     if (!error && (!bindings.isFetchedAfterMount || !presetsQuery.isFetchedAfterMount)) return <LoadingRows />;
     if (error || !binding || (binding.preset_id && !currentPreset)) {
       return <EmptyState tone="error" title={ui.configLoadFailed} description={error?.message ?? ui.presetBindingMissing}
-        action={<Button onClick={() => { void bindings.refetch(); void presetsQuery.refetch(); }}>{ui.retry}</Button>} />;
+        action={<Button onClick={() => Promise.all([bindings.refetch(), presetsQuery.refetch()])}>{ui.retry}</Button>} />;
     }
   } else if (presetID !== 'default') {
     if (presetsQuery.error && (!currentPreset || !drafts.dirty)) {
       return <EmptyState tone="error" title={ui.configLoadFailed} description={presetsQuery.error.message}
-        action={<Button loading={presetsQuery.isFetching} onClick={() => void presetsQuery.refetch()}>{ui.retry}</Button>} />;
+        action={<Button loading={presetsQuery.isFetching} onClick={() => presetsQuery.refetch()}>{ui.retry}</Button>} />;
     }
     if (!presetsQuery.isFetchedAfterMount || !currentPreset) return <LoadingRows />;
   }
@@ -366,7 +366,7 @@ export function PluginConfigPanel({
       {presetsQuery.error && (
         <p className="alona-plugins-error-banner shrink-0" role="alert">
           {presetsQuery.error.message}
-          <Button size="sm" loading={presetsQuery.isFetching} onClick={() => void presetsQuery.refetch()}>{ui.retry}</Button>
+          <Button size="sm" loading={presetsQuery.isFetching} onClick={() => presetsQuery.refetch()}>{ui.retry}</Button>
         </p>
       )}
       <ProfileConfigEditor
@@ -887,11 +887,10 @@ function TargetConfigEditor({
                 onClick={() => {
                   if (latest === 'unavailable') {
                     setBusy(true);
-                    void load().then(() => {
+                    return load().then(() => {
                       settleFailure();
                       form.current?.reset();
                     }).catch(error => toast.error(error)).finally(() => setBusy(false));
-                    return;
                   }
                   settleFailure();
                   flushSync(() => {
@@ -931,7 +930,7 @@ function TargetConfigEditor({
                 size="sm"
                 variant="soft"
                 disabled={busy || applying}
-                onClick={() => drafts.guard(() => void mutate(() => prunePluginPreset(id, presetID)))}
+                onClick={() => drafts.guard(() => mutate(() => prunePluginPreset(id, presetID)))}
               >
                 {ui.pruneOverrides}
               </Button>
@@ -1033,17 +1032,14 @@ function TargetConfigEditor({
             <Button onClick={() => setConfirmation(null)}>{ui.cancel}</Button>
             <Button
               variant="danger"
-              onClick={() => {
-                const action = confirmation;
+              onClick={async () => {
+                await mutate(async () => {
+                  if (confirmation === 'prune') return prunePluginConfig(id);
+                  const current = await getPluginConfig(id);
+                  if (!equalConfigValue(current.pending, pluginConfig?.pending)) throw new Error(ui.staleGenerationConflict);
+                  return discardPluginConfig(id);
+                });
                 setConfirmation(null);
-                if (action) {
-                  void mutate(async () => {
-                    if (action === 'prune') return prunePluginConfig(id);
-                    const current = await getPluginConfig(id);
-                    if (!equalConfigValue(current.pending, pluginConfig?.pending)) throw new Error(ui.staleGenerationConflict);
-                    return discardPluginConfig(id);
-                  });
-                }
               }}
             >
               {ui.confirm}

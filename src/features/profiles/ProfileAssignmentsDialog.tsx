@@ -32,6 +32,7 @@ export function ProfileAssignmentsDialog({
 }): JSX.Element {
   const ui = useUI();
   const [busy, setBusy] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [instances, setInstances] = useState<AdapterInstance[]>([]);
   const [assignments, setAssignments] = useState<ProfileAssignments | null>(null);
@@ -146,7 +147,7 @@ export function ProfileAssignmentsDialog({
             tone="error"
             title={ui.configLoadFailed}
             description={loadError}
-            action={<Button size="sm" onClick={() => void reload()}>{ui.retry}</Button>}
+            action={<Button size="sm" onClick={() => reload()}>{ui.retry}</Button>}
           />
         ) : (
           <Skeleton height={160} />
@@ -223,10 +224,11 @@ export function ProfileAssignmentsDialog({
                 className="space-y-3 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/70 p-3"
                 onSubmit={event => {
                   event.preventDefault();
+                  setSubmitting(true);
                   void mutate(async () => {
                     await assignSessionProfile({ session, profile: profile.id });
                     setAdding(false);
-                  });
+                  }).finally(() => setSubmitting(false));
                 }}
               >
                 <label className="block space-y-1 text-xs font-medium text-[var(--color-ink-muted)]">
@@ -248,7 +250,7 @@ export function ProfileAssignmentsDialog({
                   ))}
                 </datalist>
                 <div className="flex justify-end">
-                  <Button type="submit" size="sm" variant="primary" disabled={!session.trim()}>
+                  <Button type="submit" size="sm" variant="primary" loading={submitting} disabled={!session.trim()}>
                     {ui.addSession}
                   </Button>
                 </div>
@@ -276,7 +278,7 @@ export function ProfileAssignmentsDialog({
                     iconOnly
                     aria-label={`${ui.removeRow} ${item.session}`}
                     onClick={() =>
-                      void mutate(() =>
+                      mutate(() =>
                         assignSessionProfile({ session: item.session, profile: null }),
                       )
                     }

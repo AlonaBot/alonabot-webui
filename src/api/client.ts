@@ -1,4 +1,5 @@
 // 请求核心：同源请求、CSRF、错误结构与会话/组件变更事件。
+import { trackRequest } from '@/lib/slowRequests';
 
 export class AdminAPIError extends Error {
   status: number;
@@ -122,9 +123,27 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
+// 组件安装与更新的进度由右下角的后台列表显示。
+const packageTaskPath = /^\/api\/v1\/packages\/(install|update)\b/;
+
 export async function request<T = unknown>(
   path: string,
   options: RequestOptions = {},
+  read?: (response: Response) => Promise<T>,
+): Promise<T> {
+  // read 用于长期保持的流，不算等待响应。
+  if (read || packageTaskPath.test(path)) return send(path, options, read);
+  const finish = trackRequest();
+  try {
+    return await send<T>(path, options);
+  } finally {
+    finish();
+  }
+}
+
+async function send<T>(
+  path: string,
+  options: RequestOptions,
   read?: (response: Response) => Promise<T>,
 ): Promise<T> {
   if (!path.startsWith('/') || path.startsWith('//')) throw new Error('Expected a same-origin path');

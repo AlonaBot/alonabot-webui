@@ -696,7 +696,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
 
           <div className="flex shrink-0 items-center gap-2">
             {!isWebUI && pkg && canWake(pkg) && (
-              <WakeButton busy={loading || actionBusy !== null} loading={actionBusy === 'wake'} onWake={() => void handleWake()} />
+              <WakeButton busy={loading || actionBusy !== null} loading={actionBusy === 'wake'} onWake={() => handleWake()} />
             )}
             {!isWebUI && pkg?.State === 'Activated' && (
               <Button
@@ -707,7 +707,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                 disabled={loading || actionBusy !== null}
                 title={ui.actionReload}
                 aria-label={ui.actionReload}
-                onClick={() => void handleReload()}
+                onClick={() => handleReload()}
               >
                 <RotateCw size={15} />
               </Button>
@@ -823,7 +823,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
                   aria-label={ui.refresh}
                   title={ui.refresh}
                   onClick={() =>
-                    void (shownTab === 'commands' ? commands.refetch() : toolPolicies.refetch())
+                    (shownTab === 'commands' ? commands.refetch() : toolPolicies.refetch())
                   }
                 >
                   <RefreshCw size={14} />
@@ -1221,7 +1221,7 @@ function PluginDetail(props: PluginDetailPageProps): JSX.Element {
             >
               {ui.cancel}
             </Button>
-            <Button variant="primary" onClick={() => void executeRollback(false)}>
+            <Button variant="primary" onClick={() => executeRollback(false)}>
               {ui.confirm}
             </Button>
           </>

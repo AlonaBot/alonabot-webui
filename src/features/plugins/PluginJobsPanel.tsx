@@ -55,7 +55,7 @@ export function PluginJobsPanel({ id, directory }: { id: string; directory: UseQ
           title={ui.tabJobs}
           description={error}
           action={
-            <Button size="sm" variant="primary" loading={refreshing} onClick={() => void loadData()}>
+            <Button size="sm" variant="primary" loading={refreshing} onClick={() => loadData()}>
               {ui.retry}
             </Button>
           }
@@ -73,7 +73,7 @@ export function PluginJobsPanel({ id, directory }: { id: string; directory: UseQ
             {error}
           </span>
           <div className="flex items-center gap-1.5">
-            <Button size="sm" variant="secondary" loading={refreshing} onClick={() => void loadData()}>
+            <Button size="sm" variant="secondary" loading={refreshing} onClick={() => loadData()}>
               {ui.retry}
             </Button>
             <button
@@ -110,7 +110,7 @@ export function PluginJobsPanel({ id, directory }: { id: string; directory: UseQ
             variant="secondary"
             iconOnly
             loading={refreshing}
-            onClick={() => void loadData()}
+            onClick={() => loadData()}
             disabled={operatingId !== null}
             title={ui.refresh}
             aria-label={ui.refresh}
@@ -171,7 +171,7 @@ export function PluginJobsPanel({ id, directory }: { id: string; directory: UseQ
                           icon={job.paused ? <Play size={12} /> : <Pause size={12} />}
                           loading={operatingId === job.job_id}
                           disabled={operatingId !== null}
-                          onClick={() => void handleToggleJob(job)}
+                          onClick={() => handleToggleJob(job)}
                           title={job.paused ? ui.resume : ui.pause}
                         >
                           {job.paused ? ui.resume : ui.pause}

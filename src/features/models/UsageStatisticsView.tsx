@@ -637,7 +637,7 @@ export function UsageStatisticsView({ agentID }: { agentID?: string } = {}): JSX
             tone="error"
             title={ui.usageError}
             description={query.error.message}
-            action={<Button variant="primary" onClick={() => void query.refetch()}>{ui.retry}</Button>}
+            action={<Button variant="primary" onClick={() => query.refetch()}>{ui.retry}</Button>}
           />
         </SpotlightCard>
       ) : data ? (

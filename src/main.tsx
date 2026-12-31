@@ -8,6 +8,7 @@ import { ChartCanvas } from './components/charts/EChart';
 import { LanguageSwitch } from './components/LanguageSwitch';
 import { loadUI, locales, UIContext, type UIMessages } from './i18n/UI';
 import { pickLocale } from './i18n/catalog';
+import { Button } from './ui/Button';
 import { toast, errorMessage } from './ui/toast';
 import { matchPage, PagePrefetch, routes } from './routes';
 import { AppShell } from './shell/AppShell';
@@ -247,7 +248,7 @@ function AdminApp() {
           {(appError || coreError) && (
             <div className="alona-plugins-error-banner" role="alert">
               <span>{appError || coreError}</span>
-              <button type="button" className="cursor-pointer" onClick={() => { setAppError(null); void coreQuery.refetch(); }}>{ui.refresh}</button>
+              <Button size="sm" variant="ghost" onClick={() => { setAppError(null); return coreQuery.refetch(); }}>{ui.refresh}</Button>
             </div>
           )}
           {import.meta.env.DEV && matchedRoute?.id === 'dev-forms' ? (

@@ -119,11 +119,11 @@ export function AccountsPage(): JSX.Element {
     const label = adapterLabel(ui, instance.adapter_id);
     if (instance.package_state === 'disabled') {
       const pkg = packages.find(item => item.ID === instance.package_id);
-      return { text: ui.adapterDisabledNotice.replace('{name}', label), action: pkg && <Button size="sm" variant="soft" icon={<Power size={14} className={styles.issueIcon} />} onClick={() => void actions.toggle(pkg)}>{ui.actionEnable}</Button> };
+      return { text: ui.adapterDisabledNotice.replace('{name}', label), action: pkg && <Button size="sm" variant="soft" icon={<Power size={14} className={styles.issueIcon} />} onClick={() => actions.toggle(pkg)}>{ui.actionEnable}</Button> };
     }
     if (instance.package_state === 'not_installed') {
       const repo = officialAdapters.find(item => item.adapterID === instance.adapter_id)?.repo;
-      return { text: ui.adapterMissingNotice.replace('{name}', label), action: repo && <Button size="sm" variant="soft" icon={<Download size={14} className={styles.issueIcon} />} loading={actions.busy.has(repo)} onClick={() => void reinstall(repo, instance.package_id)}>{ui.actionInstall}</Button> };
+      return { text: ui.adapterMissingNotice.replace('{name}', label), action: repo && <Button size="sm" variant="soft" icon={<Download size={14} className={styles.issueIcon} />} loading={actions.busy.has(repo)} onClick={() => reinstall(repo, instance.package_id)}>{ui.actionInstall}</Button> };
     }
     return null;
   };
@@ -147,7 +147,7 @@ export function AccountsPage(): JSX.Element {
       {packagesQuery.isPending && <PendingPlaceholder />}
       {instances.isError && !instances.data
         ? <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.accountsLoadFailed} description={instances.error.message}
-          action={<Button variant="primary" onClick={() => void instances.refetch()}>{ui.retry}</Button>} />
+          action={<Button variant="primary" onClick={() => instances.refetch()}>{ui.retry}</Button>} />
         : <div className={styles.grid}>
           {instances.isPending && <PendingPlaceholder />}
           {list.slice((current - 1) * pageSize, current * pageSize).map(instance => {
@@ -204,7 +204,7 @@ export function AccountsPage(): JSX.Element {
                   : chats.isError && !chats.data ? (
                     <div role="alert" className={styles.chatsError}>
                       <span className={styles.chatsErrorText}>{chats.error.message}</span>
-                      <Button size="sm" variant="ghost" onClick={() => void chats.refetch()}>{ui.retry}</Button>
+                      <Button size="sm" variant="ghost" onClick={() => chats.refetch()}>{ui.retry}</Button>
                     </div>
                   )
                   : !chatsReady ? <><Skeleton height={14} /><Skeleton height={14} width="70%" /></>
@@ -386,7 +386,7 @@ function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
   useLayoutEffect(() => { latestSave.current = save; });
   // 没有修改时也能保存，用来让连接失败的账号按原配置重新启动。
   const draft = useMemo<FormDraftOwner>(() => ({ form, onDirtyChange: setDirty, save: () => void latestSave.current() }), []);
-  const close = (): void => drafts.guard(onClose);
+  const close = (): void => { drafts.guard(onClose); };
   const options = useMemo(() => ({
     list: (path: string, q: string) => listInstanceOptions(instance.instance_id, path, q, locale),
     resolve: (path: string, values: string[]) => resolveInstanceOptions(instance.instance_id, path, values, locale),
@@ -431,7 +431,7 @@ function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
           title={ui.configLoadFailed}
           description={error.message}
           action={
-            <Button size="sm" onClick={() => { void config.refetch(); void schema.refetch(); }}>
+            <Button size="sm" onClick={() => Promise.all([config.refetch(), schema.refetch()])}>
               {ui.retry}
             </Button>
           }

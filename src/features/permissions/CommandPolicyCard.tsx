@@ -84,7 +84,7 @@ export function CommandPolicyCard({
       enabledOnly={enabledOnly}
       enabled={command?.enabled ?? scopeEnabled(policy.overrides, scope)}
       onChange={change =>
-        void writes.mutate(
+        writes.mutate(
           () => setPluginPolicy(pluginID, commandOverride(policy.overrides, scope, change)),
           pluginID,
         )
@@ -386,7 +386,7 @@ export function CommandPolicyCard({
                       size="sm"
                       variant="danger"
                       disabled={locked}
-                      onClick={() => void writes.mutate(() => resetCommandNames(pluginID, entry.route_id), pluginID)}
+                      onClick={() => writes.mutate(() => resetCommandNames(pluginID, entry.route_id), pluginID)}
                     >
                       {ui.resetNames}
                     </Button>
@@ -418,7 +418,7 @@ export function CommandPolicyCard({
         }}
         onReset={() => {
           if (names) {
-            void writes.mutate(() => resetCommandNames(pluginID, names.command.route_id), pluginID).then(success => {
+            return writes.mutate(() => resetCommandNames(pluginID, names.command.route_id), pluginID).then(success => {
               if (success) setNames(null);
             });
           }

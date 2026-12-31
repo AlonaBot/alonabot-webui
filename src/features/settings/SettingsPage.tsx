@@ -211,7 +211,7 @@ function GitHubTokenField({ value, revision, onCommit }: {
           onChange={setDraft}
         />
         {isSecretSet(value) && (
-          <Button type="button" size="sm" variant="ghost" aria-label={ui.renderTokenClear} disabled={pending || drafts.busy} onClick={() => void commit(null)}>
+          <Button type="button" size="sm" variant="ghost" aria-label={ui.renderTokenClear} disabled={pending || drafts.busy} onClick={() => commit(null)}>
             {ui.clear}
           </Button>
         )}
@@ -491,7 +491,7 @@ export function SettingsPage(): JSX.Element {
             </Link>
           </Row>
           <Row setting="currentSession" description={ui.currentSessionDesc}>
-            <Button variant="danger" size="sm" icon={<LogOut size={14} />} onClick={() => void logout().catch(error => toast.error(error))}>
+            <Button variant="danger" size="sm" icon={<LogOut size={14} />} onClick={() => logout().catch(error => toast.error(error))}>
               {ui.logout}
             </Button>
           </Row>
@@ -505,7 +505,7 @@ export function SettingsPage(): JSX.Element {
               tone="error"
               title={ui.configLoadFailed}
               description={downloads.error.message}
-              action={<Button size="sm" onClick={() => void downloads.refetch()}>{ui.retry}</Button>}
+              action={<Button size="sm" onClick={() => downloads.refetch()}>{ui.retry}</Button>}
             />
           ) : !downloads.data ? (
             <Skeleton height={120} />
@@ -639,7 +639,7 @@ export function SettingsPage(): JSX.Element {
             {messageContent.error && (
               <span role="alert" className="inline-flex items-center gap-2 text-sm text-[var(--color-danger)]">
                 <span>{messageContent.error.message}</span>
-                <Button size="sm" variant="ghost" onClick={() => void messageContent.refetch()}>{ui.retry}</Button>
+                <Button size="sm" variant="ghost" onClick={() => messageContent.refetch()}>{ui.retry}</Button>
               </span>
             )}
             {messageContent.data ? (

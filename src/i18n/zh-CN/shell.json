@@ -79,6 +79,8 @@
   "durationInvalid": "请输入大于 0 的有效时长。",
   "notifications": "通知",
   "actionFailed": "操作失败",
+  "slowRequest": "响应较慢，仍在处理",
+  "slowRequestHint": "可能是网络原因，请稍候",
   "pageCrashed": "这个页面出错了",
   "removeFile": "移除文件",
   "dropFile": "拖入文件，或点击选择",

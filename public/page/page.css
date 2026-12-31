@@ -12,6 +12,9 @@
   --ab-text-muted: #5A6880;
   --ab-accent: #0E788B;
   --ab-accent-soft: #E3F6F9;
+  --ab-flow: #22B8CF;
+  --ab-flow-solid-from: #0A5F70;
+  --ab-flow-solid-to: #15808F;
   --ab-success: #237A2B;
   --ab-warning: #B58000;
   --ab-danger: #D0213F;
@@ -34,6 +37,9 @@
   --ab-text-muted: #A5A5AD;
   --ab-accent: #FF8A2B;
   --ab-accent-soft: #35210F;
+  --ab-flow: #FF8A2B;
+  --ab-flow-solid-from: #F07A1C;
+  --ab-flow-solid-to: #FFB475;
   --ab-success: #3DD68C;
   --ab-warning: #F5DB3D;
   --ab-danger: #FF5A7D;
@@ -191,6 +197,54 @@ input[type="reset"]:disabled,
 .ab-btn-soft:hover {
   background-color: var(--ab-accent-soft);
   opacity: 0.85;
+}
+
+/* 等待结果的按钮设 aria-busy="true"，底色即以渐变流动。 */
+button[aria-busy="true"],
+.ab-btn[aria-busy="true"] {
+  --ab-flow-from: color-mix(in srgb, var(--ab-flow) 9%, var(--ab-surface));
+  --ab-flow-to: color-mix(in srgb, var(--ab-flow) 34%, var(--ab-surface));
+  position: relative;
+  isolation: isolate;
+  opacity: 1;
+  pointer-events: none;
+}
+
+.ab-btn-primary[aria-busy="true"] {
+  --ab-flow-from: var(--ab-flow-solid-from);
+  --ab-flow-to: var(--ab-flow-solid-to);
+}
+
+.ab-btn-danger[aria-busy="true"] {
+  --ab-flow-from: var(--ab-danger);
+  --ab-flow-to: color-mix(in srgb, var(--ab-danger) 72%, var(--ab-surface));
+}
+
+button[aria-busy="true"]::before,
+.ab-btn[aria-busy="true"]::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(100deg, var(--ab-flow-from), var(--ab-flow-to), var(--ab-flow-from), var(--ab-flow-to), var(--ab-flow-from)) 0 0 / 200% 100%;
+  animation: ab-button-flow 2.2s linear infinite, ab-button-appear 0.2s ease-out 0.15s backwards;
+}
+
+@keyframes ab-button-flow {
+  from { background-position: 200% 0; }
+  to { background-position: 0 0; }
+}
+
+@keyframes ab-button-appear {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button[aria-busy="true"]::before,
+  .ab-btn[aria-busy="true"]::before {
+    animation: ab-button-appear 0.2s ease-out 0.15s backwards;
+  }
 }
 
 /* 输入框 (Inputs) 与多行输入 (Textarea) */

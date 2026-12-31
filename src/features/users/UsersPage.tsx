@@ -178,7 +178,7 @@ export function UsersPage(): JSX.Element {
               title={ui.configLoadFailed}
               description={errorMessage(usersQuery.error)}
               action={
-                <Button size="sm" variant="primary" onClick={() => void usersQuery.refetch()}>
+                <Button size="sm" variant="primary" onClick={() => usersQuery.refetch()}>
                   {ui.retry}
                 </Button>
               }
@@ -245,15 +245,15 @@ export function UsersPage(): JSX.Element {
                     size="sm"
                     variant="secondary"
                     iconOnly
-                    disabled={busy || usersQuery.isFetching}
+                    disabled={busy}
                     aria-label={ui.refresh}
                     title={ui.refresh}
                     onClick={() => {
                       setActionError('');
-                      void usersQuery.refetch();
+                      return usersQuery.refetch();
                     }}
                   >
-                    <RefreshCw size={14} className={cn(usersQuery.isFetching && 'animate-spin')} />
+                    <RefreshCw size={14} />
                   </Button>
 
                   <Button

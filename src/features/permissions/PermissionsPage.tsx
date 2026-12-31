@@ -17,7 +17,6 @@ import {
   type ToolPolicyValue,
 } from '@/api/policies';
 import { useUI } from '@i18n/UI';
-import { cn } from '@/lib/cn';
 import { useGroupExpansion } from '@/lib/useGroupExpansion';
 import { usePackages } from '@/queries/packages';
 import { useToolPolicies } from '@/queries/toolPolicies';
@@ -117,7 +116,7 @@ function CommandsTabPanel(): JSX.Element {
           title={ui.configLoadFailed}
           description={errorMessage(packagesQuery.error)}
           action={
-            <Button size="sm" variant="primary" onClick={() => void packagesQuery.refetch()}>
+            <Button size="sm" variant="primary" onClick={() => packagesQuery.refetch()}>
               {ui.retry}
             </Button>
           }
@@ -137,9 +136,7 @@ function CommandsTabPanel(): JSX.Element {
             <Button
               size="sm"
               variant="primary"
-              onClick={() => {
-                void commandsQuery.refetch();
-              }}
+              onClick={() => commandsQuery.refetch()}
             >
               {ui.retry}
             </Button>
@@ -157,7 +154,6 @@ function CommandsTabPanel(): JSX.Element {
   const bannerError =
     (commandsQuery.error ? errorMessage(commandsQuery.error) : null) ??
     (packagesQuery.error ? errorMessage(packagesQuery.error) : null);
-  const refreshing = packagesQuery.isFetching || commandsQuery.isFetching;
 
   const toggle = (key: string): void =>
     setCollapsed(previous => {
@@ -294,12 +290,12 @@ function CommandsTabPanel(): JSX.Element {
             size="sm"
             variant="secondary"
             iconOnly
-            disabled={busy || refreshing}
+            disabled={busy}
             aria-label={ui.refresh}
             title={ui.refresh}
-            onClick={() => void Promise.all([packagesQuery.refetch(), commandsQuery.refetch()])}
+            onClick={() => Promise.all([packagesQuery.refetch(), commandsQuery.refetch()])}
           >
-            <RefreshCw size={14} className={cn(refreshing && 'animate-spin')} />
+            <RefreshCw size={14} />
           </Button>
 
           <Button
@@ -392,7 +388,7 @@ function CommandsTabPanel(): JSX.Element {
                       : batchPermission === 'everyone'
                         ? []
                         : [batchPermission];
-                  void applyBatchCommands({ permissions });
+                  return applyBatchCommands({ permissions });
                 }}
               >
                 {ui.batchSetPermission} ({pickedCommands.length})
@@ -415,7 +411,7 @@ function CommandsTabPanel(): JSX.Element {
                 variant="primary"
                 disabled={busy || pickedCommands.length === 0}
                 onClick={() =>
-                  void applyBatchCommands({
+                  applyBatchCommands({
                     enabled: batchEnabled === 'inherit' ? null : batchEnabled === 'enabled',
                   })
                 }
@@ -512,7 +508,7 @@ function ToolsTabPanel(): JSX.Element {
             <Button
               size="sm"
               variant="primary"
-              onClick={() => void Promise.all([directory.refetch(), toolPackages.refetch()])}
+              onClick={() => Promise.all([directory.refetch(), toolPackages.refetch()])}
             >
               {ui.retry}
             </Button>
@@ -531,7 +527,6 @@ function ToolsTabPanel(): JSX.Element {
     inherit: ui.toolActionResetDefault,
   };
   const effects = toolEffectLabels(ui);
-  const refreshing = directory.isFetching || toolPackages.isFetching;
 
   const packageByID = new Map((toolPackages.data ?? []).map(value => [value.ID, value]));
   const visibleTools = (directory.data?.policies ?? [])
@@ -638,12 +633,12 @@ function ToolsTabPanel(): JSX.Element {
             size="sm"
             variant="secondary"
             iconOnly
-            disabled={busy || refreshing}
+            disabled={busy}
             aria-label={ui.refresh}
             title={ui.refresh}
-            onClick={() => void Promise.all([directory.refetch(), toolPackages.refetch()])}
+            onClick={() => Promise.all([directory.refetch(), toolPackages.refetch()])}
           >
-            <RefreshCw size={14} className={cn(refreshing && 'animate-spin')} />
+            <RefreshCw size={14} />
           </Button>
 
           <Button
@@ -731,7 +726,7 @@ function ToolsTabPanel(): JSX.Element {
                     return;
                   }
                   const permissions = batchPermission === 'inherit' ? null : [batchPermission];
-                  void mutate(() =>
+                  return mutate(() =>
                     setToolPolicies(
                       pickedTools.map(({ tool }) => ({
                         plugin_id: tool.plugin_id,
@@ -757,7 +752,7 @@ function ToolsTabPanel(): JSX.Element {
                 variant="primary"
                 disabled={busy || pickedTools.length === 0}
                 onClick={() =>
-                  void mutate(() =>
+                  mutate(() =>
                     setToolPolicies(
                       pickedTools.map(({ tool }) => ({
                         plugin_id: tool.plugin_id,

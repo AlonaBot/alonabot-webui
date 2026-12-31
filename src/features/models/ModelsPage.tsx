@@ -339,7 +339,7 @@ export function ModelsPage(): JSX.Element {
         icon={<AlertTriangle size={22} />}
         title={ui.modelsLoadFailed}
         description={packages.error.message}
-        action={<Button variant="primary" onClick={() => void packages.refetch()}>{ui.retry}</Button>}
+        action={<Button variant="primary" onClick={() => packages.refetch()}>{ui.retry}</Button>}
       />
     </SpotlightCard>
   ) : packages.isPending ? (
@@ -350,7 +350,7 @@ export function ModelsPage(): JSX.Element {
         icon={<Bot size={22} />}
         title={ui.noAgentInstalled}
         description={ui.noAgentDesc}
-        action={<Button variant="primary" icon={<Download size={16} />} loading={actions.busy.has(officialAgent)} onClick={() => void actions.install({ Source: officialAgent })}>{ui.installAgent}</Button>}
+        action={<Button variant="primary" icon={<Download size={16} />} loading={actions.busy.has(officialAgent)} onClick={() => actions.install({ Source: officialAgent })}>{ui.installAgent}</Button>}
       />
     </SpotlightCard>
   ) : !agent.Enabled ? (
@@ -359,7 +359,7 @@ export function ModelsPage(): JSX.Element {
         icon={<Power size={22} />}
         title={ui.agentDisabledTitle}
         description={ui.agentDisabledDesc}
-        action={<Button variant="primary" icon={<Power size={16} />} loading={actions.busy.has(agent.ID)} onClick={() => void actions.toggle(agent)}>{ui.enableAgent}</Button>}
+        action={<Button variant="primary" icon={<Power size={16} />} loading={actions.busy.has(agent.ID)} onClick={() => actions.toggle(agent)}>{ui.enableAgent}</Button>}
       />
     </SpotlightCard>
   ) : (config.error && !config.data) || (translation.error && !translation.data) ? (
@@ -369,7 +369,7 @@ export function ModelsPage(): JSX.Element {
         icon={<AlertTriangle size={22} />}
         title={ui.modelsLoadFailed}
         description={config.error?.message ?? translation.error?.message}
-        action={<Button variant="primary" onClick={() => void (config.error ? config : translation).refetch()}>{ui.retry}</Button>}
+        action={<Button variant="primary" onClick={() => (config.error ? config : translation).refetch()}>{ui.retry}</Button>}
       />
     </SpotlightCard>
   ) : !pluginConfig || !translation.data ? (
@@ -394,7 +394,7 @@ export function ModelsPage(): JSX.Element {
               <Button size="sm" variant="secondary" disabled={busy} onClick={() => { rememberFocus(); setDiscardingPending(pluginConfig); }}>
                 {ui.discardPending}
               </Button>
-              <Button size="sm" variant="soft" loading={busy} onClick={() => void apply()}>
+              <Button size="sm" variant="soft" loading={busy} onClick={() => apply()}>
                 {ui.applyChanges}
               </Button>
             </div>

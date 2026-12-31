@@ -258,11 +258,11 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     setPendingUpdates(0);
   }, [listQueryKey, reloadNonce]);
 
-  const reloadList = useCallback((): void => {
+  const reloadList = useCallback((): Promise<unknown> | undefined => {
     setPageError(null);
     setPendingUpdates(0);
     setReloadNonce(n => n + 1);
-    if (!spec.empty) void refetchList();
+    return spec.empty ? undefined : refetchList();
   }, [spec.empty, refetchList]);
 
   const reloadListRef = useRef(reloadList);
@@ -474,7 +474,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
         variant="ghost"
         iconOnly
         aria-label={ui.refresh}
-        onClick={() => { reloadList(); void live.query.refetch(); }}
+        onClick={() => Promise.all([reloadList(), live.query.refetch()])}
       >
         <RefreshCw size={14} />
       </Button>
@@ -632,7 +632,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
                     size="sm"
                     tone="error"
                     title={query.error?.message ?? ui.logsLoadFailed}
-                    action={<Button size="sm" onClick={() => void query.refetch()}>{ui.retry}</Button>}
+                    action={<Button size="sm" onClick={() => query.refetch()}>{ui.retry}</Button>}
                   />
                 ))}
                 {(detailPending || layerPending) && <LoadingRows rows={3} height={84} />}
