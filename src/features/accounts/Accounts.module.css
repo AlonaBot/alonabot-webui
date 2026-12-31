@@ -229,7 +229,6 @@
   gap: 8px;
   padding-top: 2px;
 }
-.footActions { display: inline-flex; align-items: center; gap: 2px; margin-left: -8px; }
 
 .statusPill {
   display: inline-flex;
@@ -399,7 +398,6 @@
 /* 接在名称与配置文件两行之后，沿用配置表单的行分隔。 */
 .newSchema { composes: schema; margin-top: 8px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent); }
 .affected { margin: 0; padding: 12px 16px 12px 32px; border-radius: 10px; background: var(--color-surface-2); font-family: var(--font-mono); font-size: var(--text-sm); }
-.chatList { display: flex; flex-direction: column; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
 .notice { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 16px; border-radius: 10px; font-size: var(--text-sm); }
 .noticeList { margin: 0; padding-left: 20px; }
 .notice[data-tone="warning"] { background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface)); color: var(--color-warning-ink); }

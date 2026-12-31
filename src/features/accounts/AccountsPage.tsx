@@ -28,7 +28,7 @@ import { changePackage, pluginExampleURL } from '@/api/packages';
 import { getProfileAssignments, listProfiles } from '@/api/profiles';
 import { useUI } from '@i18n/UI';
 import { accountChats, chatProfile } from './accountState';
-import { ProfileAssignmentsDialog } from '@/features/profiles/ProfileAssignmentsDialog';
+import { ProfileAssignmentsPanel } from '@/features/profiles/ProfileAssignmentsDialog';
 import { profileLabel } from '@/features/profiles/profileLabel';
 import { installed, usePackages } from '@/queries/packages';
 import { useInstances } from '@/queries/plugins';
@@ -36,9 +36,9 @@ import { PageHeader } from '@/shell/PageHeader';
 import { SearchContext } from '@/shell/search';
 import { Button } from '@/ui/Button';
 import { ContentSwap, useLoadingPlaceholder } from '@/ui/ContentSwap';
-import { ConfirmDialog, Dialog } from '@/ui/Dialog';
+import { ConfirmDialog } from '@/ui/Dialog';
 import { EmptyState, Skeleton } from '@/ui/EmptyState';
-import { Input } from '@/ui/Input';
+import { TabBar } from '@/ui/Tabs';
 import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
 import { Pagination } from '@/ui/Pagination';
 import { PulseDot, type PulseTone } from '@/ui/PulseDot';
@@ -84,9 +84,7 @@ export function AccountsPage(): JSX.Element {
   const [page, setPage] = useState(1);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const [deleting, setDeleting] = useState<AdapterInstance | null>(null);
-  const [inspecting, setInspecting] = useState<AdapterInstance | null>(null);
-  const [scope, setScope] = useState('');
-  const [chatList, setChatList] = useState<AdapterInstance | null>(null);
+  const [inspecting, setInspecting] = useState<{ instance: AdapterInstance; sessions: boolean } | null>(null);
 
   useEffect(() => register([{ id: 'accounts-add', title: ui.addAccount, section: ui.searchActions, icon: Plus, keywords: ['add', 'account', 'bot'], run: () => setAdding(true) }]), [register, ui]);
 
@@ -166,7 +164,7 @@ export function AccountsPage(): JSX.Element {
                 const target = event.target as Element;
                 // 菜单等 Portal 内容的点击也会沿 React 树冒泡到这里，须排除卡片 DOM 之外的目标。
                 if (!event.currentTarget.contains(target) || target.closest('a, button')) return;
-                setInspecting(instance);
+                setInspecting({ instance, sessions: false });
               }}>
               <div className={styles.cardBackdrop} aria-hidden="true">
                 <div className={styles.cardTexture} />
@@ -216,31 +214,22 @@ export function AccountsPage(): JSX.Element {
                       <p className={styles.quiet}>{ui.noAccountChatsHint}</p>
                     </div>
                   )
-                  : <>
-                    <ul className={styles.chatRows}>{recent.slice(0, 3).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments.data ? chatProfile(assignments.data, chat) : undefined} profileName={profileName} />)}</ul>
-                    <button type="button" className={styles.allChats} onClick={() => setChatList(instance)}>
-                      <span>{ui.allAccountChats.replace('{count}', String(recent.length))}</span>
-                      <ChevronRight size={14} aria-hidden />
-                    </button>
-                  </>}
+                  : <ul className={styles.chatRows}>{recent.slice(0, 3).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments.data ? chatProfile(assignments.data, chat) : undefined} profileName={profileName} />)}</ul>}
+                <button type="button" className={styles.allChats} onClick={() => setInspecting({ instance, sessions: true })}>
+                  {ui.sessionProfiles}{recent?.length ? ` (${recent.length})` : ''}<ChevronRight size={14} aria-hidden />
+                </button>
               </div>
               {instance.safe_error && <p className={styles.error} data-tone={tone}>{instance.safe_error}</p>}
               <footer className={styles.foot}>
-                <div className={styles.footActions}>
-                  <Button size="sm" variant="ghost" icon={<Settings2 size={14} />} onClick={() => setInspecting(instance)}>
-                    {ui.accountSettings}
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setScope(instance.instance_id)}>{ui.sessionProfiles}</Button>
-                  <Menu trigger={<Button size="sm" variant="ghost" iconOnly aria-label={ui.actions}><MoreHorizontal size={16} /></Button>}>
-                    <MenuItem icon={<Settings2 size={16} />} onSelect={() => setInspecting(instance)}>{ui.accountSettings}</MenuItem>
-                    <MenuSeparator />
-                    <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => setDeleting(instance)}>{ui.actionDelete}</MenuItem>
-                  </Menu>
-                </div>
                 <span className={styles.statusPill} data-tone={tone}>
                   <PulseDot tone={pulseTone} size="sm" />
                   <span>{issue ? ui.statusUnavailable : ui[status.label]}</span>
                 </span>
+                <Menu trigger={<Button size="sm" variant="ghost" iconOnly aria-label={ui.actions}><MoreHorizontal size={16} /></Button>}>
+                  <MenuItem icon={<Settings2 size={16} />} onSelect={() => setInspecting({ instance, sessions: false })}>{ui.accountSettings}</MenuItem>
+                  <MenuSeparator />
+                  <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => setDeleting(instance)}>{ui.actionDelete}</MenuItem>
+                </Menu>
               </footer>
             </article>;
           })}
@@ -258,9 +247,7 @@ export function AccountsPage(): JSX.Element {
     {adding && <AddAccountDialog packages={packages} onClose={() => setAdding(false)} />}
     {deleting && <ConfirmDialog open tone="danger" onOpenChange={open => { if (!open) setDeleting(null); }} title={ui.deleteAccountTitle.replace('{name}', deleting.instance_id)}
       description={ui.deleteAccountDesc} confirmLabel={ui.actionDelete} onConfirm={() => { const target = deleting; setDeleting(null); void change('delete', target); }} />}
-    {inspecting && <ConfigDialog instance={inspecting} onClose={() => setInspecting(null)} />}
-    {scope && <ProfileAssignmentsDialog initialAccount={scope} open onOpenChange={open => { if (!open) setScope(''); }} onChanged={() => void client.invalidateQueries({ queryKey: ['profile-assignments'] })} />}
-    {chatList && <ChatsDialog instance={chatList} chats={chats.data ? accountChats(chats.data, chatList.instance_id) : []} assignments={assignments.data} profileName={profileName} onClose={() => setChatList(null)} />}
+    {inspecting && <ConfigDialog {...inspecting} onClose={() => setInspecting(null)} />}
     {actions.dialogs}
   </>;
 }
@@ -303,26 +290,8 @@ function ChatRow({ chat, profile, profileName }: { chat: Chat; profile?: string;
   </li>;
 }
 
-function ChatsDialog({ instance, chats, assignments, profileName, onClose }: {
-  instance: AdapterInstance;
-  chats: readonly Chat[];
-  assignments?: Parameters<typeof chatProfile>[0];
-  profileName: (id: string) => string;
-  onClose: () => void;
-}): JSX.Element {
-  const ui = useUI();
-  const [query, setQuery] = useState('');
-  const [page, setPage] = useState(1);
-  const visible = useMemo(() => chats.filter(chat => [chat.title, chat.session].some(value => value.toLowerCase().includes(query.toLowerCase()))), [chats, query]);
-  return <Dialog open onOpenChange={open => { if (!open) onClose(); }} title={ui.accountChatsTitle.replace('{instance}', instance.instance_id)} size="md">
-    <Input value={query} placeholder={ui.searchChats} aria-label={ui.searchChats} onChange={event => { setQuery(event.target.value); setPage(1); }} />
-    <ul className={styles.chatList}>{visible.slice((page - 1) * 12, page * 12).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments ? chatProfile(assignments, chat) : undefined} profileName={profileName} />)}</ul>
-    {visible.length === 0 && <EmptyState title={ui.noAccountChats} />}
-    <Pagination page={page} total={visible.length} size={12} onChange={setPage} />
-  </Dialog>;
-}
-
 interface ConfigDialogProps {
+  readonly sessions: boolean;
   readonly instance: AdapterInstance;
   readonly onClose: () => void;
 }
@@ -333,13 +302,15 @@ function ConfigDialog(props: ConfigDialogProps): JSX.Element {
   return <DraftScopeProvider scope={drafts}><ConfigSheet key={props.instance.instance_id} {...props} /></DraftScopeProvider>;
 }
 
-function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
+function ConfigSheet({ instance, sessions, onClose }: ConfigDialogProps): JSX.Element {
   const ui = useUI();
   const drafts = useCurrentDraftScope();
   const { locale } = useUISettings();
   const client = useQueryClient();
+  const [tab, setTab] = useState(sessions ? 'sessions' : 'account');
+  const showSessions = tab === 'sessions';
   const formId = useId();
-  const config = useQuery({ queryKey: ['instance-config', instance.instance_id], queryFn: () => getInstanceConfig(instance.instance_id), gcTime: 0, refetchOnWindowFocus: false });
+  const config = useQuery({ enabled: !showSessions, queryKey: ['instance-config', instance.instance_id], queryFn: () => getInstanceConfig(instance.instance_id), gcTime: 0, refetchOnWindowFocus: false });
   const schema = useInstanceResource(instance.package_id, locale);
   const readSecret = useCallback((signal: AbortSignal, path: string[]) => revealInstanceSecret(instance.instance_id, path, signal), [instance.instance_id]);
   const [busy, setBusy] = useState(false);
@@ -416,8 +387,8 @@ function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
           <span className="truncate">{instance.instance_id}</span>
         </span>
       }
-      description={`${ui.accountSettings} · ${platform}${instance.default ? ` · ${ui.defaultAccount}` : ''}`}
-      footer={
+      description={`${platform}${instance.default ? ` · ${ui.defaultAccount}` : ''}`}
+      footer={showSessions ? <Button variant="primary" onClick={close}>{ui.done}</Button> : (
         <>
           <Button variant="secondary" onClick={close} disabled={busy}>
             {ui.cancel}
@@ -426,72 +397,83 @@ function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
             {ui.save}
           </Button>
         </>
-      }
-    >
-      {error ? (
-        <EmptyState
-          tone="error"
-          icon={<AlertTriangle size={22} />}
-          title={ui.configLoadFailed}
-          description={error.message}
-          action={
-            <Button size="sm" onClick={() => { void config.refetch(); void schema.refetch(); }}>
-              {ui.retry}
-            </Button>
-          }
-        />
-      ) : !data || !schema.data ? (
-        <div className="space-y-3">
-          <Skeleton height={44} />
-          <Skeleton height={44} />
-          <Skeleton height={96} />
-        </div>
-      ) : (
-        <div className={styles.form}>
-          {data.corrections.length > 0 && (
-            <div className={styles.notice} data-tone="warning">
-              <strong>{ui.corrections}</strong>
-              <ul className={styles.noticeList}>
-                {data.corrections.map(item => (
-                  <li key={item.path}>
-                    <code>{item.path}</code> {ui[item.reason]}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {data.unknown.length > 0 && (
-            <div className={styles.notice} data-tone="danger">
-              <strong>{ui.unknownKeys}</strong>
-              <ul className={styles.noticeList}>
-                {data.unknown.map(key => (
-                  <li key={key}>
-                    <code>{key}</code>
-                  </li>
-                ))}
-              </ul>
-              <Button size="sm" variant="danger" loading={busy} onClick={() => drafts.guard(() => void run(async () => { await pruneInstanceConfig(instance.instance_id); toast.success(ui.pruneDone); }))}>
-                {ui.pruneConfig}
-              </Button>
-            </div>
-          )}
-          <fieldset disabled={busy} className={styles.schema}>
-            <ConfigForm
-              key={saved.revision}
-              draft={draft}
-              formId={formId}
-              layout="compact"
-              searchable
-              schema={schema.data.instance_schema}
-              value={data.config}
-              messages={adapterFieldMessages(ui, instance.adapter_id, schema.data.config)}
-              options={options}
-              exampleImageURL={image => pluginExampleURL(instance.package_id, image)}
-              readSecret={readSecret}
-            />
-          </fieldset>
-        </div>
       )}
+    >
+      <div className="flex max-h-[62dvh] flex-col gap-3 md:h-full md:max-h-none">
+        <div className="shrink-0">
+          <TabBar value={tab} onValueChange={setTab} aria-label={instance.instance_id} items={[
+            { value: 'account', label: ui.accountSettings, disabled: busy },
+            { value: 'sessions', label: ui.sessionProfiles, disabled: busy },
+          ]} />
+        </div>
+        {showSessions && <ProfileAssignmentsPanel accountID={instance.instance_id} onChanged={() => void client.invalidateQueries({ queryKey: ['profile-assignments'] })} />}
+        <div hidden={showSessions} className="min-h-0 overflow-y-auto">
+          {error ? (
+            <EmptyState
+              tone="error"
+              icon={<AlertTriangle size={22} />}
+              title={ui.configLoadFailed}
+              description={error.message}
+              action={
+                <Button size="sm" onClick={() => { void config.refetch(); void schema.refetch(); }}>
+                  {ui.retry}
+                </Button>
+              }
+            />
+          ) : !data || !schema.data ? (
+            <div className="space-y-3">
+              <Skeleton height={44} />
+              <Skeleton height={44} />
+              <Skeleton height={96} />
+            </div>
+          ) : (
+            <div className={styles.form}>
+              {data.corrections.length > 0 && (
+                <div className={styles.notice} data-tone="warning">
+                  <strong>{ui.corrections}</strong>
+                  <ul className={styles.noticeList}>
+                    {data.corrections.map(item => (
+                      <li key={item.path}>
+                        <code>{item.path}</code> {ui[item.reason]}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {data.unknown.length > 0 && (
+                <div className={styles.notice} data-tone="danger">
+                  <strong>{ui.unknownKeys}</strong>
+                  <ul className={styles.noticeList}>
+                    {data.unknown.map(key => (
+                      <li key={key}>
+                        <code>{key}</code>
+                      </li>
+                    ))}
+                  </ul>
+                  <Button size="sm" variant="danger" loading={busy} onClick={() => drafts.guard(() => void run(async () => { await pruneInstanceConfig(instance.instance_id); toast.success(ui.pruneDone); }))}>
+                    {ui.pruneConfig}
+                  </Button>
+                </div>
+              )}
+              <fieldset disabled={busy} className={styles.schema}>
+                <ConfigForm
+                  key={saved.revision}
+                  draft={draft}
+                  formId={formId}
+                  layout="compact"
+                  searchable
+                  schema={schema.data.instance_schema}
+                  value={data.config}
+                  messages={adapterFieldMessages(ui, instance.adapter_id, schema.data.config)}
+                  options={options}
+                  exampleImageURL={image => pluginExampleURL(instance.package_id, image)}
+                  readSecret={readSecret}
+                />
+              </fieldset>
+            </div>
+          )}
+        </div>
+      </div>
     </Sheet>
   );
 }
