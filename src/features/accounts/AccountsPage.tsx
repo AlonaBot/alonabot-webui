@@ -28,6 +28,7 @@ import { changePackage, pluginExampleURL } from '@/api/packages';
 import { getProfileAssignments, listProfiles } from '@/api/profiles';
 import { useUI } from '@i18n/UI';
 import { accountChats, chatProfile } from './accountState';
+import { ProfileAssignmentsDialog } from '@/features/profiles/ProfileAssignmentsDialog';
 import { profileLabel } from '@/features/profiles/profileLabel';
 import { installed, usePackages } from '@/queries/packages';
 import { useInstances } from '@/queries/plugins';
@@ -84,6 +85,7 @@ export function AccountsPage(): JSX.Element {
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const [deleting, setDeleting] = useState<AdapterInstance | null>(null);
   const [inspecting, setInspecting] = useState<AdapterInstance | null>(null);
+  const [scope, setScope] = useState('');
   const [chatList, setChatList] = useState<AdapterInstance | null>(null);
 
   useEffect(() => register([{ id: 'accounts-add', title: ui.addAccount, section: ui.searchActions, icon: Plus, keywords: ['add', 'account', 'bot'], run: () => setAdding(true) }]), [register, ui]);
@@ -228,6 +230,7 @@ export function AccountsPage(): JSX.Element {
                   <Button size="sm" variant="ghost" icon={<Settings2 size={14} />} onClick={() => setInspecting(instance)}>
                     {ui.accountSettings}
                   </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setScope(instance.instance_id)}>{ui.sessionProfiles}</Button>
                   <Menu trigger={<Button size="sm" variant="ghost" iconOnly aria-label={ui.actions}><MoreHorizontal size={16} /></Button>}>
                     <MenuItem icon={<Settings2 size={16} />} onSelect={() => setInspecting(instance)}>{ui.accountSettings}</MenuItem>
                     <MenuSeparator />
@@ -256,6 +259,7 @@ export function AccountsPage(): JSX.Element {
     {deleting && <ConfirmDialog open tone="danger" onOpenChange={open => { if (!open) setDeleting(null); }} title={ui.deleteAccountTitle.replace('{name}', deleting.instance_id)}
       description={ui.deleteAccountDesc} confirmLabel={ui.actionDelete} onConfirm={() => { const target = deleting; setDeleting(null); void change('delete', target); }} />}
     {inspecting && <ConfigDialog instance={inspecting} onClose={() => setInspecting(null)} />}
+    {scope && <ProfileAssignmentsDialog initialAccount={scope} open onOpenChange={open => { if (!open) setScope(''); }} onChanged={() => void client.invalidateQueries({ queryKey: ['profile-assignments'] })} />}
     {chatList && <ChatsDialog instance={chatList} chats={chats.data ? accountChats(chats.data, chatList.instance_id) : []} assignments={assignments.data} profileName={profileName} onClose={() => setChatList(null)} />}
     {actions.dialogs}
   </>;
