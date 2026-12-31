@@ -61,6 +61,8 @@
   "statusUnavailable": "不可用",
   "accountConfigSaved": "账号设置已保存",
   "accountRestartFailed": "账号设置已保存，但账号启动失败",
+  "saveAccountSettings": "保存账号设置",
+  "sessionAutoSave": "更改自动保存",
   "accountSettings": "账号设置",
   "proxyModeNone": "不使用代理",
   "proxyModeCore": "使用 Core 的网络代理",

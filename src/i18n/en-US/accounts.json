@@ -61,6 +61,8 @@
   "statusUnavailable": "Unavailable",
   "accountConfigSaved": "Account settings saved",
   "accountRestartFailed": "Account settings saved, but the account failed to start",
+  "saveAccountSettings": "Save account settings",
+  "sessionAutoSave": "Changes save automatically",
   "accountSettings": "Account settings",
   "proxyModeNone": "No proxy",
   "proxyModeCore": "Use the Core network proxy",
