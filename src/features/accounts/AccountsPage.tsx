@@ -384,7 +384,7 @@ function ConfigSheet({ instance, sessions, onClose }: ConfigDialogProps): JSX.El
           <span className="truncate">{instance.instance_id}</span>
         </span>
       }
-      description={`${platform}${instance.default ? ` · ${ui.defaultAccount}` : ''}`}
+      description={`${ui.accountSettings} · ${platform}${instance.default ? ` · ${ui.defaultAccount}` : ''}`}
       footer={
         <>
           <Button variant="secondary" onClick={close} disabled={busy}>
@@ -396,84 +396,80 @@ function ConfigSheet({ instance, sessions, onClose }: ConfigDialogProps): JSX.El
         </>
       }
     >
-      <div className="grid min-w-0 gap-5 md:h-full md:grid-cols-2 md:grid-rows-1">
-        <section className="flex min-h-0 min-w-0 flex-col gap-3">
-          <h3 className="text-base font-semibold">{ui.accountSettings}</h3>
-          <div className="min-h-0 md:overflow-y-auto md:pr-2">
-            {error ? (
-              <EmptyState
-                tone="error"
-                icon={<AlertTriangle size={22} />}
-                title={ui.configLoadFailed}
-                description={error.message}
-                action={
-                  <Button size="sm" onClick={() => { void config.refetch(); void schema.refetch(); }}>
-                    {ui.retry}
-                  </Button>
-                }
-              />
-            ) : !data || !schema.data ? (
-              <div className="space-y-3">
-                <Skeleton height={44} />
-                <Skeleton height={44} />
-                <Skeleton height={96} />
-              </div>
-            ) : (
-              <div className={styles.form}>
-                {data.corrections.length > 0 && (
-                  <div className={styles.notice} data-tone="warning">
-                    <strong>{ui.corrections}</strong>
-                    <ul className={styles.noticeList}>
-                      {data.corrections.map(item => (
-                        <li key={item.path}>
-                          <code>{item.path}</code> {ui[item.reason]}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {data.unknown.length > 0 && (
-                  <div className={styles.notice} data-tone="danger">
-                    <strong>{ui.unknownKeys}</strong>
-                    <ul className={styles.noticeList}>
-                      {data.unknown.map(key => (
-                        <li key={key}>
-                          <code>{key}</code>
-                        </li>
-                      ))}
-                    </ul>
-                    <Button size="sm" variant="danger" loading={busy} onClick={() => drafts.guard(() => void run(async () => { await pruneInstanceConfig(instance.instance_id); toast.success(ui.pruneDone); }))}>
-                      {ui.pruneConfig}
-                    </Button>
-                  </div>
-                )}
-                <fieldset disabled={busy} className={styles.schema}>
-                  <ConfigForm
-                    key={saved.revision}
-                    draft={draft}
-                    formId={formId}
-                    layout="compact"
-                    searchable
-                    schema={schema.data.instance_schema}
-                    value={data.config}
-                    messages={adapterFieldMessages(ui, instance.adapter_id, schema.data.config)}
-                    options={options}
-                    exampleImageURL={image => pluginExampleURL(instance.package_id, image)}
-                    readSecret={readSecret}
-                  />
-                </fieldset>
-              </div>
-            )}
-          </div>
-        </section>
-        <section className={`flex max-h-[54dvh] min-h-0 min-w-0 flex-col gap-3 border-[var(--color-line)] md:max-h-none md:border-l md:pl-5 ${sessions ? 'max-md:order-first max-md:border-b max-md:pb-5' : 'max-md:border-t max-md:pt-5'}`}>
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-base font-semibold">{ui.sessionProfiles}</h3>
-            <span className="text-xs text-[var(--color-ink-muted)]">{ui.sessionAutoSave}</span>
-          </div>
+      <details open={sessions} className="group mb-4 border-b border-[var(--color-line)] pb-3">
+        <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+          <ChevronRight size={15} aria-hidden className="group-open:rotate-90" />
+          {ui.sessionProfiles}
+          <span className="ml-auto hidden text-xs font-normal text-[var(--color-ink-muted)] group-open:block">{ui.sessionAutoSave}</span>
+        </summary>
+        <div className="mt-3 flex max-h-[min(46dvh,21rem)] flex-col">
           <ProfileAssignmentsPanel accountID={instance.instance_id} onChanged={() => void client.invalidateQueries({ queryKey: ['profile-assignments'] })} />
-        </section>
-      </div>
+        </div>
+      </details>
+      {error ? (
+        <EmptyState
+          tone="error"
+          icon={<AlertTriangle size={22} />}
+          title={ui.configLoadFailed}
+          description={error.message}
+          action={
+            <Button size="sm" onClick={() => { void config.refetch(); void schema.refetch(); }}>
+              {ui.retry}
+            </Button>
+          }
+        />
+      ) : !data || !schema.data ? (
+        <div className="space-y-3">
+          <Skeleton height={44} />
+          <Skeleton height={44} />
+          <Skeleton height={96} />
+        </div>
+      ) : (
+        <div className={styles.form}>
+          {data.corrections.length > 0 && (
+            <div className={styles.notice} data-tone="warning">
+              <strong>{ui.corrections}</strong>
+              <ul className={styles.noticeList}>
+                {data.corrections.map(item => (
+                  <li key={item.path}>
+                    <code>{item.path}</code> {ui[item.reason]}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {data.unknown.length > 0 && (
+            <div className={styles.notice} data-tone="danger">
+              <strong>{ui.unknownKeys}</strong>
+              <ul className={styles.noticeList}>
+                {data.unknown.map(key => (
+                  <li key={key}>
+                    <code>{key}</code>
+                  </li>
+                ))}
+              </ul>
+              <Button size="sm" variant="danger" loading={busy} onClick={() => drafts.guard(() => void run(async () => { await pruneInstanceConfig(instance.instance_id); toast.success(ui.pruneDone); }))}>
+                {ui.pruneConfig}
+              </Button>
+            </div>
+          )}
+          <fieldset disabled={busy} className={styles.schema}>
+            <ConfigForm
+              key={saved.revision}
+              draft={draft}
+              formId={formId}
+              layout="compact"
+              searchable
+              schema={schema.data.instance_schema}
+              value={data.config}
+              messages={adapterFieldMessages(ui, instance.adapter_id, schema.data.config)}
+              options={options}
+              exampleImageURL={image => pluginExampleURL(instance.package_id, image)}
+              readSecret={readSecret}
+            />
+          </fieldset>
+        </div>
+      )}
     </Sheet>
   );
 }
