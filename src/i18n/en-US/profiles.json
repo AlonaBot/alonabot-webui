@@ -13,7 +13,7 @@
   "sessionProfiles": "Session profiles",
   "findAccount": "Find an account",
   "findSession": "Find a session",
-  "inheritAccount": "Inherit",
+  "inheritAccount": "Same as account",
   "userSkill": "User skill",
   "allAdapters": "All adapters",
   "componentOff": "Component disabled",

@@ -13,7 +13,7 @@
   "sessionProfiles": "会话配置",
   "findAccount": "搜索账号或平台",
   "findSession": "搜索会话名称或 SID",
-  "inheritAccount": "继承账号",
+  "inheritAccount": "跟随账号",
   "userSkill": "用户技能",
   "allAdapters": "全部平台",
   "componentOff": "组件已停用",
