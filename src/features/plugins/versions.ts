@@ -1,3 +1,5 @@
+import { validRepository } from './storeSources';
+
 const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 export function compareVersions(a: string, b: string): number | null {
   const left = semver.exec(a), right = semver.exec(b);
@@ -17,17 +19,10 @@ export function compareVersions(a: string, b: string): number | null {
   return 0;
 }
 export function repository(source: string): string | null {
-  let value = source.trim();
-  const scp = /^git@github\.com:(.+)$/i.exec(value);
-  if (scp) value = scp[1];
-  else {
-    const address = /^(?:(?:https?|git\+https|ssh):\/\/)?(?:git@)?(?:www\.)?github\.com(?:\/|$)(.*)$/i.exec(value);
-    if (address) value = address[1];
-    else if (/^[^/]+\/[^/]+(?:\?.*)?(?:#.*)?$/.test(value) === false) return null;
-  }
-  value = value.split(/[?#]/, 1)[0].replace(/\/+$/, '').replace(/\.git$/i, '');
-  const parts = value.split('/');
-  return parts.length === 2 && parts.every(part => /^[\w.-]+$/.test(part) && part !== '.' && part !== '..') ? parts.join('/') : null;
+  const value = source.trim()
+    .replace(/^(?:(?:(?:https?|git\+https|ssh):\/\/)?(?:git@)?(?:www\.)?github\.com\/|git@github\.com:)/i, '')
+    .split(/[?#]/, 1)[0].replace(/\/+$/, '').replace(/\.git$/i, '');
+  return validRepository(value) ? value : null;
 }
 export function unreadEntries<T extends { version: string }>(entries: T[], seen: string | null): T[] {
   return entries.filter(entry => compareVersions(entry.version, entry.version) === 0 && (!seen || compareVersions(entry.version, seen) === 1));
