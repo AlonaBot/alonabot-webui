@@ -63,3 +63,6 @@ export const toast = {
   info: (title: string, description?: string) => push({ kind: 'info', title, description }),
   error: (error: unknown, title = '') => push({ kind: 'error', title, description: errorMessage(error), detail: errorDetail(error) }),
 };
+
+/** 普通通知和全成功安装任务的显示时长。 */
+export const successDurationMs = 4000;

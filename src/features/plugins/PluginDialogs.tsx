@@ -9,7 +9,6 @@ import { useUI } from '@i18n/UI';
 import { repository } from './versions';
 import { navigate } from '@/shell/router';
 import { Button } from '@/ui/Button';
-import { Checkbox } from '@/ui/Checkbox';
 import { Dialog } from '@/ui/Dialog';
 import { FileDrop } from '@/ui/FileDrop';
 import { RadioGroup } from '@/ui/RadioGroup';
@@ -34,7 +33,6 @@ export function InstallDialog({
   const [source, setSource] = useState('');
   const [ref, setRef] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const [replace, setReplace] = useState(false);
   const [pending, setPending] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const repo = repository(source.trim());
@@ -48,8 +46,8 @@ export function InstallDialog({
     setPending(true);
     const input: InstallInput =
       mode === 'upload' && file
-        ? { archive: file, replace }
-        : { Source: repo ?? '', Replace: replace, ...(mode === 'build' ? { Build: true, ...(ref.trim() ? { Ref: ref.trim() } : {}) } : {}) };
+        ? { archive: file }
+        : { Source: repo ?? '', ...(mode === 'build' ? { Build: true, ...(ref.trim() ? { Ref: ref.trim() } : {}) } : {}) };
     setLog('');
     try {
       const done = await onInstall(input, setLog, controller.signal);
@@ -145,7 +143,6 @@ export function InstallDialog({
           </div>
         )}
 
-        <Checkbox checked={replace} onCheckedChange={setReplace} label={ui.replaceConflict} description={ui.replaceConflictHint} disabled={pending} />
         {pending && mode === 'build' && (
           <p className="text-xs text-[var(--color-accent)]" role="status">
             {ui.buildInProgress}

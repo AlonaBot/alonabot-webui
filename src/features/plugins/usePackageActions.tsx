@@ -25,7 +25,7 @@ import { summarizeWarnings } from './sleepText';
 
 interface AdapterResult { target: InstallTarget; installed: boolean }
 
-export type InstallInput = { Source: string; Replace?: boolean; Build?: boolean; Ref?: string } | { archive: File; replace?: boolean };
+export type InstallInput = { Source: string; Build?: boolean; Ref?: string } | { archive: File };
 
 export type PackageActionKind = 'toggle' | 'restart' | 'reload' | 'suspend' | 'wake' | 'install' | 'update' | 'uninstall';
 
@@ -192,7 +192,7 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
   };
 
   /**
-   * 执行 attempt(confirm)。需要确认时（409 确认对象，或 onError 给出的替换询问）排队等待用户，
+   * 执行 attempt(confirm)。需要确认时（409 确认对象）排队等待用户，
    * 确认后返回确认执行的结果，取消时返回 false；其他错误提示后返回 false。onFailure 在没有完成时调用，用于回滚乐观更新。
    */
   async function withConfirm(
@@ -205,7 +205,7 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
       signal?: AbortSignal;
       onWaiting?: () => void;
       onFailure?: (error?: unknown) => void;
-      onError?: (error: unknown) => (Confirmation & { run: () => Promise<boolean> }) | null;
+      reviewed?: boolean;
     } = {},
   ): Promise<boolean> {
     mark(id, kind);
@@ -213,9 +213,9 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
       await attempt(options.confirm ?? false);
       return true;
     } catch (error) {
-      const next = isConfirmationError(error)
+      const next = !options.reviewed && !options.confirm && isConfirmationError(error)
         ? { title: ui.confirmAffectedTitle, affected: error.affected, tone: options.tone, run: () => withConfirm(id, kind, attempt, { ...options, confirm: true }) }
-        : options.onError?.(error) ?? null;
+        : null;
       if (!next) {
         if (kind !== 'install' && kind !== 'update') toast.error(error);
         options.onFailure?.(error);
@@ -364,9 +364,11 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
       const missing = hints.some(h => !local.some(p => p.Role === 'adapter' && p.AdapterID === h.AdapterID && !p.Uninstalled));
       const hasAffected = Boolean(preview.Affected?.length);
       const hasIncompatible = Boolean(preview.Incompatible?.length);
-      const needsReview = missing || hasAffected || hasIncompatible;
+      const review = preview.Target.Review;
+      const needsReview = missing || hasAffected || hasIncompatible || review?.Downgrade;
 
       updatePackageActivity(activityID, {
+        kind: review?.CurrentVersion ? 'update' : 'install',
         packageID: preview.ID,
         name: displayName,
         version: preview.Version,
@@ -429,7 +431,7 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
       }
 
       controller.signal.throwIfAborted();
-      const installed = await commit(input, preview.Target, forwardLog, undefined, false, hasAffected, activityID, controller.signal, displayName);
+      const installed = await commit(input, preview.Target, forwardLog, activityID, controller.signal, displayName, hasAffected);
       settled = true;
       if (!installed) return false;
       const completed: AdapterResult[] = [];
@@ -465,7 +467,7 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
       stage: 'downloading',
       onCancel: () => controller.abort(),
     });
-    return commit({ Source: repo }, target, undefined, false, true, false, activityID, controller.signal, displayName);
+    return commit({ Source: repo }, target, undefined, activityID, controller.signal, displayName);
   }
 
   async function retry(target: InstallTarget): Promise<void> {
@@ -477,15 +479,16 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
     input: InstallInput,
     expected: InstallTarget,
     onLog: ((log: string) => void) | undefined,
-    replace = 'archive' in input ? input.replace === true : input.Replace === true,
-    optional = false,
-    confirmed = false,
     activityID: string,
     signal: AbortSignal,
     displayName: string,
+    hasAffected = false,
   ): Promise<boolean> {
     const key = 'archive' in input ? input.archive.name : input.Source;
-    return withConfirm(key, 'install', async confirm => {
+    const review = expected.Review;
+    const replace = Boolean(review?.Replaced?.length);
+    const updating = Boolean(review?.CurrentVersion);
+    return withConfirm(key, updating ? 'update' : 'install', async confirm => {
       updatePackageActivity(activityID, { stage: !('archive' in input) && input.Build ? 'building' : 'installing' });
       let result: Package;
       if ('archive' in input) {
@@ -504,18 +507,13 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
         name: packageName(result),
         version: result.Version,
       });
-      toast.success(ui.packageInstalled.replace('{name}', packageName(result)).replace('{version}', result.Version));
+      toast.success((updating ? ui.packageUpdated : ui.packageInstalled).replace('{name}', packageName(result)).replace('{version}', result.Version));
       const messages = result.Warnings;
       if (messages?.length) setWarnings(previous => [...(previous ?? []), ...messages]);
     }, {
-      confirm: confirmed,
-      signal,
-      onWaiting: () => updatePackageActivity(activityID, { stage: 'waiting' }),
+      reviewed: true,
+      confirm: Boolean(hasAffected || review?.Affected?.length || review?.Downgrade),
       onFailure: error => finishUnsuccessful(activityID, displayName, ui.installActivityCancelledToast, error),
-      // 同类组件已存在时 Core 返回不带 affected 的 ALREADY_EXISTS；询问后带 Replace 重发。
-      onError: error => !optional && !replace && error instanceof AdminAPIError && error.status === 409 && error.code === 'ALREADY_EXISTS'
-        ? { title: ui.replaceComponent, affected: [error.message], run: () => commit(input, expected, onLog, true, optional, confirmed, activityID, signal, displayName) }
-        : null,
     });
   }
 
