@@ -8,6 +8,7 @@ import type {
   SpanCategory,
   SpanSummary,
   TraceLogQueryParams,
+  TraceQueryResponse,
   TraceSummary,
 } from '@/api/logs';
 import type { Package } from '@/api/packages';
@@ -20,7 +21,8 @@ export function normalizeTraceId(id: string | null): string | null {
 }
 
 export type TraceEntryCategory = 'agent' | 'command' | 'event';
-export type TraceEntryFilter = 'all' | TraceEntryCategory | 'errors';
+export type TraceEntryScope = 'all' | TraceEntryCategory;
+export type TraceOutcomeFilter = 'all' | 'error';
 
 export const VIEW_MODE_STORAGE_KEY = 'alonabot.webui.logs.viewMode';
 export const SPLIT_RATIO_STORAGE_KEY = 'alonabot.webui.logs.splitRatio';
@@ -463,20 +465,34 @@ export function hidesIdleJobs(filter: LogFilterState): boolean {
   return !filter.showIdleJobs && !filter.query.trim();
 }
 
+/** mergeRefetchedTracePage 在带筛选实时刷新时合并首页结果；用户向下浏览时保留旧尾行以维持滚动锚定。 */
+export function mergeRefetchedTracePage(
+  current: TraceQueryResponse | undefined,
+  fresh: TraceQueryResponse,
+  atTop: boolean,
+): TraceQueryResponse {
+  if (atTop || !current || current.rows.length === 0) return fresh;
+  const seen = new Set(fresh.rows.map(row => row.trace.trace_id));
+  const preservedTail = current.rows.filter(row => !seen.has(row.trace.trace_id));
+  return preservedTail.length === 0 ? fresh : { ...fresh, rows: [...fresh.rows, ...preservedTail] };
+}
+
 /** 将前端 LogFilterState 转换为 /api/v1/logs/query 的请求参数；若来源全部取消勾选则返回 empty=true。 */
 export function buildTraceQueryParams(
   filter: LogFilterState,
   packages: Package[],
   instances: AdapterInstance[],
-  entry: TraceEntryFilter,
+  entry: TraceEntryScope,
+  outcome: TraceOutcomeFilter = 'all',
 ): { params: TraceLogQueryParams; empty: boolean; hasServerFilter: boolean } {
+  const errorsOnly = outcome === 'error';
   // 1. 级别筛选：全选时省略 level 参数以减少 URL 体积；全不选短路为空。
-  const enabledLevels = entry === 'errors' ? ['error', 'critical'] as const : ALL_LEVEL_KEYS.filter(key => filter.levels[key]);
+  const enabledLevels = errorsOnly ? (['error', 'critical'] as const) : ALL_LEVEL_KEYS.filter(key => filter.levels[key]);
   if (enabledLevels.length === 0) {
     return { params: { view: 'trace' }, empty: true, hasServerFilter: true };
   }
   const defaultLevels = createDefaultFilterState().levels;
-  const filterLevels = entry === 'errors' || (enabledLevels.length !== ALL_LEVEL_KEYS.length && ALL_LEVEL_KEYS.some(key => filter.levels[key] !== defaultLevels[key]));
+  const filterLevels = errorsOnly || (enabledLevels.length !== ALL_LEVEL_KEYS.length && ALL_LEVEL_KEYS.some(key => filter.levels[key] !== defaultLevels[key]));
 
   // 2. 来源筛选：检查是否有任何显式关闭的来源项。
   const pluginIds = Array.from(new Set([...packages.map(pkg => pkg.ID), ...Object.keys(filter.sources.plugins)]));
@@ -533,6 +549,7 @@ export function buildTraceQueryParams(
     || anySourceDisabled
     || trimmedQuery
     || entry !== 'all'
+    || errorsOnly
     || filter.containsCategory
     || filterLevels,
   );

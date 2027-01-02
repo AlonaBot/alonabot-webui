@@ -12,7 +12,10 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/ui/Button';
 import { ContentSwap } from '@/ui/ContentSwap';
 import { EmptyState, LoadingRows, Skeleton } from '@/ui/EmptyState';
+import { PulseDot } from '@/ui/PulseDot';
+import { Select } from '@/ui/Select';
 import { TabBar } from '@/ui/Tabs';
+import { Tooltip } from '@/ui/Tooltip';
 import { Fields, Pager, type Field } from './DetailBlocks';
 import { ExecutionDetails } from './ExecutionDetails';
 import { executionSteps, executionStatus, stepStatus, stepTabs, stepTitle, userMessage, type DetailTab } from './executionFormat';
@@ -23,10 +26,10 @@ import { spanFields } from './spanFields';
 import { TechnicalDetails } from './TechnicalDetails';
 import { TraceStreamList } from './TraceStreamList';
 import { useLiveTasks } from './useLiveTasks';
-import { callTitle, getStatusLabel, isNormalStatus, spanTitle, statusClass } from './traceIcons';
+import { callTitle, getStatusLabel, isLivePhase, isNormalStatus, spanTitle, statusBadgeClass } from './traceIcons';
 import { buildTraceQueryParams, clampSplitRatio, compareSeq, computeDurationMs, DEFAULT_SPLIT_RATIO, formatDurationMs, hidesIdleJobs,
-  loadSplitRatio, MAX_SPLIT_RATIO, MIN_SPLIT_RATIO, normalizeTraceId, resolveTraceEntryCategory, ROOT_BUCKET, saveSplitRatio,
-  TRACE_PAGE_SIZE, type SpanTree, type TraceEntryFilter } from './traceFormat';
+  loadSplitRatio, MAX_SPLIT_RATIO, mergeRefetchedTracePage, MIN_SPLIT_RATIO, normalizeTraceId, resolveTraceEntryCategory, ROOT_BUCKET,
+  saveSplitRatio, TRACE_PAGE_SIZE, type SpanTree, type TraceEntryScope, type TraceOutcomeFilter } from './traceFormat';
 
 interface TraceWorkbenchProps {
   readonly active?: boolean;
@@ -114,7 +117,8 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   const [copiedValue, setCopiedValue] = useState<string | null>(null);
   const live = useLiveTasks(active);
   const [isResizing, setIsResizing] = useState(false);
-  const [entryFilter, setEntryFilter] = useState<TraceEntryFilter>('all');
+  const [entryScope, setEntryScope] = useState<TraceEntryScope>('all');
+  const [outcomeFilter, setOutcomeFilter] = useState<TraceOutcomeFilter>('all');
   const [splitRatio, setSplitRatio] = useState<number>(() => loadSplitRatio());
   const workbenchRef = useRef<HTMLDivElement>(null);
   const listScrollRef = useRef<HTMLDivElement>(null);
@@ -199,8 +203,8 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   useEffect(() => {
     if (initialTraceId) onConsumeInitialTraceId();
   }, [initialTraceId, onConsumeInitialTraceId]);
-  const spec = useMemo(() => buildTraceQueryParams(effectiveFilter, packages, instances, entryFilter),
-    [effectiveFilter, packages, instances, entryFilter]);
+  const spec = useMemo(() => buildTraceQueryParams(effectiveFilter, packages, instances, entryScope, outcomeFilter),
+    [effectiveFilter, packages, instances, entryScope, outcomeFilter]);
   useEffect(() => {
     setPosition({ page: 1 });
     setTotal(undefined);
@@ -267,6 +271,8 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   reloadListRef.current = reloadList;
   const effectiveFilterRef = useRef(effectiveFilter);
   effectiveFilterRef.current = effectiveFilter;
+  const specParamsRef = useRef(spec.params);
+  specParamsRef.current = spec.params;
   const hasServerFilterRef = useRef(spec.hasServerFilter);
   hasServerFilterRef.current = spec.hasServerFilter;
 
@@ -289,6 +295,7 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   const shouldSubscribe = active && isLive && filter.date === 'today' && !pageCursor && !!resumeCursor;
   // 非订阅态的状态上报独立于 SSE 生命周期，避免后台 refetch 或重渲染打断已建立的连接。
   useEffect(() => {
+    if (!shouldSubscribe) subscribedKey.current = null;
     if (!active || shouldSubscribe) return;
     onStreamStateChange(listQuery.isFetching && isLive ? 'waiting' : 'paused');
   }, [active, shouldSubscribe, listQuery.isFetching, isLive, onStreamStateChange]);
@@ -299,6 +306,8 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     if (subscribedKey.current !== listQueryKey) onStreamStateChange('waiting');
     subscribedKey.current = listQueryKey;
     let reloadTimer: number | undefined;
+    let reloadController: AbortController | null = null;
+    let disposed = false;
     const unsubscribe = subscribeTraceStream({
       cursor: resumeCursor,
       onReady: payload => { setLiveCapture(payload.capture); onStreamStateChange('live'); },
@@ -306,11 +315,21 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
       onTrace: incoming => {
         if (incoming.root_category !== 'event' && incoming.root_category !== 'command') return;
         if (incoming.idle && hidesIdleJobs(effectiveFilterRef.current)) return;
-        // 筛选条件由服务端判断，重读列表才能知道新调用是否符合。
+        // 筛选条件由服务端判断，合并重读结果以保留向下浏览时的滚动锚定。
         if (hasServerFilterRef.current) {
           reloadTimer ??= window.setTimeout(() => {
             reloadTimer = undefined;
-            void refetchList();
+            reloadController?.abort();
+            const controller = new AbortController();
+            reloadController = controller;
+            void queryTraceLogs(specParamsRef.current, controller.signal)
+              .then(fresh => {
+                if (disposed || controller.signal.aborted) return;
+                client.setQueryData<TraceQueryResponse>(listQueryKey, current =>
+                  mergeRefetchedTracePage(current, fresh, atTop.current),
+                );
+              })
+              .catch(() => undefined);
           }, filteredReloadMs);
           return;
         }
@@ -333,13 +352,15 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
       onError: () => onStreamStateChange('disconnected'),
     });
     return () => {
+      disposed = true;
       window.clearTimeout(reloadTimer);
+      reloadController?.abort();
       unsubscribe();
     };
-  }, [shouldSubscribe, resumeCursor, client, listQueryKey, refetchList, onStreamStateChange]);
+  }, [shouldSubscribe, resumeCursor, client, listQueryKey, onStreamStateChange]);
 
   // 5. 实时任务与历史快照分开加载，任一查询失败仍可使用另一侧数据。
-  const showLive = entryFilter === 'all' || entryFilter === 'agent';
+  const showLive = outcomeFilter === 'all' && (entryScope === 'all' || entryScope === 'agent');
   const merged = callRows(live.data, rows);
   const calls = showLive ? merged : merged.filter(row => !row.live);
   // 向下浏览时，上方插入新调用后仍停在原来的调用上。Safari 没有滚动锚定，因此由这里统一处理。
@@ -365,18 +386,31 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
       return;
     }
     setSelected(firstId ?? null);
-    setExpanded(!!firstId);
+    setExpanded(false);
   }, [firstId, listQuery.isPlaceholderData, listQuery.isFetching]);
   useEffect(() => {
     if (selected || !firstId || (showLive && live.query.isPending) || window.innerWidth <= 860) return;
     setSelected(firstId);
-    setExpanded(true);
+    setExpanded(false);
   }, [firstId, selected, showLive, live.query.isPending]);
-  function changeEntry(key: TraceEntryFilter): void {
-    if (entryFilter === key) return;
+  function changeEntry(key: TraceEntryScope): void {
+    if (entryScope === key) return;
     linkedTrace.current = null;
     pendingEntrySelectionRef.current = true;
-    setEntryFilter(key);
+    setEntryScope(key);
+  }
+  function changeOutcome(next: TraceOutcomeFilter): void {
+    if (outcomeFilter === next) return;
+    linkedTrace.current = null;
+    pendingEntrySelectionRef.current = true;
+    setOutcomeFilter(next);
+  }
+  function resetQuickFilters(): void {
+    if (entryScope === 'all' && outcomeFilter === 'all') return;
+    linkedTrace.current = null;
+    pendingEntrySelectionRef.current = true;
+    setEntryScope('all');
+    setOutcomeFilter('all');
   }
   const traceId = normalizeTraceId(selected);
   const running = current?.live;
@@ -471,34 +505,57 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   if (startedAt && !operation) facts.push([ui.callStarted, <LocalTime value={startedAt} />]);
   if (!report && !span && traceId) facts.push(['Trace ID', <button key="trace" type="button" className="cursor-pointer text-left font-mono text-xs hover:text-[var(--color-accent-strong)]"
     aria-label={ui.logsTraceCopyId} onClick={() => handleCopyText(traceId)}>{copiedValue === traceId ? ui.copied : traceId}</button>]);
-  const filters = { all: ui.logsTraceQuickAll, agent: ui.logsCatAgent, command: ui.logsCatCommand, event: ui.logsCatEvent, errors: ui.callErrors };
+  const scopeLabels: Record<TraceEntryScope, string> = {
+    all: ui.logsTraceQuickAll,
+    agent: ui.logsCatAgent,
+    command: ui.logsCatCommand,
+    event: ui.logsCatEvent,
+  };
+  const hasQuickFilter = entryScope !== 'all' || outcomeFilter !== 'all';
   const detailErrors = traceId ? ([detail, executions, layer] as const).filter(query => query.error) : [];
   const isEmptyWorkbench = !calls.length && !selected && !listInitialLoading;
 
   const filterBar = (
-    <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-2">
-      {(Object.keys(filters) as TraceEntryFilter[]).map(key => (
-        <Button
-          key={key}
+    <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-2">
+      <div className="alona-trace-entry-seg shrink-0">
+        {(Object.keys(scopeLabels) as TraceEntryScope[]).map(key => (
+          <button
+            key={key}
+            type="button"
+            className={cn('alona-trace-entry-btn', entryScope === key && 'alona-is-active')}
+            aria-pressed={entryScope === key}
+            onClick={() => changeEntry(key)}
+          >
+            {scopeLabels[key]}
+          </button>
+        ))}
+      </div>
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        <Select
           size="sm"
-          className="shrink-0"
-          variant={entryFilter === key ? 'soft' : 'ghost'}
-          aria-pressed={entryFilter === key}
-          onClick={() => changeEntry(key)}
-        >
-          {filters[key]}
-        </Button>
-      ))}
-      <Button
-        size="sm"
-        className="ml-auto shrink-0"
-        variant="ghost"
-        iconOnly
-        aria-label={ui.refresh}
-        onClick={() => Promise.all([reloadList(), live.query.refetch()])}
-      >
-        <RefreshCw size={14} />
-      </Button>
+          variant="filled"
+          className="min-w-0"
+          value={outcomeFilter}
+          onValueChange={value => changeOutcome(value as TraceOutcomeFilter)}
+          aria-label={ui.callOutcomeLabel}
+          options={[
+            { value: 'all', label: ui.callOutcomeAll },
+            { value: 'error', label: ui.callOutcomeError },
+          ]}
+        />
+        <Tooltip content={ui.refresh}>
+          <Button
+            size="sm"
+            className="shrink-0"
+            variant="ghost"
+            iconOnly
+            aria-label={ui.refresh}
+            onClick={() => Promise.all([reloadList(), live.query.refetch()])}
+          >
+            <RefreshCw size={14} />
+          </Button>
+        </Tooltip>
+      </div>
     </div>
   );
 
@@ -524,7 +581,17 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
       )}
       {!showLive && livePendingCount > 0 && (
         <div className="px-3 pt-2.5">
-          <Button size="sm" variant="soft" className="w-full" onClick={() => changeEntry('agent')}>
+          <Button
+            size="sm"
+            variant="soft"
+            className="w-full"
+            onClick={() => {
+              linkedTrace.current = null;
+              pendingEntrySelectionRef.current = true;
+              setEntryScope('agent');
+              setOutcomeFilter('all');
+            }}
+          >
             {ui.pendingCalls.replace('{count}', String(livePendingCount))}
           </Button>
         </div>
@@ -539,9 +606,9 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   ) : (
     <EmptyState
       title={ui.logsTraceEmpty}
-      action={entryFilter !== 'all' ? (
-        <Button size="sm" variant="soft" onClick={() => changeEntry('all')}>
-          {ui.logsTraceQuickAll}
+      action={hasQuickFilter ? (
+        <Button size="sm" variant="soft" onClick={resetQuickFilters}>
+          {ui.resetFilters}
         </Button>
       ) : undefined}
     />
@@ -568,7 +635,17 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
         onScroll={event => {
           const list = event.currentTarget;
           listScrollTopRef.current = list.scrollTop;
-          atTop.current = list.scrollTop === 0;
+          const wasAtTop = atTop.current;
+          const nextAtTop = list.scrollTop <= 1;
+          atTop.current = nextAtTop;
+          // 从下方滚回顶部后裁剪因保留锚定而累积的多余尾行。
+          if (nextAtTop && !wasAtTop) {
+            client.setQueryData<TraceQueryResponse>(listQueryKey, current =>
+              current && current.rows.length > TRACE_PAGE_SIZE
+                ? { ...current, rows: current.rows.slice(0, TRACE_PAGE_SIZE) }
+                : current,
+            );
+          }
           const listTop = list.getBoundingClientRect().top;
           const row = [...list.querySelectorAll<HTMLElement>('[data-call]')].find(item => item.getBoundingClientRect().bottom > listTop);
           readingRow.current = row?.dataset.call ? { id: row.dataset.call, top: row.getBoundingClientRect().top - listTop } : null;
@@ -619,8 +696,15 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
         <>
           <header className="flex min-h-[44px] shrink-0 flex-wrap items-center gap-2 px-5 pt-4 pb-2 text-sm [overflow-wrap:anywhere]">
             <h2 className="line-clamp-2 min-w-0 flex-[1_1_10rem] text-base font-semibold">{title}</h2>
-            {status && (failedSteps || !isNormalStatus(status)) && <span className={statusClass(status)}>{step || (running && !span) ? executionStatus(status, ui)
-              : getStatusLabel(status, span ? span.reason : detail.data?.reason, failedSteps, ui)}</span>}
+            {status && (failedSteps || !isNormalStatus(status)) && (
+              <span className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium', statusBadgeClass(status))}>
+                {isLivePhase(status) && <PulseDot tone="running" size="sm" />}
+                <span>
+                  {step || (running && !span) ? executionStatus(status, ui)
+                    : getStatusLabel(status, span ? span.reason : detail.data?.reason, failedSteps, ui)}
+                </span>
+              </span>
+            )}
             {duration != null && <span className="text-xs tabular-nums text-[var(--color-ink-muted)]" title={ui.executionDuration}>{formatDurationMs(duration)}</span>}
           </header>
           {running && !step && !span && <div className="max-h-[60%] shrink-0 overflow-auto px-5 py-2 text-sm [overflow-wrap:anywhere]">
