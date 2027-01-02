@@ -6,6 +6,7 @@ import {
   type ConversationRecord,
 } from '@/api/conversations';
 import type { ProfileAssignments } from '@/api/profiles';
+import { accountProfile } from '@/features/accounts/accountState';
 
 export interface ConversationRow {
   key: string;
@@ -75,7 +76,7 @@ export function conversationRows(
       title: chat.title || chat.session,
       type: chat.chat_type,
       instance: chat.instance_id,
-      profile: assigned.get(chat.session) ?? 'default',
+      profile: assigned.get(chat.session) ?? accountProfile(assignments, chat.instance_id),
       entries: 0,
       records: [],
       active: chat.last_active_at,
@@ -87,9 +88,9 @@ export function conversationRows(
     if (row.memoryScope && directoryScopes.get(row.memoryScope) === null) row.memoryScope = undefined;
   }
 
-  // Telegram 的旧键省略会话类型，多个指派冲突时保留默认显示。
+  // Telegram 的旧键省略会话类型，多个指派冲突时显示账号的配置文件。
   const historyProfiles = new Map<string, Map<string, string | null>>();
-  const historyProfile = ({ platform, memory }: AgentHistoryScope): string => {
+  const historyProfile = ({ platform, instance, memory }: AgentHistoryScope): string => {
     let profiles = historyProfiles.get(platform);
     if (!profiles) {
       profiles = new Map();
@@ -101,7 +102,7 @@ export function conversationRows(
       }
       historyProfiles.set(platform, profiles);
     }
-    return profiles.get(memory) ?? 'default';
+    return profiles.get(memory) ?? accountProfile(assignments, instance);
   };
 
   const standalone: ConversationRow[] = [];

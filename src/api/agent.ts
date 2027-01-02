@@ -79,6 +79,10 @@ export async function getAgentModelCapabilities(id: string): Promise<{ models: M
 }
 
 export interface AgentSkill {
+  key?: string;
+  source?: string;
+  adapters?: string[];
+  inactive?: boolean;
   name: string;
   description: string;
   /** 技能页的总开关；关闭时任何配置文件都不能使用。 */
