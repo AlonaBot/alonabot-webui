@@ -94,7 +94,12 @@ export function ExecutionDetails({ tab, steps, message, reason, selected, runnin
   const errors = scope.filter(step => !unconfirmedStatuses.has(stepStatus(step))
     && (step.report.body?.error || step.report.error_code));
   const notices = <>
-    {!report && reason && <p className="text-[var(--color-danger)]">{reason}</p>}
+    {!report && reason && (
+      <p className="flex gap-2 rounded-lg border border-[color-mix(in_srgb,var(--color-danger)_24%,transparent)] bg-[var(--color-danger-soft)]/80 px-3 py-2 text-xs text-[var(--color-danger)]">
+        <AlertCircle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
+        <span className="min-w-0 whitespace-pre-wrap">{reason}</span>
+      </p>
+    )}
     {scope.filter(step => stepStatus(step) === 'expired').map(step => <p key={step.report.id}
       className="flex gap-2 rounded-lg bg-[var(--color-warning-soft)] px-3 py-2 text-[var(--color-warning-ink)]">
       <ShieldCheck size={15} aria-hidden="true" className="mt-0.5 shrink-0" />

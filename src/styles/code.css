@@ -1,0 +1,38 @@
+/* 代码与命令的全局纯视觉样式，支持行内胶囊、默认主题代码块与深色终端变体。 */
+@layer components {
+  .alona-code {
+    display: inline;
+    padding: 0.08em 0.42em;
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--color-ink) 4%, var(--color-surface-2));
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .alona-code-block {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius);
+    background: var(--color-surface-2);
+    color: var(--color-ink);
+  }
+
+  .alona-code-block-console {
+    border-color: var(--color-console-line);
+    background: var(--color-console-bg);
+    color: var(--color-console-text);
+  }
+
+  .alona-code-block-code {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 1.6;
+    overflow-x: auto;
+  }
+}

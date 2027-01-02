@@ -263,7 +263,7 @@ export function ProfilePluginsSection({
                         <span className="flex flex-wrap gap-x-2 gap-y-1">
                           {invalidItems.map(invalid => (
                             <span key={invalid.path}>
-                              <code className="font-mono">{invalid.path}</code>: {invalid.reason}
+                              <code className="alona-code">{invalid.path}</code>: {invalid.reason}
                             </span>
                           ))}
                         </span>

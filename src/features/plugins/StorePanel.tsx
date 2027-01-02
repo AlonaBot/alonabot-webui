@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
 import { AlertCircle, AlertTriangle, ArrowRight, ArrowUpCircle, BadgeCheck, Check, ChevronDown, CircleCheck, Download, ExternalLink, FileUp, GitBranch, Globe, Hammer, Loader2, Plus, Search, Star, Tag, Trash2, Upload, X } from 'lucide-react';
 import { AdminAPIError } from '@/api/client';
 import type { Package } from '@/api/packages';
@@ -10,6 +10,7 @@ import { useStore } from '@/queries/plugins';
 import { PageHeader } from '@/shell/PageHeader';
 import { navigate } from '@/shell/router';
 import { Button } from '@/ui/Button';
+import { CodeText } from '@/ui/CodeText';
 import { Dialog } from '@/ui/Dialog';
 import { EmptyState, Skeleton } from '@/ui/EmptyState';
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '@/ui/Menu';
@@ -303,7 +304,7 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
           <EmptyState
             tone="error"
             icon={<AlertTriangle size={22} />}
-            title={error instanceof AdminAPIError && error.code === 'SOURCE_INDEX_MISSING' ? ui.sourceIndexMissing : ui.storeFetchFailed}
+            title={error instanceof AdminAPIError && error.code === 'SOURCE_INDEX_MISSING' ? <CodeText text={ui.sourceIndexMissing} /> : ui.storeFetchFailed}
             description={
               <>
                 {error.message}
@@ -391,7 +392,7 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
           title={ui.mirrorCustom}
           label={ui.mirrorPrefix}
           placeholder="https://ghfast.top/"
-          description={ui.mirrorPrefixHint}
+          description={<CodeText text={ui.mirrorPrefixHint} />}
           initial={['auto', 'github', 'jsdelivr'].includes(mirror) ? '' : mirror}
           parse={value => (/^https:\/\/[^\s/?#]+(\/[^\s?#]*)?$/.test(value) ? value : null)}
           invalidMessage={ui.mirrorPrefixInvalid}
@@ -560,7 +561,7 @@ function TextDialog({
   title: string;
   label: string;
   placeholder: string;
-  description?: string;
+  description?: ReactNode;
   initial?: string;
   parse: (value: string) => string | null;
   invalidMessage: string;
@@ -755,7 +756,7 @@ function PublishDialog({
       open
       onOpenChange={open => { if (!open) onClose(); }}
       title={ui.publishPlugin}
-      description={ui.publishInstructions}
+      description={<CodeText text={ui.publishInstructions} />}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -848,7 +849,7 @@ function PublishDialog({
                 </span>
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <strong className="truncate text-sm text-[var(--color-ink)]">{check.name || check.repo}</strong>
-                  <code className="truncate font-mono text-xs text-[var(--color-ink-muted)]">{check.id}</code>
+                  <code className="alona-code w-fit max-w-full truncate text-xs text-[var(--color-ink-muted)]">{check.id}</code>
                 </div>
               </div>
               <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${roleBadgeStyles[check.role] ?? roleBadgeStyles.plugin}`}>

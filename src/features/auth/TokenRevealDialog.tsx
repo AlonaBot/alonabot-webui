@@ -60,10 +60,10 @@ export function TokenRevealDialog({
         </Button>
       }
     >
-      <div className="flex items-center gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] p-3">
+      <div className="alona-code-block flex items-center gap-2 p-3">
         <code
           onClick={event => window.getSelection()?.selectAllChildren(event.currentTarget)}
-          className="min-w-0 flex-1 break-all font-mono text-xs font-semibold text-[var(--color-ink)] select-all"
+          className="alona-code-block-code min-w-0 flex-1 break-all font-semibold select-all"
         >
           {token}
         </code>

@@ -113,10 +113,42 @@ export function callTitle(category: string | undefined, title: string | undefine
   return title === 'message.created' ? ui.receivedMessage : title;
 }
 
+const LIVE_STATUSES = new Set([
+  'running',
+  'queued',
+  'collecting',
+  'waiting_model',
+  'executing_tool',
+  'streaming',
+  'finishing',
+]);
+
+/** isLivePhase 判断状态是否为进行中的实时阶段，供脉冲指示点与强调色共用。 */
+export function isLivePhase(status?: string | null): boolean {
+  return Boolean(status && LIVE_STATUSES.has(status));
+}
+
 export function statusClass(status?: string | null): string {
   if (status === 'failed' || status === 'denied') return 'text-[var(--color-danger)]';
-  if (status === 'waiting_confirmation' || status === 'unknown' || status === 'expired') return 'text-[var(--color-warning-ink)]';
+  if (status === 'waiting_confirmation' || status === 'unknown' || status === 'expired' || status === 'interrupted') {
+    return 'text-[var(--color-warning-ink)]';
+  }
+  if (isLivePhase(status)) return 'text-[var(--color-accent-strong)]';
   return 'text-[var(--color-ink-muted)]';
+}
+
+/** statusBadgeClass 返回详情头部紧凑状态徽标的底色与文字色类名。 */
+export function statusBadgeClass(status?: string | null): string {
+  if (status === 'failed' || status === 'denied') {
+    return 'bg-[var(--color-danger-soft)] text-[var(--color-danger)]';
+  }
+  if (status === 'waiting_confirmation' || status === 'unknown' || status === 'expired' || status === 'interrupted') {
+    return 'bg-[var(--color-warning-soft)] text-[var(--color-warning-ink)]';
+  }
+  if (isLivePhase(status)) {
+    return 'bg-[var(--color-accent-soft)] text-[var(--color-accent-strong)]';
+  }
+  return 'bg-[var(--color-surface-2)] text-[var(--color-ink-muted)]';
 }
 
 /** spanTitle 返回步骤的显示名称，处理步骤显示负责处理的组件。 */

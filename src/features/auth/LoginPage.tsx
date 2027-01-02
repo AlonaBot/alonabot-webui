@@ -12,6 +12,7 @@ import type { ThemeChoice } from '@/theme/theme';
 import { BrandMark } from '@/ui/BrandMark';
 import { Button } from '@/ui/Button';
 import { Checkbox } from '@/ui/Checkbox';
+import { CodeText } from '@/ui/CodeText';
 import { SpotlightCard } from '@/ui/SpotlightCard';
 import { Tooltip } from '@/ui/Tooltip';
 import { toast } from '@/ui/toast';
@@ -347,8 +348,8 @@ export function LoginPage({
                     className="alona-glass-elevated z-[var(--z-popover)] w-[320px] max-w-[calc(100vw-32px)] space-y-2.5 rounded-2xl p-4 text-xs text-[var(--color-ink-muted)] shadow-[var(--shadow-popover)] outline-none"
                   >
                     <p className="leading-relaxed text-[var(--color-ink)]">{ui.tokenHelp}</p>
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 py-2">
-                      <code className="truncate font-mono text-xs text-[var(--color-ink)]">{ui.tokenCommand}</code>
+                    <div className="alona-code-block flex items-center justify-between gap-2 px-3 py-2">
+                      <code className="alona-code-block-code truncate">{ui.tokenCommand}</code>
                       <button
                         type="button"
                         aria-label={ui.copyCommand}
@@ -358,7 +359,7 @@ export function LoginPage({
                         {copied ? <Check size={13} className="text-[var(--color-success)]" /> : <Copy size={13} />}
                       </button>
                     </div>
-                    <p className="leading-relaxed opacity-85">{ui.tokenDockerHelp}</p>
+                    <p className="leading-relaxed opacity-85"><CodeText text={ui.tokenDockerHelp} /></p>
                   </Popover.Content>
                 </Popover.Portal>
               </Popover.Root>
@@ -407,7 +408,7 @@ export function LoginPage({
         <TokenRevealDialog
           token={claimed.token}
           title={ui.bootstrapTitle}
-          description={ui.bootstrapHelp}
+          description={<CodeText text={ui.bootstrapHelp} />}
           confirmLabel={ui.enterConsole}
           onConfirm={async () => {
             await confirmBootstrap();

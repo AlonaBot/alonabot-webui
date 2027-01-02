@@ -922,7 +922,7 @@ function TargetConfigEditor({
               <ul className="m-0 list-disc pl-4">
                 {preset.invalid.map(entry => (
                   <li key={entry.path}>
-                    <code className="font-mono">{entry.path}</code>: {entry.reason}
+                    <code className="alona-code">{entry.path}</code>: {entry.reason}
                   </li>
                 ))}
               </ul>
@@ -981,7 +981,7 @@ function TargetConfigEditor({
                 <ul className="m-0 list-disc pl-4">
                   {pluginConfig.unknown.map(path => (
                     <li key={path}>
-                      <code className="font-mono">{path}</code>
+                      <code className="alona-code">{path}</code>
                     </li>
                   ))}
                 </ul>
@@ -998,9 +998,9 @@ function TargetConfigEditor({
               <ul className="mt-1 mb-0 list-disc pl-4">
                 {pluginConfig.corrections.map((entry, index) => (
                   <li key={index}>
-                    <code className="font-mono">{entry.path}</code>: {ui[entry.reason]}
+                    <code className="alona-code">{entry.path}</code>: {ui[entry.reason]}
                     {Object.hasOwn(entry, 'original') && (
-                      <pre className="mt-1 overflow-auto rounded-lg bg-[var(--color-surface)]/80 p-2 font-mono text-xs">
+                      <pre className="alona-code-block alona-code-block-code mt-1 p-2">
                         {JSON.stringify(entry.original)}
                       </pre>
                     )}
@@ -1051,7 +1051,7 @@ function TargetConfigEditor({
           <ul className="list-disc pl-5 font-mono text-xs text-[var(--color-ink-muted)]">
             {pluginConfig?.unknown.map(path => (
               <li key={path}>
-                <code>{path}</code>
+                <code className="alona-code">{path}</code>
               </li>
             ))}
           </ul>

@@ -119,22 +119,28 @@ export function navigate(path: string, options?: { replace?: boolean; returnTo?:
   else leave(go);
 }
 
-interface LinkProps {
-  to: string;
-  className?: string;
-  'aria-label'?: string;
-  'aria-current'?: 'page';
-  'data-disabled'?: boolean;
-  onClick?: () => void;
-  children: React.ReactNode;
+export interface LinkProps extends Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'onClick'> {
+  readonly to: string;
+  readonly 'data-disabled'?: boolean;
+  readonly onClick?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
+  readonly children: React.ReactNode;
 }
 
 /**
  * SPA 页面跳转链接组件，拦截常规左键点击使用 pushState 导航。
+ * 支持 forwardRef 与透传事件属性，以便 Radix Tooltip 等 asChild 触发器挂接。
  * 因文件为 router.ts（而非 .tsx），使用 React.createElement 创建 DOM 元素。
  */
-export function Link(props: LinkProps): JSX.Element {
-  const handleClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+export const Link = React.forwardRef<HTMLAnchorElement, LinkProps>(function Link(
+  { to, onClick, 'data-disabled': disabled, children, ...rest },
+  ref,
+): JSX.Element {
+  const handleClick = (event: React.MouseEvent<HTMLAnchorElement>): void => {
+    if (disabled) {
+      event.preventDefault();
+      return;
+    }
+    onClick?.(event);
     if (
       event.defaultPrevented ||
       event.button !== 0 ||
@@ -146,21 +152,19 @@ export function Link(props: LinkProps): JSX.Element {
       return;
     }
     event.preventDefault();
-    if (props['data-disabled']) return;
-    props.onClick?.();
-    navigate(props.to);
+    navigate(to);
   };
 
   return React.createElement(
     'a',
     {
-      href: props.to,
-      className: props.className,
-      'aria-label': props['aria-label'],
-      'aria-current': props['aria-current'],
-      'data-disabled': props['data-disabled'] || undefined,
+      ...rest,
+      ref,
+      href: to,
+      'aria-disabled': disabled ? true : rest['aria-disabled'],
+      'data-disabled': disabled || undefined,
       onClick: handleClick,
     },
-    props.children,
+    children,
   );
-}
+});

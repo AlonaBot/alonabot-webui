@@ -1,6 +1,7 @@
-// 全局主题、基础样式与共享面板层最先引入。
+// 全局主题、基础样式、代码装饰与共享面板层最先引入。
 import './styles/theme.css';
 import './styles/base.css';
+import './styles/code.css';
 import './styles/panels.css';
 import { Suspense, useEffect, useMemo, useState, useCallback } from 'react';
 import { createRoot } from 'react-dom/client';

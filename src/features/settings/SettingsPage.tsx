@@ -28,6 +28,7 @@ import type { GlobalLogLevel } from '@/api/logs';
 import { useCoreLatestRelease } from '@/queries/plugins';
 import { ChangelogDialog } from '@/components/ChangelogDialog';
 import { DurationInput } from '@/components/DurationInput';
+import { CodeText } from '@/ui/CodeText';
 import { SecretInput } from '@/components/SecretInput';
 import { SecretReadError, useSavedSecrets } from '@/components/SecretReveal';
 import { DraftScopeProvider, SaveBar, useCurrentDraftScope, useDraft, useDraftScope } from '@/components/UnsavedChanges';
@@ -525,7 +526,7 @@ export function SettingsPage(): JSX.Element {
               </Row>
               {github.data && (
                 <>
-                  <Row setting="githubMirror" description={ui.githubMirrorDesc}>
+                  <Row setting="githubMirror" description={<CodeText text={ui.githubMirrorDesc} />}>
                     <PresetField
                       ariaLabel={ui.githubMirror}
                       value={github.data.github_download_prefix}
@@ -635,7 +636,7 @@ export function SettingsPage(): JSX.Element {
               }))}
             />
           </Row>
-          <Row setting="logMessageContent" description={ui.logMessageContentDesc}>
+          <Row setting="logMessageContent" description={<CodeText text={ui.logMessageContentDesc} />}>
             {messageContent.error && (
               <span role="alert" className="inline-flex items-center gap-2 text-sm text-[var(--color-danger)]">
                 <span>{messageContent.error.message}</span>
@@ -749,7 +750,7 @@ export function SettingsPage(): JSX.Element {
           <ul className="list-disc pl-5 font-mono text-xs text-[var(--color-ink-muted)]">
             {diagnostics.data?.unknown.map(path => (
               <li key={path}>
-                <code>{path}</code>
+                <code className="alona-code">{path}</code>
               </li>
             ))}
           </ul>

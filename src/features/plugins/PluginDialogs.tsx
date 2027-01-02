@@ -9,6 +9,7 @@ import { useUI } from '@i18n/UI';
 import { repository } from './versions';
 import { navigate } from '@/shell/router';
 import { Button } from '@/ui/Button';
+import { CodeText } from '@/ui/CodeText';
 import { Dialog } from '@/ui/Dialog';
 import { FileDrop } from '@/ui/FileDrop';
 import { RadioGroup } from '@/ui/RadioGroup';
@@ -94,7 +95,7 @@ export function InstallDialog({
         />
 
         {mode === 'upload' ? (
-          <FileDrop file={file} onFileChange={setFile} accept=".tar.gz,.tgz" hint={ui.archiveHint} disabled={pending} />
+          <FileDrop file={file} onFileChange={setFile} accept=".tar.gz,.tgz" hint={<CodeText text={ui.archiveHint} />} disabled={pending} />
         ) : (
           <div className="flex flex-col gap-3.5">
             <label className="flex flex-col gap-1.5 text-xs font-semibold text-[var(--color-ink)]">
@@ -109,12 +110,12 @@ export function InstallDialog({
                 aria-invalid={source.trim() !== '' && repo === null ? true : undefined}
               />
               <small className={source.trim() !== '' && repo === null ? 'font-normal text-[var(--color-danger)]' : 'font-normal text-[var(--color-ink-muted)]'}>
-                {source.trim() !== '' && repo === null ? ui.repositoryInvalid : mode === 'build' ? ui.installFromSourceHint : ui.installFromRepoHint}
+                {source.trim() !== '' && repo === null ? ui.repositoryInvalid : <CodeText text={mode === 'build' ? ui.installFromSourceHint : ui.installFromRepoHint} />}
               </small>
             </label>
             {mode === 'build' && (
               <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/70 p-3 text-xs text-[var(--color-ink-muted)]">
-                <p>{ui.sourceBuildRequirements}</p>
+                <p><CodeText text={ui.sourceBuildRequirements} /></p>
                 <button
                   type="button"
                   className="mt-1 font-semibold text-[var(--color-accent)] hover:underline cursor-pointer"
@@ -123,7 +124,7 @@ export function InstallDialog({
                     navigate('/settings');
                   }}
                 >
-                  {ui.sourceBuildSettingsLink}
+                  <CodeText text={ui.sourceBuildSettingsLink} />
                 </button>
               </div>
             )}
@@ -161,7 +162,7 @@ function BuildLog({ text }: { text: string }): JSX.Element {
         if (node) node.scrollTop = node.scrollHeight;
       }}
       aria-live="polite"
-      className="alona-console-scroll max-h-56 overflow-auto rounded-xl border border-[var(--color-console-line)] bg-[var(--color-console-bg)] p-3 font-mono text-xs whitespace-pre-wrap text-[var(--color-console-text)]"
+      className="alona-code-block alona-code-block-console alona-code-block-code alona-console-scroll max-h-56 overflow-auto p-3 whitespace-pre-wrap"
     >
       {text}
     </pre>
@@ -241,7 +242,7 @@ export function UpdateDialog({
             {repo && <ReleasePreview repo={repo} targetVersion={bundled} onLoaded={() => setReady(true)} />}
           </div>
         ) : (
-          <FileDrop file={file} onFileChange={setFile} accept=".tar.gz,.tgz" hint={ui.archiveHint} disabled={pending} />
+          <FileDrop file={file} onFileChange={setFile} accept=".tar.gz,.tgz" hint={<CodeText text={ui.archiveHint} />} disabled={pending} />
         )}
       </div>
     </Dialog>

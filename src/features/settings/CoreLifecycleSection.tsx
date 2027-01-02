@@ -14,6 +14,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { AdminAPIError } from '@/api/client';
+import { CodeText } from '@/ui/CodeText';
 import { getCore, type CoreInfo } from '@/api/core';
 import {
   applyCoreUpdate,
@@ -607,7 +608,7 @@ export function CoreLifecycleSection({
               <div className="flex items-center gap-2.5">
                 <Spinner size={16} />
                 <span className="text-xs font-semibold text-[var(--color-accent-strong)]">
-                  {updateStateLabel(updateStatus.state)}
+                  <CodeText text={updateStateLabel(updateStatus.state)} />
                   {updateStatus.target_version ? ` · v${updateStatus.target_version}` : ''}
                 </span>
               </div>
@@ -671,7 +672,7 @@ export function CoreLifecycleSection({
               title={ui.coreSelfUpdateDisabledTitle}
               description={lifecycle.unavailable_reason || ui.coreSelfUpdateDisabledDesc}
             />
-            <div className="alona-console-scroll flex flex-col gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-console-bg)] px-3.5 py-3 text-[var(--color-console-text)]">
+            <div className="alona-code-block alona-code-block-console alona-console-scroll flex flex-col gap-2 px-3.5 py-3">
               <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--color-console-dim)]">
                 <Terminal size={12} aria-hidden="true" />
                 <span>{ui.coreHostUpgradeCommand}</span>
@@ -689,7 +690,7 @@ export function CoreLifecycleSection({
                       <span>{copiedCommandId === item.id ? ui.copied : ui.copyCommand}</span>
                     </button>
                   </div>
-                  <pre className="m-0 overflow-x-auto font-mono text-xs leading-relaxed">{item.command}</pre>
+                  <pre className="alona-code-block-code">{item.command}</pre>
                 </div>
               ))}
             </div>
@@ -702,7 +703,7 @@ export function CoreLifecycleSection({
           description={
             lifecycle ? (
               lifecycle.executable_path ? (
-                <span className="font-mono text-xs break-all">{lifecycle.executable_path}</span>
+                <code className="alona-code text-xs">{lifecycle.executable_path}</code>
               ) : (
                 `${ui.coreEnvironmentLabel}: ${envInfo?.label ?? lifecycle.environment}`
               )
@@ -801,7 +802,7 @@ export function CoreLifecycleSection({
             <strong className="text-[var(--color-accent-strong)]">v{targetVersion}</strong>
           </div>
           <p className="m-0 text-xs leading-relaxed text-[var(--color-ink-muted)]">
-            {ui.coreUpdateSafetyHint}
+            <CodeText text={ui.coreUpdateSafetyHint} />
           </p>
           {crossMajorWarning && (
             <Alert
@@ -855,7 +856,7 @@ export function CoreLifecycleSection({
               compact
               tone="warning"
               title={ui.coreReconnectingTimeoutTitle}
-              description={ui.coreReconnectingTimeoutHint}
+              description={<CodeText text={ui.coreReconnectingTimeoutHint} />}
             />
           ) : (
             <>

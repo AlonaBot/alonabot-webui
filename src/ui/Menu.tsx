@@ -1,6 +1,7 @@
 import type { JSX, ReactNode } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { cn } from '@/lib/cn';
+import { Tooltip } from './Tooltip';
 
 /** 下拉菜单。trigger 必须能接收 ref；open/onOpenChange 可选，用于右键等受控场景。 */
 export function Menu({
@@ -11,6 +12,8 @@ export function Menu({
   open,
   onOpenChange,
   modal,
+  tooltip,
+  tooltipSide = 'top',
 }: {
   trigger: ReactNode;
   children: ReactNode;
@@ -19,10 +22,13 @@ export function Menu({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   modal?: boolean;
+  tooltip?: ReactNode;
+  tooltipSide?: 'top' | 'right' | 'bottom' | 'left';
 }): JSX.Element {
+  const triggerNode = <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>;
   return (
     <DropdownMenu.Root open={open} onOpenChange={onOpenChange} modal={modal}>
-      <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+      {tooltip ? <Tooltip content={tooltip} side={tooltipSide}>{triggerNode}</Tooltip> : triggerNode}
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           side={side}

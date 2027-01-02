@@ -4,7 +4,13 @@ import type { Package } from '@/api/packages';
 import type { HourBucket } from '@/api/webui';
 import { useUISettings } from '@/shell/settings';
 import { useUI } from '@i18n/UI';
-import { hasPackageProblem, updateCheckError, updateVersion } from './packageState';
+import {
+  filterAndSortPackages,
+  updateCheckError,
+  updateVersion,
+  type PackageSortOrder,
+  type PackageStatusFilter,
+} from './packageState';
 import { useCoreTelemetry, useInstances, useLatestReleases, useStatistics } from '@/queries/plugins';
 import { Button } from '@/ui/Button';
 import { EmptyState, Skeleton } from '@/ui/EmptyState';
@@ -31,7 +37,7 @@ function activity(pkg: Package, buckets: readonly HourBucket[], instancesOf: Rea
   return pairwise(hours);
 }
 
-/** 已安装组件：角色筛选、按名称检索、排序、分页与可选遥测透传。 */
+/** 已安装组件：角色筛选、状态筛选、关键字检索、多维排序、分页与可选遥测透传。 */
 export function InstalledPanel({
   packages,
   loading,
@@ -45,8 +51,9 @@ export function InstalledPanel({
   const { locale } = useUISettings();
   const actions = usePackageActions();
   const [role, setRole] = useState('all');
+  const [status, setStatus] = useState<PackageStatusFilter>('all');
   const [query, setQuery] = useState('');
-  const [order, setOrder] = useState<'problem' | 'name'>('problem');
+  const [order, setOrder] = useState<PackageSortOrder>('status');
   const [page, setPage] = useState(1);
   const [updating, setUpdating] = useState<Package | null>(null);
   const [removing, setRemoving] = useState<Package | null>(null);
@@ -79,17 +86,27 @@ export function InstalledPanel({
     [packages],
   );
 
-  const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    const list = packages.filter(
-      item =>
-        (role === 'all' || item.Role === role) &&
-        (!needle || [packageName(item), item.ID, item.AdapterID, item.Source].some(value => value?.toLowerCase().includes(needle))),
-    );
-    return order === 'name'
-      ? [...list].sort((a, b) => packageName(a).localeCompare(packageName(b)))
-      : [...list].sort((a, b) => Number(!actions.busy.has(b.ID) && hasPackageProblem(b)) - Number(!actions.busy.has(a.ID) && hasPackageProblem(a)));
-  }, [packages, role, query, order, actions.busy]);
+  const visible = useMemo(
+    () =>
+      filterAndSortPackages(packages, {
+        role,
+        status,
+        query,
+        order,
+        busy: actions.busy,
+        hasUpdate: item => Boolean(updateVersion(item, latest(item)?.version)),
+        displayName: packageName,
+      }),
+    [packages, role, status, query, order, actions.busy, latest],
+  );
+
+  const hasActiveFilter = role !== 'all' || status !== 'all' || query.trim() !== '';
+  const resetFilters = (): void => {
+    setRole('all');
+    setStatus('all');
+    setQuery('');
+    setPage(1);
+  };
 
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   const current = Math.min(page, pages);
@@ -131,12 +148,31 @@ export function InstalledPanel({
         <Select
           variant="pill"
           size="sm"
+          value={status}
+          onValueChange={value => {
+            setStatus(value as PackageStatusFilter);
+            setPage(1);
+          }}
+          aria-label={ui.filterStatusLabel}
+          options={[
+            { value: 'all', label: ui.statusAll },
+            { value: 'running', label: ui.statusRunning },
+            { value: 'suspended', label: ui.statusSuspended },
+            { value: 'disabled', label: ui.statusDisabled },
+            { value: 'fault', label: ui.statusFault },
+            { value: 'updatable', label: ui.statusUpdatable },
+          ]}
+        />
+        <Select
+          variant="pill"
+          size="sm"
           value={order}
-          onValueChange={value => setOrder(value as 'problem' | 'name')}
+          onValueChange={value => setOrder(value as PackageSortOrder)}
           aria-label={ui.sortBy}
           options={[
-            { value: 'problem', label: ui.sortProblemFirst },
+            { value: 'status', label: ui.sortByStatus },
             { value: 'name', label: ui.storeSortName },
+            { value: 'update', label: ui.sortByUpdate },
           ]}
         />
       </div>
@@ -169,7 +205,11 @@ export function InstalledPanel({
         </div>
       ) : visible.length === 0 ? (
         <div className="alona-glass rounded-[18px]">
-          <EmptyState icon={<Filter size={22} />} title={ui.noPackagesFound} />
+          <EmptyState
+            icon={<Filter size={22} />}
+            title={ui.noPackagesFound}
+            action={hasActiveFilter ? <Button size="sm" variant="soft" onClick={resetFilters}>{ui.resetFilters}</Button> : undefined}
+          />
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

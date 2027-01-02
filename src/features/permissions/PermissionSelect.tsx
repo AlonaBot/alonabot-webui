@@ -4,6 +4,7 @@ import type { CommandPermission } from '@/api/policies';
 import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
 import { Button } from '@/ui/Button';
+import { CodeText } from '@/ui/CodeText';
 import { Dialog as SharedDialog } from '@/ui/Dialog';
 import { Select } from '@/ui/Select';
 import { permissionPreset, permissionText } from './permissionState';
@@ -216,9 +217,9 @@ export function CustomPermissionsDialog({
         <div className="space-y-2 rounded-xl border border-[var(--color-line)]/80 bg-[var(--color-surface-2)]/55 p-3 text-xs text-[var(--color-ink-muted)]">
           <div className="font-semibold text-[var(--color-ink)]">{ui.customPermissionsExamplesTitle}</div>
           <ul className="m-0 space-y-1 pl-4 list-disc leading-relaxed">
-            <li>{ui.customPermissionsExampleBuiltin}</li>
-            <li>{ui.customPermissionsExampleOneBot}</li>
-            <li>{ui.customPermissionsExampleTelegram}</li>
+            <li><CodeText text={ui.customPermissionsExampleBuiltin} /></li>
+            <li><CodeText text={ui.customPermissionsExampleOneBot} /></li>
+            <li><CodeText text={ui.customPermissionsExampleTelegram} /></li>
           </ul>
           <div className="flex flex-wrap gap-1.5 pt-1">
             {EXAMPLE_TOKENS.map(example => (

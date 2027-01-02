@@ -15,6 +15,7 @@ import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
 import { fieldsFromSchema } from '@/schema/model';
 import { Button } from '@/ui/Button';
+import { CodeText } from '@/ui/CodeText';
 import { NumberInput } from '@/ui/NumberInput';
 import { Select } from '@/ui/Select';
 import { Slider } from '@/ui/Slider';
@@ -347,7 +348,7 @@ function AIForm({
         {group.key === 'model' && capabilities.error && !isMissingModelRoute(capabilities.error) && <p role="alert" className="text-sm text-[var(--color-danger)]">{capabilities.error.message}</p>}
         {group.key === 'compression' && (
           <div className="mb-4 space-y-2 text-sm text-[var(--color-ink-muted)]">
-            <p>{ui.compressionDescription}</p>
+            <p><CodeText text={ui.compressionDescription} /></p>
             {models.some(model => model.name === value('chat_model') && !model.context_window && !capabilityFor(model)?.context_window.value) && (
               <p role="status" className="text-[var(--color-warning-ink)]">{ui.compressionCapacityMissing}</p>
             )}

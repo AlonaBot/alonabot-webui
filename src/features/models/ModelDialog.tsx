@@ -19,6 +19,7 @@ import {
 import { Alert } from '@/ui/Alert';
 import { Button } from '@/ui/Button';
 import { Checkbox } from '@/ui/Checkbox';
+import { CodeText } from '@/ui/CodeText';
 import { Dialog } from '@/ui/Dialog';
 import { Disclosure } from '@/ui/Disclosure';
 import { NumberInput } from '@/ui/NumberInput';
@@ -218,7 +219,7 @@ function ModelForm({ model, messages, capability, typeLabel, pluginConfig, busy,
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.voice}</span>
               <input className={fieldInputClass} value={voice} onChange={event => setVoice(event.target.value)} />
-              <span className="text-xs text-[var(--color-ink-muted)]">{ui.voiceHint}</span>
+              <span className="text-xs text-[var(--color-ink-muted)]"><CodeText text={ui.voiceHint} /></span>
             </label>
           )}
           {(isChat || extra.length > 0) && <Disclosure summary={ui.advancedSettings}>
@@ -231,14 +232,14 @@ function ModelForm({ model, messages, capability, typeLabel, pluginConfig, busy,
                     min={0} step={1} required value={maxTokens}
                     onChange={event => setMaxTokens(Number(event.target.value))}
                   />
-                  <span className="text-xs text-[var(--color-ink-muted)]">{tokenHint(maxTokens, model.max_output_tokens, capability?.max_output_tokens.value)}</span>
+                  <span className="text-xs text-[var(--color-ink-muted)]"><CodeText text={tokenHint(maxTokens, model.max_output_tokens, capability?.max_output_tokens.value)} /></span>
                 </label>
                 {supportsContextWindow && (
                   <label className="flex flex-col gap-1.5">
                     <span className="text-xs font-semibold text-[var(--color-ink)]">{ui.contextWindow}</span>
                     <NumberInput inputClassName={`${fieldInputClass} font-mono text-sm`} min={0} step={1} required value={contextWindow}
                       onChange={event => setContextWindow(Number(event.target.value))} />
-                    <span className="text-xs text-[var(--color-ink-muted)]">{tokenHint(contextWindow, model.context_window, capability?.context_window.value)}</span>
+                    <span className="text-xs text-[var(--color-ink-muted)]"><CodeText text={tokenHint(contextWindow, model.context_window, capability?.context_window.value)} /></span>
                   </label>
                 )}
                 <fieldset>
