@@ -60,7 +60,7 @@ export function ModelRow({ model, capability, typeLabel, isDefault, canWarn, usa
       <span className={styles.typeIcon} aria-hidden="true"><TypeIcon size={15} /></span>
       <div className={styles.modelMain}>
         <div className={styles.modelTitle}>
-          <h3 className={styles.modelName}>{model.name}</h3>
+          <h3 className={styles.modelName}>{model.provider}/{model.name}</h3>
           {isDefault && <span className={styles.badge} data-tone="accent">{ui.defaultBadge}</span>}
           {model.isPending && <span className={styles.badge} data-tone="warning">{ui.pendingBadge}</span>}
         </div>

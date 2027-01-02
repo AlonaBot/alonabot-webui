@@ -31,7 +31,7 @@ export function PluginPageFrame({ page: { component_id: id, id: pageID, entry, t
     if (!frame) return;
     let disposed = false;
     // 在子页脚本运行前绑定，保留 hello 握手后收到的主题与语言订阅。
-    bridgeRef.current = bindPluginPage(frame, { id, language: languageRef.current, openSearch: open, onReady: () => setReadyKey(key) });
+    bridgeRef.current = bindPluginPage(frame, { id, pageID, language: languageRef.current, openSearch: open, onReady: () => setReadyKey(key) });
     void request(entry, {}, async response => {
       const contentType = response.headers.get('content-type') ?? '';
       if (!/^text\/html(?:\s*;|\s*$)/i.test(contentType)) throw new Error(`Expected text/html, received ${contentType}`);
