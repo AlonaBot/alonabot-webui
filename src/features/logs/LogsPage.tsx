@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useContext, type JSX } from 'react';
 import {
+  ArrowDownToLine,
   Radio,
   Trash2,
   Search,
@@ -117,6 +118,7 @@ export function LogsPage(): JSX.Element {
   const packages = packageList.data ?? [];
   const instances = accounts.data ?? [];
   const [isLive, setIsLive] = useState(true);
+  const [following, setFollowing] = useState(true);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [overflowTime, setOverflowTime] = useState<string | null>(null);
   const [lastDelivered, setLastDelivered] = useState<string | null>(null);
@@ -144,7 +146,6 @@ export function LogsPage(): JSX.Element {
   const loadedDateRef = useRef<string | null>(null);
   const loadedReloadRef = useRef(0);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const followRef = useRef(true);
   const consoleScrollTopRef = useRef(0);
 
   // 4. 统计与过滤结果
@@ -286,23 +287,19 @@ export function LogsPage(): JSX.Element {
     };
   }, [viewMode, filter.date, isLive, reload]);
 
-  useEffect(() => {
+  // 切回原始日志标签时恢复上次滚动位置，避免隐藏后浏览器复位到顶部。
+  useLayoutEffect(() => {
+    if (viewMode === 'console' && viewportRef.current) viewportRef.current.scrollTop = consoleScrollTopRef.current;
+  }, [viewMode]);
+
+  const autoScroll = following && filter.date === 'today';
+  useLayoutEffect(() => {
     const viewport = viewportRef.current;
-    if (viewMode === 'console' && viewport && streamState === 'live' && followRef.current) {
+    if (viewMode === 'console' && viewport && autoScroll) {
       viewport.scrollTop = viewport.scrollHeight;
       consoleScrollTopRef.current = viewport.scrollTop;
     }
-  }, [viewMode, filteredLogs, streamState]);
-
-  // 切回原始日志标签时恢复上次滚动位置，避免隐藏后浏览器复位到顶部。
-  useLayoutEffect(() => {
-    const viewport = viewportRef.current;
-    if (viewMode === 'console' && viewport) {
-      viewport.scrollTop = followRef.current && streamState === 'live'
-        ? viewport.scrollHeight
-        : consoleScrollTopRef.current;
-    }
-  }, [viewMode, streamState]);
+  }, [viewMode, filteredLogs, autoScroll]);
 
   // 7. 注册全局搜索操作
   useEffect(() => {
@@ -542,6 +539,19 @@ export function LogsPage(): JSX.Element {
             )
           )}
 
+          {/* 自动滚动开关：仅今天的终端日志会持续追加 */}
+          {viewMode === 'console' && filter.date === 'today' && (
+            <Hint content={ui.logsAutoScroll}><button
+              type="button"
+              className={cn('alona-logs-icon-button', following && 'alona-is-live-active')}
+              onClick={() => setFollowing(!following)}
+              aria-label={ui.logsAutoScroll}
+              aria-pressed={following}
+            >
+              <ArrowDownToLine size={18} />
+            </button></Hint>
+          )}
+
           {/* 清空按钮：仅终端日志显示 */}
           {viewMode === 'console' && (
             <Hint content={ui.logsClearTip}><button
@@ -587,6 +597,17 @@ export function LogsPage(): JSX.Element {
                     <Radio size={16} />
                     <span>{isLive ? ui.logsLivePaused : ui.logsLiveActive}</span>
                   </DropdownMenu.Item>
+                )}
+                {viewMode === 'console' && filter.date === 'today' && (
+                  <DropdownMenu.CheckboxItem
+                    className="alona-dropdown-menu-item"
+                    checked={following}
+                    onCheckedChange={setFollowing}
+                  >
+                    <ArrowDownToLine size={16} />
+                    <span>{ui.logsAutoScroll}</span>
+                    <DropdownMenu.ItemIndicator className="ml-auto"><Check size={14} /></DropdownMenu.ItemIndicator>
+                  </DropdownMenu.CheckboxItem>
                 )}
                 {viewMode === 'console' && (
                   <DropdownMenu.Item
@@ -639,8 +660,13 @@ export function LogsPage(): JSX.Element {
           aria-busy={loading}
           onScroll={event => {
             const viewport = event.currentTarget;
+            const previousTop = consoleScrollTopRef.current;
             consoleScrollTopRef.current = viewport.scrollTop;
-            followRef.current = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1;
+            if (filter.date !== 'today') return;
+            // 滚动事件晚于内容更新，自动滚到底部后可能又多出几行；只有向上滚动才算离开底部。
+            const atBottom = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1;
+            if (viewport.scrollTop < previousTop && !atBottom) setFollowing(false);
+            else if (viewport.scrollTop > previousTop && atBottom) setFollowing(true);
           }}>
           {/* 异常断流或 overflow 状态横幅 */}
           {(streamError || gap) && (

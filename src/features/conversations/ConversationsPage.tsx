@@ -19,6 +19,7 @@ import {
 import { getProfileAssignments, listProfiles } from '@/api/profiles';
 import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
+import { relativeTime } from '@/lib/relativeTime';
 import { conversationRows, removeConversation, type ConversationRow } from './conversationState';
 import { profileColorToken } from '@/features/profiles/profileColors';
 import { profileLabel } from '@/features/profiles/profileLabel';
@@ -38,18 +39,6 @@ import { TabBar } from '@/ui/Tabs';
 import { toast } from '@/ui/toast';
 
 const PAGE_SIZE = 50;
-
-/** 相对时间：一小时内按分钟，一天内按小时，更早显示日期。 */
-function relative(iso: string, locale: string, now = Date.now()): string {
-  const time = Date.parse(iso);
-  if (!Number.isFinite(time)) return '';
-  const minutes = Math.round((now - time) / 60_000);
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  if (minutes < 60) return format.format(-Math.max(0, minutes), 'minute');
-  if (minutes < 24 * 60) return format.format(-Math.round(minutes / 60), 'hour');
-  if (minutes < 3 * 24 * 60) return format.format(-Math.round(minutes / 1440), 'day');
-  return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(time);
-}
 
 /**
  * 会话：以聊天目录为准列出每个群与私聊，合并 Agent 保存的消息记录条数与所用配置文件。
@@ -432,7 +421,7 @@ export function ConversationsPage(): JSX.Element {
                               {ui.entriesCount.replace('{count}', number.format(row.entries))}
                             </td>
                             <td className="whitespace-nowrap px-4 py-3 text-xs text-[var(--color-ink-muted)]">
-                              {relative(row.active, locale) || '—'}
+                              {relativeTime(row.active, locale) || '—'}
                             </td>
                             <td className="px-4 py-3 text-right">{renderRowMenu(row)}</td>
                           </tr>
@@ -487,7 +476,7 @@ export function ConversationsPage(): JSX.Element {
                           {row.active && (
                             <span className="inline-flex items-center gap-1">
                               <Clock size={12} aria-hidden="true" />
-                              {relative(row.active, locale)}
+                              {relativeTime(row.active, locale)}
                             </span>
                           )}
                         </div>

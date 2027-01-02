@@ -410,6 +410,7 @@ export function OptionsFromControl({
 
   useEffect(() => {
     let active = true;
+    if (degraded) return;
     setResolveError(null);
     const values = JSON.parse(selectedKey) as string[];
     if (values.length) {
@@ -429,13 +430,14 @@ export function OptionsFromControl({
     return () => {
       active = false;
     };
-  }, [optionsAPI, path, selectedKey]);
+  }, [optionsAPI, path, selectedKey, degraded]);
 
   useEffect(() => {
     if (!open || degraded) return;
     let active = true;
     setLoading(true);
     setError(null);
+    setPage({ options: [], more: false });
     void optionsAPI
       .list(path, query)
       .then(result => {
@@ -479,6 +481,13 @@ export function OptionsFromControl({
           {degraded && `${ui.degradedToText}: `}
           {error}
         </p>
+      )}
+      {degraded && (
+        <Button type="button" size="sm" variant="secondary" onClick={() => {
+          setDegraded(false);
+          setQuery('');
+          setOpen(true);
+        }}>{ui.retry}</Button>
       )}
       {degraded ? (
         many ? (
@@ -591,7 +600,7 @@ export function OptionsFromControl({
                     </button>
                   ))}
                 </div>
-                {!loading && page.options.length === 0 && <p className="alona-options-empty">{ui.noMatches}</p>}
+                {!loading && !error && page.options.length === 0 && <p className="alona-options-empty">{ui.noMatches}</p>}
                 {page.more && <p className="alona-options-empty">{ui.searchMoreOptions}</p>}
                 {query && !page.options.some(option => option.value === query) && (
                   <button type="button" className="alona-option-item" onClick={() => choose(query)}>
