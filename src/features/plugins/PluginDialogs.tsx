@@ -75,7 +75,7 @@ export function InstallDialog({
           >
             {pending ? ui.installActivityCancel : ui.cancel}
           </Button>
-          <Button variant="primary" loading={pending} disabled={!ready} onClick={() => void submit()}>
+          <Button variant="primary" loading={pending} disabled={!ready} onClick={() => submit()}>
             {mode === 'build' ? ui.buildAndInstall : ui.actionInstall}
           </Button>
         </>
@@ -217,7 +217,7 @@ export function UpdateDialog({
           >
             {pending ? ui.installActivityCancel : ui.cancel}
           </Button>
-          <Button variant="primary" loading={pending} disabled={mode === 'upload' ? !file : !bundled && !ready} onClick={() => void submit()}>
+          <Button variant="primary" loading={pending} disabled={mode === 'upload' ? !file : !bundled && !ready} onClick={() => submit()}>
             {ui.actionUpdate}
           </Button>
         </>
@@ -282,7 +282,7 @@ export function UninstallDialog({
           <Button onClick={onClose} disabled={pending}>
             {ui.cancel}
           </Button>
-          <Button variant="danger" loading={pending} onClick={() => void submit()}>
+          <Button variant="danger" loading={pending} onClick={() => submit()}>
             {ui.actionUninstall}
           </Button>
         </>

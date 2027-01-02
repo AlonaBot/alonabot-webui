@@ -350,7 +350,7 @@ export function OverviewPage(): JSX.Element {
               variant="secondary"
               loading={telemetryQuery.isFetching}
               icon={<RefreshCw size={13} />}
-              onClick={() => void telemetryQuery.refetch()}
+              onClick={() => telemetryQuery.refetch()}
             >
               {ui.retry}
             </Button>
@@ -701,7 +701,7 @@ export function OverviewPage(): JSX.Element {
                   variant="secondary"
                   loading={statistics.isFetching}
                   icon={<RefreshCw size={13} />}
-                  onClick={() => void statistics.refetch()}
+                  onClick={() => statistics.refetch()}
                 >
                   {ui.retry}
                 </Button>

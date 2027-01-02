@@ -138,7 +138,7 @@ function ModelForm({ model, messages, capability, typeLabel, pluginConfig, busy,
     || dimensions !== (model.dimensions ?? 0) || voice !== (model.voice ?? '')
     || modalities.length !== savedModalities.length || modalities.some(mode => !savedModalities.includes(mode));
   useDraft(dirty, { save, discard: onClose });
-  const close = (): void => drafts.guard(onClose);
+  const close = (): void => { drafts.guard(onClose); };
 
   const formID = 'model-dialog-form';
   const activeError = localError ?? error;

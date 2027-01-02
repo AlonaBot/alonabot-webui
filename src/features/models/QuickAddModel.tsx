@@ -33,6 +33,7 @@ export function QuickAddModel({ provider, models, tab, labels, busy, canPick, on
   const [modelID, setModelID] = useState('');
   const [picked, setPicked] = useState<ModelType | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const inferred = inferModelType(modelID);
   const type = tab !== 'all' ? tab : picked ?? (supportsModelType(provider.protocol, inferred) ? inferred : 'chat');
   const options = MODEL_TYPES.filter(value => supportsModelType(provider.protocol, value)).map(value => ({ value, label: labels[value] }));
@@ -45,10 +46,12 @@ export function QuickAddModel({ provider, models, tab, labels, busy, canPick, on
       setError(existing ? ui.modelIdDuplicate.replace('{model}', id).replace('{type}', labels[existing.type]) : ui.modelIdRequired);
       return;
     }
+    setAdding(true);
     if (await onAdd({ id, type })) {
       setModelID('');
       setPicked(null);
     }
+    setAdding(false);
   };
 
   return <form className={styles.quickAdd} aria-label={ui.addModel} noValidate onSubmit={event => void submit(event)}>
@@ -58,7 +61,7 @@ export function QuickAddModel({ provider, models, tab, labels, busy, canPick, on
         onChange={event => { setModelID(event.target.value); setError(null); }} />
       {tab === 'all' && options.length > 1 && <Select className={styles.quickType} aria-label={ui.modelType} disabled={busy} value={type} options={options}
         onValueChange={next => setPicked(next as ModelType)} />}
-      <Button type="submit" variant="primary" icon={<Plus size={15} />} disabled={busy}>{ui.add}</Button>
+      <Button type="submit" variant="primary" icon={<Plus size={15} />} loading={adding} disabled={busy}>{ui.add}</Button>
       <Button variant="ghost" className={styles.quickPick} icon={<ListChecks size={15} />} disabled={busy || !canPick} onClick={() => onPick(type)}>{ui.pickFromList}</Button>
     </div>
     {error && <p id={errorID} role="alert" className={styles.quickError}>{error}</p>}

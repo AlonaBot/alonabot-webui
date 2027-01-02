@@ -22,6 +22,7 @@
  * AlonaBot 视觉 Token：取自 logo 三瓣（橙 #FF8A2B、青蓝 #22B8CF、墨色 #1F2A44）。
  * 亮色为冰青加白，暗色为橙加黑。--color-accent 用于实心按钮底、文字、图标和焦点环，两套主题都满足文字对比度，
  * 其上的文字用 --color-on-accent；--color-accent-bright 是 logo 原色，只用于指示条和光晕等不承载文字的小面积；开关轨道用 --color-switch-on。
+ * --color-flow-solid-* 是实心按钮加载时底色流动的两端，文字对比度同样满足要求。
  * src/bridge/pluginPage.ts 把其中 17 个变量传给插件 iframe，这些变量名不能改。
  */
 :root,
@@ -40,6 +41,8 @@
   --color-accent-soft: #E3F6F9;
   --color-accent-strong: #0A5F70;
   --color-on-accent: #FFFFFF;
+  --color-flow-solid-from: #0A5F70;
+  --color-flow-solid-to: #15808F;
   --color-danger: #D0213F;
   --color-danger-soft: #FDECEE;
   --color-warning: #B58000;
@@ -120,6 +123,8 @@
   --color-accent-soft: #35210F;
   --color-accent-strong: #FFA55C;
   --color-on-accent: #1C1005;
+  --color-flow-solid-from: #F07A1C;
+  --color-flow-solid-to: #FFB475;
   --color-danger: #FF5A7D;
   --color-danger-soft: #35161C;
   --color-warning: #F5DB3D;

@@ -40,6 +40,7 @@ function ProfileAssignmentsPanel({ profile, onChanged }: {
 }): JSX.Element {
   const ui = useUI();
   const [busy, setBusy] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [instances, setInstances] = useState<AdapterInstance[]>([]);
   const [assignments, setAssignments] = useState<ProfileAssignments | null>(null);
@@ -116,7 +117,7 @@ function ProfileAssignmentsPanel({ profile, onChanged }: {
   );
   if (!assignments) return loadError ? (
     <EmptyState size="sm" tone="error" title={ui.configLoadFailed} description={loadError}
-      action={<Button size="sm" onClick={() => void load()}>{ui.retry}</Button>} />
+      action={<Button size="sm" onClick={() => load()}>{ui.retry}</Button>} />
   ) : <Skeleton height={160} />;
 
   return (
@@ -151,15 +152,16 @@ function ProfileAssignmentsPanel({ profile, onChanged }: {
         <div className="min-h-0 flex-auto divide-y divide-[var(--color-line)] overflow-y-auto overscroll-contain" key={`${current}-${adding}`}>
           {adding && <form className="space-y-2 pb-3" onSubmit={event => {
             event.preventDefault();
+            setSubmitting(true);
             void mutate(async () => {
               await assignSessionProfile({ session: session.trim(), profile: manualProfile || fallback });
               setSession(''); setAdding(false);
-            });
+            }).finally(() => setSubmitting(false));
           }}>
             <input required aria-label={ui.manualSession} placeholder={`${current}:group:123`} value={session} onChange={event => setSession(event.target.value)} className="h-9 w-full rounded-lg border border-[var(--color-control-line)] bg-[var(--color-surface)] px-3 font-mono text-xs" />
             <div className="flex flex-wrap justify-end gap-2">
               <Select aria-label={ui.configProfile} size="sm" value={manualProfile || fallback} options={options} onValueChange={setManualProfile} />
-              <Button type="submit" size="sm" variant="primary" disabled={!session.trim().startsWith(`${current}:`)}>{ui.addSession}</Button>
+              <Button type="submit" size="sm" variant="primary" loading={submitting} disabled={!session.trim().startsWith(`${current}:`)}>{ui.addSession}</Button>
             </div>
           </form>}
           {visible.map(([sid, title]) => <div key={sid} className="flex flex-wrap items-center justify-between gap-2 py-3">

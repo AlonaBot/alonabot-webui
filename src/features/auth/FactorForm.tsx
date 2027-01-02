@@ -315,7 +315,7 @@ export function FactorSettings(): JSX.Element {
     setOpen(false);
     void status.refetch();
   };
-  if (status.isError) return <Button onClick={close}>{ui.refresh}</Button>;
+  if (status.isError) return <Button onClick={() => status.refetch()}>{ui.refresh}</Button>;
   const title = status.data?.enabled ? ui.totpDisable : ui.totpEnable;
   return (
     <>

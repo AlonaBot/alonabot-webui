@@ -26,7 +26,7 @@ function ConfirmationControls({ request, live }: { request: PendingConfirmation;
     <h3 className="flex min-w-0 items-center gap-2 font-semibold"><ShieldCheck size={16} aria-hidden="true" className="shrink-0 text-[var(--color-warning-ink)]" />{request.tool_name}</h3>
     <div className="ml-auto flex gap-2">
       {(['deny', 'allow'] as const).map(choice => <Button key={choice} size="sm" variant={choice === 'allow' ? 'primary' : 'danger'}
-        disabled={live.isActing({ choice, id: request.id })} onClick={() => live.request({ choice, id: request.id, target: request.tool_name, detail: request.detail })}>
+        loading={live.isActing({ choice, id: request.id })} onClick={() => live.request({ choice, id: request.id, target: request.tool_name, detail: request.detail })}>
         {live.labels[choice]}
       </Button>)}
     </div>
@@ -37,7 +37,7 @@ function TaskControls({ task, request, live }: { task: LiveTask; request?: Pendi
   const ui = useUI();
   const queued = task.status === 'queued';
   const summary = task.summary === task.stage || task.summary === task.status ? liveStage(task.stage, ui) : task.summary;
-  const cancel = <Button className="ml-auto" size="sm" variant="ghost" disabled={live.isActing({ choice: 'cancel', id: task.run_id })}
+  const cancel = <Button className="ml-auto" size="sm" variant="ghost" loading={live.isActing({ choice: 'cancel', id: task.run_id })}
     onClick={() => live.request({ choice: 'cancel', id: task.run_id, target: task.run_id, detail: summary })}>{ui.liveCancel}</Button>;
   if (request) return <div className="flex flex-wrap items-center gap-3 border-t border-[var(--color-line)] pt-3"><Source source={request} />{cancel}</div>;
   return <div className="flex flex-wrap items-center gap-3">

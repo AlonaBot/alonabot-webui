@@ -4,7 +4,6 @@ import { RefreshCw, Search, Trash2 } from 'lucide-react';
 import { clearPluginConversation, listPluginConversations } from '@/api/conversations';
 import { LocalTime } from '@/components/LocalTime';
 import { useUI } from '@i18n/UI';
-import { cn } from '@/lib/cn';
 import { Button } from '@/ui/Button';
 import { ActionDialog } from '@/ui/Dialog';
 import { EmptyState, LoadingRows } from '@/ui/EmptyState';
@@ -58,8 +57,8 @@ export function ConversationsPanel({ id }: { id: string }): JSX.Element {
             size="sm"
             variant="secondary"
             disabled={conversations.isFetching}
-            icon={<RefreshCw size={14} className={cn(conversations.isFetching && 'animate-spin')} />}
-            onClick={() => void conversations.refetch()}
+            icon={<RefreshCw size={14} />}
+            onClick={() => conversations.refetch()}
           >
             {ui.refresh}
           </Button>
@@ -80,7 +79,7 @@ export function ConversationsPanel({ id }: { id: string }): JSX.Element {
             title={ui.conversationsLoadFailed}
             description={errorMessage(conversations.error)}
             action={
-              <Button size="sm" variant="primary" onClick={() => void conversations.refetch()}>
+              <Button size="sm" variant="primary" onClick={() => conversations.refetch()}>
                 {ui.retry}
               </Button>
             }

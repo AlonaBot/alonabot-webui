@@ -17,13 +17,15 @@ export interface Draft {
 export interface DraftScope {
   readonly dirty: boolean;
   readonly busy: boolean;
+  /** 正在保存；放弃修改时只有 busy 为 true。 */
+  readonly saving: boolean;
   readonly asking: boolean;
   /** 登记有未保存修改的草稿，返回注销函数。 */
   readonly add: (draft: Draft) => () => void;
-  readonly save: () => void;
-  readonly discard: () => void;
+  readonly save: () => Promise<void>;
+  readonly discard: () => Promise<void>;
   /** 没有未保存修改时立即执行 action，否则先询问；保存成功或放弃修改后才执行。 */
-  readonly guard: (action: () => void) => void;
+  readonly guard: (action: () => unknown) => unknown;
   readonly cancel: () => void;
 }
 
@@ -33,9 +35,9 @@ const DraftScopeContext = createContext<DraftScope | null>(null);
 export function useDraftScope(): DraftScope {
   const drafts = useRef(new Set<Draft>());
   const proceed = useRef<(() => void) | null>(null);
-  const running = useRef(false);
+  const settling = useRef(false);
   const [dirty, setDirty] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [running, setRunning] = useState<'save' | 'discard' | null>(null);
   const [asking, setAsking] = useState(false);
 
   const add = useCallback((draft: Draft) => {
@@ -55,17 +57,14 @@ export function useDraftScope(): DraftScope {
     proceed.current = null;
     setAsking(false);
   }, []);
-  const guard = useCallback((action: () => void) => {
-    if (drafts.current.size > 0) ask(action);
-    else action();
-  }, [ask]);
+  const guard = useCallback((action: () => unknown) => (drafts.current.size > 0 ? ask(action) : action()), [ask]);
 
   useEffect(() => addLeaveGuard({ pending: () => drafts.current.size > 0, ask }), [ask]);
 
-  const settle = useCallback(async (run: (draft: Draft) => Promise<boolean>) => {
-    if (running.current) return;
-    running.current = true;
-    setBusy(true);
+  const settle = useCallback(async (kind: 'save' | 'discard', run: (draft: Draft) => Promise<boolean>) => {
+    if (settling.current) return;
+    settling.current = true;
+    setRunning(kind);
     // 失败的草稿重新读取配置时会短暂注销，能否离开以每份草稿的结果为准。
     let settled = true;
     for (const draft of [...drafts.current]) {
@@ -78,8 +77,8 @@ export function useDraftScope(): DraftScope {
         toast.error(error);
       }
     }
-    running.current = false;
-    setBusy(false);
+    settling.current = false;
+    setRunning(null);
     setDirty(drafts.current.size > 0);
     const action = proceed.current;
     cancel();
@@ -89,19 +88,17 @@ export function useDraftScope(): DraftScope {
   const save = useCallback(() => {
     // 先关闭询问，表单才能把焦点移到未通过校验的字段。
     flushSync(() => setAsking(false));
-    void settle(draft => draft.save());
+    return settle('save', draft => draft.save());
   }, [settle]);
 
-  const discard = useCallback(() => {
-    void settle(async draft => {
-      await draft.discard();
-      return true;
-    });
-  }, [settle]);
+  const discard = useCallback(() => settle('discard', async draft => {
+    await draft.discard();
+    return true;
+  }), [settle]);
 
   return useMemo(
-    () => ({ dirty, busy, asking, add, save, discard, guard, cancel }),
-    [dirty, busy, asking, add, save, discard, guard, cancel],
+    () => ({ dirty, busy: running !== null, saving: running === 'save', asking, add, save, discard, guard, cancel }),
+    [dirty, running, asking, add, save, discard, guard, cancel],
   );
 }
 
@@ -122,7 +119,7 @@ export function DraftScopeProvider({ scope, inline = false, children }: { scope:
           <>
             <Button variant="ghost" className="mr-auto" onClick={scope.cancel}>{ui.keepEditing}</Button>
             <Button variant="danger" disabled={scope.busy} onClick={scope.discard}>{ui.discardChanges}</Button>
-            <Button variant="primary" loading={scope.busy} onClick={scope.save}>{ui.saveChanges}</Button>
+            <Button variant="primary" loading={scope.saving} disabled={scope.busy} onClick={scope.save}>{ui.saveChanges}</Button>
           </>
         }
       />}
@@ -172,12 +169,35 @@ export function DraftSection({ children }: { children: ReactNode }): JSX.Element
   );
 }
 
+/** 保存栏下方留有这么多空间时，收起的安装胶囊放得下，不必避让。 */
+const DOCK_CLEARANCE = 160;
+
+/** reserveSaveBarSpace 在保存栏停在底部时把它的上沿位置写入 CSS 变量，右下角的悬浮内容据此排到上方。 */
+function reserveSaveBarSpace(element: HTMLDivElement): () => void {
+  const root = document.documentElement;
+  const update = (): void => {
+    const { top, bottom } = element.getBoundingClientRect();
+    if (window.innerHeight - bottom < DOCK_CLEARANCE) root.style.setProperty('--alona-savebar-top', `${window.innerHeight - top}px`);
+    else root.style.removeProperty('--alona-savebar-top');
+  };
+  // 页面内容增减、窗口缩放和滚动都会移动保存栏。
+  const observer = new ResizeObserver(update);
+  for (let target: Element | null = element; target; target = target.parentElement) observer.observe(target);
+  window.addEventListener('scroll', update, { capture: true, passive: true });
+  return () => {
+    observer.disconnect();
+    window.removeEventListener('scroll', update, { capture: true });
+    root.style.removeProperty('--alona-savebar-top');
+  };
+}
+
 /** SaveBar 在有未保存修改时显示提示、放弃与保存；floating 用于随页面滚动仍停在底部的场合。 */
 export function SaveBar({ scope, floating = false }: { scope: DraftScope; floating?: boolean }): JSX.Element | null {
   const ui = useUI();
   if (!scope.dirty) return null;
   return (
     <div
+      ref={floating ? reserveSaveBarSpace : undefined}
       className={cn(
         'flex w-full flex-wrap items-center justify-between gap-3',
         floating && 'alona-glass-elevated sticky bottom-24 z-20 shrink-0 rounded-2xl px-4 py-3 shadow-[var(--shadow-popover)] md:bottom-4',
@@ -185,11 +205,11 @@ export function SaveBar({ scope, floating = false }: { scope: DraftScope; floati
     >
       <span role="status" className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--color-ink)]">
         <span className="h-2 w-2 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
-        {scope.busy ? ui.saving : ui.unsavedChanges}
+        {scope.saving ? ui.saving : ui.unsavedChanges}
       </span>
       <div className="ml-auto flex items-center gap-2">
         <Button size="sm" variant="secondary" disabled={scope.busy} onClick={scope.discard}>{ui.discard}</Button>
-        <Button size="sm" variant="primary" loading={scope.busy} onClick={scope.save}>{ui.saveChanges}</Button>
+        <Button size="sm" variant="primary" loading={scope.saving} disabled={scope.busy} onClick={scope.save}>{ui.saveChanges}</Button>
       </div>
     </div>
   );

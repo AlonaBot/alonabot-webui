@@ -17,7 +17,7 @@ export function PluginPageView({ id, pageID }: { id: string; pageID: string }): 
         icon={<AlertTriangle size={22} />}
         title={ui.packagesLoadFailed}
         description={packages.error.message}
-        action={<Button variant="primary" loading={packages.isFetching} onClick={() => void packages.refetch()}>{ui.retry}</Button>}
+        action={<Button variant="primary" loading={packages.isFetching} onClick={() => packages.refetch()}>{ui.retry}</Button>}
       />
     );
   }

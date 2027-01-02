@@ -1,0 +1,115 @@
+/* 等待结果时，渐变铺在按钮自身底色与文字之间流动；0.15 秒后才淡入，很快完成的操作不会闪一下。 */
+.busy {
+  --flow-from: color-mix(in srgb, var(--color-accent-bright) 9%, var(--color-surface));
+  --flow-to: color-mix(in srgb, var(--color-accent-bright) 34%, var(--color-surface));
+
+  isolation: isolate;
+}
+
+.busy::before {
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  border-radius: inherit;
+  background: linear-gradient(100deg, var(--flow-from), var(--flow-to), var(--flow-from), var(--flow-to), var(--flow-from)) 0 0 / 200% 100%;
+  content: '';
+  animation:
+    alona-button-flow 2.2s linear infinite,
+    alona-button-appear 0.2s ease-out 0.15s backwards;
+}
+
+.primary {
+  --flow-from: var(--color-flow-solid-from);
+  --flow-to: var(--color-flow-solid-to);
+}
+
+.danger {
+  --flow-from: var(--color-danger-soft);
+  --flow-to: color-mix(in srgb, var(--color-danger) 24%, var(--color-surface));
+
+  color: color-mix(in srgb, var(--color-danger) 78%, var(--color-ink));
+}
+
+.ghost {
+  color: var(--color-ink);
+}
+
+/* 刷新图标转动，关机图标明暗呼吸；只有图标的按钮不再铺流光。 */
+.busy :global(:is(.lucide-refresh-cw, .lucide-rotate-cw)) {
+  animation: alona-button-turn 0.9s linear infinite;
+}
+
+.busy :global(.lucide-power) {
+  animation: alona-button-breathe 1.6s ease-in-out infinite;
+}
+
+.iconOnly:has(:global(:is(.lucide-refresh-cw, .lucide-rotate-cw, .lucide-power))) {
+  color: var(--color-accent);
+}
+
+.iconOnly:has(:global(:is(.lucide-refresh-cw, .lucide-rotate-cw)))::before {
+  content: none;
+}
+
+.iconOnly:has(:global(.lucide-power))::before {
+  background: none;
+  animation: alona-button-halo 1.6s ease-out infinite;
+}
+
+.danger.iconOnly {
+  color: var(--color-danger);
+}
+
+.primary.iconOnly {
+  color: var(--color-on-accent);
+}
+
+@keyframes alona-button-flow {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@keyframes alona-button-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes alona-button-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes alona-button-breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes alona-button-halo {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentcolor 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy::before {
+    animation: alona-button-appear 0.2s ease-out 0.15s backwards;
+  }
+
+  .busy :global(:is(.lucide-refresh-cw, .lucide-rotate-cw)) {
+    animation: alona-button-breathe 1.6s ease-in-out infinite;
+  }
+
+  .iconOnly:has(:global(.lucide-power))::before {
+    animation: none;
+  }
+}

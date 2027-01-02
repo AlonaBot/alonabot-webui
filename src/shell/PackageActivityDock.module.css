@@ -1,3 +1,15 @@
+/* 有保存栏停在底部时排到它上方，不挡住保存按钮。 */
+.dock {
+  bottom: max(96px, var(--alona-savebar-top, 0px) + 10px);
+  transition: bottom 0.24s var(--ease-out);
+}
+
+@media (width >= 48rem) {
+  .dock {
+    bottom: max(24px, var(--alona-savebar-top, 0px) + 10px);
+  }
+}
+
 .track {
   position: relative;
   overflow: hidden;

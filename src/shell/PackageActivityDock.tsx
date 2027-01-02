@@ -54,6 +54,17 @@ function stageLabel(stage: PackageActivityStage, ui: ReturnType<typeof useUI>): 
   }
 }
 
+/** reserveDockSpace 把悬浮区的高度写入 CSS 变量，提示框据此排到上方。 */
+function reserveDockSpace(element: HTMLDivElement): () => void {
+  const root = document.documentElement;
+  const observer = new ResizeObserver(() => root.style.setProperty('--alona-dock-space', `${element.offsetHeight + 10}px`));
+  observer.observe(element);
+  return () => {
+    observer.disconnect();
+    root.style.removeProperty('--alona-dock-space');
+  };
+}
+
 /** PackageActivityDock 在全站右下角提供悬浮下载/安装进度胶囊，展开可查看进行中与最近的安装详情。 */
 export function PackageActivityDock(): JSX.Element | null {
   const ui = useUI();
@@ -105,7 +116,8 @@ export function PackageActivityDock(): JSX.Element | null {
 
   return (
     <div
-      className="pointer-events-none fixed right-4 bottom-24 z-[calc(var(--z-dialog)-10)] flex flex-col items-end gap-2.5 md:right-6 md:bottom-6"
+      ref={reserveDockSpace}
+      className={cn(styles.dock, 'pointer-events-none fixed right-4 z-[calc(var(--z-dialog)-10)] flex flex-col items-end gap-2.5 md:right-6')}
       aria-live="polite"
     >
       <AnimatePresence>

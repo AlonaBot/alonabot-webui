@@ -216,12 +216,12 @@ export function StorageSettingsSection(): JSX.Element {
             size="sm"
             variant="ghost"
             iconOnly
-            disabled={storage.isFetching || clearingID !== null}
+            disabled={clearingID !== null}
             aria-label={ui.refresh}
             title={ui.refresh}
-            onClick={() => void storage.refetch()}
+            onClick={() => storage.refetch()}
           >
-            <RefreshCw size={14} className={storage.isFetching ? 'animate-spin' : undefined} />
+            <RefreshCw size={14} />
           </Button>
         </div>
 
@@ -231,7 +231,7 @@ export function StorageSettingsSection(): JSX.Element {
             tone="error"
             title={ui.storageLoadFailed}
             description={storage.error.message}
-            action={<Button size="sm" onClick={() => void storage.refetch()}>{ui.retry}</Button>}
+            action={<Button size="sm" onClick={() => storage.refetch()}>{ui.retry}</Button>}
           />
         ) : !items ? (
           <Skeleton height={168} />

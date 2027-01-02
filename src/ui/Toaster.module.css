@@ -1,3 +1,15 @@
+/* 提示框排在右下角的安装列表和停在底部的保存栏上方，随它们平滑移动；手机端仍在底部。 */
+.viewport {
+  bottom: 80px;
+}
+
+@media (width >= 48rem) {
+  .viewport {
+    bottom: calc(max(24px, var(--alona-savebar-top, 0px) + 10px) + var(--alona-dock-space, 0px));
+    transition: bottom 0.24s var(--ease-out);
+  }
+}
+
 /* 全局提示框淡入淡出与右滑手势动画；配合 Radix Presence 播完退场后再卸载节点。 */
 .toast {
   will-change: transform, opacity;
@@ -58,7 +70,82 @@
   }
 }
 
+/* 响应较慢的提示：标识三瓣依次点亮，底边流光。 */
+.slow {
+  position: relative;
+  overflow: hidden;
+}
+
+.slow::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-accent), transparent) no-repeat 0 0 / 45% 100%;
+  content: '';
+  animation: alona-toast-sweep 1.5s ease-in-out infinite;
+}
+
+.mark path {
+  animation: alona-toast-petal 1.5s ease-in-out infinite;
+}
+
+.mark path:nth-child(2) {
+  animation-delay: 0.25s;
+}
+
+.mark path:nth-child(3) {
+  animation-delay: 0.5s;
+}
+
+.dots::after {
+  display: inline-block;
+  overflow: hidden;
+  width: 1.1em;
+  vertical-align: bottom;
+  content: '...';
+  animation: alona-toast-dots 1.5s steps(4, jump-none) infinite;
+}
+
+@keyframes alona-toast-sweep {
+  from {
+    background-position: -85% 0;
+  }
+  to {
+    background-position: 185% 0;
+  }
+}
+
+@keyframes alona-toast-petal {
+  0%,
+  60%,
+  to {
+    opacity: 0.28;
+  }
+  25% {
+    opacity: 1;
+  }
+}
+
+@keyframes alona-toast-dots {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .slow::after {
+    background-size: 100% 100%;
+    animation: none;
+  }
+
+  .mark path,
+  .dots::after {
+    animation: none;
+  }
+
   .toast[data-state='open'] {
     animation: alona-toast-fade-in 140ms ease-out forwards;
   }

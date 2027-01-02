@@ -586,7 +586,7 @@ function usePackageActionsController(): { actions: PackageActions; dialogs: JSX.
       footer={<Button onClick={() => setResults([])}>{ui.done}</Button>}>
       {results.map(({ target, installed }) => <div key={target.ID} className="flex items-center justify-between gap-3 py-2 text-sm">
         <span className="break-all">{target.Source} · {target.Version} · {installed ? ui.adapterPresent : ui.adapterSkipped}</span>
-        {!installed && <Button loading={busy.has(target.Source.slice(githubPrefix.length))} onClick={() => void retry(target)}>{ui.retry}</Button>}
+        {!installed && <Button loading={busy.has(target.Source.slice(githubPrefix.length))} onClick={() => retry(target)}>{ui.retry}</Button>}
       </div>)}
     </Dialog>}
     {currentConfirmation && (

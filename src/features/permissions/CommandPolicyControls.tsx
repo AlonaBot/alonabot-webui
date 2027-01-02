@@ -27,7 +27,7 @@ export function CommandPolicyControls({
   enabledOnly?: boolean;
   label: string;
   busy: boolean;
-  onChange: (change: Change) => void;
+  onChange: (change: Change) => Promise<boolean>;
   onCustom: (permissions: string[] | null) => void;
 }): JSX.Element {
   const ui = useUI();

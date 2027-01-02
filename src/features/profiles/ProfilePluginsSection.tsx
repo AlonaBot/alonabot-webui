@@ -108,8 +108,8 @@ export function ProfilePluginsSection({
   );
   // 批量操作只作用于当前筛选出、且全局已启用的插件。
   const switchable = shown.filter(plugin => packages.find(pkg => pkg.ID === plugin.plugin_id)?.Enabled);
-  const setAll = (want: (plugin: ProfilePlugin) => boolean): void =>
-    void mutate(async () => {
+  const setAll = (want: (plugin: ProfilePlugin) => boolean): Promise<void> =>
+    mutate(async () => {
       for (const plugin of switchable) {
         if (plugin.enabled !== want(plugin)) {
           await patchProfilePlugin(profileID, plugin.plugin_id, { enabled: want(plugin) });
@@ -271,7 +271,7 @@ export function ProfilePluginsSection({
                           size="sm"
                           variant="soft"
                           onClick={() =>
-                            void mutate(
+                            mutate(
                               () =>
                                 plugin.preset_id
                                   ? prunePluginPreset(plugin.plugin_id, plugin.preset_id)

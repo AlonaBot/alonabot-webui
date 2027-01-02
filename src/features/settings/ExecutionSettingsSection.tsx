@@ -73,7 +73,7 @@ export function ExecutionSettingsSection(): JSX.Element {
       {error && (
         <div role="alert" className="text-xs text-[var(--color-danger)]">
           {error.message}{' '}
-          <Button size="sm" variant="ghost" onClick={() => void refetch()}>
+          <Button size="sm" variant="ghost" onClick={() => refetch()}>
             {ui.retry}
           </Button>
         </div>
@@ -93,7 +93,7 @@ export function ExecutionSettingsSection(): JSX.Element {
                 size="sm"
                 variant="secondary"
                 disabled={captures.every(([key]) => !data[key])}
-                onClick={() => void save(metadataOnly)}
+                onClick={() => save(metadataOnly)}
               >
                 <span id="executionOnly" ref={scrollToSetting} className="scroll-mt-20">{ui.executionOnly}</span>
               </Button>

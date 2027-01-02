@@ -1,11 +1,14 @@
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { Loader2 } from 'lucide-react';
+import { forwardRef, useEffect, useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { trackBusyButton } from '@/lib/slowRequests';
+import styles from './Button.module.css';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> {
+  /** 返回 Promise 时，按钮在它结束前保持加载状态并锁定。 */
+  readonly onClick?: (event: MouseEvent<HTMLButtonElement>) => unknown;
   readonly variant?: ButtonVariant;
   readonly size?: ButtonSize;
   readonly loading?: boolean;
@@ -38,28 +41,39 @@ const iconOnlyClasses: Record<ButtonSize, string> = {
   lg: 'h-11 w-11 p-0 rounded-[12px]',
 };
 
-/**
- * 统一按钮原语：清透精炼触感，loading 时保持既有占位宽度避免界面跳动。
- */
+/** 统一按钮原语。加载时底色流光、图标原地动，内容和宽度都不变。 */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', size = 'md', loading = false, icon, iconOnly = false, disabled, className, children, type = 'button', ...rest },
+  { variant = 'secondary', size = 'md', loading = false, icon, iconOnly = false, disabled, className, children, type = 'button', onClick, ...rest },
   ref,
 ) {
+  const [pending, setPending] = useState(false);
+  const busy = loading || pending;
+  useEffect(() => (busy ? trackBusyButton() : undefined), [busy]);
+
+  const handleClick = (event: MouseEvent<HTMLButtonElement>): void => {
+    const result = onClick?.(event);
+    if (!(result instanceof Promise)) return;
+    setPending(true);
+    void result.finally(() => setPending(false));
+  };
+
   return (
     <button
       ref={ref}
       type={type}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
       className={cn(
-        'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-medium transition-all duration-150 ease-[var(--ease-out)] disabled:pointer-events-none disabled:opacity-45 cursor-pointer',
+        'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-medium transition-all duration-150 ease-[var(--ease-out)] disabled:pointer-events-none cursor-pointer',
+        busy ? ['relative', styles.busy, styles[variant], iconOnly && styles.iconOnly] : 'disabled:opacity-45',
         variantClasses[variant],
         iconOnly ? iconOnlyClasses[size] : sizeClasses[size],
         className,
       )}
       {...rest}
+      onClick={handleClick}
     >
-      {loading ? <Loader2 size={size === 'sm' ? 14 : 16} className="animate-spin" aria-hidden="true" /> : icon}
+      {icon}
       {children}
     </button>
   );

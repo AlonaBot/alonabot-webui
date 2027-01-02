@@ -229,7 +229,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
               {kvError && (
                 <div role="alert" className="alona-form-error mt-3 mb-0 flex items-start justify-between gap-2">
                   <pre className="m-0 min-w-0 whitespace-pre-wrap break-words">{kvError}</pre>
-                  <Button size="sm" variant="secondary" loading={kvLoading} onClick={() => void loadKV()}>
+                  <Button size="sm" variant="secondary" loading={kvLoading} onClick={() => loadKV()}>
                     {ui.retry}
                   </Button>
                 </div>
@@ -256,7 +256,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
               {fileError && (
                 <div role="alert" className="alona-form-error mt-3 mb-0 flex items-start justify-between gap-2">
                   <pre className="m-0 min-w-0 whitespace-pre-wrap break-words">{fileError}</pre>
-                  <Button size="sm" variant="secondary" loading={filesLoading} onClick={() => void loadFiles()}>
+                  <Button size="sm" variant="secondary" loading={filesLoading} onClick={() => loadFiles()}>
                     {ui.retry}
                   </Button>
                 </div>
@@ -282,7 +282,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
                   size="sm"
                   variant="secondary"
                   icon={<Download size={14} />}
-                  onClick={() => void run(async () => downloadBlob(await exportPluginData(id), `${id}-data.zip`))}
+                  onClick={() => run(async () => downloadBlob(await exportPluginData(id), `${id}-data.zip`))}
                 >
                   {ui.exportData}
                 </Button>
@@ -341,7 +341,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
                 />
               </div>
               <div className="flex items-center gap-2">
-                <Button size="sm" variant="secondary" iconOnly loading={kvLoading} aria-label={ui.refresh} onClick={() => void loadKV()}>
+                <Button size="sm" variant="secondary" iconOnly loading={kvLoading} aria-label={ui.refresh} onClick={() => loadKV()}>
                   <RefreshCw size={14} />
                 </Button>
                 <Button
@@ -359,7 +359,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
           {kvError && (
             <div role="alert" className="alona-form-error flex items-start justify-between gap-2">
               <pre className="m-0 min-w-0 whitespace-pre-wrap break-words">{kvError}</pre>
-              <Button size="sm" variant="secondary" loading={kvLoading} onClick={() => void loadKV()}>
+              <Button size="sm" variant="secondary" loading={kvLoading} onClick={() => loadKV()}>
                 {ui.retry}
               </Button>
             </div>
@@ -393,7 +393,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
                             variant="ghost"
                             iconOnly
                             aria-label={`${ui.modify}: ${item.key}`}
-                            onClick={() => void run(() => edit(item.key))}
+                            onClick={() => run(() => edit(item.key))}
                           >
                             <Pencil size={13} />
                           </Button>
@@ -469,7 +469,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" variant="secondary" iconOnly loading={filesLoading} aria-label={ui.refresh} onClick={() => void loadFiles()}>
+                <Button size="sm" variant="secondary" iconOnly loading={filesLoading} aria-label={ui.refresh} onClick={() => loadFiles()}>
                   <RefreshCw size={14} />
                 </Button>
                 <Button size="sm" variant="secondary" icon={<FolderPlus size={14} />} onClick={() => setDirectory('')}>
@@ -495,7 +495,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
           {fileError && (
             <div role="alert" className="alona-form-error flex items-start justify-between gap-2">
               <pre className="m-0 min-w-0 whitespace-pre-wrap break-words">{fileError}</pre>
-              <Button size="sm" variant="secondary" loading={filesLoading} onClick={() => void loadFiles()}>
+              <Button size="sm" variant="secondary" loading={filesLoading} onClick={() => loadFiles()}>
                 {ui.retry}
               </Button>
             </div>
@@ -544,7 +544,7 @@ export function StoragePanel({ id, hasDatabase }: { id: string; hasDatabase: boo
                               iconOnly
                               aria-label={`${ui.download}: ${entry.name}`}
                               onClick={() =>
-                                void run(async () =>
+                                run(async () =>
                                   downloadBlob(await downloadPluginFile(id, childPath(entry.name)), entry.name),
                                 )
                               }

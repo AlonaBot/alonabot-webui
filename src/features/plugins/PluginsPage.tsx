@@ -42,7 +42,7 @@ export function PluginsPage(): JSX.Element {
     {tab === 'installed' && <PluginHeaderActions />}
     {query.isError && !query.data ? (
       <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.packagesLoadFailed} description={query.error.message}
-        action={<Button variant="primary" loading={query.isFetching} onClick={() => void query.refetch()}>{ui.retry}</Button>} />
+        action={<Button variant="primary" loading={query.isFetching} onClick={() => query.refetch()}>{ui.retry}</Button>} />
     ) : (
       <ContentSwap id={tab} placeholder={<PluginsGridPlaceholder />}>
         {tab === 'store' ? (

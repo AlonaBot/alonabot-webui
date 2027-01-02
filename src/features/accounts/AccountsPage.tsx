@@ -67,7 +67,7 @@ export function AccountsPage(): JSX.Element {
   const directoryError = chats.error ?? profiles.error ?? assignments.error;
   const directoryIssue = !directory && directoryError ? {
     text: directoryError.message,
-    action: <Button size="sm" variant="ghost" onClick={() => { for (const query of [chats, profiles, assignments]) if (query.isError) void query.refetch(); }}>{ui.retry}</Button>,
+    action: <Button size="sm" variant="ghost" onClick={() => Promise.all([chats, profiles, assignments].filter(query => query.isError).map(query => query.refetch()))}>{ui.retry}</Button>,
   } : null;
   // 弹窗跟随最新的账号状态；账号暂时不在列表里时沿用打开时的内容，避免丢掉未保存的修改。
   const inspected = inspecting && (list.find(item => item.instance_id === inspecting.instance.instance_id) ?? inspecting.instance);
@@ -98,11 +98,11 @@ export function AccountsPage(): JSX.Element {
     const label = adapterLabel(ui, instance.adapter_id);
     if (instance.package_state === 'disabled') {
       const pkg = packages.find(item => item.ID === instance.package_id);
-      return { text: ui.adapterDisabledNotice.replace('{name}', label), action: pkg && <Button size="sm" variant="soft" icon={<Power size={14} />} onClick={() => void actions.toggle(pkg)}>{ui.actionEnable}</Button> };
+      return { text: ui.adapterDisabledNotice.replace('{name}', label), action: pkg && <Button size="sm" variant="soft" icon={<Power size={14} />} onClick={() => actions.toggle(pkg)}>{ui.actionEnable}</Button> };
     }
     if (instance.package_state === 'not_installed') {
       const repo = officialAdapters.find(item => item.adapterID === instance.adapter_id)?.repo;
-      return { text: ui.adapterMissingNotice.replace('{name}', label), action: repo && <Button size="sm" variant="soft" icon={<Download size={14} />} loading={actions.busy.has(repo)} onClick={() => void reinstall(repo, instance.package_id)}>{ui.actionInstall}</Button> };
+      return { text: ui.adapterMissingNotice.replace('{name}', label), action: repo && <Button size="sm" variant="soft" icon={<Download size={14} />} loading={actions.busy.has(repo)} onClick={() => reinstall(repo, instance.package_id)}>{ui.actionInstall}</Button> };
     }
     return instance.safe_error ? { text: instance.safe_error } : null;
   };
@@ -126,7 +126,7 @@ export function AccountsPage(): JSX.Element {
       {packagesQuery.isPending && <PendingPlaceholder />}
       {instances.isError && !instances.data
         ? <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.accountsLoadFailed} description={instances.error.message}
-          action={<Button variant="primary" onClick={() => void instances.refetch()}>{ui.retry}</Button>} />
+          action={<Button variant="primary" onClick={() => instances.refetch()}>{ui.retry}</Button>} />
         : <div className={styles.grid}>
           {instances.isPending && <PendingPlaceholder />}
           {list.slice((current - 1) * pageSize, current * pageSize).map(instance => {
@@ -246,7 +246,7 @@ function ConnectionSheet({ instance, issue, onClose }: ConnectionDialogProps): J
   useLayoutEffect(() => { latestSave.current = save; });
   // 没有修改时也能保存，用来让连接失败的账号按原配置重新启动。
   const draft = useMemo<FormDraftOwner>(() => ({ form, onDirtyChange: setDirty, save: () => void latestSave.current() }), []);
-  const close = (): void => drafts.guard(onClose);
+  const close = (): void => { drafts.guard(onClose); };
   const options = useMemo(() => ({
     list: (path: string, q: string) => listInstanceOptions(instance.instance_id, path, q, locale),
     resolve: (path: string, values: string[]) => resolveInstanceOptions(instance.instance_id, path, values, locale),
@@ -287,7 +287,7 @@ function ConnectionSheet({ instance, issue, onClose }: ConnectionDialogProps): J
           title={ui.configLoadFailed}
           description={error.message}
           action={
-            <Button size="sm" onClick={() => { void config.refetch(); void schema.refetch(); }}>
+            <Button size="sm" onClick={() => Promise.all([config.refetch(), schema.refetch()])}>
               {ui.retry}
             </Button>
           }

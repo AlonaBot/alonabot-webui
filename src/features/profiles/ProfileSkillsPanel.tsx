@@ -65,7 +65,7 @@ export function ProfileSkillsPanel({
     return (
       <div className="alona-plugins-error-banner flex flex-wrap items-center justify-between gap-2">
         <p role="alert">{errorMessage(skills.error)}</p>
-        <Button size="sm" onClick={() => void skills.refetch()}>{ui.retry}</Button>
+        <Button size="sm" onClick={() => skills.refetch()}>{ui.retry}</Button>
       </div>
     );
   }

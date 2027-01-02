@@ -215,7 +215,7 @@ export function ProfileToolsPanel({
             size="sm"
             aria-disabled={busy}
             onClick={event => {
-              if (startAction(event.currentTarget)) void readBack().finally(finishAction);
+              if (startAction(event.currentTarget)) return readBack().finally(finishAction);
             }}
           >
             {ui.retry}
@@ -226,10 +226,7 @@ export function ProfileToolsPanel({
           <p role="alert">{errorMessage(error)}</p>
           <Button
             size="sm"
-            onClick={() => {
-              void directory.refetch();
-              if (!isDefault) void saved.refetch();
-            }}
+            onClick={() => Promise.all([directory.refetch(), !isDefault && saved.refetch()])}
           >
             {ui.retry}
           </Button>
@@ -256,7 +253,7 @@ export function ProfileToolsPanel({
                 variant="secondary"
                 aria-disabled={editPaused}
                 onClick={event => {
-                  if (!editPaused) void saveMany(unrelatedOverrides, 'inherit', event.currentTarget);
+                  if (!editPaused) return saveMany(unrelatedOverrides, 'inherit', event.currentTarget);
                 }}
               >
                 {ui.pruneOverrides}
@@ -342,7 +339,7 @@ export function ProfileToolsPanel({
                     size="sm"
                     variant="secondary"
                     aria-disabled={editPaused}
-                    onClick={event => void saveMany(chosen, policy, event.currentTarget)}
+                    onClick={event => saveMany(chosen, policy, event.currentTarget)}
                   >
                     {effectiveLabels[policy]}
                   </Button>
@@ -352,7 +349,7 @@ export function ProfileToolsPanel({
                   variant="secondary"
                   aria-disabled={editPaused}
                   icon={<RotateCcw size={13} />}
-                  onClick={event => void saveMany(chosen, 'inherit', event.currentTarget)}
+                  onClick={event => saveMany(chosen, 'inherit', event.currentTarget)}
                 >
                   {resetLabel}
                 </Button>

@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import * as Toast from '@radix-ui/react-toast';
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react';
 import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
+import { dismissSlow, isSlow, subscribeSlow } from '@/lib/slowRequests';
+import { BrandMark } from './BrandMark';
 import { successDurationMs, dismissToast, subscribeToasts, type ToastItem } from './toast';
 import styles from './Toaster.module.css';
 
@@ -12,6 +14,8 @@ const kindAccent: Record<ToastItem['kind'], string> = {
   error: 'border-l-[var(--color-danger)] text-[var(--color-danger)]',
   info: 'border-l-[var(--color-accent)] text-[var(--color-accent)]',
 };
+
+const toastClassName = 'alona-glass-elevated flex items-start gap-3 rounded-[14px] border-l-[3px] p-3.5 text-sm shadow-[var(--shadow-popover)]';
 
 /** 渲染全局 toast 队列；整个应用只挂载一次。 */
 export function Toaster(): JSX.Element {
@@ -23,8 +27,45 @@ export function Toaster(): JSX.Element {
       {items.map(item => (
         <ToastCard key={item.id} item={item} />
       ))}
-      <Toast.Viewport className="fixed right-4 bottom-20 z-[var(--z-toast)] flex w-[min(390px,calc(100vw-32px))] flex-col gap-2.5 outline-none md:bottom-5" />
+      <SlowRequestToast />
+      <Toast.Viewport className={cn(styles.viewport, 'fixed right-4 z-[var(--z-toast)] flex w-[min(390px,calc(100vw-32px))] flex-col gap-2.5 outline-none')} />
     </Toast.Provider>
+  );
+}
+
+/** SlowRequestToast 在按钮等待过久时说明仍在处理，等待结束后收起；手机端底部空间留给操作入口，不显示。 */
+function SlowRequestToast(): JSX.Element {
+  const ui = useUI();
+  return (
+    <Toast.Root
+      type="background"
+      duration={Number.POSITIVE_INFINITY}
+      open={useSyncExternalStore(subscribeSlow, isSlow)}
+      onOpenChange={dismissSlow}
+      className={cn(styles.toast, styles.slow, toastClassName, 'border-l-[var(--color-accent)] max-md:hidden')}
+    >
+      <BrandMark size={20} className={cn(styles.mark, 'mt-0.5')} />
+      <div className="min-w-0 flex-1 text-[var(--color-ink)]">
+        <Toast.Title className="font-semibold leading-snug">
+          {ui.slowRequest}
+          <span className={styles.dots} aria-hidden="true" />
+        </Toast.Title>
+        <Toast.Description className="mt-0.5 text-xs text-[var(--color-ink-muted)]">{ui.slowRequestHint}</Toast.Description>
+      </div>
+      <ToastClose />
+    </Toast.Root>
+  );
+}
+
+function ToastClose(): JSX.Element {
+  const ui = useUI();
+  return (
+    <Toast.Close
+      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)] cursor-pointer"
+      aria-label={ui.close}
+    >
+      <X size={15} />
+    </Toast.Close>
   );
 }
 
@@ -66,7 +107,7 @@ function ToastCard({ item }: { item: ToastItem }): JSX.Element {
       onMouseEnter={() => setPinned(true)}
       className={cn(
         styles.toast,
-        'alona-glass-elevated flex items-start gap-3 rounded-[14px] border-l-[3px] p-3.5 text-sm shadow-[var(--shadow-popover)]',
+        toastClassName,
         kindAccent[item.kind],
       )}
     >
@@ -98,12 +139,7 @@ function ToastCard({ item }: { item: ToastItem }): JSX.Element {
           </>
         )}
       </div>
-      <Toast.Close
-        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--color-ink-muted)] transition-colors hover:bg-[var(--color-surface-2)] hover:text-[var(--color-ink)] cursor-pointer"
-        aria-label={ui.close}
-      >
-        <X size={15} />
-      </Toast.Close>
+      <ToastClose />
     </Toast.Root>
   );
 }

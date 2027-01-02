@@ -76,7 +76,7 @@ export function InitialConfigDialog({
               variant="secondary"
               disabled={pending || Boolean(claimedToken && !saved)}
               loading={pending}
-              onClick={() => void complete("")}
+              onClick={() => complete("")}
             >
               {ui.initialConfigKeep}
             </Button>

@@ -63,7 +63,7 @@ export function SessionAccessCard({ profileID }: { profileID: string }): JSX.Ele
       <SpotlightCard className="p-5">
         {access.error && !access.isFetching ? (
           <EmptyState size="sm" tone="error" title={ui.configLoadFailed} description={access.error.message}
-            action={<Button size="sm" onClick={() => void access.refetch()}>{ui.retry}</Button>} />
+            action={<Button size="sm" onClick={() => access.refetch()}>{ui.retry}</Button>} />
         ) : <Skeleton height={96} />}
       </SpotlightCard>
     );
@@ -118,7 +118,7 @@ export function SessionAccessCard({ profileID }: { profileID: string }): JSX.Ele
                 <span className="text-xs text-[var(--color-ink-muted)]" aria-live="polite">
                   {ui.selectedItems.replace('{count}', String(selected.length))}
                 </span>
-                <Button size="sm" variant="danger" disabled={busy || selected.length === 0} onClick={() => void removeSelected()}>
+                <Button size="sm" variant="danger" disabled={busy || selected.length === 0} onClick={() => removeSelected()}>
                   {ui.removeSelectedSessions}
                 </Button>
               </div>
@@ -162,15 +162,16 @@ export function SessionAccessCard({ profileID }: { profileID: string }): JSX.Ele
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-2)] py-1 pr-1 pl-2.5 font-mono text-xs text-[var(--color-ink)]"
               >
                 <code>{chat}</code>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  iconOnly
                   aria-label={`${ui.removeRow} ${chat}`}
                   disabled={busy}
-                  onClick={() => void removeGlobal(chat)}
-                  className="inline-flex h-5 w-5 items-center justify-center rounded text-[var(--color-ink-muted)] transition-colors hover:bg-[color-mix(in_srgb,var(--color-danger)_15%,transparent)] hover:text-[var(--color-danger)] cursor-pointer disabled:cursor-not-allowed"
+                  onClick={() => removeGlobal(chat)}
+                  className="h-5 w-5 rounded hover:bg-[color-mix(in_srgb,var(--color-danger)_15%,transparent)] hover:text-[var(--color-danger)]"
                 >
                   <X size={12} />
-                </button>
+                </Button>
               </span>
             ))}
           </div>
@@ -240,7 +241,7 @@ function PickSessions({
           <Button onClick={onClose} disabled={pending}>
             {ui.cancel}
           </Button>
-          <Button variant="primary" loading={pending} disabled={picked.size === 0} onClick={() => void submit()}>
+          <Button variant="primary" loading={pending} disabled={picked.size === 0} onClick={() => submit()}>
             {ui.add}
           </Button>
         </>

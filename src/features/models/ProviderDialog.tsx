@@ -446,7 +446,7 @@ function ProviderForm({
 
   const edited = provider ? dirty : !equalConfigValue(connection, preset) || keyRows.some(filled);
   useDraft(edited, { save, discard: onClose });
-  const close = (): void => drafts.guard(onClose);
+  const close = (): void => { drafts.guard(onClose); };
 
   const formID = 'provider-dialog-form';
   const keyHintID = 'provider-key-hint';
@@ -580,7 +580,7 @@ function ProviderForm({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="mr-auto text-xs font-semibold">{ui.providerApiKey}</span>
                   <Button size="sm" icon={<Plus size={14} />} onClick={() => changeKeys([...keyRows, { id: nextId.current++, key: '' }])}>{ui.addKey}</Button>
-                  <Button size="sm" variant="soft" icon={<Zap size={14} />} disabled={!canTestAll} loading={testingAll} onClick={() => void testAll()}>{savedCheck || filledKeys.length === 0 ? ui.testConnection : ui.testAllKeys}</Button>
+                  <Button size="sm" variant="soft" icon={<Zap size={14} />} disabled={!canTestAll} loading={testingAll} onClick={() => testAll()}>{savedCheck || filledKeys.length === 0 ? ui.testConnection : ui.testAllKeys}</Button>
                 </div>
                 <p id={keyHintID} className="text-xs text-[var(--color-ink-muted)]">{ui.providerKeyOptional}</p>
                 {keys.map(({ id, key }, index) => {
@@ -597,7 +597,7 @@ function ProviderForm({
                           onChange={value => changeKeys(keyRows.map(row => row.id === id ? { id, key: value } : row))} />
                         <div className="col-span-2 ml-auto flex items-center gap-1 sm:col-span-1">
                           <Button variant="soft" size="sm" icon={<Zap size={14} />} loading={check?.testing} disabled={!canTestKey(key)}
-                            aria-label={`${ui.testModel} ${ui.providerApiKey} ${number}`} onClick={() => void testKey(id, key)}>{ui.testModel}</Button>
+                            aria-label={`${ui.testModel} ${ui.providerApiKey} ${number}`} onClick={() => testKey(id, key)}>{ui.testModel}</Button>
                           <Button variant="ghost" size="sm" iconOnly title={ui.moveKeyUp} aria-label={`${ui.moveKeyUp} ${number}`}
                             disabled={index === 0} onClick={() => move(index, index - 1)}><ArrowUp size={15} /></Button>
                           <Button variant="ghost" size="sm" iconOnly title={ui.moveKeyDown} aria-label={`${ui.moveKeyDown} ${number}`}

@@ -207,7 +207,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                 </Button>
               )}
               {!self && canWake(pkg) && (
-                <WakeButton busy={busy} loading={pendingAction === 'wake'} onWake={() => void actions.wake(pkg)} />
+                <WakeButton busy={busy} loading={pendingAction === 'wake'} onWake={() => actions.wake(pkg)} />
               )}
               {!self && pkg.Enabled && pkg.Active && (
                 <Button
@@ -216,7 +216,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                   loading={pendingAction === 'restart'}
                   disabled={busy}
                   icon={<RefreshCw size={13} />}
-                  onClick={() => void actions.restart(pkg)}
+                  onClick={() => actions.restart(pkg)}
                 >
                   {ui.actionRestart}
                 </Button>
@@ -228,7 +228,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                   loading={pendingAction === 'reload'}
                   disabled={busy}
                   icon={<RotateCw size={13} />}
-                  onClick={() => void actions.reload(pkg)}
+                  onClick={() => actions.reload(pkg)}
                 >
                   {ui.actionReload}
                 </Button>
@@ -282,7 +282,7 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                             variant="ghost"
                             loading={telemetryQuery.isFetching}
                             icon={<RefreshCw size={12} />}
-                            onClick={() => void telemetryQuery.refetch()}
+                            onClick={() => telemetryQuery.refetch()}
                           >
                             {ui.retry}
                           </Button>
@@ -417,9 +417,8 @@ export function QuickInspector({ componentID, tab: requestedTab, onTabChange, on
                         <Button
                           size="sm"
                           variant="soft"
-                          loading={logsQuery.isFetching}
                           icon={<RefreshCw size={13} />}
-                          onClick={() => void logsQuery.refetch()}
+                          onClick={() => logsQuery.refetch()}
                         >
                           {ui.retry}
                         </Button>
