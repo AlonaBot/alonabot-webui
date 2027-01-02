@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type JSX, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent } from 'react';
 import {
   closestCenter, DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors,
   type DragEndEvent, type DragOverEvent, type DragStartEvent,
@@ -115,6 +115,8 @@ export function Sidebar({
 
       <div className={cn('flex items-center px-3 pt-3.5 pb-2.5', collapsed && 'justify-center px-2')}>
         <Menu
+          tooltip={collapsed ? ui.brandMenu : undefined}
+          tooltipSide="right"
           trigger={
             <button
               type="button"
@@ -164,6 +166,8 @@ export function Sidebar({
           <div className="mt-2 border-t border-[var(--color-line)]/60 pt-2">
             <Menu
               side="right"
+              tooltip={collapsed ? ui.hiddenNavigation : undefined}
+              tooltipSide="right"
               trigger={
                 <button
                   type="button"
@@ -251,6 +255,27 @@ function NavLink({
   const Icon = entry.icon;
   const reduced = useReducedMotion();
   const disabled = entry.disabledReason !== undefined;
+  const labelRef = useRef<HTMLSpanElement>(null);
+  const [truncated, setTruncated] = useState(false);
+
+  // 展开态仅在标题发生省略截断时启用悬停提示，避免与完整可见的文字重复弹窗。
+  useLayoutEffect(() => {
+    if (collapsed) {
+      setTruncated(false);
+      return;
+    }
+    const node = labelRef.current;
+    if (!node) return;
+    const measure = (): void => {
+      setTruncated(node.scrollWidth > node.clientWidth + 1);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [collapsed, entry.label]);
+
   const link = (
     <Link
       to={entry.to}
@@ -261,7 +286,7 @@ function NavLink({
         'group relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors duration-150',
         collapsed && 'justify-center px-0',
         disabled
-          ? 'pointer-events-none opacity-40'
+          ? 'cursor-not-allowed opacity-40'
           : entry.active
             ? 'text-[var(--color-accent-strong)]'
             : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-2)]/75 hover:text-[var(--color-ink)]',
@@ -288,11 +313,11 @@ function NavLink({
         className={cn('relative z-10 shrink-0 transition-transform duration-150 group-hover:scale-105', entry.active && 'text-[var(--color-accent)]')}
         aria-hidden="true"
       />
-      {!collapsed && <span className="relative z-10 min-w-0 flex-1 truncate">{entry.label}</span>}
+      {!collapsed && <span ref={labelRef} className="relative z-10 min-w-0 flex-1 truncate">{entry.label}</span>}
       {dragHandle}
     </Link>
   );
-  const tip = entry.disabledReason ?? (collapsed ? entry.label : undefined);
+  const tip = entry.disabledReason ?? (collapsed || truncated ? entry.label : undefined);
   return tip ? <Tooltip content={tip} side="right">{link}</Tooltip> : link;
 }
 

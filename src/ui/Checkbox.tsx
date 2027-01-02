@@ -34,15 +34,22 @@ export function Checkbox({
       disabled={disabled}
       onCheckedChange={value => onCheckedChange(value === true)}
       className={cn(
-        'inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
+        'inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border align-middle transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
         active
           ? 'border-transparent bg-[var(--color-accent)] text-[var(--color-on-accent)] shadow-xs'
           : 'border-[var(--color-control-line)] bg-[var(--color-input-bg)] shadow-[0_1px_2px_rgba(11,22,40,0.03)] hover:border-[var(--color-accent)] disabled:bg-[var(--color-input-bg-disabled)]',
       )}
       {...aria}
     >
-      <RadixCheckbox.Indicator className="inline-flex items-center justify-center">
-        {checked === 'indeterminate' ? <Minus size={12} strokeWidth={3} /> : <Check size={12} strokeWidth={3} />}
+      {/* 常驻指示器并用透明度显隐，避免空/非空切换引发 inline-flex 基线与行高跳动。 */}
+      <RadixCheckbox.Indicator
+        forceMount
+        className={cn(
+          'inline-flex items-center justify-center transition-opacity duration-150',
+          active ? 'opacity-100' : 'opacity-0',
+        )}
+      >
+        {checked === 'indeterminate' ? <Minus size={12} strokeWidth={3} aria-hidden="true" /> : <Check size={12} strokeWidth={3} aria-hidden="true" />}
       </RadixCheckbox.Indicator>
     </RadixCheckbox.Root>
   );
@@ -53,10 +60,10 @@ export function Checkbox({
 
   return (
     <div
-      className={cn('inline-flex items-start gap-2.5', disabled && 'opacity-55', className)}
+      className={cn('inline-flex items-start gap-2.5 align-top', disabled && 'opacity-55', className)}
       data-disabled={disabled || undefined}
     >
-      <span className="mt-0.5 inline-flex">{box}</span>
+      <span className="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center">{box}</span>
       <label htmlFor={inputID} className="flex min-w-0 cursor-pointer flex-col text-sm text-[var(--color-ink)] select-none">
         <span>{label}</span>
         {description && <span className="mt-0.5 text-xs text-[var(--color-ink-muted)]">{description}</span>}
