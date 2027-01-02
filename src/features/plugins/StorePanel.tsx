@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { AlertCircle, AlertTriangle, ArrowRight, ArrowUpCircle, BadgeCheck, Check, ChevronDown, CircleCheck, Download, ExternalLink, FileUp, GitBranch, Globe, Hammer, Loader2, Plus, Repeat, Search, Star, Tag, Trash2, Upload, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, ArrowRight, ArrowUpCircle, BadgeCheck, Check, ChevronDown, CircleCheck, Download, ExternalLink, FileUp, GitBranch, Globe, Hammer, Loader2, Plus, Search, Star, Tag, Trash2, Upload, X } from 'lucide-react';
 import { AdminAPIError } from '@/api/client';
 import type { Package } from '@/api/packages';
 import { checkStoreRepo, type StoreCheck, type StoreEntry, type StoreMirror, type StoreSort } from '@/api/webui';
@@ -64,6 +64,48 @@ export function issueURL(source: string, fields: [string, string][]): string | n
   return `https://github.com/${source}/issues/new?${query}`;
 }
 
+/** 在两个标签页共享安装和发布入口，商店沿用当前选中的来源。 */
+export function PluginHeaderActions({ sources = loadSources(), source = sources[0] }: { sources?: string[]; source?: string }): JSX.Element {
+  const ui = useUI();
+  const actions = usePackageActions();
+  const [installMode, setInstallMode] = useState<InstallMode | null>(null);
+  const [publishing, setPublishing] = useState(false);
+  return (
+    <>
+      <PageHeader
+        right={
+          <>
+            <Menu
+              align="end"
+              trigger={
+                <Button size="sm" icon={<Download size={15} />}>
+                  {ui.manualInstall}
+                  <ChevronDown size={13} aria-hidden="true" />
+                </Button>
+              }
+            >
+              <MenuItem icon={<GitBranch size={15} />} onSelect={() => setInstallMode('repo')}>
+                {ui.installFromRepo}
+              </MenuItem>
+              <MenuItem icon={<Hammer size={15} />} onSelect={() => setInstallMode('build')}>
+                {ui.installFromSource}
+              </MenuItem>
+              <MenuItem icon={<FileUp size={15} />} onSelect={() => setInstallMode('upload')}>
+                {ui.uploadInstall}
+              </MenuItem>
+            </Menu>
+            <Button size="sm" variant="primary" icon={<Upload size={15} />} onClick={() => setPublishing(true)}>
+              {ui.publishPlugin}
+            </Button>
+          </>
+        }
+      />
+      {installMode && <InstallDialog initialMode={installMode} onClose={() => setInstallMode(null)} onInstall={actions.install} />}
+      {publishing && <PublishDialog sources={sources.length ? sources : [officialSource]} source={source || officialSource} onClose={() => setPublishing(false)} />}
+    </>
+  );
+}
+
 /** 插件商店面板。 */
 export function StorePanel({ packages }: { readonly packages: readonly Package[] }): JSX.Element {
   const ui = useUI();
@@ -77,8 +119,6 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
   const [sort, setSort] = useState<StoreSort>('stars');
   const [page, setPage] = useState(1);
   const [token, setToken] = useState(() => Date.now());
-  const [installMode, setInstallMode] = useState<InstallMode | null>(null);
-  const [publishing, setPublishing] = useState(false);
   const [addingSource, setAddingSource] = useState(false);
   const [customMirror, setCustomMirror] = useState(false);
   const [updating, setUpdating] = useState<Package | null>(null);
@@ -125,34 +165,7 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader
-        right={
-          <>
-            <Menu
-              align="end"
-              trigger={
-                <Button size="sm" icon={<Download size={15} />}>
-                  {ui.manualInstall}
-                  <ChevronDown size={13} aria-hidden="true" />
-                </Button>
-              }
-            >
-              <MenuItem icon={<GitBranch size={15} />} onSelect={() => setInstallMode('repo')}>
-                {ui.installFromRepo}
-              </MenuItem>
-              <MenuItem icon={<Hammer size={15} />} onSelect={() => setInstallMode('build')}>
-                {ui.installFromSource}
-              </MenuItem>
-              <MenuItem icon={<FileUp size={15} />} onSelect={() => setInstallMode('upload')}>
-                {ui.uploadInstall}
-              </MenuItem>
-            </Menu>
-            <Button size="sm" variant="primary" icon={<Upload size={15} />} onClick={() => setPublishing(true)}>
-              {ui.publishPlugin}
-            </Button>
-          </>
-        }
-      />
+      <PluginHeaderActions sources={sources} source={source} />
 
       <div className="flex flex-wrap items-center gap-3">
         <Menu
@@ -348,7 +361,7 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
               busy={actions.busy.has(entry.repo)}
               selectedTags={selectedTagSet}
               onToggleTag={toggleTag}
-              onInstall={replace => void actions.install({ Source: entry.repo, Replace: replace })}
+              onInstall={() => void actions.install({ Source: entry.repo })}
               onUpdate={pkg => setUpdating(pkg)}
             />
           ))}
@@ -358,7 +371,6 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
       {data && <Pagination page={page} total={data.total} size={pageSize} onChange={setPage} disabled={store.isFetching} />}
       {data?.stale && <p className="text-center text-xs text-[var(--color-ink-muted)]">{ui.storeStale}</p>}
 
-      {installMode && <InstallDialog initialMode={installMode} onClose={() => setInstallMode(null)} onInstall={actions.install} />}
       {updating && <UpdateDialog pkg={updating} onClose={() => setUpdating(null)} onUpdate={(archive, signal) => actions.update(updating, archive, signal)} />}
       {addingSource && (
         <TextDialog
@@ -387,7 +399,6 @@ export function StorePanel({ packages }: { readonly packages: readonly Package[]
           onSubmit={chooseMirror}
         />
       )}
-      {publishing && <PublishDialog sources={sources.length ? sources : [officialSource]} source={source || officialSource} onClose={() => setPublishing(false)} />}
       {actions.dialogs}
     </div>
   );
@@ -399,7 +410,7 @@ interface StoreCardProps {
   readonly busy: boolean;
   readonly selectedTags: ReadonlySet<string>;
   readonly onToggleTag: (tag: string) => void;
-  readonly onInstall: (replace: boolean) => void;
+  readonly onInstall: () => void;
   readonly onUpdate: (pkg: Package) => void;
 }
 
@@ -416,7 +427,6 @@ function StoreCard({
   const state = storeCardState(entry, [...packages]);
   const { installed } = state;
   const official = entry.repo.split('/')[0].toLowerCase() === 'alonabot';
-  const occupant = !state.installed && (entry.role === 'agent' || entry.role === 'webui') ? packages.find(item => item.Role === entry.role) : undefined;
   const roleLabel =
     ({ plugin: ui.filterRolePlugin, adapter: ui.filterRoleAdapter, agent: ui.filterRoleAgent, webui: ui.filterRoleWebUI } as Record<string, string>)[entry.role] ?? entry.role;
   const repoURL = repositoryURL(entry.repo);
@@ -521,12 +531,8 @@ function StoreCard({
               <CircleCheck size={14} />
               {ui.installed}
             </button>
-          ) : occupant ? (
-            <Button size="sm" variant="secondary" icon={<Repeat size={13} />} loading={busy} disabled={busy} onClick={() => onInstall(true)}>
-              {entry.role === 'agent' ? ui.replaceCurrentAgent : ui.replaceComponent}
-            </Button>
           ) : (
-            <Button size="sm" variant="primary" icon={<Download size={13} />} loading={busy} disabled={busy} onClick={() => onInstall(false)}>
+            <Button size="sm" variant="primary" icon={<Download size={13} />} loading={busy} disabled={busy} onClick={onInstall}>
               {ui.actionInstall}
             </Button>
           )}

@@ -138,6 +138,11 @@ export function AdapterChoices({ pkg, local, entries, storeEntry, complete }: Re
   }
 
   const targets = Array.from(selected.values()).flatMap(item => item.Target ?? []);
+  const review = pkg.Target?.Review;
+  const downgradeFrom = review?.Downgrade && review.CurrentVersion;
+  const affected = new Set([...(pkg.Affected ?? []), ...targets.flatMap(target => target.Review?.Affected ?? [])]);
+  const replaced = [...(review?.Replaced ?? []), ...targets.flatMap(target => target.Review?.Replaced ?? [])];
+  for (const id of replaced) affected.delete(id);
   return (
     <Dialog
       open
@@ -147,7 +152,7 @@ export function AdapterChoices({ pkg, local, entries, storeEntry, complete }: Re
         <>
           <Button onClick={() => complete(null)}>{ui.cancel}</Button>
           <Button variant="primary" disabled={!!pending} onClick={() => complete(targets)}>
-            {targets.length ? ui.installSelected : hints.length ? ui.onlyPlugin : ui.actionInstall}
+            {downgradeFrom ? ui.confirmDowngrade : targets.length ? ui.installSelected : review?.CurrentVersion ? ui.actionUpdate : hints.length ? ui.onlyPlugin : ui.actionInstall}
           </Button>
         </>
       }
@@ -203,7 +208,7 @@ export function AdapterChoices({ pkg, local, entries, storeEntry, complete }: Re
         </div>
 
         {/* 受影响对象提示 */}
-        {!!pkg.Affected?.length && (
+        {(affected.size > 0 || replaced.length > 0 || review?.Downgrade) && (
           <div
             role="status"
             className="rounded-xl border border-[color-mix(in_srgb,var(--color-warning)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-warning)_10%,var(--color-surface))] px-3.5 py-3 text-xs text-[var(--color-warning-ink)]"
@@ -213,7 +218,9 @@ export function AdapterChoices({ pkg, local, entries, storeEntry, complete }: Re
               <span>{ui.installAffectedNotice}</span>
             </p>
             <ul className="mt-1.5 mb-0 list-disc space-y-0.5 pl-5 font-mono">
-              {pkg.Affected.map(item => <li key={item}>{item}</li>)}
+              {downgradeFrom && <li>{ui.installDowngrade.replace('{from}', downgradeFrom).replace('{to}', pkg.Version)}</li>}
+              {replaced.map(id => <li key={id}>{ui.installReplaceTarget.replace('{id}', id)}</li>)}
+              {Array.from(affected, item => <li key={item}>{item}</li>)}
             </ul>
           </div>
         )}
