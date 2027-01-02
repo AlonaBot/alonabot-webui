@@ -4,7 +4,7 @@ import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Bot, Download, MoreVertical, Pencil, Plus, Power, Settings2, Trash2 } from 'lucide-react';
 import { useModelCapabilities } from './useModelCapabilities';
 import { testAgentModel } from '@/api/agent';
-import { applyPluginConfig, ConfigApplyError, discardPluginConfig, revealPluginSecret } from '@/api/config';
+import { applyPluginConfig, listConfigOptions, resolveConfigOptions, ConfigApplyError, discardPluginConfig, revealPluginSecret } from '@/api/config';
 import type { PluginConfig } from '@/api/config';
 import { useUISettings } from '@/shell/settings';
 import { officialAgentID } from '@/features/plugins/pluginConfig';
@@ -118,6 +118,10 @@ export function ModelsPage(): JSX.Element {
   const supportsContextWindow = useMemo(() => modelFieldKeys(schema).has('context_window'), [schema]);
   const value = useMemo(() => pluginConfig ? editingConfig(pluginConfig) : {}, [pluginConfig]);
   const agentID = agent?.ID;
+  const options = useMemo(() => agentID ? {
+    list: (path: string, q: string) => listConfigOptions(agentID, path, q, locale),
+    resolve: (path: string, values: string[]) => resolveConfigOptions(agentID, path, values, locale),
+  } : undefined, [agentID, locale]);
   const readSecret = useMemo<ReadSecret | undefined>(() => agentID
     ? (signal, path) => revealPluginSecret(agentID, path, signal)
     : undefined, [agentID]);
@@ -138,7 +142,7 @@ export function ModelsPage(): JSX.Element {
     const items: SearchItem[] = [];
     if (agentID && pluginConfig && hasRoutes && !settings) {
       items.push({ id: 'models-add-provider', title: ui.addProvider, section: ui.searchActions, icon: Plus, run: () => { setTab('all'); setProviderDialog({ agentId: agentID, config: pluginConfig }); } });
-      for (const model of models) items.push({ id: 'models-' + model.name, title: model.name, section: ui.models, context: `${model.provider} · ${labels[model.type]}`, keywords: [model.model, model.provider], run: () => { setTab('all'); selectProvider(model.provider); } });
+      for (const model of models) items.push({ id: 'models-' + model.name, title: `${model.provider}/${model.name}`, section: ui.models, context: `${model.provider} · ${labels[model.type]}`, keywords: [model.model, model.provider], run: () => { setTab('all'); selectProvider(model.provider); } });
     }
     return register(items);
   }, [agentID, pluginConfig, models, hasRoutes, settings, ui, register]);
@@ -325,7 +329,7 @@ export function ModelsPage(): JSX.Element {
   );
 
   const configEditor = <fieldset disabled={busy} className={styles.fieldset}>
-    <ConfigForm key={agentID} schema={schema} value={formValue} messages={messages} readSecret={readSecret}
+    <ConfigForm key={agentID} options={options} schema={schema} value={formValue} messages={messages} readSecret={readSecret}
       onDirtyChange={dirty => {
         if (dirty && agent && pluginConfig && formBase?.id !== agent.ID) setFormBase({ id: agent.ID, config: pluginConfig });
         if (!dirty && formBase) setFormBase(undefined);

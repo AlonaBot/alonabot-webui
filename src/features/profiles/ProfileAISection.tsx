@@ -253,7 +253,7 @@ function AIForm({
         const modes = model.input_modalities?.length ? model.input_modalities : capabilityFor(model)?.input_modalities.value;
         return !modes || modes.includes('image');
       })
-      .map(model => ({ value: model.name, label: model.name }));
+      .map(model => ({ value: model.name, label: `${model.provider}/${model.name}` }));
     const stored = String(value(name) ?? '');
     if (stored && !candidates.some(option => option.value === stored)) {
       candidates.unshift({ value: stored, label: `${stored} · ${ui.optionNotFound}` });
@@ -620,7 +620,7 @@ function AIForm({
                 <FallbackModelsEditor
                   value={fallbackModels}
                   mainModel={String(value('chat_model') ?? '')}
-                  candidates={models.map(model => model.name)}
+                  candidates={models}
                   onChange={next => change('fallback_chat_models', normalizeFallbackModels(next, String(value('chat_model') ?? '')))}
                 />
               )}
