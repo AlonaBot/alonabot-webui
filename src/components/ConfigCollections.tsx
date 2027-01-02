@@ -1470,7 +1470,7 @@ export function DictSheetControl({
 
                       {parseError && (
                         <p role="alert" className="alona-form-error-inline m-0">
-                          {row.kind === 'number' ? ui.invalidNumber : ui.invalidJSON} <code>{parseError}</code>
+                          {row.kind === 'number' ? ui.invalidNumber : ui.invalidJSON} <code className="alona-code">{parseError}</code>
                         </p>
                       )}
                     </div>

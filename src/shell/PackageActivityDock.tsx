@@ -351,7 +351,7 @@ function ActivityRow({
 
       {item.logs && (
         <Disclosure summary={ui.installActivityViewLogs}>
-          <pre className="alona-console-scroll m-0 max-h-40 overflow-auto rounded-lg border border-[var(--color-console-line)] bg-[var(--color-console-bg)] p-2.5 font-mono text-[11px] whitespace-pre-wrap break-all text-[var(--color-console-text)]">
+          <pre className="alona-code-block alona-code-block-console alona-code-block-code alona-console-scroll max-h-40 overflow-auto p-2.5 text-[11px] whitespace-pre-wrap break-all">
             {item.logs}
           </pre>
         </Disclosure>

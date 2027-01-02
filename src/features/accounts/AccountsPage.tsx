@@ -306,7 +306,7 @@ function ConnectionSheet({ instance, issue, onClose }: ConnectionDialogProps): J
               <ul className={styles.noticeList}>
                 {data.corrections.map(item => (
                   <li key={item.path}>
-                    <code>{item.path}</code> {ui[item.reason]}
+                    <code className="alona-code">{item.path}</code> {ui[item.reason]}
                   </li>
                 ))}
               </ul>
@@ -318,7 +318,7 @@ function ConnectionSheet({ instance, issue, onClose }: ConnectionDialogProps): J
               <ul className={styles.noticeList}>
                 {data.unknown.map(key => (
                   <li key={key}>
-                    <code>{key}</code>
+                    <code className="alona-code">{key}</code>
                   </li>
                 ))}
               </ul>

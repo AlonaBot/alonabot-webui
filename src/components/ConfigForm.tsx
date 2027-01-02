@@ -14,6 +14,7 @@ import type { Field } from '@/schema/model';
 import { buildPatch, equalConfigValue, isSecretSet, MissingSecretsError } from '@/schema/patch';
 import { Button } from '@/ui/Button';
 import { Checkbox } from '@/ui/Checkbox';
+import { CodeText } from '@/ui/CodeText';
 import { Disclosure } from '@/ui/Disclosure';
 import { EmptyState, Spinner } from '@/ui/EmptyState';
 import { Input } from '@/ui/Input';
@@ -605,7 +606,7 @@ export function OptionsFromControl({
                 {query && !page.options.some(option => option.value === query) && (
                   <button type="button" className="alona-option-item" onClick={() => choose(query)}>
                     <span>
-                      {ui.customValue}: <code>{query}</code>
+                      {ui.customValue}: <code className="alona-code">{query}</code>
                     </span>
                   </button>
                 )}
@@ -1037,7 +1038,7 @@ function FieldControl({ field, value, original, path, messages, missing, onChang
 
   const hintNode = text.hint ? (
     <p id={`${id}-hint`} className={field.obviousHint ? 'alona-field-hint alona-obvious-hint' : styles.hint}>
-      {text.hint}
+      <CodeText text={text.hint} />
     </p>
   ) : null;
 
@@ -1148,7 +1149,7 @@ export function ConfigFieldRow({ label, hint, required, htmlFor, children }: {
           {htmlFor ? <label htmlFor={htmlFor} className={styles.label}>{label}</label> : <span className={styles.label}>{label}</span>}
           {required && <span className="alona-required-mark">· {ui.required}</span>}
         </span>
-        {hint && <p className={styles.hint}>{hint}</p>}
+        {hint && <p className={styles.hint}><CodeText text={hint} /></p>}
       </div>
       <div className={styles.control}>{children}</div>
     </div>
@@ -1624,7 +1625,7 @@ function SingleTemplateControl(props: FieldProps & { id: string }): JSX.Element 
           </option>
         ))}
       </OptionSelect>
-      {text?.hint && <p className="alona-field-hint m-0">{text.hint}</p>}
+      {text?.hint && <p className="alona-field-hint m-0"><CodeText text={text.hint} /></p>}
       {chosen && (
         <div className="rounded-xl border border-[var(--color-line)] bg-[color-mix(in_srgb,var(--color-surface-2)_38%,var(--color-surface))] px-3.5 py-2.5">
           <ConfigFields

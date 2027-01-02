@@ -6,6 +6,7 @@ import { useCurrentDraftScope, useDraft } from '@/components/UnsavedChanges';
 import { useUI } from '@i18n/UI';
 import { equalConfigValue } from '@/schema/patch';
 import { Button } from '@/ui/Button';
+import { CodeText } from '@/ui/CodeText';
 import { EmptyState, Skeleton } from '@/ui/EmptyState';
 import { SpotlightCard } from '@/ui/SpotlightCard';
 import { Switch } from '@/ui/Switch';
@@ -358,7 +359,7 @@ export function ProfilePlatformSection({ profileID }: { profileID: string }): JS
                   <span className="text-sm font-medium text-[var(--color-ink)]">{ui.forwardThreshold}</span>
                   {inheritBadge(forwardThreshold !== null, () => setForwardThreshold(null))}
                 </div>
-                <p className="text-xs text-[var(--color-ink-muted)]">{ui.forwardThresholdDesc}</p>
+                <p className="text-xs text-[var(--color-ink-muted)]"><CodeText text={ui.forwardThresholdDesc} /></p>
               </div>
               <input
                 inputMode="numeric"

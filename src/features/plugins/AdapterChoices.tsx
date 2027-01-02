@@ -358,7 +358,7 @@ export function AdapterChoices({ pkg, local, entries, storeEntry, complete }: Re
               <>
                 <dt className="text-[var(--color-ink-muted)]">{ui.installCommit}</dt>
                 <dd className="m-0 flex min-w-0 items-center gap-1.5">
-                  <code className="truncate font-mono text-[var(--color-ink)]" title={commit}>
+                  <code className="alona-code truncate" title={commit}>
                     {commit.length > 12 ? commit.slice(0, 12) : commit}
                   </code>
                   <button

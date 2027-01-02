@@ -6,6 +6,7 @@ import { factor, type FactorReply } from '@/api/totp';
 import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
 import { Button } from '@/ui/Button';
+import { CodeText } from '@/ui/CodeText';
 import { Dialog } from '@/ui/Dialog';
 
 type Mode = 'setup' | 'disable' | 'recover' | 'confirm';
@@ -139,13 +140,13 @@ function FactorBody({ flow, autoFocusInput }: { readonly flow: FactorFlowState; 
       <div className="space-y-4 py-1 text-sm">
         <div className="flex items-start gap-2.5 rounded-xl border border-[color-mix(in_srgb,var(--color-success)_32%,transparent)] bg-[color-mix(in_srgb,var(--color-success)_8%,transparent)] p-3.5 text-xs leading-relaxed text-[var(--color-ink)]">
           <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-[var(--color-success)]" aria-hidden="true" />
-          <p>{ui.totpSaved}</p>
+          <p><CodeText text={ui.totpSaved} /></p>
         </div>
         <div className="grid grid-cols-2 gap-2">
           {codes.map((item) => (
             <code
               key={item}
-              className="tabular-nums select-all rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-2)] px-2.5 py-2 text-center font-mono text-xs tracking-wide text-[var(--color-ink)]"
+              className="alona-code-block alona-code-block-code tabular-nums select-all px-2.5 py-2 text-center tracking-wide"
             >
               {item}
             </code>
@@ -190,7 +191,6 @@ function FactorBody({ flow, autoFocusInput }: { readonly flow: FactorFlowState; 
         void flow.submit();
       }}
     >
-      {recovery && <p className="text-center text-xs leading-relaxed text-[var(--color-ink-muted)]">{ui.totpRecovery}</p>}
       {flow.step === 'setup' && (
         <div className="flex items-start gap-3 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/70 p-4">
           <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
@@ -215,8 +215,8 @@ function FactorBody({ flow, autoFocusInput }: { readonly flow: FactorFlowState; 
             ref={qrRef}
             className="mx-auto flex size-[188px] items-center justify-center overflow-hidden rounded-2xl border border-[var(--color-line)] bg-white p-1 shadow-sm [&>*]:!size-[180px]"
           />
-          <div className="flex items-center gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-2)]/80 px-3 py-2 text-left">
-            <code className="min-w-0 flex-1 select-all break-all font-mono text-xs tracking-wider text-[var(--color-ink)]">
+          <div className="alona-code-block flex items-center gap-2 px-3 py-2 text-left">
+            <code className="alona-code-block-code min-w-0 flex-1 select-all break-all tracking-wider">
               {secret}
             </code>
             <Button

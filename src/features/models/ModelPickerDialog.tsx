@@ -165,7 +165,7 @@ export function ModelPickerDialog({ agentId, pluginConfig, provider, type, label
       {discovered.isSuccess && discovered.data.description && <p className={styles.note}>{discovered.data.description}</p>}
       {references.length > 0 && <div className={styles.warning} role="alert">
         <p className={styles.warningText}>{ui.removeReferencedWarning}</p>
-        <ul className={styles.warningList}>{references.map(reference => <li key={reference}><code>{reference}</code></li>)}</ul>
+        <ul className={styles.warningList}>{references.map(reference => <li key={reference}><code className="alona-code">{reference}</code></li>)}</ul>
       </div>}
     </div>
   </Dialog>;

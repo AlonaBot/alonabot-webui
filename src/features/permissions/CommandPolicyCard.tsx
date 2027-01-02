@@ -262,7 +262,7 @@ export function CommandPolicyCard({
                   className="inline-flex items-center gap-2 text-left text-sm font-semibold text-[var(--color-ink)] cursor-pointer"
                 >
                   {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                  <code className="font-mono">{child.path.join(' ')}</code>
+                  <code className="alona-code">{child.path.join(' ')}</code>
                 </button>
                 {controls(scope, child.path.join(' '))}
               </div>
@@ -342,7 +342,7 @@ export function CommandPolicyCard({
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color-mix(in_srgb,var(--color-danger)_28%,transparent)] bg-[color-mix(in_srgb,var(--color-danger)_6%,transparent)] px-3 py-2.5"
                 >
                   <div className="flex items-center gap-2">
-                    <code className="font-mono text-xs text-[var(--color-ink)]">
+                    <code className="alona-code text-xs">
                       {entry.scope.kind === 'route' ? entry.scope.route_id : ''}
                     </code>
                     <span className="rounded-full bg-[color-mix(in_srgb,var(--color-danger)_14%,transparent)] px-2 py-0.5 text-xs font-semibold text-[var(--color-danger)]">
@@ -360,9 +360,9 @@ export function CommandPolicyCard({
               <ul className="m-0 space-y-1 rounded-xl border border-[color-mix(in_srgb,var(--color-warning)_32%,transparent)] bg-[color-mix(in_srgb,var(--color-warning)_10%,transparent)] px-3.5 py-2.5 text-xs text-[var(--color-warning-ink)]">
                 {policy.shadows.map((shadow, index) => (
                   <li key={index}>
-                    <code className="font-mono font-semibold">{shadow.path.join(' ')}</code> ·{' '}
+                    <code className="alona-code font-semibold">{shadow.path.join(' ')}</code> ·{' '}
                     {ui.shadowWinner}:{' '}
-                    <code className="font-mono">
+                    <code className="alona-code">
                       {shadow.winner.plugin_id}/{shadow.winner.route_id}
                     </code>{' '}
                     · {ui.commandShadowed}:{' '}
@@ -377,7 +377,7 @@ export function CommandPolicyCard({
                 {policy.invalid_names.map((entry, index) => (
                   <li key={index} className="flex flex-wrap items-center justify-between gap-2">
                     <span>
-                      <code className="font-mono font-semibold">
+                      <code className="alona-code font-semibold">
                         {entry.route_id}: {entry.name?.join(' ')}
                       </code>{' '}
                       · {entry.reason === 'declared' ? ui.invalidNameDeclared : ui.invalidNameUnregistered}

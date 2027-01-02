@@ -4,7 +4,7 @@ export function safeLink(href: string): string | undefined {
 }
 function inline(text: string): ReactNode[] {
   return text.split(/(`[^`]+`|\[[^\]]*\]\([^\s)]+\)|\*\*[^*]+\*\*)/g).map((part, i) => {
-    if (part.startsWith('`') && part.endsWith('`')) return <code key={i} className="alona-markdown-code">{part.slice(1, -1)}</code>;
+    if (part.startsWith('`') && part.endsWith('`')) return <code key={i} className="alona-code">{part.slice(1, -1)}</code>;
     if (part.startsWith('**') && part.endsWith('**')) return <strong key={i} className="alona-markdown-strong">{part.slice(2, -2)}</strong>;
     const link = /^\[([^\]]*)\]\(([^\s)]+)\)$/.exec(part);
     if (link && safeLink(link[2])) return <a key={i} className="alona-markdown-link" href={safeLink(link[2])} target="_blank" rel="noreferrer">{link[1]}</a>;
@@ -21,7 +21,7 @@ export function Markdown({ text }: { text: string }) {
   for (const line of text.split('\n')) {
     const opening = /^\s*(`{3,}|~{3,})/.exec(line);
     if (code !== null) {
-      if (opening && opening[1][0] === fence[0] && opening[1].length >= fence.length) { blocks.push(<pre key={blocks.length} className="alona-markdown-block"><code className="alona-markdown-block-code">{code.join('\n')}</code></pre>); code = null; } else code.push(line);
+      if (opening && opening[1][0] === fence[0] && opening[1].length >= fence.length) { blocks.push(<pre key={blocks.length} className="alona-code-block alona-code-block-console alona-console-scroll my-2 overflow-auto p-3"><code className="alona-code-block-code">{code.join('\n')}</code></pre>); code = null; } else code.push(line);
       continue;
     }
     if (opening) { flush(); fence = opening[1]; code = []; continue; }
@@ -33,6 +33,6 @@ export function Markdown({ text }: { text: string }) {
     paragraph.push(line);
   }
   flush();
-  if (code !== null) blocks.push(<pre key={blocks.length} className="alona-markdown-block"><code className="alona-markdown-block-code">{code.join('\n')}</code></pre>);
+  if (code !== null) blocks.push(<pre key={blocks.length} className="alona-code-block alona-code-block-console alona-console-scroll my-2 overflow-auto p-3"><code className="alona-code-block-code">{code.join('\n')}</code></pre>);
   return <div className="alona-markdown-content">{blocks}</div>;
 }

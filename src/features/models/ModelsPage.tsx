@@ -474,7 +474,7 @@ export function ModelsPage(): JSX.Element {
       <p className={styles.mono}>{deleting.model.name} ({deleting.model.model})</p>
       {checkModelReferences(deleting.model.name, editingConfig(deleting.config)).length > 0 && <div className={styles.warning} role="alert">
         <p className={styles.warningText}>{ui.deleteModelReferencedWarning}</p>
-        <ul className={styles.warningList}>{checkModelReferences(deleting.model.name, editingConfig(deleting.config)).map(location => <li key={location}><code>{location}</code></li>)}</ul>
+        <ul className={styles.warningList}>{checkModelReferences(deleting.model.name, editingConfig(deleting.config)).map(location => <li key={location}><code className="alona-code">{location}</code></li>)}</ul>
       </div>}
     </ConfirmDialog>}
     {discardingPending && (
