@@ -40,12 +40,27 @@ export function hasPackageProblem(pkg: Package): boolean {
   return pkg.State === 'Degraded' || pkg.State === 'Stopped';
 }
 
-/** resolveStatus 为组件卡片和弹窗提供一致的状态颜色和文案。 */
-export function resolveStatus(pkg: Package, ui: ReturnType<typeof useUI>): { tone: PulseTone; text: string } {
-  if (!pkg.Enabled) return { tone: 'off', text: ui.stateStopped };
-  if (hasPackageProblem(pkg) || pkg.RuntimeState === 'FAILED') {
-    return { tone: 'danger', text: pkg.RuntimeState === 'FAILED' ? ui.runtimeFAILED : ui.stateProblem };
-  }
+/** PackageStatusFilter 表示已安装组件列表按运行或更新状态的筛选条件。 */
+export type PackageStatusFilter = 'all' | 'running' | 'suspended' | 'disabled' | 'fault' | 'updatable';
+
+/** PackageSortOrder 表示已安装组件列表的排序维度。 */
+export type PackageSortOrder = 'status' | 'name' | 'update';
+
+/** PackageListFilter 声明组件列表筛选与排序所需的全部上下文条件。 */
+export interface PackageListFilter {
+  readonly role: string;
+  readonly status: PackageStatusFilter;
+  readonly query: string;
+  readonly order: PackageSortOrder;
+  readonly busy: ReadonlySet<string>;
+  readonly hasUpdate: (pkg: Package) => boolean;
+  readonly displayName: (pkg: Package) => string;
+}
+
+/** packageStatusTone 计算组件当前对应的统一状态色阶。 */
+export function packageStatusTone(pkg: Package): PulseTone {
+  if (!pkg.Enabled) return 'off';
+  if (hasPackageProblem(pkg) || pkg.RuntimeState === 'FAILED') return 'danger';
   if (pkg.RuntimeState) {
     const toneMap: Record<string, PulseTone> = {
       ACTIVE: 'running',
@@ -54,9 +69,80 @@ export function resolveStatus(pkg: Package, ui: ReturnType<typeof useUI>): { ton
       SUSPENDED: 'idle',
       STOPPED: 'off',
     };
-    return { tone: toneMap[pkg.RuntimeState] ?? 'idle', text: ui[`runtime${pkg.RuntimeState}`] };
+    return toneMap[pkg.RuntimeState] ?? 'idle';
   }
-  if (pkg.State === 'Activated') return { tone: 'running', text: ui.stateRunning };
-  if (pkg.State === 'Installed') return { tone: 'idle', text: ui.stateInstalled };
-  return { tone: 'danger', text: pkg.State || ui.stateDegraded };
+  if (pkg.State === 'Activated') return 'running';
+  if (pkg.State === 'Installed') return 'idle';
+  return 'danger';
+}
+
+/** matchesPackageStatus 判断组件是否命中指定的状态筛选条件。 */
+export function matchesPackageStatus(
+  pkg: Package,
+  filter: PackageStatusFilter,
+  hasUpdate: boolean,
+  busy = false,
+): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'updatable') return hasUpdate;
+  const tone = packageStatusTone(pkg);
+  switch (filter) {
+    case 'fault':
+      return !busy && tone === 'danger';
+    case 'running':
+      return tone === 'running' || tone === 'waking';
+    case 'suspended':
+      return tone === 'idle';
+    case 'disabled':
+      return tone === 'off';
+  }
+}
+
+/** packageStatusRank 返回组件按状态排序时的优先级（故障 → 运行中 → 已休眠 → 已停用）。 */
+export function packageStatusRank(pkg: Package, busy = false): number {
+  const tone = packageStatusTone(pkg);
+  if (!busy && tone === 'danger') return 0;
+  if (tone === 'running' || tone === 'waking') return 1;
+  if (tone === 'idle') return 2;
+  return 3;
+}
+
+/** filterAndSortPackages 按角色、状态、关键字筛选组件，并按指定维度加名称二级排序返回新数组。 */
+export function filterAndSortPackages(packages: readonly Package[], options: PackageListFilter): Package[] {
+  const needle = options.query.trim().toLowerCase();
+  const filtered = packages.filter(item => {
+    if (options.role !== 'all' && item.Role !== options.role) return false;
+    if (!matchesPackageStatus(item, options.status, options.hasUpdate(item), options.busy.has(item.ID))) return false;
+    if (!needle) return true;
+    return [options.displayName(item), item.ID, item.AdapterID, item.Source].some(value =>
+      value?.toLowerCase().includes(needle),
+    );
+  });
+
+  const byName = (a: Package, b: Package): number => options.displayName(a).localeCompare(options.displayName(b));
+  const byStatus = (a: Package, b: Package): number =>
+    packageStatusRank(a, options.busy.has(a.ID)) - packageStatusRank(b, options.busy.has(b.ID)) || byName(a, b);
+
+  return [...filtered].sort((a, b) => {
+    if (options.order === 'name') return byName(a, b);
+    if (options.order === 'update') {
+      return Number(options.hasUpdate(b)) - Number(options.hasUpdate(a)) || byStatus(a, b);
+    }
+    return byStatus(a, b);
+  });
+}
+
+/** resolveStatus 为组件卡片和弹窗提供一致的状态颜色和文案。 */
+export function resolveStatus(pkg: Package, ui: ReturnType<typeof useUI>): { tone: PulseTone; text: string } {
+  const tone = packageStatusTone(pkg);
+  if (!pkg.Enabled) return { tone, text: ui.stateStopped };
+  if (hasPackageProblem(pkg) || pkg.RuntimeState === 'FAILED') {
+    return { tone, text: pkg.RuntimeState === 'FAILED' ? ui.runtimeFAILED : ui.stateProblem };
+  }
+  if (pkg.RuntimeState) {
+    return { tone, text: ui[`runtime${pkg.RuntimeState}`] };
+  }
+  if (pkg.State === 'Activated') return { tone, text: ui.stateRunning };
+  if (pkg.State === 'Installed') return { tone, text: ui.stateInstalled };
+  return { tone, text: pkg.State || ui.stateDegraded };
 }
