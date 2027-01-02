@@ -72,7 +72,7 @@ export function cancelPackageActivity(id: string): void {
 /** updatePackageActivity 更新进行中任务的组件名称、版本或阶段状态。 */
 export function updatePackageActivity(
   id: string,
-  patch: Partial<Pick<PackageActivityItem, 'name' | 'packageID' | 'version' | 'stage' | 'cancellable' | 'error'>>,
+  patch: Partial<Pick<PackageActivityItem, 'kind' | 'name' | 'packageID' | 'version' | 'stage' | 'cancellable' | 'error'>>,
 ): void {
   updateItems(items =>
     items.map(item => (item.id === id ? { ...item, ...patch } : item)),

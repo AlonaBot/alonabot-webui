@@ -9,7 +9,7 @@ import { ContentSwap } from '@/ui/ContentSwap';
 import { EmptyState, Skeleton } from '@/ui/EmptyState';
 import { TabBar } from '@/ui/Tabs';
 import { InstalledPanel } from './InstalledPanel';
-import { StorePanel } from './StorePanel';
+import { PluginHeaderActions, StorePanel } from './StorePanel';
 
 function PluginsGridPlaceholder(): JSX.Element {
   return (
@@ -39,6 +39,7 @@ export function PluginsPage(): JSX.Element {
   return <>
     <PageHeader left={<TabBar value={tab} onValueChange={open} aria-label={ui.plugins}
       items={[{ value: 'installed', label: ui.installedTab, count: packages.length }, { value: 'store', label: ui.storeTab }]} />} />
+    {tab === 'installed' && <PluginHeaderActions />}
     {query.isError && !query.data ? (
       <EmptyState tone="error" icon={<AlertTriangle size={22} />} title={ui.packagesLoadFailed} description={query.error.message}
         action={<Button variant="primary" loading={query.isFetching} onClick={() => query.refetch()}>{ui.retry}</Button>} />

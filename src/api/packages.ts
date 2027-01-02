@@ -11,7 +11,16 @@ export interface PackagePage {
   entry: string;
 }
 
+export interface InstallReview {
+  ArchiveDigest?: string;
+  CurrentVersion?: string;
+  Downgrade?: boolean;
+  Replaced?: string[];
+  Affected?: string[];
+}
+
 export type InstallTarget = Pick<Package, 'ID' | 'Role' | 'Source' | 'Version' | 'AdapterID'> & {
+  Review?: InstallReview;
   Commit: string;
   Platforms: string[] | null;
   Adapters: { AdapterID: string; Source: string; Version: string }[] | null;

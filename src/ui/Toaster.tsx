@@ -5,7 +5,7 @@ import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
 import { dismissSlow, isSlow, subscribeSlow } from '@/lib/slowRequests';
 import { BrandMark } from './BrandMark';
-import { dismissToast, subscribeToasts, type ToastItem } from './toast';
+import { successDurationMs, dismissToast, subscribeToasts, type ToastItem } from './toast';
 import styles from './Toaster.module.css';
 
 const icons = { success: CircleCheck, error: CircleAlert, info: Info };
@@ -92,7 +92,7 @@ function ToastCard({ item }: { item: ToastItem }): JSX.Element {
   // 一旦用户悬浮鼠标或展开详情，即永久取消自动消失，等待用户手动关闭。
   useEffect(() => {
     if (!open || pinned) return;
-    const delay = item.kind === 'error' ? 5000 : 4000;
+    const delay = item.kind === 'error' ? 5000 : successDurationMs;
     const timer = window.setTimeout(() => handleOpenChange(false), delay);
     return () => window.clearTimeout(timer);
   }, [open, pinned, item.kind, handleOpenChange]);

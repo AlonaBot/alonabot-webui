@@ -1,4 +1,4 @@
-import { useState, type JSX } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle,
@@ -24,6 +24,7 @@ import {
 import { useUI } from '@i18n/UI';
 import { cn } from '@/lib/cn';
 import { navigate } from './router';
+import { successDurationMs } from '@/ui/toast';
 import { Button } from '@/ui/Button';
 import { Disclosure } from '@/ui/Disclosure';
 import styles from './PackageActivityDock.module.css';
@@ -70,6 +71,15 @@ export function PackageActivityDock(): JSX.Element | null {
   const reduced = useReducedMotion();
   const items = usePackageActivities();
   const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!items.length || !items.every(item => item.stage === 'done')) return;
+    const timer = window.setTimeout(() => {
+      setExpanded(false);
+      clearFinishedPackageActivities();
+    }, successDurationMs);
+    return () => window.clearTimeout(timer);
+  }, [items]);
 
   if (items.length === 0) return null;
 
