@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AlonaBot/AlonaBot/contracts/release"
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/permission/request"
 	"github.com/AlonaBot/alonabot-webui/internal/store"
@@ -174,7 +175,7 @@ func (c *service) fetchSnapshot(ctx context.Context, address string) ([]byte, er
 		default:
 			continue
 		}
-		if !validRepo(entry.Repo) || entry.ID == "" {
+		if !release.ValidRepository(entry.Repo) || entry.ID == "" {
 			continue
 		}
 		if !strings.HasPrefix(entry.IconURL, "https://raw.githubusercontent.com/"+entry.Repo+"/") {
@@ -194,8 +195,8 @@ func (c *service) fetchSnapshot(ctx context.Context, address string) ([]byte, er
 func (c *service) storeHTTP(w http.ResponseWriter, r *http.Request) {
 	// 1. 校验来源、镜像、角色、排序和分页参数。
 	q := r.URL.Query()
-	source := normalizeRepo(q.Get("source"))
-	if !validRepo(source) {
+	source, ok := release.ParseRepository(q.Get("source"))
+	if !ok {
 		invalid(w, errors.New("source must be owner/repo or a GitHub repository URL"))
 		return
 	}

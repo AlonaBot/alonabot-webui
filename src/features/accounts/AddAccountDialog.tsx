@@ -35,10 +35,10 @@ export function adapterLabel(ui: UIMessages, adapterID: string): string {
   return { telegram: ui.adapterTelegram, onebot11: ui.adapterOneBot, qq: ui.adapterQQ }[adapterID] ?? adapterID;
 }
 
-export type AdapterBrandTone = 'telegram' | 'qq' | 'default';
+type AdapterBrandTone = 'telegram' | 'qq' | 'default';
 
-/** 依据适配器标识归类品牌色调，用于账号卡片的图标、纹理与水印装饰。 */
-export function adapterBrandTone(adapterID: string): AdapterBrandTone {
+/** 依据适配器标识归类品牌色调，用于平台图标。 */
+function adapterBrandTone(adapterID: string): AdapterBrandTone {
   const normalized = adapterID.toLowerCase();
   if (normalized === 'telegram') return 'telegram';
   if (normalized === 'onebot11' || normalized === 'qq' || normalized.includes('qq')) return 'qq';

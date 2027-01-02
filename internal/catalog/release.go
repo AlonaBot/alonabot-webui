@@ -11,14 +11,12 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/AlonaBot/AlonaBot/contracts/manifest"
+	"github.com/AlonaBot/AlonaBot/contracts/release"
 )
-
-var repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 
 // 远端内容不可信；限制整个刷新与单次请求，并分别约束传输、展开和实际保留的内容。
 const (
@@ -68,33 +66,6 @@ func (e *upstreamError) Error() string {
 	return fmt.Sprintf("GET %s: HTTP %d: %s", e.address, e.status, e.body)
 }
 
-var githubRepositoryPrefix = regexp.MustCompile(`(?i)^(?:git@github\.com:|(?:(?:https?|git\+https|ssh)://)?(?:git@)?(?:www\.)?github\.com/)`)
-
-// normalizeRepo 将 GitHub 仓库地址转换为商店使用的 owner/repo。
-func normalizeRepo(repo string) string {
-	repo = githubRepositoryPrefix.ReplaceAllString(strings.TrimSpace(repo), "")
-	if i := strings.IndexAny(repo, "?#"); i >= 0 {
-		repo = repo[:i]
-	}
-	repo = strings.TrimRight(repo, "/")
-	if strings.HasSuffix(strings.ToLower(repo), ".git") {
-		repo = repo[:len(repo)-len(".git")]
-	}
-	return repo
-}
-
-func validRepo(repo string) bool {
-	if !repositoryPattern.MatchString(repo) {
-		return false
-	}
-	for _, part := range strings.Split(repo, "/") {
-		if part == "." || part == ".." {
-			return false
-		}
-	}
-	return true
-}
-
 func githubURL(u *url.URL, download bool) bool {
 	if u.Scheme != "https" || u.User != nil || u.Fragment != "" {
 		return false
@@ -107,9 +78,9 @@ func githubURL(u *url.URL, download bool) bool {
 	}
 	switch strings.ToLower(u.Host) {
 	case "api.github.com":
-		return !download && len(parts) == 5 && parts[0] == "repos" && validRepo(parts[1]+"/"+parts[2]) && parts[3] == "releases" && parts[4] == "latest"
+		return !download && len(parts) == 5 && parts[0] == "repos" && release.ValidRepository(parts[1]+"/"+parts[2]) && parts[3] == "releases" && parts[4] == "latest"
 	case "github.com":
-		return download && len(parts) == 6 && validRepo(parts[0]+"/"+parts[1]) && parts[2] == "releases" && parts[3] == "download"
+		return download && len(parts) == 6 && release.ValidRepository(parts[0]+"/"+parts[1]) && parts[2] == "releases" && parts[3] == "download"
 	case "release-assets.githubusercontent.com", "objects.githubusercontent.com":
 		return download && len(parts) == 3 && (parts[0] == "github-production-release-asset" || parts[0] == "github-production-release-asset-2e65be") && strings.Trim(parts[1], "0123456789") == ""
 	}
@@ -203,8 +174,8 @@ func (c *service) publication(ctx context.Context, repo string) (githubRelease, 
 
 // checkHTTP 处理发布前检查；未发布 Release 由 latest 端点的 404 表示，其余错误原样返回。
 func (c *service) checkHTTP(w http.ResponseWriter, r *http.Request) {
-	repo := normalizeRepo(r.URL.Query().Get("repo"))
-	if !validRepo(repo) {
+	repo, ok := release.ParseRepository(r.URL.Query().Get("repo"))
+	if !ok {
 		invalid(w, errors.New("repo must be owner/repo or a GitHub repository URL"))
 		return
 	}

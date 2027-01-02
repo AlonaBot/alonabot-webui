@@ -1,61 +1,34 @@
 import { useInstanceResource, useResources } from '@/queries/resources';
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type MouseEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  ChevronRight,
-  Download,
-  Hash,
-  MessageSquare,
-  MessageSquareDashed,
-  MoreHorizontal,
-  PauseCircle,
-  Plus,
-  Power,
-  Settings2,
-  Star,
-  Trash2,
-  User,
-  Users,
-} from 'lucide-react';
-import { listChats, type Chat } from '@/api/conversations';
+import { AlertTriangle, Download, Plus, Power } from 'lucide-react';
+import { listChats } from '@/api/conversations';
 import { changeInstance, getInstanceConfig, listInstances, pruneInstanceConfig, revealInstanceSecret, updateInstanceConfig, type AdapterInstance } from '@/api/instances';
 import { listInstanceOptions, resolveInstanceOptions } from '@/api/config';
 import { ConfigForm } from '@/components/ConfigForm';
-import { DraftScopeProvider, useCurrentDraftScope, useDraft, useDraftScope, type FormDraft, type FormDraftOwner } from '@/components/UnsavedChanges';
+import { DraftScopeProvider, LeavePrompt, useCurrentDraftScope, useDraft, useDraftScope, type FormDraft, type FormDraftOwner } from '@/components/UnsavedChanges';
 import { useUISettings } from '@/shell/settings';
 import { changePackage, pluginExampleURL } from '@/api/packages';
 import { getProfileAssignments, listProfiles } from '@/api/profiles';
 import { useUI } from '@i18n/UI';
-import { accountChats, chatProfile } from './accountState';
-import { profileLabel } from '@/features/profiles/profileLabel';
 import { installed, usePackages } from '@/queries/packages';
 import { useInstances } from '@/queries/plugins';
 import { PageHeader } from '@/shell/PageHeader';
 import { SearchContext } from '@/shell/search';
 import { Button } from '@/ui/Button';
 import { ContentSwap, useLoadingPlaceholder } from '@/ui/ContentSwap';
-import { ConfirmDialog, Dialog } from '@/ui/Dialog';
+import { ConfirmDialog } from '@/ui/Dialog';
 import { EmptyState, Skeleton } from '@/ui/EmptyState';
-import { Input } from '@/ui/Input';
-import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
 import { Pagination } from '@/ui/Pagination';
-import { PulseDot, type PulseTone } from '@/ui/PulseDot';
 import { Sheet } from '@/ui/Sheet';
-import { Switch } from '@/ui/Switch';
 import { toast } from '@/ui/toast';
 import { usePackageActions } from '@/features/plugins/usePackageActions';
-import { AddAccountDialog, AdapterIcon, adapterBrandTone, adapterFieldMessages, adapterLabel, officialAdapters } from './AddAccountDialog';
+import { AddAccountDialog, adapterFieldMessages, adapterLabel, officialAdapters } from './AddAccountDialog';
+import { AccountAvatar, AccountCard, AccountCardFrame, AccountIssueLine, AccountStatus, type AccountIssue } from './AccountCard';
+import { AccountSessionsDialog } from './AccountSessionsDialog';
+import { adapterReady } from './accountState';
 import { instanceConfigForSave } from './instanceConfig';
 import styles from './Accounts.module.css';
-
-/** 账号状态的样式与文案；适配器不可用时另行提示。 */
-const instanceStates = {
-  running: { tone: 'running', label: 'statusOnline' },
-  reconnecting: { tone: 'warning', label: 'statusReconnecting' },
-  failed: { tone: 'danger', label: 'statusFailed' },
-  stopped: { tone: 'off', label: 'statusStopped' },
-} as const;
 
 const pageSize = 12;
 
@@ -65,7 +38,7 @@ function PendingPlaceholder(): null {
   return null;
 }
 
-/** 机器人账号：每个适配器实例一张卡片，显示最近会话及其配置文件、运行状态与所属适配器的问题。 */
+/** 机器人账号：每个适配器实例一张卡片，显示运行状态、最近会话或报错，并可直接启停和更换配置文件。 */
 export function AccountsPage(): JSX.Element {
   const ui = useUI();
   const client = useQueryClient();
@@ -83,15 +56,21 @@ export function AccountsPage(): JSX.Element {
   const [page, setPage] = useState(1);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const [deleting, setDeleting] = useState<AdapterInstance | null>(null);
-  const [inspecting, setInspecting] = useState<AdapterInstance | null>(null);
-  const [chatList, setChatList] = useState<AdapterInstance | null>(null);
+  const [inspecting, setInspecting] = useState<{ instance: AdapterInstance; view: 'connection' | 'sessions' } | null>(null);
 
   useEffect(() => register([{ id: 'accounts-add', title: ui.addAccount, section: ui.searchActions, icon: Plus, keywords: ['add', 'account', 'bot'], run: () => setAdding(true) }]), [register, ui]);
 
-  const profileName = (id: string) => profileLabel(profiles.data?.find(item => item.id === id) ?? { id, name: id === 'default' ? ui.defaultProfile : id }, ui.defaultProfile);
   const list = instances.data ?? [];
   const pages = Math.max(1, Math.ceil((list.length + 1) / pageSize));
   const current = Math.min(page, pages);
+  const directory = chats.data && profiles.data && assignments.data ? { chats: chats.data, profiles: profiles.data, assignments: assignments.data } : undefined;
+  const directoryError = chats.error ?? profiles.error ?? assignments.error;
+  const directoryIssue = !directory && directoryError ? {
+    text: directoryError.message,
+    action: <Button size="sm" variant="ghost" onClick={() => Promise.all([chats, profiles, assignments].filter(query => query.isError).map(query => query.refetch()))}>{ui.retry}</Button>,
+  } : null;
+  // 弹窗跟随最新的账号状态；账号暂时不在列表里时沿用打开时的内容，避免丢掉未保存的修改。
+  const inspected = inspecting && (list.find(item => item.instance_id === inspecting.instance.instance_id) ?? inspecting.instance);
 
   const change = async (action: 'start' | 'stop' | 'delete', instance: AdapterInstance) => {
     setPending(previous => new Set(previous).add(instance.instance_id));
@@ -114,18 +93,18 @@ export function AccountsPage(): JSX.Element {
     catch (error) { toast.error(error); }
   };
 
-  /** 适配器组件停用或未安装时的提示与一键处理。 */
-  const adapterIssue = (instance: AdapterInstance) => {
+  /** 适配器组件停用或未安装时给出提示与一键处理，否则返回账号自己的报错。 */
+  const accountIssue = (instance: AdapterInstance): AccountIssue | null => {
     const label = adapterLabel(ui, instance.adapter_id);
     if (instance.package_state === 'disabled') {
       const pkg = packages.find(item => item.ID === instance.package_id);
-      return { text: ui.adapterDisabledNotice.replace('{name}', label), action: pkg && <Button size="sm" variant="soft" icon={<Power size={14} className={styles.issueIcon} />} onClick={() => actions.toggle(pkg)}>{ui.actionEnable}</Button> };
+      return { text: ui.adapterDisabledNotice.replace('{name}', label), action: pkg && <Button size="sm" variant="soft" icon={<Power size={14} />} onClick={() => actions.toggle(pkg)}>{ui.actionEnable}</Button> };
     }
     if (instance.package_state === 'not_installed') {
       const repo = officialAdapters.find(item => item.adapterID === instance.adapter_id)?.repo;
-      return { text: ui.adapterMissingNotice.replace('{name}', label), action: repo && <Button size="sm" variant="soft" icon={<Download size={14} className={styles.issueIcon} />} loading={actions.busy.has(repo)} onClick={() => reinstall(repo, instance.package_id)}>{ui.actionInstall}</Button> };
+      return { text: ui.adapterMissingNotice.replace('{name}', label), action: repo && <Button size="sm" variant="soft" icon={<Download size={14} />} loading={actions.busy.has(repo)} onClick={() => reinstall(repo, instance.package_id)}>{ui.actionInstall}</Button> };
     }
-    return null;
+    return instance.safe_error ? { text: instance.safe_error } : null;
   };
 
   return <>
@@ -135,11 +114,11 @@ export function AccountsPage(): JSX.Element {
       placeholder={
         <div className={styles.grid}>
           {Array.from({ length: 2 }, (_, i) => (
-            <div key={i} className={styles.card}>
-              <Skeleton height={48} width="60%" />
-              <Skeleton height={88} />
+            <AccountCardFrame key={i}>
+              <Skeleton height={40} width="60%" />
+              <Skeleton height={14} />
               <Skeleton height={28} width="45%" />
-            </div>
+            </AccountCardFrame>
           ))}
         </div>
       }
@@ -151,95 +130,11 @@ export function AccountsPage(): JSX.Element {
         : <div className={styles.grid}>
           {instances.isPending && <PendingPlaceholder />}
           {list.slice((current - 1) * pageSize, current * pageSize).map(instance => {
-            const issue = adapterIssue(instance);
-            const recent = chats.data ? accountChats(chats.data, instance.instance_id) : undefined;
-            const chatsReady = recent !== undefined && (recent.length === 0 || (!assignments.isPending && !profiles.isPending));
-            const status = instanceStates[instance.state];
-            const tone = issue ? 'warning' : status.tone;
-            const pulseTone: PulseTone = tone === 'warning' ? 'waking' : tone;
-            const brand = adapterBrandTone(instance.adapter_id);
-            const platform = adapterLabel(ui, instance.adapter_id);
-            return <article key={instance.instance_id} className={styles.card} data-tone={tone} data-platform={brand}
-              onClick={event => {
-                const target = event.target as Element;
-                // 菜单等 Portal 内容的点击也会沿 React 树冒泡到这里，须排除卡片 DOM 之外的目标。
-                if (!event.currentTarget.contains(target) || target.closest('a, button')) return;
-                setInspecting(instance);
-              }}>
-              <div className={styles.cardBackdrop} aria-hidden="true">
-                <div className={styles.cardTexture} />
-                <svg className={styles.signalArcs} viewBox="0 0 196 148" fill="none">
-                  <circle cx="196" cy="0" r="48" stroke="currentColor" strokeWidth="1" strokeOpacity="0.18" vectorEffect="non-scaling-stroke" />
-                  <circle cx="196" cy="0" r="88" stroke="currentColor" strokeWidth="1" strokeDasharray="3 5" strokeOpacity="0.2" vectorEffect="non-scaling-stroke" />
-                  <circle cx="196" cy="0" r="132" stroke="currentColor" strokeWidth="1" strokeOpacity="0.11" vectorEffect="non-scaling-stroke" />
-                  <circle cx="116" cy="37" r="2" fill="currentColor" fillOpacity="0.28" />
-                  <circle cx="163" cy="82" r="1.75" fill="currentColor" fillOpacity="0.24" />
-                </svg>
-              </div>
-              <header className={styles.head}>
-                <div className={styles.avatar}><AdapterIcon adapterID={instance.adapter_id} /></div>
-                <div className={styles.title}>
-                  <strong className={styles.accountName}>{instance.instance_id}</strong>
-                  <div className={styles.meta}>
-                    <span className={styles.platformLabel}>{platform}</span>
-                    {instance.default && (
-                      <span className={styles.defaultBadge}>
-                        <Star size={10} aria-hidden />
-                        {ui.defaultAccount}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <Switch checked={instance.state !== 'stopped'} pending={pending.has(instance.instance_id)} disabled={issue !== null}
-                  onCheckedChange={on => void change(on ? 'start' : 'stop', instance)} aria-label={`${instance.instance_id} ${ui.actionStart}`} />
-              </header>
-              <div className={styles.chats}>
-                {issue ? <div className={styles.issue}><AlertTriangle size={16} className={styles.issueIcon} aria-hidden /><span className={styles.issueText}>{issue.text}</span>{issue.action}</div>
-                  : instance.state === 'stopped' ? (
-                    <div className={styles.quietRow}>
-                      <span className={styles.quietIcon} aria-hidden><PauseCircle size={15} /></span>
-                      <p className={styles.quiet}>{ui.accountStoppedNote}</p>
-                    </div>
-                  )
-                  : chats.isError && !chats.data ? (
-                    <div role="alert" className={styles.chatsError}>
-                      <span className={styles.chatsErrorText}>{chats.error.message}</span>
-                      <Button size="sm" variant="ghost" onClick={() => chats.refetch()}>{ui.retry}</Button>
-                    </div>
-                  )
-                  : !chatsReady ? <><Skeleton height={14} /><Skeleton height={14} width="70%" /></>
-                  : recent.length === 0 ? (
-                    <div className={styles.quietRow}>
-                      <span className={styles.quietIcon} aria-hidden><MessageSquareDashed size={15} /></span>
-                      <p className={styles.quiet}>{ui.noAccountChatsHint}</p>
-                    </div>
-                  )
-                  : <>
-                    <ul className={styles.chatRows}>{recent.slice(0, 3).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments.data ? chatProfile(assignments.data, chat) : undefined} profileName={profileName} />)}</ul>
-                    <button type="button" className={styles.allChats} onClick={() => setChatList(instance)}>
-                      <span>{ui.allAccountChats.replace('{count}', String(recent.length))}</span>
-                      <ChevronRight size={14} aria-hidden />
-                    </button>
-                  </>}
-              </div>
-              {instance.safe_error && <p className={styles.error} data-tone={tone}>{instance.safe_error}</p>}
-              <footer className={styles.foot}>
-                <div className={styles.footActions}>
-                  <Button size="sm" variant="ghost" icon={<Settings2 size={14} />} onClick={() => setInspecting(instance)}>
-                    {ui.accountSettings}
-                  </Button>
-                  <Menu trigger={<Button size="sm" variant="ghost" iconOnly aria-label={ui.actions}><MoreHorizontal size={16} /></Button>}>
-                    <MenuItem icon={<Settings2 size={16} />} onSelect={() => setInspecting(instance)}>{ui.accountSettings}</MenuItem>
-                    <MenuSeparator />
-                    <MenuItem icon={<Trash2 size={16} />} tone="danger" onSelect={() => setDeleting(instance)}>{ui.actionDelete}</MenuItem>
-                  </Menu>
-                </div>
-                <span className={styles.statusPill} data-tone={tone}>
-                  <PulseDot tone={pulseTone} size="sm" />
-                  <span>{issue ? ui.statusUnavailable : ui[status.label]}</span>
-                </span>
-              </footer>
-            </article>;
+            const { instance_id: id } = instance;
+            return <AccountCard key={id} instance={instance} directory={directory} directoryIssue={directoryIssue}
+              issue={accountIssue(instance)} pending={pending.has(id)} onPower={on => void change(on ? 'start' : 'stop', instance)}
+              onConnection={() => setInspecting({ instance, view: 'connection' })} onSessions={() => setInspecting({ instance, view: 'sessions' })}
+              onDelete={() => setDeleting(instance)} />;
           })}
           {!instances.isPending && (
             <AddAccountCard
@@ -255,8 +150,8 @@ export function AccountsPage(): JSX.Element {
     {adding && <AddAccountDialog packages={packages} onClose={() => setAdding(false)} />}
     {deleting && <ConfirmDialog open tone="danger" onOpenChange={open => { if (!open) setDeleting(null); }} title={ui.deleteAccountTitle.replace('{name}', deleting.instance_id)}
       description={ui.deleteAccountDesc} confirmLabel={ui.actionDelete} onConfirm={() => { const target = deleting; setDeleting(null); void change('delete', target); }} />}
-    {inspecting && <ConfigDialog instance={inspecting} onClose={() => setInspecting(null)} />}
-    {chatList && <ChatsDialog instance={chatList} chats={chats.data ? accountChats(chats.data, chatList.instance_id) : []} assignments={assignments.data} profileName={profileName} onClose={() => setChatList(null)} />}
+    {inspecting?.view === 'connection' && inspected && <ConnectionDialog instance={inspected} issue={accountIssue(inspected)} onClose={() => setInspecting(null)} />}
+    {inspecting?.view === 'sessions' && inspected && directory && <AccountSessionsDialog instance={inspected} directory={directory} onClose={() => setInspecting(null)} />}
     {actions.dialogs}
   </>;
 }
@@ -282,54 +177,19 @@ function AddAccountCard({ label, hint, onClick }: { label: string; hint?: string
   );
 }
 
-function ChatTypeIcon({ type }: { type: Chat['chat_type'] }): JSX.Element {
-  if (type === 'group') return <Users size={13} className={styles.chatIcon} aria-hidden />;
-  if (type === 'private') return <User size={13} className={styles.chatIcon} aria-hidden />;
-  if (type === 'channel') return <Hash size={13} className={styles.chatIcon} aria-hidden />;
-  return <MessageSquare size={13} className={styles.chatIcon} aria-hidden />;
-}
-
-function ChatRow({ chat, profile, profileName }: { chat: Chat; profile?: string; profileName: (id: string) => string }): JSX.Element {
-  return <li className={styles.chat}>
-    <span className={styles.chatLabel}>
-      <ChatTypeIcon type={chat.chat_type} />
-      <span className={styles.chatName}>{chat.title || chat.session}</span>
-    </span>
-    {profile && <span className={styles.profile} data-custom={profile !== 'default' || undefined}>{profileName(profile)}</span>}
-  </li>;
-}
-
-function ChatsDialog({ instance, chats, assignments, profileName, onClose }: {
-  instance: AdapterInstance;
-  chats: readonly Chat[];
-  assignments?: Parameters<typeof chatProfile>[0];
-  profileName: (id: string) => string;
-  onClose: () => void;
-}): JSX.Element {
-  const ui = useUI();
-  const [query, setQuery] = useState('');
-  const [page, setPage] = useState(1);
-  const visible = useMemo(() => chats.filter(chat => [chat.title, chat.session].some(value => value.toLowerCase().includes(query.toLowerCase()))), [chats, query]);
-  return <Dialog open onOpenChange={open => { if (!open) onClose(); }} title={ui.accountChatsTitle.replace('{instance}', instance.instance_id)} size="md">
-    <Input value={query} placeholder={ui.searchChats} aria-label={ui.searchChats} onChange={event => { setQuery(event.target.value); setPage(1); }} />
-    <ul className={styles.chatList}>{visible.slice((page - 1) * 12, page * 12).map(chat => <ChatRow key={chat.session} chat={chat} profile={assignments ? chatProfile(assignments, chat) : undefined} profileName={profileName} />)}</ul>
-    {visible.length === 0 && <EmptyState title={ui.noAccountChats} />}
-    <Pagination page={page} total={visible.length} size={12} onChange={setPage} />
-  </Dialog>;
-}
-
-interface ConfigDialogProps {
+interface ConnectionDialogProps {
+  readonly issue: AccountIssue | null;
   readonly instance: AdapterInstance;
   readonly onClose: () => void;
 }
 
-/** 账号设置弹窗：与添加账号复用同一套表单，保存后以新配置重启该账号。 */
-function ConfigDialog(props: ConfigDialogProps): JSX.Element {
+/** 连接设置弹窗：与添加账号复用同一套表单，保存后以新配置重启该账号；有未保存的修改时在底部询问。 */
+function ConnectionDialog(props: ConnectionDialogProps): JSX.Element {
   const drafts = useDraftScope();
-  return <DraftScopeProvider scope={drafts}><ConfigSheet key={props.instance.instance_id} {...props} /></DraftScopeProvider>;
+  return <DraftScopeProvider scope={drafts} inline><ConnectionSheet key={props.instance.instance_id} {...props} /></DraftScopeProvider>;
 }
 
-function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
+function ConnectionSheet({ instance, issue, onClose }: ConnectionDialogProps): JSX.Element {
   const ui = useUI();
   const drafts = useCurrentDraftScope();
   const { locale } = useUISettings();
@@ -395,7 +255,6 @@ function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
     if (dirty && schema.error && schema.data) toast.error(schema.error);
   }, [dirty, schema.error, schema.data]);
   const error = config.error ?? (dirty && schema.data ? null : schema.error);
-  const platform = adapterLabel(ui, instance.adapter_id);
   const ready = Boolean(data && schema.data && !error);
 
   return (
@@ -405,25 +264,22 @@ function ConfigSheet({ instance, onClose }: ConfigDialogProps): JSX.Element {
       centered
       dismissible={!busy}
       title={
-        <span className="inline-flex items-center gap-2.5">
-          <span className={styles.sheetAvatar} data-platform={adapterBrandTone(instance.adapter_id)}>
-            <AdapterIcon adapterID={instance.adapter_id} size={17} />
-          </span>
-          <span className="truncate">{instance.instance_id}</span>
+        <span className="flex items-center gap-2.5">
+          <AccountAvatar instance={instance} size={32} />
+          <span className="truncate">{ui.accountConnectionTitle.replace('{name}', instance.instance_id)}</span>
         </span>
       }
-      description={`${ui.accountSettings} · ${platform}${instance.default ? ` · ${ui.defaultAccount}` : ''}`}
-      footer={
+      description={<AccountStatus instance={instance} />}
+      footer={drafts.asking ? <LeavePrompt scope={drafts} /> : (
         <>
-          <Button variant="secondary" onClick={close} disabled={busy}>
-            {ui.cancel}
-          </Button>
+          {dirty && <Button variant="secondary" onClick={drafts.discard} disabled={busy}>{ui.discardChanges}</Button>}
           <Button type="submit" form={formId} variant="primary" loading={busy} disabled={!ready}>
-            {ui.save}
+            {adapterReady(instance) && instance.state !== 'stopped' ? ui.saveAndReconnect : ui.saveChanges}
           </Button>
         </>
-      }
+      )}
     >
+      {issue && <div className="mb-4"><AccountIssueLine issue={issue} danger={adapterReady(instance) && instance.state === 'failed'} /></div>}
       {error ? (
         <EmptyState
           tone="error"

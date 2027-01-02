@@ -4,14 +4,14 @@ import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react';
 import { useUI } from '@i18n/UI';
 import { Button } from '@/ui/Button';
 import { Select } from '@/ui/Select';
-import { checkFallbackModels } from './modelConfig';
+import { checkFallbackModels, type ConfiguredModel } from './modelConfig';
 
 export interface FallbackModelsEditorProps {
   readonly value: readonly string[];
   /** 当前主对话模型，不出现在可添加的候选里。 */
   readonly mainModel: string;
   /** 已配置的对话模型名，作为添加候选。 */
-  readonly candidates: readonly string[];
+  readonly candidates: readonly ConfiguredModel[];
   readonly onChange: (next: string[]) => void;
 }
 
@@ -22,7 +22,8 @@ export function FallbackModelsEditor({ value, mainModel, candidates, onChange }:
   const dragging = useRef<number | null>(null);
   const issues = checkFallbackModels(value, mainModel);
   const invalid = issues.mainModel || issues.duplicates.length > 0;
-  const addable = candidates.filter(name => name !== mainModel && !value.includes(name));
+  const labels = new Map(candidates.map(model => [model.name, `${model.provider}/${model.name}`]));
+  const addable = [...labels].filter(([name]) => name !== mainModel && !value.includes(name));
 
   const move = (index: number, offset: number): void => onChange(arrayMove([...value], index, index + offset));
 
@@ -81,7 +82,7 @@ export function FallbackModelsEditor({ value, mainModel, candidates, onChange }:
           aria-label={ui.fallbackModelAdd}
           options={[
             { value: '', label: addable.length > 0 ? ui.fallbackModelAdd : ui.fallbackModelsNoneAvailable },
-            ...addable.map(name => ({ value: name, label: name })),
+            ...addable.map(([value, label]) => ({ value, label })),
           ]}
           onValueChange={next => {
             if (next !== '') onChange([...value, next]);
@@ -116,7 +117,7 @@ export function FallbackModelsEditor({ value, mainModel, candidates, onChange }:
           </span>
           <span className="w-4 shrink-0 text-center text-xs tabular-nums text-[var(--color-ink-muted)]">{index + 1}</span>
           <span className="min-w-0 flex-1 truncate font-mono text-xs text-[var(--color-ink)]">
-            {candidates.includes(name) ? name : `${name} · ${ui.optionNotFound}`}
+            {labels.get(name) ?? `${name} · ${ui.optionNotFound}`}
           </span>
           {controls(index)}
         </div>

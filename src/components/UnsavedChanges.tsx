@@ -102,13 +102,13 @@ export function useDraftScope(): DraftScope {
   );
 }
 
-/** DraftScopeProvider 向子界面提供草稿范围，并渲染离开确认。 */
-export function DraftScopeProvider({ scope, children }: { scope: DraftScope; children: ReactNode }): JSX.Element {
+/** DraftScopeProvider 向子界面提供草稿范围，并渲染离开确认；inline 时由子界面用 LeavePrompt 就地询问，不再弹出对话框。 */
+export function DraftScopeProvider({ scope, inline = false, children }: { scope: DraftScope; inline?: boolean; children: ReactNode }): JSX.Element {
   const ui = useUI();
   return (
     <DraftScopeContext.Provider value={scope}>
       {children}
-      <Dialog
+      {!inline && <Dialog
         open={scope.asking}
         onOpenChange={open => { if (!open) scope.cancel(); }}
         size="sm"
@@ -122,8 +122,21 @@ export function DraftScopeProvider({ scope, children }: { scope: DraftScope; chi
             <Button variant="primary" loading={scope.saving} disabled={scope.busy} onClick={scope.save}>{ui.saveChanges}</Button>
           </>
         }
-      />
+      />}
     </DraftScopeContext.Provider>
+  );
+}
+
+/** LeavePrompt 在弹窗底部询问如何处理未保存的修改，只在 scope.asking 期间渲染。 */
+export function LeavePrompt({ scope }: { scope: DraftScope }): JSX.Element {
+  const ui = useUI();
+  return (
+    <div role="alert" className="flex w-full flex-wrap items-center justify-end gap-2">
+      <span className="mr-auto text-sm font-medium text-[var(--color-warning-ink)]">{ui.leaveUnsavedTitle}</span>
+      <Button variant="ghost" onClick={scope.cancel}>{ui.keepEditing}</Button>
+      <Button variant="danger" disabled={scope.busy} onClick={scope.discard}>{ui.discardChanges}</Button>
+      <Button variant="primary" loading={scope.busy} onClick={scope.save}>{ui.saveChanges}</Button>
+    </div>
   );
 }
 

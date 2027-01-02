@@ -15,6 +15,9 @@ import { errorMessage } from '@/ui/toast';
 /** 技能名到启用状态的映射；没有列出的技能跟随上一层，默认配置文件之上没有设置时启用。 */
 export type SkillStates = Readonly<Record<string, boolean>>;
 
+const skillKey = (skill: AgentSkill) => skill.key ?? skill.name;
+const available = (skill: AgentSkill) => skill.enabled && !skill.inactive;
+
 /** ProfileSkillsPanel 编辑一个配置文件可用的技能，修改写入所在表单的草稿。 */
 export function ProfileSkillsPanel({
   agentID,
@@ -35,8 +38,8 @@ export function ProfileSkillsPanel({
   const [state, setState] = useState('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
-  const enabled = (skill: AgentSkill): boolean => skill.enabled && (own[skill.name] ?? defaults?.[skill.name] ?? true);
-  const overridden = (skill: AgentSkill): boolean => defaults !== undefined && Object.hasOwn(own, skill.name);
+  const enabled = (skill: AgentSkill): boolean => available(skill) && (own[skillKey(skill)] ?? defaults?.[skillKey(skill)] ?? true);
+  const overridden = (skill: AgentSkill): boolean => defaults !== undefined && Object.hasOwn(own, skillKey(skill));
   const apply = (names: readonly string[], on: boolean | null): void => {
     const next = { ...own };
     for (const name of names) {
@@ -52,9 +55,9 @@ export function ProfileSkillsPanel({
   const open = groups.isOpen(agentID);
   const all = skills.data?.skills ?? [];
   const visible = all.filter(skill =>
-    `${skill.name} ${skill.description}`.toLowerCase().includes(term) &&
+    `${skillKey(skill)} ${skill.description} ${skill.adapters?.join(' ') ?? ''}`.toLowerCase().includes(term) &&
     (state === '' || (state === 'overridden' ? overridden(skill) : enabled(skill) === (state === 'enabled'))));
-  const selectable = open ? visible.filter(skill => skill.enabled).map(skill => skill.name) : [];
+  const selectable = open ? visible.filter(available).map(skillKey) : [];
   const chosen = selectable.filter(name => selected.has(name));
 
   if (skills.isLoading) return <Skeleton height={110} />;
@@ -154,34 +157,35 @@ export function ProfileSkillsPanel({
           {open && (
             <div className="max-h-[min(440px,60dvh)] divide-y divide-[var(--color-line)]/70 overflow-y-auto border-t border-[var(--color-line)]/70 bg-[var(--color-surface)]/55 px-3.5">
               {visible.map(skill => (
-                <div key={skill.name} className="flex items-center justify-between gap-3 py-2.5">
+                <div key={skillKey(skill)} className="flex items-center justify-between gap-3 py-2.5">
                   <Checkbox
                     className="min-w-0 flex-1"
-                    aria-label={skill.name}
-                    disabled={!skill.enabled}
-                    checked={skill.enabled && selected.has(skill.name)}
-                    onCheckedChange={on => setSelected(toggle(selected, skill.name, on))}
+                    aria-label={skillKey(skill)}
+                    disabled={!available(skill)}
+                    checked={available(skill) && selected.has(skillKey(skill))}
+                    onCheckedChange={on => setSelected(toggle(selected, skillKey(skill), on))}
                     label={<span className="block min-w-0 space-y-0.5">
                       <span className="flex flex-wrap items-center gap-1.5">
                         <code className="truncate font-mono text-xs font-semibold text-[var(--color-ink)]">{skill.name}</code>
-                        {!skill.enabled && (
-                          <span className="rounded-full bg-[var(--color-surface)] px-1.5 py-0.5 text-xs font-medium text-[var(--color-ink-muted)]">{ui.skillDisabledGlobally}</span>
+                        {!available(skill) && (
+                          <span className="rounded-full bg-[var(--color-surface)] px-1.5 py-0.5 text-xs font-medium text-[var(--color-ink-muted)]">{skill.inactive ? ui.componentOff : ui.skillDisabledGlobally}</span>
                         )}
                       </span>
+                      <span className="block break-words text-xs text-[var(--color-ink-muted)]">{skill.source || ui.userSkill} · {skill.adapters?.join(', ') || ui.allAdapters}</span>
                       <span className="block truncate text-xs text-[var(--color-ink-muted)]" title={skill.description}>{skill.description}</span>
                     </span>}
                   />
                   {overridden(skill) && (
-                    <Button size="sm" variant="ghost" iconOnly aria-label={`${ui.followDefault} ${skill.name}`} title={ui.followDefault} onClick={() => apply([skill.name], null)}>
+                    <Button size="sm" variant="ghost" iconOnly aria-label={`${ui.followDefault} ${skillKey(skill)}`} title={ui.followDefault} onClick={() => apply([skillKey(skill)], null)}>
                       <RotateCcw size={13} />
                     </Button>
                   )}
                   <Switch
                     size="sm"
-                    aria-label={`${ui.skillEnabled} ${skill.name}`}
+                    aria-label={`${ui.skillEnabled} ${skillKey(skill)}`}
                     checked={enabled(skill)}
-                    disabled={!skill.enabled}
-                    onCheckedChange={on => apply([skill.name], on)}
+                    disabled={!available(skill)}
+                    onCheckedChange={on => apply([skillKey(skill)], on)}
                   />
                 </div>
               ))}

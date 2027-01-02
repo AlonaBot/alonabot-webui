@@ -42,6 +42,8 @@ interface TraceWorkbenchProps {
 }
 
 const messagePollMs = 2000;
+/** 有筛选时，一次调用会连续推送多条更新，合并到这段时间后只重读一次列表。 */
+const filteredReloadMs = 1000;
 
 /** loadSpanTree 读取调用步骤树。Agent 调用的步骤很多，只展开到第一处分叉，其余由调用链按需读取。 */
 async function loadSpanTree(traceId: string, agent: boolean, signal: AbortSignal): Promise<{ seq: string; tree: SpanTree }> {
@@ -101,7 +103,6 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   const [liveCapture, setLiveCapture] = useState<CaptureStatus | null>(null);
   const [{ page, cursor: pageCursor }, setPosition] = useState<{ page: number; cursor?: string }>({ page: 1 });
   const [total, setTotal] = useState<number>();
-  const [pendingUpdates, setPendingUpdates] = useState(0);
   const [reloadNonce, setReloadNonce] = useState(0);
   const linkedTrace = useRef(initialTraceId);
   const pendingEntrySelectionRef = useRef(false);
@@ -204,7 +205,6 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
     setPosition({ page: 1 });
     setTotal(undefined);
     setPageError(null);
-    setPendingUpdates(0);
   }, [spec]);
   const listQueryKey = useMemo(
     () => ['traces', 'list', spec.params, pageCursor ?? null] as const,
@@ -255,12 +255,10 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
 
   useEffect(() => {
     setLiveCapture(null);
-    setPendingUpdates(0);
   }, [listQueryKey, reloadNonce]);
 
   const reloadList = useCallback((): Promise<unknown> | undefined => {
     setPageError(null);
-    setPendingUpdates(0);
     setReloadNonce(n => n + 1);
     return spec.empty ? undefined : refetchList();
   }, [spec.empty, refetchList]);
@@ -286,6 +284,8 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
   }
 
   const atTop = useRef(true);
+  const readingRow = useRef<{ id: string; top: number } | null>(null);
+  const subscribedKey = useRef<typeof listQueryKey | null>(null);
   const shouldSubscribe = active && isLive && filter.date === 'today' && !pageCursor && !!resumeCursor;
   // 非订阅态的状态上报独立于 SSE 生命周期，避免后台 refetch 或重渲染打断已建立的连接。
   useEffect(() => {
@@ -295,23 +295,31 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
 
   useEffect(() => {
     if (!shouldSubscribe || !resumeCursor) return;
-    onStreamStateChange('waiting');
-    return subscribeTraceStream({
+    // 重读同一列表后会从新游标续订，不必退回等待状态。
+    if (subscribedKey.current !== listQueryKey) onStreamStateChange('waiting');
+    subscribedKey.current = listQueryKey;
+    let reloadTimer: number | undefined;
+    const unsubscribe = subscribeTraceStream({
       cursor: resumeCursor,
       onReady: payload => { setLiveCapture(payload.capture); onStreamStateChange('live'); },
       onCapture: payload => setLiveCapture(payload.capture),
       onTrace: incoming => {
         if (incoming.root_category !== 'event' && incoming.root_category !== 'command') return;
         if (incoming.idle && hidesIdleJobs(effectiveFilterRef.current)) return;
-        if (hasServerFilterRef.current || !atTop.current) {
-          setPendingUpdates(count => count + 1);
+        // 筛选条件由服务端判断，重读列表才能知道新调用是否符合。
+        if (hasServerFilterRef.current) {
+          reloadTimer ??= window.setTimeout(() => {
+            reloadTimer = undefined;
+            void refetchList();
+          }, filteredReloadMs);
           return;
         }
         client.setQueryData<TraceQueryResponse>(listQueryKey, current => {
           if (!current) return current;
           const existingIndex = current.rows.findIndex(row => row.trace.trace_id === incoming.trace_id);
           if (existingIndex === -1) {
-            const nextRows = [{ trace: incoming }, ...current.rows].slice(0, TRACE_PAGE_SIZE);
+            // 向下浏览时保留末尾的调用，避免正在看的内容被挤出列表。
+            const nextRows = [{ trace: incoming }, ...current.rows].slice(0, atTop.current ? TRACE_PAGE_SIZE : undefined);
             const nextCounts = current.counts ? { ...current.counts, traces: current.counts.traces + 1 } : current.counts;
             return { ...current, rows: nextRows, counts: nextCounts };
           }
@@ -324,12 +332,25 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
       onReset: () => reloadListRef.current(),
       onError: () => onStreamStateChange('disconnected'),
     });
-  }, [shouldSubscribe, resumeCursor, client, listQueryKey, onStreamStateChange]);
+    return () => {
+      window.clearTimeout(reloadTimer);
+      unsubscribe();
+    };
+  }, [shouldSubscribe, resumeCursor, client, listQueryKey, refetchList, onStreamStateChange]);
 
   // 5. 实时任务与历史快照分开加载，任一查询失败仍可使用另一侧数据。
   const showLive = entryFilter === 'all' || entryFilter === 'agent';
   const merged = callRows(live.data, rows);
   const calls = showLive ? merged : merged.filter(row => !row.live);
+  // 向下浏览时，上方插入新调用后仍停在原来的调用上。Safari 没有滚动锚定，因此由这里统一处理。
+  const callIds = calls.map(row => row.id).join();
+  useLayoutEffect(() => {
+    const list = listScrollRef.current;
+    const reading = readingRow.current;
+    if (!list || !reading || atTop.current) return;
+    const row = list.querySelector(`[data-call="${CSS.escape(reading.id)}"]`);
+    if (row) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - reading.top;
+  }, [callIds]);
   const current = calls.find(row => row.id === selected);
   const firstId = calls[0]?.id;
   // 切换入口筛选时等新列表就绪后再切换选中项，避免右侧详情先闪回空态再重绘。
@@ -496,13 +517,6 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
           {ui.liveOffline}
         </p>
       )}
-      {pendingUpdates > 0 && (
-        <div className="px-3 pt-2.5">
-          <Button size="sm" variant="soft" className="w-full" onClick={reloadList}>
-            {ui.logsTraceNewUpdates.replace('{count}', String(pendingUpdates))}
-          </Button>
-        </div>
-      )}
       {capture && (capture.index === 'catching_up' || capture.write === 'stopped' || capture.has_gaps) && (
         <p className="mx-3 mt-2.5 mb-0 rounded-lg border border-[color-mix(in_srgb,var(--color-warning)_35%,transparent)] bg-[var(--color-warning-soft)]/75 px-3 py-2 text-xs text-[var(--color-warning-ink)]">
           {capture.write === 'stopped' ? ui.logsTraceWriteStopped : capture.index === 'catching_up' ? ui.logsTraceCatchingUp : ui.logsTraceHasGaps}
@@ -550,15 +564,19 @@ export function TraceWorkbench(props: TraceWorkbenchProps): JSX.Element {
       <div
         ref={listScrollRef}
         aria-busy={listInitialLoading || listRefreshing}
-        className="min-h-0 flex-1 overflow-auto text-xs"
+        className="min-h-0 flex-1 overflow-auto text-xs [overflow-anchor:none]"
         onScroll={event => {
-          listScrollTopRef.current = event.currentTarget.scrollTop;
-          atTop.current = event.currentTarget.scrollTop === 0;
+          const list = event.currentTarget;
+          listScrollTopRef.current = list.scrollTop;
+          atTop.current = list.scrollTop === 0;
+          const listTop = list.getBoundingClientRect().top;
+          const row = [...list.querySelectorAll<HTMLElement>('[data-call]')].find(item => item.getBoundingClientRect().bottom > listTop);
+          readingRow.current = row?.dataset.call ? { id: row.dataset.call, top: row.getBoundingClientRect().top - listTop } : null;
         }}
       >
         {streamNotices}
         {calls.length > 0 && (
-          <div className={cn('transition-opacity delay-300 duration-200', listRefreshing && 'opacity-60')}>
+          <div className={cn('transition-opacity delay-300 duration-200', listQuery.isPlaceholderData && 'opacity-60')}>
             <TraceStreamList rows={calls} packages={packages} now={live.query.dataUpdatedAt} selected={selected} expanded={expanded} activeStep={activeStep}
               steps={steps} spanTree={spanTree} messages={messages} onCall={id => { if (id !== selected) linkedTrace.current = null; setExpanded(id !== selected || !expanded); setSelected(id); selectStep(null); }} onStep={selectStep} />
           </div>
