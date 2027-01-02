@@ -274,6 +274,8 @@
         return typeof result.locale === 'string' && isThemeData(result);
       case 'translate':
         return typeof result.text === 'string';
+      case 'taskChats':
+        return Array.isArray(result.options) && typeof result.more === 'boolean';
       case 'request':
         return typeof result.status === 'number' && isStringRecord(result.headers) && typeof result.body === 'string';
     }
@@ -345,6 +347,7 @@
 
   var AlonaBot = {
     request: request,
+    taskChats: function(query) { return sendBridgeRequest('taskChats', { query: query }); },
     t: t,
     onTheme: onTheme,
     onLocale: onLocale

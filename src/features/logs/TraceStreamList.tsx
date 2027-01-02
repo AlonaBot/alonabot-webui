@@ -104,6 +104,7 @@ export function TraceStreamList({ rows, packages, messages, now, selected, expan
       const groups = runs.size ? [...runs] : [['', steps.length || live ? [] : (spanTree[ROOT_BUCKET] ?? []).map(spanNode)] as const];
       return <li
         key={id}
+        data-call={id}
         className={cn(
           'relative overflow-hidden rounded-xl border bg-[var(--color-surface)] transition-colors',
           selected === id
